@@ -11,7 +11,7 @@ final class SessionRepository
 {
     public function __construct(
         private readonly PDO $pdo,
-        private readonly int $maxSessionLifetimeSeconds = 2592000
+        private readonly int $maxSessionLifetimeSeconds = 7776000
     )
     {
     }

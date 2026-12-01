@@ -5,11 +5,11 @@ namespace Api\Controller\Security;
 
 use Api\Controller\Common\BaseController;
 use Api\System\Library\Config;
+use Api\System\Library\Security\SessionCookieHelper;
 use Api\System\Library\Service\AuthService;
 use Api\System\Library\Service\RateLimitService;
 use Api\System\Library\Service\TwoFactorService;
 use Api\System\Library\Validation\Validator;
-use RuntimeException;
 
 final class TwoFactorController extends BaseController
 {
@@ -221,96 +221,22 @@ final class TwoFactorController extends BaseController
 
     private function issueSessionCookie(string $token, int $ttlSeconds): void
     {
-        if ($token === '') {
-            return;
-        }
-
-        setcookie($this->cookieName(), $token, [
-            'expires' => time() + max(60, $ttlSeconds),
-            'path' => $this->cookiePath(),
-            'secure' => $this->cookieSecure(),
-            'httponly' => true,
-            'samesite' => $this->cookieSameSite(),
-        ]);
+        SessionCookieHelper::issueSessionCookie($this->config(), $this->request(), $token, $ttlSeconds);
     }
 
     private function issueCsrfCookie(string $token, int $ttlSeconds): void
     {
-        if ($token === '') {
-            return;
-        }
-
-        setcookie($this->csrfCookieName(), $token, [
-            'expires' => time() + max(60, $ttlSeconds),
-            'path' => $this->cookiePath(),
-            'secure' => $this->cookieSecure(),
-            'httponly' => false,
-            'samesite' => $this->cookieSameSite(),
-        ]);
-    }
-
-    private function cookieName(): string
-    {
-        /** @var Config $config */
-        $config = $this->config();
-        return trim((string)$config->get('security.auth.cookie.name', 'crm_api_session')) ?: 'crm_api_session';
-    }
-
-    private function csrfCookieName(): string
-    {
-        return trim((string)$this->config()->get('security.auth.csrf.cookie', 'crm_csrf_token')) ?: 'crm_csrf_token';
-    }
-
-    private function cookiePath(): string
-    {
-        /** @var Config $config */
-        $config = $this->config();
-        $path = trim((string)$config->get('security.auth.cookie.path', '/'));
-        return $path !== '' ? $path : '/';
+        SessionCookieHelper::issueCsrfCookie($this->config(), $this->request(), $token, $ttlSeconds);
     }
 
     private function cookieSameSite(): string
     {
-        /** @var Config $config */
-        $config = $this->config();
-        $raw = strtolower(trim((string)$config->get('security.auth.cookie.same_site', 'strict')));
-
-        return match ($raw) {
-            'strict' => 'Strict',
-            'none' => 'None',
-            'lax' => 'Lax',
-            default => 'Strict',
-        };
+        return SessionCookieHelper::cookieSameSite($this->config());
     }
 
     private function cookieSecure(): bool
     {
-        /** @var Config $config */
-        $config = $this->config();
-        $secureOnly = (bool)$config->get('security.auth.cookie.secure_only', true);
-        if (!$secureOnly) {
-            return false;
-        }
-
-        $https = strtolower((string)($this->request()->server['HTTPS'] ?? ''));
-        if ($https !== '' && $https !== 'off' && $https !== '0') {
-            return true;
-        }
-
-        $forwardedProto = strtolower((string)$this->request()->header('X-Forwarded-Proto', ''));
-        if ($forwardedProto === 'https') {
-            return true;
-        }
-
-        // When request is not over HTTPS, check if origin is considered secure context
-        // by modern browsers (localhost, 127.0.0.1, ::1, or .onion).
-        $host = strtolower((string)$this->request()->header('Host', ''));
-        $hostPart = explode(':', $host)[0];
-        if ($hostPart === 'localhost' || $hostPart === '127.0.0.1' || $hostPart === '::1' || str_ends_with($hostPart, '.onion')) {
-            return true;
-        }
-
-        return false;
+        return SessionCookieHelper::cookieSecure($this->config(), $this->request());
     }
 
     private function config(): Config
@@ -322,11 +248,6 @@ final class TwoFactorController extends BaseController
 
     private function csrfTokenForSession(string $sessionToken): string
     {
-        $secret = trim((string)$this->config()->get('security.auth.csrf.secret_key', ''));
-        if ($secret === '') {
-            throw new RuntimeException('CONFIG_SECURITY_CSRF_SECRET_REQUIRED');
-        }
-
-        return hash_hmac('sha256', $sessionToken, $secret);
+        return SessionCookieHelper::csrfTokenForSession($this->config(), $sessionToken);
     }
 }
