@@ -153,42 +153,65 @@ final class ModuleCronScheduler
         try {
             $now = gmdate('Y-m-d H:i:s');
 
-            $existing = $this->pdo->prepare("SELECT id FROM {$this->tasksTable} WHERE module_name = :module AND task_name = :task LIMIT 1");
+            $existing = $this->pdo->prepare(
+                "SELECT id, description, schedule, handler_class, handler_method, enabled, timeout, overlap_allowed, next_run_at"
+                . " FROM {$this->tasksTable} WHERE module_name = :module AND task_name = :task ORDER BY id ASC"
+            );
             $existing->execute(['module' => $moduleName, 'task' => $task->name]);
-            $existingId = $existing->fetchColumn();
+            $rows = $existing->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-            if ($existingId !== false) {
-                $stmt = $this->pdo->prepare("SELECT schedule, next_run_at FROM {$this->tasksTable} WHERE id = :id");
-                $stmt->execute(['id' => $existingId]);
-                $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if ($rows !== []) {
+                $row = $rows[0];
+                $existingId = (int)$row['id'];
+
+                // Collapse duplicates created by older non-idempotent builds.
+                if (count($rows) > 1) {
+                    $dup = $this->pdo->prepare("DELETE FROM {$this->tasksTable} WHERE module_name = :module AND task_name = :task AND id <> :id");
+                    $dup->execute(['module' => $moduleName, 'task' => $task->name, 'id' => $existingId]);
+                }
+
+                $handlerClass = (string)($task->handler[0] ?? '');
+                $handlerMethod = (string)($task->handler[1] ?? '');
+                $enabledInt = $task->enabled ? 1 : 0;
+                $overlapInt = $task->overlapAllowed ? 1 : 0;
 
                 // Re-registration happens on every API request (App::initModuleSystem).
                 // Recomputing next_run_at here would keep pushing the run date forward
                 // (e.g. now+1min for '* * * * *'), so a task could never become due.
                 // Only recompute when the schedule changed or the stored date is null/
                 // stale; otherwise keep the scheduler's own advancement (updateNextRun).
-                $nextRun = null;
-                if ($row === false || $row['schedule'] !== $task->schedule || empty($row['next_run_at'])) {
-                    $nextRun = $this->parser->getNextRunDate($task->schedule);
+                $scheduleChanged = (string)($row['schedule'] ?? '') !== $task->schedule;
+                $missingNextRun = empty($row['next_run_at']);
+                $needsUpdate = $scheduleChanged
+                    || $missingNextRun
+                    || (string)($row['description'] ?? '') !== $task->description
+                    || (string)($row['handler_class'] ?? '') !== $handlerClass
+                    || (string)($row['handler_method'] ?? '') !== $handlerMethod
+                    || (int)($row['enabled'] ?? 0) !== $enabledInt
+                    || (int)($row['timeout'] ?? 0) !== $task->timeout
+                    || (int)($row['overlap_allowed'] ?? 0) !== $overlapInt;
+
+                if (!$needsUpdate) {
+                    return;
                 }
+
+                $nextRun = ($scheduleChanged || $missingNextRun)
+                    ? $this->parser->getNextRunDate($task->schedule)
+                    : null;
 
                 $stmt = $this->pdo->prepare("UPDATE {$this->tasksTable} SET description = :desc, schedule = :schedule, handler_class = :class, handler_method = :method, enabled = :enabled, timeout = :timeout, overlap_allowed = :overlap, next_run_at = COALESCE(:next, next_run_at), updated_at = :updated WHERE id = :id");
                 $stmt->execute([
                     'desc' => $task->description,
                     'schedule' => $task->schedule,
-                    'class' => $task->handler[0],
-                    'method' => $task->handler[1],
-                    'enabled' => $task->enabled ? 1 : 0,
+                    'class' => $handlerClass,
+                    'method' => $handlerMethod,
+                    'enabled' => $enabledInt,
                     'timeout' => $task->timeout,
-                    'overlap' => $task->overlapAllowed ? 1 : 0,
+                    'overlap' => $overlapInt,
                     'next' => $nextRun?->format('Y-m-d H:i:s'),
                     'updated' => $now,
                     'id' => $existingId,
                 ]);
-
-                // Collapse duplicates created by older non-idempotent builds.
-                $dup = $this->pdo->prepare("DELETE FROM {$this->tasksTable} WHERE module_name = :module AND task_name = :task AND id <> :id");
-                $dup->execute(['module' => $moduleName, 'task' => $task->name, 'id' => $existingId]);
                 return;
             }
 
@@ -303,14 +326,53 @@ final class ModuleCronScheduler
         // Widen error/output columns on pre-existing tables (MySQL strict mode
         // would otherwise reject long error messages and leave rows 'running').
         if ($driver === 'mysql') {
-            foreach ([$this->tasksTable => 'last_error', $this->executionsTable => 'output, error_message, error_trace'] as $table => $columns) {
-                foreach (explode(',', $columns) as $column) {
-                    try {
-                        $this->pdo->exec("ALTER TABLE {$table} MODIFY `" . trim($column) . "` TEXT NULL");
-                    } catch (\Throwable $e) {
-                        AppLog::error('[ModuleCronScheduler::ensureTables] widen ' . $column . ' failed: ' . $e->getMessage());
-                    }
+            $this->widenMysqlTextColumns($this->tasksTable, ['last_error']);
+            $this->widenMysqlTextColumns($this->executionsTable, ['output', 'error_message', 'error_trace']);
+        }
+    }
+
+    /**
+     * Only issue ALTER TABLE MODIFY ... TEXT NULL when a column is not already TEXT-sized and nullable.
+     *
+     * @param array<int, string> $columns
+     */
+    private function widenMysqlTextColumns(string $table, array $columns): void
+    {
+        if ($columns === []) {
+            return;
+        }
+
+        $existing = [];
+        try {
+            $placeholders = implode(', ', array_fill(0, count($columns), '?'));
+            $stmt = $this->pdo->prepare(
+                "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM information_schema.COLUMNS"
+                . " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME IN ({$placeholders})"
+            );
+            $stmt->execute(array_merge([$table], $columns));
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $colRow) {
+                $name = (string)($colRow['COLUMN_NAME'] ?? '');
+                if ($name !== '') {
+                    $existing[$name] = $colRow;
                 }
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[ModuleCronScheduler::widenMysqlTextColumns] metadata lookup failed: ' . $e->getMessage());
+        }
+
+        foreach ($columns as $column) {
+            $meta = $existing[$column] ?? null;
+            if (is_array($meta)) {
+                $dataType = strtolower((string)($meta['DATA_TYPE'] ?? ''));
+                $isNullable = strtoupper((string)($meta['IS_NULLABLE'] ?? '')) === 'YES';
+                if (in_array($dataType, ['text', 'mediumtext', 'longtext'], true) && $isNullable) {
+                    continue;
+                }
+            }
+            try {
+                $this->pdo->exec("ALTER TABLE {$table} MODIFY `{$column}` TEXT NULL");
+            } catch (\Throwable $e) {
+                AppLog::error('[ModuleCronScheduler::ensureTables] widen ' . $column . ' failed: ' . $e->getMessage());
             }
         }
     }

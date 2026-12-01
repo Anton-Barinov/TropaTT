@@ -46,8 +46,83 @@ final class ModuleCache
     {
         $file = $this->cacheDir . '/discovered_modules.cache';
         if (is_file($file)) {
-            unlink($file);
+            @unlink($file);
         }
+        $this->invalidateBootSchemaState();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getBootSchemaState(string $cacheKey, int $ttlSeconds = 3600): ?array
+    {
+        $file = $this->bootSchemaCachePath($cacheKey);
+        if (!is_file($file)) {
+            return null;
+        }
+
+        if ($ttlSeconds > 0 && (time() - (int)@filemtime($file)) > $ttlSeconds) {
+            @unlink($file);
+            return null;
+        }
+
+        $content = @file_get_contents($file);
+        if ($content === false || $content === '') {
+            return null;
+        }
+
+        $data = json_decode($content, true);
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     */
+    public function setBootSchemaState(string $cacheKey, array $state): void
+    {
+        if (!is_dir($this->cacheDir)) {
+            @mkdir($this->cacheDir, 0755, true);
+        }
+        if (!is_dir($this->cacheDir) || !is_writable($this->cacheDir)) {
+            return;
+        }
+
+        $json = json_encode($state, JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            return;
+        }
+
+        $file = $this->bootSchemaCachePath($cacheKey);
+        $tmp = $file . '.' . getmypid() . '.' . str_replace('.', '', uniqid('', true)) . '.tmp';
+        if (@file_put_contents($tmp, $json, LOCK_EX) !== false) {
+            @chmod($tmp, 0664);
+            if (!@rename($tmp, $file)) {
+                @unlink($tmp);
+            }
+        }
+    }
+
+    public function invalidateBootSchemaState(?string $cacheKey = null): void
+    {
+        if ($cacheKey !== null) {
+            $file = $this->bootSchemaCachePath($cacheKey);
+            if (is_file($file)) {
+                @unlink($file);
+            }
+            return;
+        }
+
+        $files = glob($this->cacheDir . '/boot_schema_*.cache') ?: [];
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+    }
+
+    private function bootSchemaCachePath(string $cacheKey): string
+    {
+        return $this->cacheDir . '/boot_schema_' . sha1($cacheKey) . '.cache';
     }
 
     public function getLastDiscoveryTime(): ?int

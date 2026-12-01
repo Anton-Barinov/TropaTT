@@ -2189,6 +2189,89 @@ final class App
         }
     }
 
+    private const MODULE_SCHEMA_CACHE_TTL_SECONDS = 3600;
+
+    private function buildModuleSchemaCacheKey(string $driver, mixed $dbConfig, string $storageBase): ?string
+    {
+        if ($storageBase === '') {
+            return null;
+        }
+
+        $cfg = is_array($dbConfig) ? $dbConfig : [];
+        if ($driver === 'sqlite') {
+            $database = (string)($cfg['database'] ?? ':memory:');
+            if ($database === '' || $database === ':memory:' || str_starts_with($database, 'file::memory:')) {
+                return null;
+            }
+            $realPath = realpath($database) ?: $database;
+            $inode = is_file($realPath) ? (int)@fileinode($realPath) : 0;
+            return 'sqlite|' . $realPath . '|' . $inode . '|' . $storageBase;
+        }
+
+        $host = (string)($cfg['host'] ?? '');
+        $port = (string)($cfg['port'] ?? '');
+        $database = (string)($cfg['database'] ?? '');
+        return $driver . '|' . $host . '|' . $port . '|' . $database . '|' . $storageBase;
+    }
+
+    private function computeCoreModuleSchemaFingerprint(): string
+    {
+        $versionFile = dirname($this->basePath) . '/VERSION';
+        $parts = [is_file($versionFile) ? trim((string)@file_get_contents($versionFile)) : ''];
+        $watchedFiles = [
+            $this->basePath . '/system/library/app.php',
+            $this->basePath . '/system/library/module/ModuleConfig.php',
+            $this->basePath . '/system/library/module/ModuleMigrationRunner.php',
+            $this->basePath . '/system/library/module/ModuleErrorHandler.php',
+            $this->basePath . '/system/library/module/ModuleAuditLogger.php',
+            $this->basePath . '/system/library/module/ModuleDeprecation.php',
+            $this->basePath . '/system/library/module/ModuleCronScheduler.php',
+            $this->basePath . '/system/library/module/ModuleJobDispatcher.php',
+            $this->basePath . '/system/library/module/ModuleWebhookDispatcher.php',
+        ];
+        foreach ($watchedFiles as $path) {
+            $parts[] = (string)(int)@filemtime($path);
+        }
+        return sha1(implode('|', $parts));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $activeModules
+     * @param array<string, array<int, \Api\System\Library\Module\ScheduledTask>> $scheduledTasksByModule
+     * @param array<string, string> $modulePermissions
+     */
+    private function computeModuleSyncFingerprint(array $activeModules, array $scheduledTasksByModule, array $modulePermissions): string
+    {
+        $modulesSummary = [];
+        foreach ($activeModules as $reg) {
+            $modulesSummary[] = (string)($reg['module_name'] ?? '') . '@' . (string)($reg['version'] ?? '');
+        }
+        sort($modulesSummary);
+
+        $tasksSummary = [];
+        foreach ($scheduledTasksByModule as $modName => $tasks) {
+            foreach ($tasks as $task) {
+                $tasksSummary[] = implode('|', [
+                    (string)$modName,
+                    $task->name,
+                    $task->description,
+                    $task->schedule,
+                    (string)($task->handler[0] ?? ''),
+                    (string)($task->handler[1] ?? ''),
+                    $task->enabled ? '1' : '0',
+                    (string)$task->timeout,
+                    $task->overlapAllowed ? '1' : '0',
+                ]);
+            }
+        }
+        sort($tasksSummary);
+
+        $permCodes = array_keys($modulePermissions);
+        sort($permCodes);
+
+        return sha1(json_encode([$modulesSummary, $tasksSummary, $permCodes], JSON_UNESCAPED_UNICODE) ?: '');
+    }
+
     private function initModuleSystemInternal(Router $router): void
     {
         /** @var PluginManager $pluginManager */
@@ -2200,33 +2283,18 @@ final class App
         $storageBase = (string)($this->config->get('default.storage.base', dirname($this->basePath) . '/storage_api'));
 
         $moduleConfig = new ModuleConfig($pdo);
-        try { $moduleConfig->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.config: ' . $e->getMessage());
-        }
         $this->container->set('module.config', $moduleConfig);
 
         $moduleMigrations = new ModuleMigrationRunner($pdo);
-        try { $moduleMigrations->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.migrations: ' . $e->getMessage());
-        }
         $this->container->set('module.migrations', $moduleMigrations);
 
         $moduleErrorHandler = new ModuleErrorHandler($pdo);
-        try { $moduleErrorHandler->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.error_handler: ' . $e->getMessage());
-        }
         $this->container->set('module.error_handler', $moduleErrorHandler);
 
         $moduleAuditLogger = new ModuleAuditLogger($pdo);
-        try { $moduleAuditLogger->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.audit_logger: ' . $e->getMessage());
-        }
         $this->container->set('module.audit_logger', $moduleAuditLogger);
 
         $moduleDeprecation = new ModuleDeprecation($pdo);
-        try { $moduleDeprecation->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.deprecation: ' . $e->getMessage());
-        }
         $this->container->set('module.deprecation', $moduleDeprecation);
 
         $moduleCache = new ModuleCache($storageBase);
@@ -2244,109 +2312,12 @@ final class App
         $this->container->set('module.code_validator', $codeValidator);
 
         $cronScheduler = new ModuleCronScheduler($pdo);
-        try { $cronScheduler->ensureTables($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTables failed for module.cron_scheduler: ' . $e->getMessage());
-        }
         $this->container->set('module.cron_scheduler', $cronScheduler);
 
-        try {
-            $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
-                name: 'freshness.scan',
-                description: 'Scan published knowledge pages for freshness, mark overdue pages as needs_update',
-                schedule: '0 6 * * *',
-                handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'freshnessScan'],
-                timeout: 600,
-            ));
-            $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
-                name: 'drafts.cleanup',
-                description: 'Clean up knowledge drafts older than 30 days',
-                schedule: '0 3 * * 0',
-                handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'draftsCleanup'],
-                timeout: 300,
-            ));
-            $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
-                name: 'versions.cleanup',
-                description: 'Clean up old knowledge page versions beyond 50 per page',
-                schedule: '0 4 * * 0',
-                handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'versionsCleanup'],
-                timeout: 600,
-            ));
-            $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
-                name: 'search.reindex',
-                description: 'Rebuild knowledge search index',
-                schedule: '0 5 * * *',
-                handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'reindexSearch'],
-                timeout: 600,
-            ));
-            $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
-                name: 'trash.purge',
-                description: 'Permanently remove recycle-bin knowledge sections older than the configured retention window',
-                schedule: '30 3 * * *',
-                handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'purgeTrash'],
-                timeout: 600,
-            ));
-        } catch (\Throwable $e) {
-            AppLog::error('[KnowledgeCron] Task registration failed: ' . $e->getMessage());
-        }
-
-        try {
-            $cronScheduler->registerTask('cycles', new \Api\System\Library\Module\ScheduledTask(
-                name: 'snapshots.capture_daily',
-                description: 'Capture daily burndown snapshots for all active cycles',
-                schedule: '30 0 * * *',
-                handler: [\Api\System\Library\Service\CycleSnapshotCronHandler::class, 'captureDaily'],
-                timeout: 300,
-            ));
-        } catch (\Throwable $e) {
-            AppLog::error('[CycleSnapshotCron] Task registration failed: ' . $e->getMessage());
-        }
-
-        try {
-            $cronScheduler->registerTask('notifications', new \Api\System\Library\Module\ScheduledTask(
-                name: 'push.dispatch_queue',
-                description: 'Deliver queued web-push notifications (RFC 8291) to browser push services',
-                schedule: '* * * * *',
-                handler: [\Api\System\Library\Service\PushCronTaskHandler::class, 'dispatchQueue'],
-                timeout: 120,
-            ));
-        } catch (\Throwable $e) {
-            AppLog::error('[PushCron] Task registration failed: ' . $e->getMessage());
-        }
-
-        try {
-            $cronScheduler->registerTask('finance', new \Api\System\Library\Module\ScheduledTask(
-                name: 'periods.auto_close',
-                description: 'Auto-close financial periods (weekly/monthly, with lag_days) by locking work_logs rate snapshots',
-                schedule: '0 2 * * *',
-                handler: [\Api\System\Library\Service\FinanceCronTaskHandler::class, 'autoClosePeriods'],
-                timeout: 600,
-            ));
-        } catch (\Throwable $e) {
-            AppLog::error('[FinanceCron] Task registration failed: ' . $e->getMessage());
-        }
-
-        try {
-            $cronScheduler->registerTask('system', new \Api\System\Library\Module\ScheduledTask(
-                name: 'logs.rotate',
-                description: 'Rotate and compress application log files and prune expired database logs by retention policy',
-                schedule: '0 * * * *',
-                handler: [\Api\System\Library\Service\LogRotationCronTaskHandler::class, 'rotateLogs'],
-                timeout: 300,
-            ));
-        } catch (\Throwable $e) {
-            AppLog::error('[LogRotationCron] Task registration failed: ' . $e->getMessage());
-        }
-
         $jobDispatcher = new ModuleJobDispatcher($pdo);
-        try { $jobDispatcher->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.job_dispatcher: ' . $e->getMessage());
-        }
         $this->container->set('module.job_dispatcher', $jobDispatcher);
 
         $webhookDispatcher = new ModuleWebhookDispatcher($pdo);
-        try { $webhookDispatcher->ensureTable($driver); } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] ensureTable failed for module.webhook_dispatcher: ' . $e->getMessage());
-        }
         $this->container->set('module.webhook_dispatcher', $webhookDispatcher);
 
         $notificationDispatcher = new ModuleNotificationDispatcher($pdo);
@@ -2355,11 +2326,171 @@ final class App
         $featureFlags = new ModuleFeatureFlags($pdo);
         $this->container->set('module.feature_flags', $featureFlags);
 
+        $ensureModuleTables = static function () use (
+            $driver,
+            $moduleConfig,
+            $moduleMigrations,
+            $moduleErrorHandler,
+            $moduleAuditLogger,
+            $moduleDeprecation,
+            $cronScheduler,
+            $jobDispatcher,
+            $webhookDispatcher
+        ): void {
+            try { $moduleConfig->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.config: ' . $e->getMessage());
+            }
+            try { $moduleMigrations->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.migrations: ' . $e->getMessage());
+            }
+            try { $moduleErrorHandler->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.error_handler: ' . $e->getMessage());
+            }
+            try { $moduleAuditLogger->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.audit_logger: ' . $e->getMessage());
+            }
+            try { $moduleDeprecation->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.deprecation: ' . $e->getMessage());
+            }
+            try { $cronScheduler->ensureTables($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTables failed for module.cron_scheduler: ' . $e->getMessage());
+            }
+            try { $jobDispatcher->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.job_dispatcher: ' . $e->getMessage());
+            }
+            try { $webhookDispatcher->ensureTable($driver); } catch (\Throwable $e) {
+                AppLog::error('[App::initModuleSystem] ensureTable failed for module.webhook_dispatcher: ' . $e->getMessage());
+            }
+        };
+
+        $registerCoreTasks = static function () use ($cronScheduler): void {
+            try {
+                $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'freshness.scan',
+                    description: 'Scan published knowledge pages for freshness, mark overdue pages as needs_update',
+                    schedule: '0 6 * * *',
+                    handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'freshnessScan'],
+                    timeout: 600,
+                ));
+                $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'drafts.cleanup',
+                    description: 'Clean up knowledge drafts older than 30 days',
+                    schedule: '0 3 * * 0',
+                    handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'draftsCleanup'],
+                    timeout: 300,
+                ));
+                $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'versions.cleanup',
+                    description: 'Clean up old knowledge page versions beyond 50 per page',
+                    schedule: '0 4 * * 0',
+                    handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'versionsCleanup'],
+                    timeout: 600,
+                ));
+                $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'search.reindex',
+                    description: 'Rebuild knowledge search index',
+                    schedule: '0 5 * * *',
+                    handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'reindexSearch'],
+                    timeout: 600,
+                ));
+                $cronScheduler->registerTask('knowledge', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'trash.purge',
+                    description: 'Permanently remove recycle-bin knowledge sections older than the configured retention window',
+                    schedule: '30 3 * * *',
+                    handler: [\Api\System\Library\Service\KnowledgeCronTaskHandler::class, 'purgeTrash'],
+                    timeout: 600,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[KnowledgeCron] Task registration failed: ' . $e->getMessage());
+            }
+
+            try {
+                $cronScheduler->registerTask('cycles', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'snapshots.capture_daily',
+                    description: 'Capture daily burndown snapshots for all active cycles',
+                    schedule: '30 0 * * *',
+                    handler: [\Api\System\Library\Service\CycleSnapshotCronHandler::class, 'captureDaily'],
+                    timeout: 300,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[CycleSnapshotCron] Task registration failed: ' . $e->getMessage());
+            }
+
+            try {
+                $cronScheduler->registerTask('notifications', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'push.dispatch_queue',
+                    description: 'Deliver queued web-push notifications (RFC 8291) to browser push services',
+                    schedule: '* * * * *',
+                    handler: [\Api\System\Library\Service\PushCronTaskHandler::class, 'dispatchQueue'],
+                    timeout: 120,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[PushCron] Task registration failed: ' . $e->getMessage());
+            }
+
+            try {
+                $cronScheduler->registerTask('finance', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'periods.auto_close',
+                    description: 'Auto-close financial periods (weekly/monthly, with lag_days) by locking work_logs rate snapshots',
+                    schedule: '0 2 * * *',
+                    handler: [\Api\System\Library\Service\FinanceCronTaskHandler::class, 'autoClosePeriods'],
+                    timeout: 600,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[FinanceCron] Task registration failed: ' . $e->getMessage());
+            }
+
+            try {
+                $cronScheduler->registerTask('system', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'logs.rotate',
+                    description: 'Rotate and compress application log files and prune expired database logs by retention policy',
+                    schedule: '0 * * * *',
+                    handler: [\Api\System\Library\Service\LogRotationCronTaskHandler::class, 'rotateLogs'],
+                    timeout: 300,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[LogRotationCron] Task registration failed: ' . $e->getMessage());
+            }
+        };
+
+        $schemaCacheKey = $this->buildModuleSchemaCacheKey($driver, $dbConfig, $storageBase);
+        $coreSchemaFingerprint = $schemaCacheKey !== null ? $this->computeCoreModuleSchemaFingerprint() : '';
+        $cachedBootState = $schemaCacheKey !== null
+            ? $moduleCache->getBootSchemaState($schemaCacheKey, self::MODULE_SCHEMA_CACHE_TTL_SECONDS)
+            : null;
+        $schemaAndCoreFresh = is_array($cachedBootState)
+            && ($cachedBootState['schema_fingerprint'] ?? '') === $coreSchemaFingerprint
+            && !empty($cachedBootState['core_tasks_registered']);
+        $cacheDirty = false;
+
+        if (!$schemaAndCoreFresh) {
+            $ensureModuleTables();
+            $registerCoreTasks();
+            $cacheDirty = true;
+        }
+
         $pluginManager->discover();
 
+        $activeModules = [];
         $loadedModules = [];
         try {
-            $activeModules = $moduleConfig->getActiveModules();
+            if ($schemaAndCoreFresh) {
+                try {
+                    $activeModules = $moduleConfig->getActiveModules(true);
+                } catch (\Throwable $e) {
+                    // Self-heal immediately if the database was reset while the cache file remained.
+                    if ($schemaCacheKey !== null) {
+                        $moduleCache->invalidateBootSchemaState($schemaCacheKey);
+                    }
+                    $schemaAndCoreFresh = false;
+                    $ensureModuleTables();
+                    $registerCoreTasks();
+                    $cacheDirty = true;
+                    $activeModules = $moduleConfig->getActiveModules();
+                }
+            } else {
+                $activeModules = $moduleConfig->getActiveModules();
+            }
             $loadedModuleNames = [];
             foreach ($activeModules as $reg) {
                 $moduleName = (string)$reg['module_name'];
@@ -2420,25 +2551,7 @@ final class App
         }
         $this->container->set('module.service_provider_registry', $spRegistry);
 
-        // Modules declare cron work through ModuleServiceProviderInterface::getScheduledTasks().
-        // Nothing consumed that declaration before, so the scheduler table stayed
-        // empty and module cron tasks (for example the e-commerce-gateway outbox
-        // delivery required by E-COM-04) never ran on any installation.
-        try {
-            if ($this->container->has('module.cron_scheduler')) {
-                $moduleCronScheduler = $this->container->get('module.cron_scheduler');
-                if ($moduleCronScheduler instanceof \Api\System\Library\Module\ModuleCronScheduler) {
-                    foreach ($spRegistry->getScheduledTasksByModule() as $moduleName => $moduleTasks) {
-                        foreach ($moduleTasks as $moduleTask) {
-                            $moduleCronScheduler->registerTask((string)$moduleName, $moduleTask);
-                        }
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            AppLog::error('[App::initModuleSystem] Module cron task registration failed: ' . $e->getMessage());
-        }
-
+        $scheduledTasksByModule = $spRegistry->getScheduledTasksByModule();
         $modulePermissions = [];
         foreach ($spRegistry->getProviders() as $provider) {
             foreach ($provider->getPermissions() as $permCode) {
@@ -2448,18 +2561,58 @@ final class App
                 }
             }
         }
-        if ($modulePermissions !== []) {
+
+        $moduleSyncFingerprint = $schemaCacheKey !== null
+            ? $this->computeModuleSyncFingerprint($activeModules, $scheduledTasksByModule, $modulePermissions)
+            : '';
+        $moduleSyncFresh = $schemaAndCoreFresh
+            && is_array($cachedBootState)
+            && ($cachedBootState['module_sync_fingerprint'] ?? '') === $moduleSyncFingerprint;
+
+        if (!$moduleSyncFresh) {
+            // Modules declare cron work through ModuleServiceProviderInterface::getScheduledTasks().
+            // Nothing consumed that declaration before, so the scheduler table stayed
+            // empty and module cron tasks (for example the e-commerce-gateway outbox
+            // delivery required by E-COM-04) never ran on any installation.
             try {
-                $permissionService = $this->container->get('service.permission');
-                $ref = new \ReflectionClass($permissionService);
-                $permRepoProp = $ref->getProperty('permissions');
-                $permRepo = $permRepoProp->getValue($permissionService);
-                if ($permRepo instanceof \Api\Model\Permission\PermissionRepository) {
-                    $permRepo->ensureRegistry($modulePermissions);
+                if ($this->container->has('module.cron_scheduler')) {
+                    $moduleCronScheduler = $this->container->get('module.cron_scheduler');
+                    if ($moduleCronScheduler instanceof \Api\System\Library\Module\ModuleCronScheduler) {
+                        foreach ($scheduledTasksByModule as $moduleName => $moduleTasks) {
+                            foreach ($moduleTasks as $moduleTask) {
+                                $moduleCronScheduler->registerTask((string)$moduleName, $moduleTask);
+                            }
+                        }
+                    }
                 }
             } catch (\Throwable $e) {
-                AppLog::error('[ModuleSystem] Permission registration failed: ' . $e->getMessage());
+                AppLog::error('[App::initModuleSystem] Module cron task registration failed: ' . $e->getMessage());
             }
+
+            if ($modulePermissions !== []) {
+                try {
+                    $permissionService = $this->container->get('service.permission');
+                    $ref = new \ReflectionClass($permissionService);
+                    $permRepoProp = $ref->getProperty('permissions');
+                    $permRepo = $permRepoProp->getValue($permissionService);
+                    if ($permRepo instanceof \Api\Model\Permission\PermissionRepository) {
+                        $permRepo->ensureRegistry($modulePermissions);
+                    }
+                } catch (\Throwable $e) {
+                    AppLog::error('[ModuleSystem] Permission registration failed: ' . $e->getMessage());
+                }
+            }
+
+            $cacheDirty = true;
+        }
+
+        if ($schemaCacheKey !== null && $cacheDirty) {
+            $moduleCache->setBootSchemaState($schemaCacheKey, [
+                'schema_fingerprint' => $coreSchemaFingerprint,
+                'core_tasks_registered' => true,
+                'module_sync_fingerprint' => $moduleSyncFingerprint,
+                'cached_at' => time(),
+            ]);
         }
     }
 
