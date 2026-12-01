@@ -178,6 +178,20 @@ final class EnvironmentCapabilities
         return self::$cache['isHttps'] = false;
     }
 
+    public function hasProxyHeadersWithoutTrustedProxies(): bool
+    {
+        $trustedRaw = trim((string)(getenv('CRM_TRUSTED_PROXIES') ?: ''));
+        if ($trustedRaw !== '') {
+            return false;
+        }
+
+        $hasForwardedFor = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')) !== '';
+        $hasRealIp = trim((string)($_SERVER['HTTP_X_REAL_IP'] ?? '')) !== '';
+        $hasForwardedProto = trim((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) !== '';
+
+        return $hasForwardedFor || $hasRealIp || $hasForwardedProto;
+    }
+
     /**
      * Collect all warnings about the environment.
      *
@@ -194,6 +208,14 @@ final class EnvironmentCapabilities
                 'code' => 'ENV_STORAGE_EXPOSED',
                 'severity' => 'critical',
                 'message_key' => 'health/messages.env_storage_exposed',
+            ];
+        }
+
+        if ($this->hasProxyHeadersWithoutTrustedProxies()) {
+            $warnings[] = [
+                'code' => 'ENV_PROXY_HEADERS_WITHOUT_TRUSTED_PROXIES',
+                'severity' => 'warning',
+                'message_key' => 'health/messages.env_proxy_headers_without_trusted_proxies',
             ];
         }
 

@@ -884,18 +884,52 @@ function redirectToDashboard(): void
 
 function autoDetectSiteUrl(): string
 {
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $forwardedProto = strtolower(trim((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
+    if (str_contains($forwardedProto, ',')) {
+        $forwardedProto = trim(explode(',', $forwardedProto, 2)[0]);
+    }
+    $forwardedSsl = strtolower(trim((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')));
+
+    if (in_array($forwardedProto, ['https', 'http'], true)) {
+        $scheme = $forwardedProto;
+    } elseif ($forwardedSsl === 'on') {
+        $scheme = 'https';
+    } elseif (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+        $scheme = 'https';
+    } else {
+        $scheme = 'http';
+    }
+
     $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost';
     $script = $_SERVER['SCRIPT_NAME'] ?? '/install.php';
     $base = rtrim(str_replace('/install.php', '', $script), '/');
-    $port = $_SERVER['SERVER_PORT'] ?? '';
+    $port = $forwardedProto !== ''
+        ? trim((string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))
+        : (string)($_SERVER['SERVER_PORT'] ?? '');
     if (($scheme === 'http' && $port === '80') || ($scheme === 'https' && $port === '443')) {
         $port = '';
     }
-    if ($port !== '' && !str_contains($host, ':')) {
+    if ($port !== '' && ctype_digit($port) && !str_contains($host, ':')) {
         $host .= ':' . $port;
     }
     return rtrim($scheme . '://' . $host . $base, '/');
+}
+
+function extractOriginFromUrl(string $url): string
+{
+    $url = trim($url);
+    if ($url === '') {
+        return '';
+    }
+    $parts = parse_url($url);
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return rtrim($url, '/');
+    }
+    $origin = strtolower((string)$parts['scheme']) . '://' . (string)$parts['host'];
+    if (!empty($parts['port'])) {
+        $origin .= ':' . (int)$parts['port'];
+    }
+    return $origin;
 }
 
 function normalizedInstallDomain(?string $url = null): string
@@ -1405,8 +1439,23 @@ function writeEnvFile(array $data): bool
     $envContent .= "CRON_SECRET_KEY=" . quoteEnvValue((string)($data['cron_secret'] ?? bin2hex(random_bytes(32)))) . "\n\n";
 
     $siteUrl = rtrim(sanitizeEnvValue((string)($data['site_url'] ?? 'http://localhost')), '/');
+    $corsOrigin = extractOriginFromUrl($siteUrl);
     $envContent .= "# CORS allowlist\n";
-    $envContent .= "CORS_ALLOW_ORIGIN=" . quoteEnvValue($siteUrl) . "\n\n";
+    $envContent .= "CORS_ALLOW_ORIGIN=" . quoteEnvValue($corsOrigin !== '' ? $corsOrigin : $siteUrl) . "\n\n";
+
+    $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    $hasProxyHeaders = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')) !== ''
+        || trim((string)($_SERVER['HTTP_X_REAL_IP'] ?? '')) !== ''
+        || trim((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) !== '';
+    $envContent .= "# Reverse proxy (REQUIRED behind nginx / OpenResty / Cloudflare / load balancer\n";
+    $envContent .= "# so rate limits and audit logs see real client IPs instead of the proxy IP)\n";
+    if ($hasProxyHeaders && $remoteAddr !== '' && filter_var($remoteAddr, FILTER_VALIDATE_IP)) {
+        $cidrSuffix = filter_var($remoteAddr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '/128' : '/32';
+        $envContent .= "# Detected proxy during install: " . $remoteAddr . "\n";
+        $envContent .= "# CRM_TRUSTED_PROXIES=" . $remoteAddr . $cidrSuffix . "\n\n";
+    } else {
+        $envContent .= "# CRM_TRUSTED_PROXIES=127.0.0.1/32\n\n";
+    }
 
     $envContent .= "# Install bootstrap secret\n";
     $envContent .= "INSTALL_BOOTSTRAP_SECRET=" . quoteEnvValue(bin2hex(random_bytes(16))) . "\n\n";

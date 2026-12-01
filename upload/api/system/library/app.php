@@ -666,19 +666,42 @@ final class App
             }
 
             $result = $params !== [] ? $controller->{$action}($params) : $controller->{$action}();
+            $authForCookieRenewal = $this->container->has('auth_user') ? $this->container->get('auth_user') : null;
 
             if (($matched['binary'] ?? false) === true) {
+                if (is_array($result) && !isset($result['error'])) {
+                    \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                        $this->config,
+                        $request,
+                        is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                        $routePath
+                    );
+                }
                 $this->emitBinary($result, $request);
                 exit;
             }
 
             if (($matched['sse'] ?? false) === true) {
+                \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                    $this->config,
+                    $request,
+                    is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                    $routePath
+                );
                 $this->emitSse($result, $request);
                 exit;
             }
 
             if ($result instanceof RawJsonResponse) {
                 $statusCode = $result->status();
+                if ($statusCode < 400) {
+                    \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                        $this->config,
+                        $request,
+                        is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                        $routePath
+                    );
+                }
                 $rawPayload = $result->payload();
                 $resultCode = 'MCP_JSON_RPC';
                 if (is_array($rawPayload)) {
@@ -692,6 +715,14 @@ final class App
 
             if ($result instanceof RawTextResponse) {
                 $statusCode = $result->status();
+                if ($statusCode < 400) {
+                    \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                        $this->config,
+                        $request,
+                        is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                        $routePath
+                    );
+                }
                 $resultCode = 'RAW_TEXT_RESPONSE';
                 return $result;
             }
@@ -703,6 +734,15 @@ final class App
                     data: is_array($result) ? $result : ['result' => $result],
                     requestId: $request->requestId,
                     correlationId: $request->correlationId
+                );
+            }
+
+            if ($result->status() < 400) {
+                \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                    $this->config,
+                    $request,
+                    is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                    $routePath
                 );
             }
 
@@ -1226,7 +1266,7 @@ final class App
         $this->container->factory('repository.setting', fn(Container $c) => new \Api\Model\Setting\SettingRepository($c->get('db.pdo')));
         $this->container->factory('repository.session', fn(Container $c) => new \Api\Model\Security\SessionRepository(
             $c->get('db.pdo'),
-            (int)$this->config->get('security.auth.max_session_lifetime', 2592000)
+            (int)$this->config->get('security.auth.max_session_lifetime', 7776000)
         ));
         $this->container->factory('repository.notification', fn(Container $c) => new \Api\Model\Notification\NotificationRepository($c->get('db.pdo')));
         $this->container->factory('repository.notification_push_subscription', fn(Container $c) => new \Api\Model\Notification\PushSubscriptionRepository($c->get('db.pdo')));
@@ -1345,8 +1385,8 @@ final class App
             $c->get('security.token'),
             $c->get('logger'),
             $c->get('service.rate_limiter'),
-            (int)$this->config->get('security.auth.access_token_ttl', 43200),
-            (int)$this->config->get('security.auth.max_session_lifetime', 2592000),
+            (int)$this->config->get('security.auth.access_token_ttl', 2592000),
+            (int)$this->config->get('security.auth.max_session_lifetime', 7776000),
             $c->get('service.two_factor')
         ));
 
@@ -1665,7 +1705,7 @@ final class App
             $c->get('policy.hierarchy'),
             $c->get('security.token'),
             $c->get('logger'),
-            (int)$this->config->get('security.auth.access_token_ttl', 43200)
+            (int)$this->config->get('security.auth.access_token_ttl', 2592000)
         ));
         $this->container->factory('service.role', fn(Container $c) => new RoleService($c->get('repository.role'), $c->get('logger')));
         $this->container->factory('service.permission', fn(Container $c) => new PermissionService(
@@ -2848,12 +2888,30 @@ final class App
         ), static fn(string $item): bool => $item !== ''));
 
         foreach ($allowed as $candidate) {
-            if (strcasecmp($candidate, $origin) === 0) {
+            $normalizedCandidate = $this->normalizeCorsOriginCandidate($candidate);
+            if ($normalizedCandidate !== '' && strcasecmp($normalizedCandidate, $origin) === 0) {
                 return $origin;
             }
         }
 
         return '';
+    }
+
+    private function normalizeCorsOriginCandidate(string $candidate): string
+    {
+        $candidate = trim($candidate);
+        if ($candidate === '') {
+            return '';
+        }
+        $parts = parse_url($candidate);
+        if (is_array($parts) && !empty($parts['scheme']) && !empty($parts['host'])) {
+            $normalized = strtolower((string)$parts['scheme']) . '://' . (string)$parts['host'];
+            if (!empty($parts['port'])) {
+                $normalized .= ':' . (int)$parts['port'];
+            }
+            return $normalized;
+        }
+        return rtrim($candidate, '/');
     }
 
     /** @return array<string,mixed> */

@@ -169,19 +169,24 @@ TropaTT stores uploaded files in `storage_api/uploads/`. The system protects the
 
 ### Trusted proxies
 
-If your site is behind a reverse proxy or CDN (e.g., Cloudflare, hosting load balancer), TropaTT needs to know which IPs are trusted to extract the real client IP for rate limiting and audit logging.
+> **Required behind a reverse proxy or CDN:** If TropaTT sits behind nginx, OpenResty, Apache proxy, Docker, a hosting load balancer, or Cloudflare, you **must** configure `CRM_TRUSTED_PROXIES` in `api/.env`. Without it, every request arrives from the proxy's IP (for example `127.0.0.1` or `10.x.x.x`), so `auth_login` and `route_global` rate limits count the entire office/all users as a single IP and can lock everyone out at once.
 
 #### How to check if you need this
 
-Compare the client IP in application logs (`/api/v1/logs/request`) with your own public IP. If all entries show the same IP (the proxy's), you need trusted proxy configuration.
+Compare the client IP in application logs (`/api/v1/logs/request`) with your own public IP, or check `GET /api/v1/health/deep` as root for the `ENV_PROXY_HEADERS_WITHOUT_TRUSTED_PROXIES` warning. If all entries show the same IP (the proxy's), add trusted proxy configuration.
 
 #### Configuration
 
 Add to your `api/.env` file:
 
 ```bash
-# Comma-separated list of trusted proxy CIDR ranges
-CRM_TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,2a06:98c0::/29
+# Single reverse proxy on localhost / internal network (nginx, OpenResty, etc.)
+CRM_TRUSTED_PROXIES=127.0.0.1/32
+# or specific internal proxy IP, e.g.:
+# CRM_TRUSTED_PROXIES=10.11.5.2/32
+
+# Or Cloudflare / CDN CIDR ranges (comma-separated)
+# CRM_TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,2a06:98c0::/29
 
 # Optional: custom header name (default: X-Forwarded-For)
 # CRM_TRUSTED_PROXY_HEADER=X-Forwarded-For
