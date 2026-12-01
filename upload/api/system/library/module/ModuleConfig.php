@@ -290,7 +290,7 @@ final class ModuleConfig
      * Get all active modules from registry.
      * @return array<int, array<string, mixed>>
      */
-    public function getActiveModules(): array
+    public function getActiveModules(bool $throwOnError = false): array
     {
         try {
             $stmt = $this->pdo->prepare("SELECT * FROM {$this->tableName} WHERE is_active = 1");
@@ -298,6 +298,9 @@ final class ModuleConfig
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
             AppLog::error('[ModuleConfig::getActiveModules] ' . $e->getMessage());
+            if ($throwOnError) {
+                throw $e;
+            }
             return [];
         }
     }
