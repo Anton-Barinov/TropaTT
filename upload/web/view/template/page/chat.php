@@ -329,6 +329,7 @@
   var aiDrivers = {};
   var aiRuns = {};
   var aiRunExpanded = {};
+  var aiRunCooldownTimers = {};
   var chatDrafts = {};
   var pendingAiSends = {};
   function aiLabel(key, fallback) { return window.CRM.i18n.t('chat.ai_run_' + key, fallback); }
@@ -358,6 +359,10 @@
       return;
     }
     panel.hidden = false;
+    if (aiRunCooldownTimers[run.public_id]) {
+      window.clearTimeout(aiRunCooldownTimers[run.public_id]);
+      delete aiRunCooldownTimers[run.public_id];
+    }
     var labels = {
       queued: aiLabel('working', 'Выполняю задачу'), running: aiLabel('working', 'Выполняю задачу'), cancelling: aiLabel('stopping', 'Останавливаю после текущего действия'),
       completed: aiLabel('completed', 'Задача выполнена'), waiting_input: aiLabel('waiting', 'Нужно уточнение'),
@@ -369,6 +374,24 @@
     if (run.status === 'waiting_confirmation') aiRunExpanded[run.public_id] = true;
     var confirmation = run.confirmation;
     var active = ['queued', 'running', 'cancelling'].indexOf(run.status) >= 0;
+    var retryAfter = Math.max(0, (Number(run.retry_at || 0) * 1000 - Date.now()));
+    var retrySeconds = Math.ceil(retryAfter / 1000);
+    var runError = run.error || '';
+    var budgetErrors = {
+      AI_RATE_LIMITED: 'Превышен временный лимит запросов AI. Прогресс сохранён.',
+      AI_COST_LIMIT_EXCEEDED: 'Достигнут дневной лимит использования AI. Прогресс сохранён.',
+      AI_BUSY: 'AI сейчас занят другими запросами. Прогресс сохранён.',
+      AI_BUDGET_UNAVAILABLE: 'Не удалось проверить лимит AI. Прогресс сохранён; попробуйте позже.',
+      AI_BUDGET_INVALID_REQUEST: 'Контекст запроса слишком велик. Прогресс сохранён; отправьте более короткий запрос.'
+    };
+    if (budgetErrors[run.error_code]) runError = budgetErrors[run.error_code];
+    if (retrySeconds > 0) runError += (runError ? ' ' : '') + 'Продолжение будет доступно через ' + retrySeconds + ' сек.';
+    if (retryAfter > 0 && run.status === 'paused') {
+      aiRunCooldownTimers[run.public_id] = window.setTimeout(function () {
+        delete aiRunCooldownTimers[run.public_id];
+        if (aiRuns[chatId] && aiRuns[chatId].public_id === run.public_id) renderAiRun(chatId, aiRuns[chatId]);
+      }, Math.min(retryAfter + 50, 2147483647));
+    }
     var plan = Array.isArray(run.plan) ? run.plan : [];
     var done = plan.filter(function (step) { return step.status === 'done'; }).length;
     panel.innerHTML = '<details data-ai-run-details' + (aiRunExpanded[run.public_id] ? ' open' : '') + '>'
@@ -395,9 +418,9 @@
         }).join('') + '</dl></details>';
       }).join('') + (confirmation.expires_at * 1000 < Date.now() ? '<p class="small text-danger">' + esc(aiLabel('confirmation_expired', 'Срок подтверждения истёк. Отклоните предложение и отправьте запрос заново.')) + '</p>' : '') + '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn crm-btn-primary crm-btn-compact" data-ai-run-action="confirm"' + (confirmation.expires_at * 1000 < Date.now() ? ' disabled' : '') + '>' + esc(aiLabel('confirm', 'Подтвердить изменения')) + '</button><button type="button" class="btn crm-btn-secondary crm-btn-compact" data-ai-run-action="cancel">' + esc(aiLabel('reject', 'Отклонить')) + '</button></div></div>' : '')
       + (run.progress ? '<div class="small">' + esc(run.progress) + '</div>' : '')
-      + (run.error ? '<div class="small text-danger mt-1">' + esc(run.error) + '</div>' : '')
+      + (runError ? '<div class="small text-danger mt-1">' + esc(runError) + '</div>' : '')
       + (active ? '<button type="button" class="btn crm-btn-secondary crm-btn-compact mt-2" data-ai-run-action="cancel">' + esc(aiLabel('stop', 'Остановить')) + '</button>' : '')
-      + (['paused', 'failed', 'interrupted'].indexOf(run.status) >= 0
+      + (['paused', 'failed', 'interrupted'].indexOf(run.status) >= 0 && retryAfter <= 0
         ? '<button type="button" class="btn crm-btn-primary crm-btn-compact mt-2" data-ai-run-action="resume">' + esc(aiLabel('resume', 'Продолжить')) + '</button>' : '') + '</details>';
     panel.querySelector('[data-ai-run-details]').addEventListener('toggle', function (event) {
       aiRunExpanded[run.public_id] = event.currentTarget.open;
