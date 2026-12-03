@@ -25399,13 +25399,19 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       }).join('');
     }
 
+    var providerTestLocks = window.CRM.__adminAiProviderTestLocks || {};
+    window.CRM.__adminAiProviderTestLocks = providerTestLocks;
+
     async function testProviderById(providerId, button) {
       var normalizedId = String(providerId || '').trim();
       if (!normalizedId) {
         notify(tp('admin_ai.select_connection_first_no_dot', 'Select a connection first'), 'warning');
         return;
       }
+      if (providerTestLocks[normalizedId]) return;
+      providerTestLocks[normalizedId] = true;
       var originalHtml = button ? button.innerHTML : '';
+      var shouldRefreshPage = false;
       if (button) {
         button.disabled = true;
         button.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="ms-1">' + safeText(tp('admin_ai.checking', 'Checking...')) + '</span>';
@@ -25419,17 +25425,22 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         notify(tp('admin_ai.connection_works', 'Connection works'));
         window.CRM.__adminAiState = window.CRM.__adminAiState || {};
         window.CRM.__adminAiState.selectedProviderId = normalizedId;
-        await renderAdminAiPage();
+        shouldRefreshPage = true;
       } catch (error) {
         var envelope = error && error.envelope ? error.envelope : null;
         var testDiagnostics = providerRequestDiagnostics(error);
         var testFailMessage = (envelope && envelope.message) || tp('admin_ai.connection_test_fail_full', 'Failed to test the connection. Check the access key or selected model.');
         if (testDiagnostics) testFailMessage += ' • ' + testDiagnostics;
         notify(testFailMessage, 'error');
+      } finally {
         if (button) {
           button.disabled = false;
           button.innerHTML = originalHtml;
         }
+        delete providerTestLocks[normalizedId];
+      }
+      if (shouldRefreshPage) {
+        renderAdminAiPage().catch(function () {});
       }
     }
 
@@ -25557,21 +25568,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         if (rowTestBtn) {
           var testProviderId = String(rowTestBtn.getAttribute('data-ai-provider-test-row') || '').trim();
           if (!testProviderId) return;
-          rowTestBtn.disabled = true;
-          try {
-            await request('api/v1/ai/providers/' + encodeURIComponent(testProviderId) + '/test', {
-              method: 'POST',
-              headers: { 'X-Idempotency-Key': window.CRM.api.createIdempotencyKey('ai-provider-test-row') }
-            });
-            notify(tp('admin_ai.connection_test_done', 'Connection test completed'));
-            window.CRM.__adminAiState = window.CRM.__adminAiState || {};
-            window.CRM.__adminAiState.selectedProviderId = testProviderId;
-            await renderAdminAiPage();
-          } catch (error) {
-            var rowTestEnvelope = error && error.envelope ? error.envelope : null;
-            notify((rowTestEnvelope && rowTestEnvelope.message) || tp('admin_ai.connection_test_fail', 'Failed to test connection'), 'error');
-            rowTestBtn.disabled = false;
-          }
+          await testProviderById(testProviderId, rowTestBtn);
           return;
         }
 
