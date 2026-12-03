@@ -435,13 +435,25 @@ final class AiChatAgentService
             $mcp = new McpController($this->container);
             $tools = AiChatSafetyPolicy::tools($mcp->getAvailableToolsForAgent('core'));
             if ($this->requestMode($state['request']) !== 'simple' || $state['plan'] !== []) $tools[] = $this->planTool();
+            // Older runs may already be paused by the repeat guard. Resume them
+            // in answer-only mode instead of sending the same tool request again.
+            if (empty($state['force_final_answer']) && (int)($state['repeat_count'] ?? 0) >= 5
+                && (string)($state['last_calls'] ?? '') !== '') {
+                $state['force_final_answer'] = true;
+                $state['error'] = '';
+                $state['progress'] = 'Повторный вызов остановлен. Формирую ответ по уже собранным данным.';
+                $state['messages'][] = ['role' => 'system', 'content' => 'The previous run was paused because the same tool-call batch repeated. Do not call tools. Use the existing CRM tool results to answer the original request. If some requested detail is missing, state that limitation clearly and do not claim it was verified.'];
+                if (!$this->checkpointRun($run, $state, $token, 'running')) return $this->runStatus($chat, $actor, $publicId);
+            }
+            $forceFinalAnswer = !empty($state['force_final_answer']);
             $approved = !empty($state['approved_calls']);
             if ($approved) {
                 $completion = ['ok' => true, 'text' => '', 'tool_calls' => $state['approved_calls']];
                 unset($state['approved_calls']);
             } else {
                 $completion = $this->aiProvider->completeText(null, ['messages' => AiChatSafetyPolicy::minimize($this->providerMessages($state)),
-                    'tools' => $tools, 'tool_choice' => 'auto', 'temperature' => 0.2, 'max_tokens' => (int)($state['max_output_tokens'] ?? 6000), '_retain_reasoning' => true,
+                    'tools' => $forceFinalAnswer ? [] : $tools, 'tool_choice' => $forceFinalAnswer ? 'none' : 'auto',
+                    'temperature' => 0.2, 'max_tokens' => (int)($state['max_output_tokens'] ?? 6000), '_retain_reasoning' => true,
                     '_native_tools_only' => true, '_chat_budget_actor' => ['id' => (int)$user['id']], '_chat_budget_run_id' => $run['public_id']]);
             }
             try {
@@ -492,11 +504,47 @@ final class AiChatAgentService
             unset($state['error_code']);
             $text = trim((string)($completion['text'] ?? ''));
             $calls = (array)($completion['tool_calls'] ?? []);
+            if ($forceFinalAnswer && $calls !== []) {
+                // A provider that ignores the no-tools request must not execute a
+                // further action. Ask it once more for plain text; fail visibly
+                // after the normal no-progress bound if it still cannot comply.
+                $calls = [];
+                $text = '';
+                $state['messages'][] = ['role' => 'system', 'content' => 'Tools are disabled for this recovery step. Return a plain-text answer now using only the results already present in the conversation.'];
+            }
             if ($calls !== []) {
                 foreach ($calls as &$call) {
                     if (empty($call['id'])) $call['id'] = 'call_' . bin2hex(random_bytes(8));
                 }
                 unset($call);
+                $signature = $this->encodeState(array_map(static fn(array $call): array => (array)$call['function'], $calls));
+                if ($signature !== '' && $signature === (string)($state['last_calls'] ?? '')) {
+                    // The preceding batch already ran and its tool results are in
+                    // messages. Never execute an identical batch twice (especially
+                    // mutations); feed a synthetic tool reply and force a final
+                    // answer-only round instead of pausing on a spinner.
+                    $state['messages'][] = ['role' => 'assistant', 'content' => $text ?: null, 'tool_calls' => $calls,
+                        ...(array_key_exists('reasoning_content', $completion) ? ['reasoning_content' => (string)$completion['reasoning_content']] : [])];
+                    foreach ($calls as $call) {
+                        $function = (array)($call['function'] ?? []);
+                        $arguments = $function['arguments'] ?? [];
+                        if (is_string($arguments)) $arguments = json_decode($arguments, true);
+                        $arguments = is_array($arguments) ? $arguments : [];
+                        $currentlyAllowed = AiChatSafetyPolicy::allowed((string)($function['name'] ?? ''), $arguments, $tools);
+                        $state['messages'][] = ['role' => 'tool', 'tool_call_id' => $call['id'],
+                            'content' => $this->sandboxToolOutput($currentlyAllowed
+                                ? 'This identical tool call was already executed earlier in this run and was not executed again. Use the earlier tool result and answer the user now.'
+                                : 'Tool/action/arguments are outside the chat capability profile under current permissions. The call was not executed again.')];
+                    }
+                    $state['repeat_count']++;
+                    $state['pending'] = [];
+                    $state['force_final_answer'] = true;
+                    $state['error'] = '';
+                    $state['progress'] = 'Повторный вызов остановлен. Формирую ответ по уже собранным данным.';
+                    $state['messages'][] = ['role' => 'system', 'content' => 'You repeated the exact same tool call with the same arguments. It was not run again. Do not call tools; answer the original request from the earlier tool results. If the results do not contain a requested detail, explain what is unavailable instead of repeating calls or claiming success.'];
+                    $this->checkpointRun($run, $state, $token, 'queued');
+                    return $this->runStatus($chat, $actor, $publicId);
+                }
                 $needsConfirmation = [];
                 if (count($calls) > 12) {
                     $state['error'] = 'Слишком много действий в одном ответе. Запросите меньшую операцию.';
@@ -522,8 +570,7 @@ final class AiChatAgentService
                 }
                 $state['messages'][] = ['role' => 'assistant', 'content' => $text ?: null, 'tool_calls' => $calls,
                     ...(array_key_exists('reasoning_content', $completion) ? ['reasoning_content' => (string)$completion['reasoning_content']] : [])];
-                $signature = $this->encodeState(array_map(static fn(array $call): array => (array)$call['function'], $calls));
-                $state['repeat_count'] = $signature === $state['last_calls'] ? $state['repeat_count'] + 1 : 0;
+                $state['repeat_count'] = 0;
                 $state['last_calls'] = $signature;
                 $state['pending'] = $calls;
                 $state['no_progress'] = 0;
