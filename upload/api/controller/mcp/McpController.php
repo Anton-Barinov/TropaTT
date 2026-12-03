@@ -5083,7 +5083,13 @@ $tools[] = $this->tool(
                 'status_code' => $t['status_code'] ?? ($t['status'] ?? 'new'),
                 'priority_code' => $t['priority_code'] ?? ($t['priority'] ?? 'normal'),
                 'assignee_user_public_id' => $t['assignee_user_public_id'] ?? null,
+                'assignee_name' => $t['assignee_name'] ?? null,
                 'project_public_id' => $t['project_public_id'] ?? null,
+                'project_title' => $t['project_title'] ?? null,
+                'project_manager_user_public_id' => $t['project_manager_user_public_id'] ?? null,
+                'project_manager_name' => $t['project_manager_name'] ?? null,
+                'project_team_manager_user_public_id' => $t['project_team_manager_user_public_id'] ?? null,
+                'project_team_manager_name' => $t['project_team_manager_name'] ?? null,
                 'due_at' => $t['due_at'] ?? null,
             ];
             if (isset($t['checklists'])) {
@@ -5102,7 +5108,13 @@ $tools[] = $this->tool(
                     'status_code' => $item['status_code'] ?? ($item['status'] ?? 'new'),
                     'priority_code' => $item['priority_code'] ?? ($item['priority'] ?? 'normal'),
                     'assignee_user_public_id' => $item['assignee_user_public_id'] ?? null,
+                    'assignee_name' => $item['assignee_name'] ?? null,
                     'project_public_id' => $item['project_public_id'] ?? null,
+                    'project_title' => $item['project_title'] ?? null,
+                    'project_manager_user_public_id' => $item['project_manager_user_public_id'] ?? null,
+                    'project_manager_name' => $item['project_manager_name'] ?? null,
+                    'project_team_manager_user_public_id' => $item['project_team_manager_user_public_id'] ?? null,
+                    'project_team_manager_name' => $item['project_team_manager_name'] ?? null,
                 ];
             }, $payload['items']);
         }
