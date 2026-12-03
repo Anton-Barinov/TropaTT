@@ -24334,11 +24334,6 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     var jobsToday = usageWindowItems.filter(function (item) {
       return entryDateKey(item.created_at) === todayKey;
     });
-    var errorsToday = jobsToday.filter(function (item) {
-      var status = String(item.status || '').toLowerCase();
-      var errorCode = String(item.error_code || '').trim();
-      return errorCode !== '' || (status !== '' && status !== 'ok' && status !== 'success' && status !== 'completed');
-    });
     var intentLastLogByIntent = {};
     usageWindowItems.forEach(function (item) {
       var intentCode = String(item.intent_code || item.action_type || 'unknown').trim() || 'unknown';
@@ -24481,17 +24476,19 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       return masked || tp('admin_ai.secret_added', 'added');
     }
 
-    var defaultProvider = providers.find(function (item) {
-      return Boolean(item && item.is_default && item.is_active);
-    }) || providers.find(function (item) {
+    var activeProviders = providers.filter(function (provider) {
+      return Boolean(provider) && (provider.is_active === true || Number(provider.is_active) === 1);
+    });
+    var defaultProvider = activeProviders.find(function (item) {
+      return Boolean(item.is_default);
+    }) || activeProviders[0] || providers.find(function (item) {
       return Boolean(item && item.is_default);
-    }) || providers.find(function (item) {
-      return Boolean(item && item.is_active);
-    }) || null;
+    }) || providers[0] || null;
 
-    var providerIssues = providers.filter(function (provider) {
+    var providerIssues = activeProviders.filter(function (provider) {
       return providerHealthInfo(provider).isProblem;
     });
+    var missingActiveProvider = activeProviders.length === 0;
 
     var totalProviders = providers.length;
     var enabledIntents = intentSettings.filter(function (item) {
@@ -24504,7 +24501,10 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     if (kpiProvidersNode) kpiProvidersNode.textContent = String(totalProviders);
     if (kpiEnabledIntentsNode) kpiEnabledIntentsNode.textContent = String(enabledIntents);
     if (kpiJobsTodayNode) kpiJobsTodayNode.textContent = String(jobsToday.length);
-    var attentionCount = providerIssues.length + errorsToday.length;
+    // Keep the attention KPI focused on current, actionable connection issues.
+    // Historical request failures remain visible in the usage and error tables;
+    // counting them here made a successfully rechecked provider look broken.
+    var attentionCount = providerIssues.length + (missingActiveProvider ? 1 : 0);
     if (kpiErrorsTodayNode) kpiErrorsTodayNode.textContent = String(attentionCount);
     var attentionCard = document.getElementById('adminAiKpiAttentionCard');
     var attentionIcon = document.getElementById('adminAiKpiAttentionIcon');
@@ -25198,7 +25198,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     if (primaryAnswerModelNode) primaryAnswerModelNode.textContent = selectedProvider ? String(selectedProvider.default_model || '—') : '—';
     if (primarySearchModelNode) primarySearchModelNode.textContent = providerEmbeddingModel(selectedProvider);
     if (attentionStateNode) {
-      var issueCount = providerIssues.length + errorsToday.length;
+      var issueCount = attentionCount;
       if (issueCount > 0) {
         attentionStateNode.innerHTML = '<div class="crm-admin-ai-attention-panel is-warning">'
           + '<span class="crm-admin-ai-attention-icon" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>'
