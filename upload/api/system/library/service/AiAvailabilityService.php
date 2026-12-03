@@ -94,13 +94,14 @@ final class AiAvailabilityService
         // and can say so instead of letting the user wait minutes for the failure.
         $health = self::providerHealthSnapshot($provider);
         $unavailableReason = '';
-        if (!$aiEnabled) {
-            $unavailableReason = 'ai_disabled';
-        } elseif (!$providerConfigured) {
-            $unavailableReason = 'provider_missing';
-        } elseif ($health['unhealthy']) {
-            $unavailableReason = 'provider_unhealthy';
-        }
+        $unavailableReason = self::chatUnavailableReason([
+            'ai' => [
+                'enabled' => $aiEnabled,
+                'provider_configured' => $providerConfigured,
+                'health' => $health,
+            ],
+            'actor' => ['can_use_ai' => $canUseAi],
+        ]);
 
         return [
             'ai' => [
@@ -160,11 +161,38 @@ final class AiAvailabilityService
     {
         // Compatibility with the earlier flat availability contract.
         if (!isset($availability['ai'])) return !empty($availability['available']);
-        $ai = $availability['ai'];
-        return !empty($ai['enabled']) && !empty($ai['provider_configured'])
-            && !empty($availability['actor']['can_use_ai'])
-            && ($ai['health']['status'] ?? '') === 'ok'
-            && empty($ai['health']['unhealthy']) && empty($ai['health']['needs_recheck']);
+        return self::chatUnavailableReason($availability) === '';
+    }
+
+    public static function chatUnavailableReason(array $availability): string
+    {
+        if (!isset($availability['ai'])) {
+            return !empty($availability['available']) ? '' : 'unavailable';
+        }
+
+        $ai = (array)$availability['ai'];
+        if (empty($availability['actor']['can_use_ai'])) return 'permission_required';
+        if (empty($ai['enabled'])) return 'ai_disabled';
+        if (empty($ai['provider_configured'])) return 'provider_missing';
+
+        $health = (array)($ai['health'] ?? []);
+        if (!empty($health['unhealthy']) || ($health['status'] ?? '') === 'error') return 'provider_unhealthy';
+        if (!empty($health['needs_recheck'])) return 'provider_check_required';
+        if (($health['status'] ?? '') !== 'ok') return 'provider_health_unknown';
+
+        return '';
+    }
+
+    public static function chatUnavailableMessage(array $availability): string
+    {
+        return match (self::chatUnavailableReason($availability)) {
+            'permission_required' => 'У этой учетной записи нет доступа к AI-ассистенту. Обратитесь к администратору.',
+            'ai_disabled' => 'AI-ассистент отключен в рабочем пространстве. Обратитесь к администратору.',
+            'provider_missing' => 'Для AI-ассистента не настроено подключение. Обратитесь к администратору.',
+            'provider_unhealthy' => 'Подключение к AI временно не отвечает. Прогресс сохранен; проверьте подключение и нажмите «Продолжить».',
+            'provider_check_required', 'provider_health_unknown' => 'Состояние подключения к AI еще не подтверждено. Администратору нужно проверить подключение; затем нажмите «Продолжить».',
+            default => 'AI-ассистент сейчас недоступен. Прогресс сохранен; попробуйте продолжить позже.',
+        };
     }
 
     /** @param array<string,mixed> $actor */

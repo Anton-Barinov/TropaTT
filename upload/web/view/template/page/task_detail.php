@@ -904,11 +904,15 @@
             <option value="" data-i18n="task_detail.estimates_modal_select_set"><?= htmlspecialchars($t('task_detail.estimates_modal_select_set', 'Выберите набор...'), ENT_QUOTES, 'UTF-8') ?></option>
           </select>
         </div>
-        <div class="mb-3">
+        <div class="mb-3" id="taskEstimateOptionField">
           <label class="form-label" for="taskEstimateOptionSelect" data-i18n="task_detail.estimates_modal_option_label"><?= htmlspecialchars($t('task_detail.estimates_modal_option_label', 'Значение'), ENT_QUOTES, 'UTF-8') ?></label>
           <select class="form-select" id="taskEstimateOptionSelect" disabled>
             <option value="" data-i18n="task_detail.estimates_modal_select_option"><?= htmlspecialchars($t('task_detail.estimates_modal_select_option', 'Выберите значение...'), ENT_QUOTES, 'UTF-8') ?></option>
           </select>
+        </div>
+        <div class="mb-3" id="taskEstimateNumericField" style="display:none">
+          <label class="form-label" for="taskEstimateNumericValue"><span data-i18n="task_estimates.numeric_value"><?= htmlspecialchars($t('task_estimates.numeric_value', 'Часы'), ENT_QUOTES, 'UTF-8') ?></span> <span id="taskEstimateNumericUnit"></span></label>
+          <input class="form-control" type="number" id="taskEstimateNumericValue" min="0" max="999999999.99" step="0.1" inputmode="decimal" placeholder="<?= htmlspecialchars($t('task_estimates.numeric_value_placeholder', 'Например: 10'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="task_estimates.numeric_value_placeholder">
         </div>
       </div>
       <div class="modal-footer">

@@ -81,6 +81,7 @@
                 <option value="complexity" data-i18n="admin_estimates.type_complexity"><?= htmlspecialchars($t('admin_estimates.type_complexity', 'Complexity'), ENT_QUOTES, 'UTF-8') ?></option>
                 <option value="risk" data-i18n="admin_estimates.type_risk"><?= htmlspecialchars($t('admin_estimates.type_risk', 'Risk'), ENT_QUOTES, 'UTF-8') ?></option>
                 <option value="story_points" data-i18n="admin_estimates.type_sp"><?= htmlspecialchars($t('admin_estimates.type_sp', 'Story Points'), ENT_QUOTES, 'UTF-8') ?></option>
+                <option value="hours" data-i18n="admin_estimates.type_hours"><?= htmlspecialchars($t('admin_estimates.type_hours', 'Часы'), ENT_QUOTES, 'UTF-8') ?></option>
                 <option value="custom" data-i18n="admin_estimates.type_custom"><?= htmlspecialchars($t('admin_estimates.type_custom', 'Custom'), ENT_QUOTES, 'UTF-8') ?></option>
               </select>
             </div>
@@ -100,6 +101,11 @@
             <div class="col-12">
               <label class="form-label" for="estimateSetDescription" data-i18n="admin_estimates.field_description"><?= htmlspecialchars($t('admin_estimates.field_description', 'Описание'), ENT_QUOTES, 'UTF-8') ?></label>
               <textarea class="form-control" id="estimateSetDescription" name="description" rows="2" maxlength="1000"></textarea>
+            </div>
+            <div class="col-md-4" id="estimateSetUnitField" style="display:none">
+              <label class="form-label" for="estimateSetUnitLabel" data-i18n="admin_estimates.field_unit_label"><?= htmlspecialchars($t('admin_estimates.field_unit_label', 'Единица измерения'), ENT_QUOTES, 'UTF-8') ?></label>
+              <input class="form-control" id="estimateSetUnitLabel" name="unit_label" maxlength="32" placeholder="<?= htmlspecialchars($t('admin_estimates.unit_label_placeholder', 'ч'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="admin_estimates.unit_label_placeholder">
+              <div class="form-text" data-i18n="admin_estimates.unit_label_hint"><?= htmlspecialchars($t('admin_estimates.unit_label_hint', 'Например: ч. Числовые значения опций будут трактоваться как часы.'), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
           </div>
 

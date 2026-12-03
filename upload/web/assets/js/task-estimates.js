@@ -86,9 +86,13 @@ window.CRM.taskEstimates = (function () {
     }
 
     container.innerHTML = estimates.map(function (e) {
+      var estimateLabel = e.option_label || e.text_value || '—';
+      if (e.estimate_type === 'hours' && e.numeric_value !== null && e.numeric_value !== undefined) {
+        estimateLabel = String(e.numeric_value) + ' ' + (e.unit_label || t('admin_estimates.unit_label_placeholder', 'ч'));
+      }
       return '<div class="crm-estimate-item d-flex justify-content-between align-items-center mb-1 p-1" style="border-bottom:1px solid rgba(17,26,25,0.07)">'
         + '<div>'
-        + '<strong>' + esc(e.option_label || e.text_value || '—') + '</strong>'
+        + '<strong>' + esc(estimateLabel) + '</strong>'
         + ' <span class="text-muted small">(' + esc(e.estimate_set_name || '') + ')</span>'
         + '</div>'
         + '<button class="btn btn-sm crm-btn-ghost crm-estimate-remove-btn" data-set-id="' + esc(e.estimate_set_public_id) + '" title="' + esc(t('task_estimates.remove', 'Remove')) + '" style="font-size:11px;padding:2px 6px;min-height:24px;border:0;color:var(--crm-danger)">'
@@ -123,12 +127,16 @@ window.CRM.taskEstimates = (function () {
     currentTaskId = taskId;
     var select = document.getElementById('taskEstimateSetSelect');
     var optionSelect = document.getElementById('taskEstimateOptionSelect');
+    var numericInput = document.getElementById('taskEstimateNumericValue');
     if (!select) return;
 
     // Reset
     select.innerHTML = '<option value="">' + esc(t('task_estimates.select_set', 'Select set...')) + '</option>';
     optionSelect.innerHTML = '<option value="">' + esc(t('task_estimates.select_option', 'Select option...')) + '</option>';
     optionSelect.disabled = true;
+    numericInput.value = '';
+    document.getElementById('taskEstimateOptionField').style.display = '';
+    document.getElementById('taskEstimateNumericField').style.display = 'none';
 
     // Load sets
     req('api/v1/estimate-sets', { query: { limit: 50 } })
@@ -138,6 +146,8 @@ window.CRM.taskEstimates = (function () {
           var opt = document.createElement('option');
           opt.value = set.public_id;
           opt.textContent = set.name + ' (' + typeLabel(set.estimate_type) + ')';
+          opt.dataset.estimateType = set.estimate_type || '';
+          opt.dataset.unitLabel = set.unit_label || '';
           select.appendChild(opt);
         });
       })
@@ -153,8 +163,22 @@ window.CRM.taskEstimates = (function () {
     var select = document.getElementById('taskEstimateSetSelect');
     var optionSelect = document.getElementById('taskEstimateOptionSelect');
     var setId = select.value;
+    var selectedSet = select.options[select.selectedIndex];
+    var isHours = !!(selectedSet && selectedSet.dataset.estimateType === 'hours');
+    var optionField = document.getElementById('taskEstimateOptionField');
+    var numericField = document.getElementById('taskEstimateNumericField');
+    var numericInput = document.getElementById('taskEstimateNumericValue');
+    var unitNode = document.getElementById('taskEstimateNumericUnit');
+    numericInput.value = '';
+    optionField.style.display = isHours ? 'none' : '';
+    numericField.style.display = isHours ? '' : 'none';
+    unitNode.textContent = isHours ? (selectedSet.dataset.unitLabel || t('admin_estimates.unit_label_placeholder', 'ч')) : '';
     if (!setId) {
       optionSelect.innerHTML = '<option value="">' + esc(t('task_estimates.select_option', 'Select option...')) + '</option>';
+      optionSelect.disabled = true;
+      return;
+    }
+    if (isHours) {
       optionSelect.disabled = true;
       return;
     }
@@ -182,14 +206,21 @@ window.CRM.taskEstimates = (function () {
   function assignEstimate() {
     var setId = document.getElementById('taskEstimateSetSelect').value;
     var optionId = document.getElementById('taskEstimateOptionSelect').value;
-    if (!setId || !optionId) {
-      notify(t('task_estimates.select_required', 'Please select a set and an option'), 'error');
+    var selectedSet = document.getElementById('taskEstimateSetSelect').options[document.getElementById('taskEstimateSetSelect').selectedIndex];
+    var isHours = !!(selectedSet && selectedSet.dataset.estimateType === 'hours');
+    var numericInput = document.getElementById('taskEstimateNumericValue');
+    var numericValue = numericInput.value.trim();
+    if (!setId || (isHours ? numericValue === '' || !Number.isFinite(Number(numericValue)) || Number(numericValue) < 0 : !optionId)) {
+      notify(t('task_estimates.value_required', 'Enter an estimate value'), 'error');
       return;
     }
 
+    var body = { estimate_set_public_id: setId };
+    if (isHours) body.numeric_value = Number(numericValue);
+    else body.estimate_option_public_id = optionId;
     req('api/v1/tasks/' + encodeURIComponent(currentTaskId) + '/estimates', {
       method: 'POST',
-      body: { estimate_set_public_id: setId, estimate_option_public_id: optionId }
+      body: body
     }).then(function () {
       notify(t('task_estimates.assigned', 'Estimate assigned'), 'success');
       var modalEl = document.getElementById('taskEstimateAssignModal');

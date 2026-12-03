@@ -214,7 +214,8 @@ window.CRM.adminEstimates = (function () {
     document.getElementById('estimateSetModalTitle').textContent = t('admin_estimates.modal_create_title', 'Create Estimate Set');
     document.getElementById('estimateSetPublicId').value = '';
     document.getElementById('estimateSetForm').reset();
-    document.getElementById('estimateSetOptionsList').innerHTML = '<div class="text-muted small">' + esc(t('admin_estimates.no_options', 'No options. Add at least one option.')) + '</div>';
+    syncUnitLabelField();
+    renderEmptyOptionsMessage();
     document.getElementById('estimateSetProjectField').style.display = 'none';
     var modal = new bootstrap.Modal(document.getElementById('estimateSetModal'));
     modal.show();
@@ -234,6 +235,8 @@ window.CRM.adminEstimates = (function () {
     document.getElementById('estimateSetType').value = set.estimate_type === 'tshirt_size' ? 'tshirt' : (set.estimate_type || 'custom');
     document.getElementById('estimateSetScope').value = set.scope_type || 'global';
     document.getElementById('estimateSetDescription').value = set.description || '';
+    document.getElementById('estimateSetUnitLabel').value = set.unit_label || (set.estimate_type === 'hours' ? t('admin_estimates.unit_label_placeholder', 'ч') : '');
+    syncUnitLabelField();
 
     document.getElementById('estimateSetProjectField').style.display = set.scope_type === 'project' ? '' : 'none';
 
@@ -245,10 +248,20 @@ window.CRM.adminEstimates = (function () {
     });
   }
 
+  function syncUnitLabelField() {
+    var type = document.getElementById('estimateSetType');
+    var field = document.getElementById('estimateSetUnitField');
+    var input = document.getElementById('estimateSetUnitLabel');
+    if (!type || !field || !input) return;
+    var isHours = type.value === 'hours';
+    field.style.display = isHours ? '' : 'none';
+    if (isHours && !input.value.trim()) input.value = t('admin_estimates.unit_label_placeholder', 'ч');
+  }
+
   function renderOptions(options) {
     var list = document.getElementById('estimateSetOptionsList');
     if (!options.length) {
-      list.innerHTML = '<div class="text-muted small">' + esc(t('admin_estimates.no_options', 'No options. Add at least one option.')) + '</div>';
+      renderEmptyOptionsMessage();
       return;
     }
 
@@ -264,6 +277,16 @@ window.CRM.adminEstimates = (function () {
     }).join('');
 
     bindOptionEvents();
+  }
+
+  function renderEmptyOptionsMessage() {
+    var list = document.getElementById('estimateSetOptionsList');
+    if (!list) return;
+    var isHours = document.getElementById('estimateSetType').value === 'hours';
+    var message = isHours
+      ? t('admin_estimates.hours_no_options', 'Часовую оценку можно ввести прямо в задаче; опции создавать не нужно.')
+      : t('admin_estimates.no_options', 'Нет опций. Добавьте хотя бы одну опцию.');
+    list.innerHTML = '<div class="text-muted small">' + esc(message) + '</div>';
   }
 
   function bindOptionEvents() {
@@ -330,13 +353,14 @@ window.CRM.adminEstimates = (function () {
     var scopeType = document.getElementById('estimateSetScope').value;
     var projectPublicId = document.getElementById('estimateSetProject').value;
     var description = document.getElementById('estimateSetDescription').value.trim();
+    var unitLabel = document.getElementById('estimateSetUnitLabel').value.trim();
     var options = collectOptions();
 
     if (!name) {
       notify(t('admin_estimates.error_name_required', 'Name is required'), 'error');
       return;
     }
-    if (!options.length) {
+    if (!options.length && estimateType !== 'hours') {
       notify(t('admin_estimates.error_options_required', 'At least one option is required'), 'error');
       return;
     }
@@ -345,6 +369,7 @@ window.CRM.adminEstimates = (function () {
       name: name,
       code: code || undefined,
       estimate_type: estimateType,
+      unit_label: estimateType === 'hours' ? (unitLabel || t('admin_estimates.unit_label_placeholder', 'ч')) : null,
       scope_type: scopeType,
       description: description || undefined,
       options: options
@@ -498,6 +523,10 @@ window.CRM.adminEstimates = (function () {
       document.getElementById('estimateSetScope').addEventListener('change', function () {
         var projectField = document.getElementById('estimateSetProjectField');
         projectField.style.display = this.value === 'project' ? '' : 'none';
+      });
+      document.getElementById('estimateSetType').addEventListener('change', syncUnitLabelField);
+      document.getElementById('estimateSetType').addEventListener('change', function () {
+        if (!document.querySelector('#estimateSetOptionsList .crm-estimate-option-row')) renderEmptyOptionsMessage();
       });
     });
   }
