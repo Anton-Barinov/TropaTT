@@ -8334,7 +8334,7 @@ $tools[] = $this->tool(
         }
         /** @var TaskService $service */
         $service = $this->container->get('service.task');
-        $filters = $this->filters($arguments, 20, 50);
+        $filters = $this->taskListFilters($arguments);
         // TaskRepository filters by public ID, not the legacy assigned_user_id field.
         $assignee = trim((string)($arguments['assignee_user_public_id'] ?? ''));
         if ($assignee === '' && isset($arguments['assigned_user_id'])) {
@@ -8349,6 +8349,23 @@ $tools[] = $this->tool(
         }
         if ($assignee !== '') $filters['assignee_user_public_id'] = $assignee;
         return $this->publicData($service->list($filters, $this->organizationScopedActorForArguments($this->actor(), $arguments)));
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    private function taskListFilters(array $arguments): array
+    {
+        $filters = $this->filters($arguments, 20, 50);
+        // AI callers commonly use the human concept "open"/"active", while
+        // task status filters accept exact dictionary codes (new, in_progress,
+        // etc.). Translate the semantic filter into the repository's canonical
+        // terminal-status exclusion so custom closed statuses are handled too.
+        $statusFilter = strtolower(trim((string)($filters['status'] ?? '')));
+        if (in_array($statusFilter, ['open', 'active', 'incomplete', 'not_done'], true)) {
+            unset($filters['status']);
+            $filters['active_only'] = 1;
+        }
+
+        return $filters;
     }
 
     private function crmGetTask(array $arguments): array
