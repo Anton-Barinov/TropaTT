@@ -376,16 +376,10 @@ final class AiChatAgentService
         try {
             $availability = $this->aiAvailability->getAvailability($actor);
             if (!AiAvailabilityService::chatAvailable($availability)) {
-                if (($availability['ai']['unavailable_reason'] ?? '') === 'provider_unhealthy'
-                    && !empty($availability['actor']['can_use_ai'])) {
-                    $state['retry_at'] = time() + 30;
-                    $state['progress'] = 'Жду восстановления подключения к AI. Затем продолжу автоматически.';
-                    $state['error'] = '';
-                    $this->checkpointRun($run, $state, $token, 'queued');
-                } else {
-                    $state['error'] = 'AI недоступен для вашего пользователя. Проверьте настройки и права.';
-                    $this->checkpointRun($run, $state, $token, 'failed');
-                }
+                $reason = (string)($availability['ai']['unavailable_reason'] ?? AiAvailabilityService::chatUnavailableReason($availability));
+                $state['retry_at'] = 0;
+                $state['error'] = AiAvailabilityService::chatUnavailableMessage($availability);
+                $this->checkpointRun($run, $state, $token, in_array($reason, ['provider_unhealthy', 'provider_check_required', 'provider_health_unknown'], true) ? 'paused' : 'failed');
                 return $this->runStatus($chat, $actor, $publicId);
             }
             $bot = $this->ensureAgentUser();

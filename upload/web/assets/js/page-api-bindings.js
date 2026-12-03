@@ -25413,6 +25413,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       try {
         await request('api/v1/ai/providers/' + encodeURIComponent(normalizedId) + '/test', {
           method: 'POST',
+          timeoutMs: 30000,
           headers: { 'X-Idempotency-Key': window.CRM.api.createIdempotencyKey('ai-provider-test') }
         });
         notify(tp('admin_ai.connection_works', 'Connection works'));

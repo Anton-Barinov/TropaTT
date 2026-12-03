@@ -350,6 +350,10 @@ return array (
       'type_risk' => 'Риск',
       'type_sp' => 'Сюжетные пункты',
       'type_hours' => 'Часы',
+      'field_unit_label' => 'Единица измерения',
+      'unit_label_placeholder' => 'ч',
+      'unit_label_hint' => 'Например: ч. Числовые значения опций будут трактоваться как часы.',
+      'hours_no_options' => 'Часовую оценку можно ввести прямо в задаче; опции создавать не нужно.',
       'type_cost' => 'Стоимость',
       'type_custom' => 'Пользовательский',
       'scope_project' => 'Проект',
@@ -378,6 +382,9 @@ return array (
     ),
     'task_estimates' =>
     array (
+      'numeric_value' => 'Оценка',
+      'numeric_value_placeholder' => 'Например: 10',
+      'value_required' => 'Укажите значение оценки',
       'load_error' => 'Не удалось загрузить оценки',
       'remove' => 'Удалить',
       'remove_confirm' => 'Удалить эту оценку?',
@@ -844,6 +851,10 @@ return array (
       'type_risk' => 'Risk',
       'type_sp' => 'Story points',
       'type_hours' => 'Hours',
+      'field_unit_label' => 'Unit',
+      'unit_label_placeholder' => 'h',
+      'unit_label_hint' => 'For example: h. Numeric option values will be treated as hours.',
+      'hours_no_options' => 'Enter the hour estimate directly on the task; no options are needed.',
       'type_cost' => 'Cost',
       'type_custom' => 'Custom',
       'scope_project' => 'Project',
@@ -872,6 +883,9 @@ return array (
     ),
     'task_estimates' =>
     array (
+      'numeric_value' => 'Estimate',
+      'numeric_value_placeholder' => 'For example: 10',
+      'value_required' => 'Enter an estimate value',
       'load_error' => 'Error loading estimates',
       'remove' => 'Remove',
       'remove_confirm' => 'Remove this estimate?',
@@ -1528,6 +1542,10 @@ return array (
       'type_risk' => '风险',
       'type_sp' => '故事点',
       'type_hours' => '小时',
+      'field_unit_label' => '单位',
+      'unit_label_placeholder' => '小时',
+      'unit_label_hint' => '例如：小时。选项中的数值将按小时处理。',
+      'hours_no_options' => '可直接在任务中输入小时数，无需创建选项。',
       'type_cost' => '成本',
       'type_custom' => '自定义',
       'scope_project' => '项目',
@@ -1556,6 +1574,9 @@ return array (
     ),
     'task_estimates' =>
     array (
+      'numeric_value' => '估算值',
+      'numeric_value_placeholder' => '例如：10',
+      'value_required' => '请输入估算值',
       'load_error' => '无法加载估算',
       'remove' => '删除',
       'remove_confirm' => '删除此估算？',

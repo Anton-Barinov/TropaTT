@@ -10045,7 +10045,7 @@ return array (
   'admin_estimates' => 
   array (
     'add_option_btn' => '+ Add option',
-    'alert_info' => 'Estimate sets are used to estimate tasks. Each set contains several options (values). A set can be global or project-scoped.',
+    'alert_info' => '估算集用于估算任务。大多数类型使用预设选项；“小时”类型可直接输入任意数值，无需预先创建选项。',
     'archive_btn' => 'Archive',
     'archive_confirm' => 'Archive this set? Tasks with this estimate will not lose their data.',
     'archive_error' => 'Error archiving set',
@@ -10062,6 +10062,9 @@ return array (
     'field_code_hint' => 'Leave empty for auto-generation.',
     'field_code_placeholder' => 'auto-generated',
     'field_description' => 'Description',
+    'field_unit_label' => '单位',
+    'unit_label_placeholder' => '小时',
+    'unit_label_hint' => '例如：小时。选项中的数值将按小时处理。',
     'field_name' => 'Name',
     'field_name_placeholder' => 'e.g. T-shirt Size',
     'field_project' => 'Project',
@@ -10072,6 +10075,7 @@ return array (
     'modal_edit_title' => 'Edit estimate set',
     'more_actions' => 'More actions',
     'no_options' => 'No options. Add at least one option.',
+    'hours_no_options' => '可直接在任务中输入小时数，无需创建选项。',
     'no_options_short' => 'No options',
     'no_sets' => 'No estimate sets found',
     'option_label_placeholder' => 'Label',
@@ -10761,6 +10765,9 @@ return array (
   ),
   'task_estimates' => 
   array (
+    'numeric_value' => '估算值',
+    'numeric_value_placeholder' => '例如：10',
+    'value_required' => '请输入估算值',
     'assign_error' => 'Error assigning estimate',
     'assigned' => 'Estimate assigned',
     'load_error' => 'Error loading estimates',
