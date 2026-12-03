@@ -37,7 +37,11 @@ final class OpenAiCompatibleProviderClient implements AiProviderClientInterface
             'temperature' => (float)($payload['temperature'] ?? $provider['temperature'] ?? 0.2),
         ];
         if (isset($payload['tools']) && is_array($payload['tools']) && $payload['tools'] !== []) {
-            $request['tools'] = $payload['tools'];
+            // JSON Schema requires `properties` to be an object. PHP encodes an
+            // empty array as `[]`, which providers such as DeepSeek reject with
+            // HTTP 400. Preserve the CRM's array representation internally and
+            // correct only the transport shape at the API boundary.
+            $request['tools'] = $this->normalizeJsonSchemaProperties($payload['tools']);
             if (isset($payload['tool_choice'])) {
                 $request['tool_choice'] = $payload['tool_choice'];
             }
@@ -831,5 +835,29 @@ final class OpenAiCompatibleProviderClient implements AiProviderClientInterface
             $message = substr($message, 0, 240);
         }
         return ['type' => $type, 'message' => $message];
+    }
+
+    /** Convert empty JSON Schema `properties` maps from PHP lists to objects. */
+    private function normalizeJsonSchemaProperties(array $tools): array
+    {
+        $normalize = static function (mixed $value, string $key = '') use (&$normalize): mixed {
+            if (!is_array($value)) {
+                return $value;
+            }
+            if ($key === 'properties' && $value === []) {
+                return new \stdClass();
+            }
+            foreach ($value as $childKey => $child) {
+                $value[$childKey] = $normalize($child, (string)$childKey);
+            }
+            return $value;
+        };
+
+        foreach ($tools as $index => $tool) {
+            if (is_array($tool)) {
+                $tools[$index] = $normalize($tool);
+            }
+        }
+        return $tools;
     }
 }
