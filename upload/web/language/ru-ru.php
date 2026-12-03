@@ -7585,6 +7585,8 @@ return array (
     'card_ai_desc' => 'LLM-провайдеры, секреты доступа и политика хранения данных.',
     'card_modules_title' => 'Модули',
     'card_modules_desc' => 'Установка, активация и управление модулями расширения.',
+    'card_custom_fields_title' => 'Кастомные поля',
+    'card_custom_fields_desc' => 'Создание и настройка дополнительных полей задач, проектов и других сущностей.',
     'kpi_services_label' => 'Сервисы онлайн',
     'kpi_services_value_aria' => 'Сервисы онлайн',
     'kpi_services_badge' => 'Ожидание данных',

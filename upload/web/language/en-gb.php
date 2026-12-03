@@ -7465,6 +7465,8 @@ return array (
     'card_ai_desc' => 'LLM providers, access secrets and retention policy.',
     'card_modules_title' => 'Modules',
     'card_modules_desc' => 'Install, activate and manage extension modules.',
+    'card_custom_fields_title' => 'Custom fields',
+    'card_custom_fields_desc' => 'Create and configure additional fields for tasks, projects and other entities.',
     'kpi_services_label' => 'Services online',
     'kpi_services_value_aria' => 'Services online',
     'kpi_services_badge' => 'Awaiting data',

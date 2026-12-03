@@ -7569,6 +7569,8 @@ return array (
     'card_ai_desc' => 'LLM 服务商、访问密钥和保留策略。',
     'card_modules_title' => '模块',
     'card_modules_desc' => '模块的安装、启用和管理。',
+    'card_custom_fields_title' => '自定义字段',
+    'card_custom_fields_desc' => '创建和配置任务、项目及其他实体的附加字段。',
     'kpi_services_label' => '在线服务',
     'kpi_services_value_aria' => '在线服务',
     'kpi_services_badge' => '等待数据',
