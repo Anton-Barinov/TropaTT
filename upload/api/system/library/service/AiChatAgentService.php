@@ -269,7 +269,10 @@ final class AiChatAgentService
             'plan' => $state['plan'] ?? [], 'progress' => $state['progress'] ?? '',
             'confirmation' => $status === 'waiting_confirmation' ? ($state['confirmation'] ?? null) : null,
             'reply_chat_public_id' => $state['reply_chat_public_id'] ?? null,
-            'error' => $state['error'] ?? '', 'retry_at' => (int)($state['retry_at'] ?? 0), 'updated_at' => $run['updated_at']];
+            'error' => $state['error'] ?? '',
+            'error_code' => in_array($state['error_code'] ?? '', ['AI_RATE_LIMITED', 'AI_COST_LIMIT_EXCEEDED', 'AI_BUSY', 'AI_BUDGET_UNAVAILABLE', 'AI_BUDGET_INVALID_REQUEST'], true)
+                ? $state['error_code'] : '',
+            'retry_at' => (int)($state['retry_at'] ?? 0), 'updated_at' => $run['updated_at']];
     }
 
     private function findRun(array $chat, array $actor, string $publicId): ?array
@@ -337,6 +340,7 @@ final class AiChatAgentService
             $state['no_progress'] = 0;
             $state['provider_errors'] = 0;
             $state['error'] = '';
+            unset($state['error_code']);
             $state['step_allowance'] = (int)$run['step_count'] + 40;
             $state['tool_allowance'] = (int)($state['tool_count'] ?? 0) + 100;
             $this->pdo->prepare("UPDATE ai_chat_runs SET status = 'queued', state_json = :state WHERE id = :id AND status IN ('paused','failed')")
@@ -453,9 +457,14 @@ final class AiChatAgentService
             if (empty($completion['ok'])) {
                 $code = preg_replace('/[^A-Z0-9_]/', '', (string)($completion['code'] ?? 'AI_PROVIDER_ERROR'));
                 if (in_array($code, ['AI_RATE_LIMITED','AI_COST_LIMIT_EXCEEDED','AI_BUSY','AI_BUDGET_UNAVAILABLE','AI_BUDGET_INVALID_REQUEST'], true)) {
-                    $state['error'] = $code === 'AI_BUDGET_INVALID_REQUEST'
-                        ? 'Контекст запроса слишком велик. Прогресс сохранён; отправьте более короткий запрос.'
-                        : 'Достигнут безопасный лимит AI. Прогресс сохранён; продолжите позже.';
+                    $state['error_code'] = $code;
+                    $state['error'] = match ($code) {
+                        'AI_RATE_LIMITED' => 'Превышен временный лимит запросов AI. Прогресс сохранён.',
+                        'AI_COST_LIMIT_EXCEEDED' => 'Достигнут дневной лимит использования AI. Прогресс сохранён.',
+                        'AI_BUSY' => 'AI сейчас занят другими запросами. Прогресс сохранён.',
+                        'AI_BUDGET_INVALID_REQUEST' => 'Контекст запроса слишком велик. Прогресс сохранён; отправьте более короткий запрос.',
+                        default => 'Не удалось проверить лимит AI. Прогресс сохранён; попробуйте позже.',
+                    };
                     $state['retry_at'] = time() + max(1, (int)($completion['retry_after'] ?? 60));
                     $this->checkpointRun($run, $state, $token, 'paused');
                     return $this->runStatus($chat, $actor, $publicId);
@@ -480,6 +489,7 @@ final class AiChatAgentService
             $state['provider_errors'] = 0;
             $state['retry_at'] = 0;
             $state['error'] = '';
+            unset($state['error_code']);
             $text = trim((string)($completion['text'] ?? ''));
             $calls = (array)($completion['tool_calls'] ?? []);
             if ($calls !== []) {

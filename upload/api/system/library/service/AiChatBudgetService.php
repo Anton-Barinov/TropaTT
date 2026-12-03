@@ -41,15 +41,30 @@ final class AiChatBudgetService
                 COALESCE(SUM(CASE WHEN created_at >= :minute THEN 1 ELSE 0 END),0) AS minute_requests,
                 COALESCE(SUM(CASE WHEN status = 'active' AND expires_at > :now THEN 1 ELSE 0 END),0) AS active
                 FROM ai_chat_budget_reservations WHERE user_id = :uid AND created_at >= :day");
-            $query->execute(['minute' => gmdate('Y-m-d H:i:s', time()-60), 'now' => $now, 'uid' => $userId, 'day' => gmdate('Y-m-d H:i:s', time()-86400)]);
+            $minuteStart = gmdate('Y-m-d H:i:s', time()-60);
+            $dayStart = gmdate('Y-m-d H:i:s', time()-86400);
+            $query->execute(['minute' => $minuteStart, 'now' => $now, 'uid' => $userId, 'day' => $dayStart]);
             $usage = $query->fetch(PDO::FETCH_ASSOC);
             $code = null; $retry = 60;
-            if ((int)$usage['minute_requests'] >= $minuteLimit || (int)$usage['requests'] >= $dayLimit) $code = 'AI_RATE_LIMITED';
-            elseif ((int)$usage['tokens'] + $tokens > $tokenLimit) { $code = 'AI_COST_LIMIT_EXCEEDED'; $retry = 3600; }
-            elseif ((int)$usage['active'] >= $concurrency) { $code = 'AI_BUSY'; $retry = 5; }
+            $minuteLimited = (int)$usage['minute_requests'] >= $minuteLimit;
+            $dayLimited = (int)$usage['requests'] >= $dayLimit;
+            if ($minuteLimited || $dayLimited) {
+                $code = 'AI_RATE_LIMITED';
+                $retry = 1;
+                if ($minuteLimited) $retry = max($retry, $this->requestRetry($userId, 60, (int)$usage['minute_requests'], $minuteLimit));
+                if ($dayLimited) $retry = max($retry, $this->requestRetry($userId, 86400, (int)$usage['requests'], $dayLimit));
+            }
+            elseif ((int)$usage['tokens'] + $tokens > $tokenLimit) {
+                $code = 'AI_COST_LIMIT_EXCEEDED';
+                $retry = $this->tokenBudgetRetry($userId, $tokens, $tokenLimit, (int)$usage['tokens']);
+            }
+            elseif ((int)$usage['active'] >= $concurrency) {
+                $code = 'AI_BUSY';
+                $retry = $this->nextActiveExpiry($userId, $now);
+            }
             $site = $this->pdo->prepare("SELECT COUNT(*) FROM ai_chat_budget_reservations WHERE status = 'active' AND expires_at > :now");
             $site->execute(['now' => $now]);
-            if ($code === null && (int)$site->fetchColumn() >= 16) { $code = 'AI_BUSY'; $retry = 5; }
+            if ($code === null && (int)$site->fetchColumn() >= 16) { $code = 'AI_BUSY'; $retry = $this->nextActiveExpiry(null, $now); }
             if ($code !== null) { $this->pdo->rollBack(); return ['ok' => false, 'code' => $code, 'retry_after' => $retry]; }
             $publicId = Ulid::generate('aibr');
             $insert = $this->pdo->prepare("INSERT INTO ai_chat_budget_reservations (public_id,user_id,run_public_id,reserved_tokens,charged_tokens,status,created_at,expires_at) VALUES (:pid,:uid,:run,:reserved,:charged,'active',:now,:expires)");
@@ -98,5 +113,51 @@ final class AiChatBudgetService
     {
         $value = $this->settings->get('ai_limits',$name)['value'] ?? $default;
         return max($min,min($max,is_numeric($value) && is_finite((float)$value) ? (float)$value : $default));
+    }
+
+    private function retryAt(string $createdAt, int $windowSeconds): int
+    {
+        $created = strtotime($createdAt . ' UTC');
+        return $created === false ? $windowSeconds : max(1, $created + $windowSeconds - time());
+    }
+
+    private function requestRetry(int $userId, int $windowSeconds, int $requestCount, int $limit): int
+    {
+        $neededToExpire = max(1, $requestCount - $limit + 1);
+        $stmt = $this->pdo->prepare('SELECT created_at FROM ai_chat_budget_reservations
+            WHERE user_id = :uid AND created_at >= :window_start ORDER BY created_at ASC LIMIT :needed');
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':window_start', gmdate('Y-m-d H:i:s', time()-$windowSeconds));
+        $stmt->bindValue(':needed', $neededToExpire, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $createdAt = $rows === [] ? '' : (string)$rows[array_key_last($rows)];
+        return $this->retryAt($createdAt, $windowSeconds);
+    }
+
+    private function tokenBudgetRetry(int $userId, int $requestTokens, int $tokenLimit, int $chargedTokens): int
+    {
+        $stmt = $this->pdo->prepare("SELECT created_at, charged_tokens FROM ai_chat_budget_reservations
+            WHERE user_id = :uid AND created_at >= :day ORDER BY created_at ASC");
+        $stmt->execute(['uid' => $userId, 'day' => gmdate('Y-m-d H:i:s', time()-86400)]);
+        $needed = max(0, $chargedTokens + $requestTokens - $tokenLimit);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $released = 0;
+        foreach ($rows as $row) {
+            $released += max(0, (int)$row['charged_tokens']);
+            if ($released >= $needed) return $this->retryAt((string)$row['created_at'], 86400);
+        }
+        return 86400;
+    }
+
+    private function nextActiveExpiry(?int $userId, string $now): int
+    {
+        $sql = "SELECT MIN(expires_at) FROM ai_chat_budget_reservations WHERE status = 'active' AND expires_at > :now";
+        $params = ['now' => $now];
+        if ($userId !== null) { $sql .= ' AND user_id = :uid'; $params['uid'] = $userId; }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $expires = strtotime((string)$stmt->fetchColumn() . ' UTC');
+        return $expires === false ? 5 : max(1, $expires - time());
     }
 }
