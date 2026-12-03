@@ -22,9 +22,12 @@ final class AiChatBudgetService
             $minuteLimit = $this->integer('max_requests_per_minute', 60, 1, 120);
             $dayLimit = $this->integer('max_requests_per_day', 2000, 1, 10000);
             $concurrency = $this->integer('max_concurrent_interactive_requests', 2, 1, 4);
-            $tokenLimit = $this->integer('max_tokens_per_day', 100000, 100, 2000000);
-            $usdLimit = $this->number('max_cost_per_day_usd', 20.0, 0.01, 1000.0);
-            $price = $this->number('cost_per_1k_tokens_usd', 0.02, 0.0001, 1000.0);
+            // A million tokens is a low operational ceiling for current low-cost
+            // providers. Keep both controls configurable, with a large token ceiling
+            // and a conservative output-token cost estimate as the spend guard.
+            $tokenLimit = $this->integer('max_tokens_per_day', 100000000, 100, 1000000000);
+            $usdLimit = $this->number('max_cost_per_day_usd', 100.0, 0.01, 100000.0);
+            $price = $this->number('cost_per_1k_tokens_usd', 0.0012, 0.0001, 1000.0);
             $tokenLimit = min($tokenLimit, (int)floor($usdLimit * 1000 / $price));
             $tokens = $inputTokens + $maxOutputTokens;
             $now = gmdate('Y-m-d H:i:s');

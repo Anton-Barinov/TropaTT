@@ -27,9 +27,9 @@ final class AiCostLimitService
             return ['ok' => true];
         }
 
-        $maxTokensPerDay = $this->limitInt('max_tokens_per_day', 100000, 100, 100000000);
-        $maxCostPerDayUsd = $this->limitFloat('max_cost_per_day_usd', 20.0, 0.01, 100000.0);
-        $costPer1kTokensUsd = $this->limitFloat('cost_per_1k_tokens_usd', 0.02, 0.0001, 1000.0);
+        $maxTokensPerDay = $this->limitInt('max_tokens_per_day', 100000000, 100, 1000000000);
+        $maxCostPerDayUsd = $this->limitFloat('max_cost_per_day_usd', 100.0, 0.01, 100000.0);
+        $costPer1kTokensUsd = $this->limitFloat('cost_per_1k_tokens_usd', 0.0012, 0.0001, 1000.0);
 
         $dayWindow = gmdate('Y-m-d H:i:s', time() - 86400);
         $aggregate = $this->runtime->usageAggregateSince($dayWindow, $userId, null);
