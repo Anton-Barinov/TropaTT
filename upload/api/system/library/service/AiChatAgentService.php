@@ -512,6 +512,14 @@ final class AiChatAgentService
                 $text = '';
                 $state['messages'][] = ['role' => 'system', 'content' => 'Tools are disabled for this recovery step. Return a plain-text answer now using only the results already present in the conversation.'];
             }
+            if ($forceFinalAnswer && $calls === [] && $this->isSerializedToolCallText($text)) {
+                // Some compatible providers return a function-call-shaped JSON
+                // object as ordinary content when tools are disabled. Never
+                // publish that protocol payload as the assistant's user-facing
+                // answer; request a concise prose summary of saved tool results.
+                $text = '';
+                $state['messages'][] = ['role' => 'system', 'content' => 'Your previous response was a serialized tool-call object, not an answer. Do not output JSON or call tools. Summarize the existing CRM tool results in plain language. If those results are insufficient, say what is missing.'];
+            }
             if ($calls !== []) {
                 foreach ($calls as &$call) {
                     if (empty($call['id'])) $call['id'] = 'call_' . bin2hex(random_bytes(8));
@@ -760,6 +768,21 @@ final class AiChatAgentService
         } catch (\Throwable) {
             // Diagnostics cannot interrupt or replay a successfully executed mutation.
         }
+    }
+
+    private function isSerializedToolCallText(string $text): bool
+    {
+        $candidate = trim($text);
+        if (preg_match('/^```(?:json)?\s*([\s\S]*?)\s*```$/i', $candidate, $match)) {
+            $candidate = trim((string)$match[1]);
+        }
+        $decoded = json_decode($candidate, true);
+        if (!is_array($decoded)) return false;
+        if (is_string($decoded['name'] ?? null) && array_key_exists('arguments', $decoded)) return true;
+        if (is_array($decoded['function'] ?? null)
+            && is_string($decoded['function']['name'] ?? null)
+            && array_key_exists('arguments', $decoded['function'])) return true;
+        return is_array($decoded['tool_calls'] ?? null) && $decoded['tool_calls'] !== [];
     }
 
     private function isReadTool(string $name, array $args): bool
