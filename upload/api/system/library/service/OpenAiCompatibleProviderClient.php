@@ -41,6 +41,15 @@ final class OpenAiCompatibleProviderClient implements AiProviderClientInterface
             if (isset($payload['tool_choice'])) {
                 $request['tool_choice'] = $payload['tool_choice'];
             }
+            // DeepSeek's function-calling examples and guidance use non-thinking
+            // mode. Thinking mode can reject otherwise valid tool requests with
+            // HTTP 400; the plain connection probe does not exercise this path.
+            // Keep the override narrowly scoped so compatible providers retain
+            // their own request semantics.
+            if (strtolower(trim((string)($provider['provider_code'] ?? ''))) === 'deepseek'
+                && !isset($payload['thinking'])) {
+                $request['thinking'] = ['type' => 'disabled'];
+            }
         }
         if (isset($payload['response_format']) && is_array($payload['response_format'])) {
             $request['response_format'] = $payload['response_format'];
