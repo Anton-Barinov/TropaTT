@@ -371,7 +371,6 @@
       failed: aiLabel('saved', 'Прогресс сохранён'), paused: aiLabel('saved', 'Прогресс сохранён'),
       interrupted: aiLabel('interrupted', 'Выполнение прервалось — прогресс сохранён')
     };
-    if (run.status === 'waiting_confirmation') aiRunExpanded[run.public_id] = true;
     var confirmation = run.confirmation;
     var active = ['queued', 'running', 'cancelling'].indexOf(run.status) >= 0;
     var retryAfter = Math.max(0, (Number(run.retry_at || 0) * 1000 - Date.now()));
@@ -386,6 +385,14 @@
     };
     if (budgetErrors[run.error_code]) runError = budgetErrors[run.error_code];
     if (retrySeconds > 0) runError += (runError ? ' ' : '') + 'Продолжение будет доступно через ' + retrySeconds + ' сек.';
+    // Keep actionable failure and cooldown reasons visible on first render.
+    // Otherwise the collapsed summary only says "Progress saved" and the user
+    // cannot tell why the assistant stopped or when it can continue.
+    if (run.status === 'waiting_confirmation') {
+      aiRunExpanded[run.public_id] = true;
+    } else if (typeof aiRunExpanded[run.public_id] === 'undefined' && runError) {
+      aiRunExpanded[run.public_id] = true;
+    }
     if (retryAfter > 0 && run.status === 'paused') {
       aiRunCooldownTimers[run.public_id] = window.setTimeout(function () {
         delete aiRunCooldownTimers[run.public_id];
