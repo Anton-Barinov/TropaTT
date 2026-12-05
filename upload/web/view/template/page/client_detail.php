@@ -7,13 +7,44 @@
 
 <div class="row g-3">
   <div class="col-lg-8">
-    <div class="crm-card crm-section-card">
-      <div class="crm-section-head"><div><h2 class="h6 mb-0" data-i18n="client_detail.section_profile"><?= htmlspecialchars($t('client_detail.section_profile', 'Профиль клиента'), ENT_QUOTES, 'UTF-8') ?></h2><div class="crm-section-note" data-i18n="client_detail.section_profile_note"><?= htmlspecialchars($t('client_detail.section_profile_note', 'Основные реквизиты, контакты и юридическая информация.'), ENT_QUOTES, 'UTF-8') ?></div></div></div>
-      <div id="clientDetailProfile"><div class="text-muted" data-i18n="client_detail.loading_profile"><?= htmlspecialchars($t('client_detail.loading_profile', 'Загрузка карточки...'), ENT_QUOTES, 'UTF-8') ?></div></div>
-    </div>
-    <div class="crm-card crm-section-card mt-3">
-      <div class="crm-section-head"><div><h2 class="h6 mb-0" data-i18n="client_detail.section_tasks"><?= htmlspecialchars($t('client_detail.section_tasks', 'Связанные задачи'), ENT_QUOTES, 'UTF-8') ?></h2><div class="crm-section-note" data-i18n="client_detail.section_tasks_note"><?= htmlspecialchars($t('client_detail.section_tasks_note', 'Последние задачи по этому клиенту.'), ENT_QUOTES, 'UTF-8') ?></div></div></div>
-      <div class="table-responsive"><table class="table crm-table mb-0"><thead><tr><th data-i18n="client_detail.th_task"><?= htmlspecialchars($t('client_detail.th_task', 'Задача'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_status"><?= htmlspecialchars($t('client_detail.th_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_project"><?= htmlspecialchars($t('client_detail.th_project', 'Проект'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_updated"><?= htmlspecialchars($t('client_detail.th_updated', 'Обновлена'), ENT_QUOTES, 'UTF-8') ?></th></tr></thead><tbody id="clientDetailTasksBody"><tr><td colspan="4" class="text-muted" data-i18n="client_detail.loading_tasks"><?= htmlspecialchars($t('client_detail.loading_tasks', 'Загрузка задач...'), ENT_QUOTES, 'UTF-8') ?></td></tr></tbody></table></div>
+    <ul class="nav nav-tabs mb-3" id="clientDetailTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="clientDetailOverviewTab" data-bs-toggle="tab" data-bs-target="#clientDetailOverviewPane" type="button" role="tab" aria-controls="clientDetailOverviewPane" aria-selected="true" data-i18n="client_detail.tab_overview"><?= htmlspecialchars($t('client_detail.tab_overview', 'Профиль и задачи'), ENT_QUOTES, 'UTF-8') ?></button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="clientDetailFilesTab" data-bs-toggle="tab" data-bs-target="#clientDetailFilesPane" type="button" role="tab" aria-controls="clientDetailFilesPane" aria-selected="false">
+          <span data-i18n="client_detail.tab_files"><?= htmlspecialchars($t('client_detail.tab_files', 'Файлы'), ENT_QUOTES, 'UTF-8') ?></span>
+          <span class="badge bg-secondary ms-1" id="clientDetailFilesCount">0</span>
+        </button>
+      </li>
+    </ul>
+    <div class="tab-content" id="clientDetailTabContent">
+      <div class="tab-pane fade show active" id="clientDetailOverviewPane" role="tabpanel" aria-labelledby="clientDetailOverviewTab">
+        <div class="crm-card crm-section-card">
+          <div class="crm-section-head"><div><h2 class="h6 mb-0" data-i18n="client_detail.section_profile"><?= htmlspecialchars($t('client_detail.section_profile', 'Профиль клиента'), ENT_QUOTES, 'UTF-8') ?></h2><div class="crm-section-note" data-i18n="client_detail.section_profile_note"><?= htmlspecialchars($t('client_detail.section_profile_note', 'Основные реквизиты, контакты и юридическая информация.'), ENT_QUOTES, 'UTF-8') ?></div></div></div>
+          <div id="clientDetailProfile"><div class="text-muted" data-i18n="client_detail.loading_profile"><?= htmlspecialchars($t('client_detail.loading_profile', 'Загрузка карточки...'), ENT_QUOTES, 'UTF-8') ?></div></div>
+        </div>
+        <div class="crm-card crm-section-card mt-3">
+          <div class="crm-section-head"><div><h2 class="h6 mb-0" data-i18n="client_detail.section_tasks"><?= htmlspecialchars($t('client_detail.section_tasks', 'Связанные задачи'), ENT_QUOTES, 'UTF-8') ?></h2><div class="crm-section-note" data-i18n="client_detail.section_tasks_note"><?= htmlspecialchars($t('client_detail.section_tasks_note', 'Последние задачи по этому клиенту.'), ENT_QUOTES, 'UTF-8') ?></div></div></div>
+          <div class="table-responsive"><table class="table crm-table mb-0"><thead><tr><th data-i18n="client_detail.th_task"><?= htmlspecialchars($t('client_detail.th_task', 'Задача'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_status"><?= htmlspecialchars($t('client_detail.th_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_project"><?= htmlspecialchars($t('client_detail.th_project', 'Проект'), ENT_QUOTES, 'UTF-8') ?></th><th data-i18n="client_detail.th_updated"><?= htmlspecialchars($t('client_detail.th_updated', 'Обновлена'), ENT_QUOTES, 'UTF-8') ?></th></tr></thead><tbody id="clientDetailTasksBody"><tr><td colspan="4" class="text-muted" data-i18n="client_detail.loading_tasks"><?= htmlspecialchars($t('client_detail.loading_tasks', 'Загрузка задач...'), ENT_QUOTES, 'UTF-8') ?></td></tr></tbody></table></div>
+        </div>
+      </div>
+      <div class="tab-pane fade" id="clientDetailFilesPane" role="tabpanel" aria-labelledby="clientDetailFilesTab">
+        <div class="crm-card crm-section-card">
+          <div class="crm-section-head">
+            <div>
+              <h2 class="h6 mb-0" data-i18n="client_detail.section_files"><?= htmlspecialchars($t('client_detail.section_files', 'Файлы клиента'), ENT_QUOTES, 'UTF-8') ?></h2>
+              <div class="crm-section-note" data-i18n="client_detail.section_files_note"><?= htmlspecialchars($t('client_detail.section_files_note', 'Договоры, документы и любые вложения по контрагенту.'), ENT_QUOTES, 'UTF-8') ?></div>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+              <input type="file" id="clientDetailFileInput" class="d-none" multiple>
+              <button type="button" class="btn btn-sm crm-btn-primary" id="clientDetailFileUploadBtn" data-i18n="client_detail.btn_upload_file"><?= htmlspecialchars($t('client_detail.btn_upload_file', 'Загрузить файл'), ENT_QUOTES, 'UTF-8') ?></button>
+            </div>
+          </div>
+          <div id="clientDetailFilesAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+          <div id="clientDetailFilesList"><div class="text-muted small" data-i18n="page.loading"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div>
+        </div>
+      </div>
     </div>
   </div>
   <div class="col-lg-4">
@@ -110,6 +141,118 @@
         }
       });
     }
+
+    var filesListEl = document.getElementById('clientDetailFilesList');
+    var filesCountEl = document.getElementById('clientDetailFilesCount');
+    var filesAlertEl = document.getElementById('clientDetailFilesAlert');
+    var fileInputEl = document.getElementById('clientDetailFileInput');
+    var fileUploadBtn = document.getElementById('clientDetailFileUploadBtn');
+
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[ch];
+      });
+    }
+
+    function formatBytes(bytes) {
+      var n = Number(bytes || 0);
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(1) + ' MB';
+    }
+
+    function showFilesError(msg) {
+      if (!filesAlertEl) return;
+      if (!msg) {
+        filesAlertEl.textContent = '';
+        filesAlertEl.classList.add('d-none');
+        return;
+      }
+      filesAlertEl.textContent = msg;
+      filesAlertEl.classList.remove('d-none');
+    }
+
+    async function loadClientFiles() {
+      if (!filesListEl) return;
+      showFilesError('');
+      try {
+        var env = await api.request('api/v1/clients/' + encodeURIComponent(clientId) + '/files', { method: 'GET' });
+        var items = env && env.data && Array.isArray(env.data.items) ? env.data.items : [];
+        if (filesCountEl) filesCountEl.textContent = String(items.length);
+        if (!items.length) {
+          filesListEl.innerHTML = '<div class="text-muted small">' + escHtml(<?= json_encode($t('client_detail.files_empty', 'Файлов пока нет'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</div>';
+          return;
+        }
+        filesListEl.innerHTML = '<div class="table-responsive"><table class="table table-sm crm-table mb-0"><thead><tr>'
+          + '<th>' + escHtml(<?= json_encode($t('client_detail.files_th_name', 'Файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + escHtml(<?= json_encode($t('client_detail.files_th_size', 'Размер'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + escHtml(<?= json_encode($t('client_detail.files_th_date', 'Дата'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th class="text-end"></th>'
+          + '</tr></thead><tbody>'
+          + items.map(function (f) {
+            var fid = String(f.public_id || '');
+            var dlUrl = api.buildUrl('api/v1/files/' + encodeURIComponent(fid) + '/download');
+            return '<tr>'
+              + '<td><a href="' + escHtml(dlUrl) + '" target="_blank" rel="noopener">' + escHtml(f.original_name || fid) + '</a></td>'
+              + '<td class="text-muted small">' + escHtml(formatBytes(f.size_bytes)) + '</td>'
+              + '<td class="text-muted small">' + escHtml(String(f.created_at || '').slice(0, 16).replace('T', ' ')) + '</td>'
+              + '<td class="text-end">'
+              + '<a class="btn btn-sm crm-btn-secondary me-1" href="' + escHtml(dlUrl) + '" target="_blank" rel="noopener" title="' + escHtml(<?= json_encode($t('common.download', 'Скачать'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-download" aria-hidden="true"></i></a>'
+              + '<button type="button" class="btn btn-sm crm-btn-danger" data-delete-client-file="' + escHtml(fid) + '" title="' + escHtml(<?= json_encode($t('common.delete', 'Удалить'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
+              + '</td></tr>';
+          }).join('')
+          + '</tbody></table></div>';
+      } catch (e) {
+        showFilesError(<?= json_encode($t('client_detail.files_load_error', 'Не удалось загрузить список файлов'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+        filesListEl.innerHTML = '';
+      }
+    }
+
+    if (filesListEl) {
+      filesListEl.addEventListener('click', async function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-delete-client-file]') : null;
+        if (!btn) return;
+        var fileId = btn.getAttribute('data-delete-client-file');
+        if (!fileId) return;
+        btn.disabled = true;
+        try {
+          await api.request('api/v1/files/' + encodeURIComponent(fileId), { method: 'DELETE' });
+          await loadClientFiles();
+        } catch (e) {
+          showFilesError(<?= json_encode($t('client_detail.files_delete_error', 'Не удалось удалить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    if (fileUploadBtn && fileInputEl) {
+      fileUploadBtn.addEventListener('click', function () {
+        fileInputEl.click();
+      });
+      fileInputEl.addEventListener('change', async function () {
+        if (!fileInputEl.files || !fileInputEl.files.length) return;
+        showFilesError('');
+        fileUploadBtn.disabled = true;
+        try {
+          for (var i = 0; i < fileInputEl.files.length; i += 1) {
+            var fd = new FormData();
+            fd.append('entity_type', 'counterparty');
+            fd.append('entity_public_id', clientId);
+            fd.append('file', fileInputEl.files[i]);
+            await api.request('api/v1/files', { method: 'POST', body: fd });
+          }
+          await loadClientFiles();
+        } catch (e) {
+          var errMsg = (e && e.envelope && e.envelope.message) ? e.envelope.message : <?= json_encode($t('client_detail.files_upload_error', 'Не удалось загрузить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+          showFilesError(errMsg);
+        } finally {
+          fileInputEl.value = '';
+          fileUploadBtn.disabled = false;
+        }
+      });
+    }
+
+    loadClientFiles();
   });
 })();
 </script>
