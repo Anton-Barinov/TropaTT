@@ -315,10 +315,11 @@ return [
     ['methods' => ['POST'], 'pattern' => '/api/v1/template/projects/{public_id}/apply', 'controller' => Api\Controller\Template\TemplateController::class, 'action' => 'projectApply', 'auth' => true, 'required_permissions' => ['project.manage']],
 
     // files BR-1
-    ['methods' => ['POST'], 'pattern' => '/api/v1/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['task.manage'], 'external_ok' => true],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/clients/{public_id}/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'listByClient', 'auth' => true, 'required_permissions' => ['client.manage', 'counterparty.manage']],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['task.manage', 'client.manage', 'counterparty.manage'], 'external_ok' => true],
     ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'get', 'auth' => true, 'external_ok' => true],
     ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}/download', 'controller' => Api\Controller\File\FileController::class, 'action' => 'download', 'auth' => true, 'binary' => true, 'external_ok' => true],
-    ['methods' => ['DELETE'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'delete', 'auth' => true, 'required_permissions' => ['task.manage']],
+    ['methods' => ['DELETE'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'delete', 'auth' => true, 'required_permissions' => ['task.manage', 'client.manage', 'counterparty.manage']],
 
     // knowledge base core
     ['methods' => ['GET'], 'pattern' => '/api/v1/knowledge/overview', 'controller' => Api\Controller\Knowledge\KnowledgeController::class, 'action' => 'overview', 'auth' => true, 'required_permissions' => ['knowledge.view']],

@@ -467,6 +467,10 @@ final class FileService
             }
         }
 
+        if ($entityType === 'counterparty') {
+            return $this->actorCanAccessCounterparty($entityPublicId, $actor);
+        }
+
         return false;
     }
 
@@ -653,7 +657,45 @@ final class FileService
             return false;
         }
 
+        if ($entityType === 'counterparty') {
+            return $this->actorCanAccessCounterparty($entityPublicId, $actor);
+        }
+
         return false;
+    }
+
+    private function actorCanAccessCounterparty(string $counterpartyPublicId, array $actor): bool
+    {
+        if ($this->db === null || $counterpartyPublicId === '') {
+            return false;
+        }
+
+        $permissions = array_map('strval', (array)($actor['permission_codes'] ?? []));
+        $hasClientPermission = in_array('*', $permissions, true)
+            || in_array('client.manage', $permissions, true)
+            || in_array('counterparty.manage', $permissions, true);
+        if (!$hasClientPermission) {
+            return false;
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT id, public_id, organization_id
+                 FROM counterparties
+                 WHERE public_id = :public_id
+                   AND deleted_at IS NULL
+                 LIMIT 1'
+            );
+            $stmt->execute([':public_id' => $counterpartyPublicId]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return false;
+            }
+
+            return ActorPermission::sameOrganization($actor, $row);
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /** Attachments on chat messages are visible only to current members of the same workspace chat. */
