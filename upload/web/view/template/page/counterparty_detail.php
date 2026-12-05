@@ -11,6 +11,7 @@
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-cp-tab="tasks" id="counterpartyTabTasks"><?= htmlspecialchars($t('counterparty_detail.section_tasks', 'Связанные задачи'), ENT_QUOTES, 'UTF-8') ?><span class="crm-pr-tab-count" id="counterpartyTasksTabCount">0</span></button>
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-cp-tab="projects" id="counterpartyTabProjects"><?= htmlspecialchars($t('counterparty_detail.section_projects', 'Проекты'), ENT_QUOTES, 'UTF-8') ?><span class="crm-pr-tab-count" id="counterpartyProjectsTabCount">0</span></button>
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-cp-tab="knowledge" id="counterpartyTabKnowledge"><?= htmlspecialchars($t('counterparty_detail.section_knowledge', 'База знаний'), ENT_QUOTES, 'UTF-8') ?></button>
+  <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-cp-tab="files" id="counterpartyTabFiles"><?= htmlspecialchars($t('counterparty_detail.section_files', 'Файлы'), ENT_QUOTES, 'UTF-8') ?><span class="crm-pr-tab-count" id="counterpartyFilesTabCount">0</span></button>
   <button class="crm-pr-tab d-none" type="button" role="tab" aria-selected="false" data-cp-tab="rates" id="counterpartyTabRates" data-i18n="counterparty_detail.section_rates"><?= htmlspecialchars($t('counterparty_detail.section_rates', 'Ставки'), ENT_QUOTES, 'UTF-8') ?></button>
 </div>
 
@@ -83,6 +84,23 @@
     <div id="counterpartyKnowledgeList"><div class="text-muted small" data-i18n="page.loading"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div>
     <div class="mt-3 pt-3 border-top"><h3 class="h6 d-flex align-items-center gap-2 mb-2" data-i18n="counterparty_detail.team_knowledge_title"><span class="crm-icon text-muted" aria-hidden="true"><i class="fa-solid fa-users" aria-hidden="true"></i></span><?= htmlspecialchars($t('counterparty_detail.team_knowledge_title', 'Материалы команды'), ENT_QUOTES, 'UTF-8') ?></h3><div id="counterpartyTeamKnowledgeList"><div class="text-muted small" data-i18n="page.loading"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div></div>
     <div class="mt-2 d-flex gap-2 flex-wrap"><a class="btn btn-sm crm-btn-primary" href="index.php?route=knowledge" data-i18n="counterparty_detail.btn_knowledge"><?= htmlspecialchars($t('counterparty_detail.btn_knowledge', 'Перейти в базу знаний'), ENT_QUOTES, 'UTF-8') ?></a><button id="counterpartyAttachKnowledgeBtn" class="btn btn-sm crm-btn-secondary" type="button" data-i18n="counterparty_detail.btn_attach_knowledge"><?= htmlspecialchars($t('counterparty_detail.btn_attach_knowledge', 'Прикрепить статью'), ENT_QUOTES, 'UTF-8') ?></button><a id="counterpartyCreateKnowledgeBtn" class="btn btn-sm crm-btn-secondary" href="index.php?route=knowledge" data-i18n="counterparty_detail.btn_create_knowledge"><?= htmlspecialchars($t('counterparty_detail.btn_create_knowledge', 'Создать связанную страницу'), ENT_QUOTES, 'UTF-8') ?></a></div>
+  </section>
+</div>
+
+<div class="crm-pr-panel" data-cp-panel="files" role="tabpanel">
+  <section class="crm-card crm-section-card">
+    <div class="crm-section-head">
+      <div>
+        <h2 class="h6 mb-0" data-i18n="counterparty_detail.section_files"><?= htmlspecialchars($t('counterparty_detail.section_files', 'Файлы контрагента'), ENT_QUOTES, 'UTF-8') ?></h2>
+        <div class="crm-section-note" data-i18n="counterparty_detail.section_files_note"><?= htmlspecialchars($t('counterparty_detail.section_files_note', 'Договоры, документы и любые вложения по контрагенту.'), ENT_QUOTES, 'UTF-8') ?></div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <input type="file" id="counterpartyDetailFileInput" class="d-none" multiple>
+        <button type="button" class="btn btn-sm crm-btn-primary" id="counterpartyDetailFileUploadBtn" data-i18n="counterparty_detail.btn_upload_file"><?= htmlspecialchars($t('counterparty_detail.btn_upload_file', 'Загрузить файл'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+    </div>
+    <div id="counterpartyDetailFilesAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+    <div id="counterpartyDetailFilesList"><div class="text-muted small" data-i18n="page.loading"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div>
   </section>
 </div>
 </main></div></div>
@@ -248,6 +266,118 @@
         }
       });
     }
+
+    var cpFilesListEl = document.getElementById('counterpartyDetailFilesList');
+    var cpFilesCountEl = document.getElementById('counterpartyFilesTabCount');
+    var cpFilesAlertEl = document.getElementById('counterpartyDetailFilesAlert');
+    var cpFileInputEl = document.getElementById('counterpartyDetailFileInput');
+    var cpFileUploadBtn = document.getElementById('counterpartyDetailFileUploadBtn');
+
+    function escCpHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[ch];
+      });
+    }
+
+    function formatCpBytes(bytes) {
+      var n = Number(bytes || 0);
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(1) + ' MB';
+    }
+
+    function showCpFilesError(msg) {
+      if (!cpFilesAlertEl) return;
+      if (!msg) {
+        cpFilesAlertEl.textContent = '';
+        cpFilesAlertEl.classList.add('d-none');
+        return;
+      }
+      cpFilesAlertEl.textContent = msg;
+      cpFilesAlertEl.classList.remove('d-none');
+    }
+
+    async function loadCounterpartyFiles() {
+      if (!cpFilesListEl) return;
+      showCpFilesError('');
+      try {
+        var env = await api.request('api/v1/clients/' + encodeURIComponent(counterpartyId) + '/files', { method: 'GET' });
+        var items = env && env.data && Array.isArray(env.data.items) ? env.data.items : [];
+        if (cpFilesCountEl) cpFilesCountEl.textContent = String(items.length);
+        if (!items.length) {
+          cpFilesListEl.innerHTML = '<div class="text-muted small">' + escCpHtml(<?= json_encode($t('counterparty_detail.files_empty', 'Файлов пока нет'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</div>';
+          return;
+        }
+        cpFilesListEl.innerHTML = '<div class="table-responsive"><table class="table table-sm crm-table mb-0"><thead><tr>'
+          + '<th>' + escCpHtml(<?= json_encode($t('counterparty_detail.files_th_name', 'Файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + escCpHtml(<?= json_encode($t('counterparty_detail.files_th_size', 'Размер'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + escCpHtml(<?= json_encode($t('counterparty_detail.files_th_date', 'Дата'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th class="text-end"></th>'
+          + '</tr></thead><tbody>'
+          + items.map(function (f) {
+            var fid = String(f.public_id || '');
+            var dlUrl = api.buildUrl('api/v1/files/' + encodeURIComponent(fid) + '/download');
+            return '<tr>'
+              + '<td><a href="' + escCpHtml(dlUrl) + '" target="_blank" rel="noopener">' + escCpHtml(f.original_name || fid) + '</a></td>'
+              + '<td class="text-muted small">' + escCpHtml(formatCpBytes(f.size_bytes)) + '</td>'
+              + '<td class="text-muted small">' + escCpHtml(String(f.created_at || '').slice(0, 16).replace('T', ' ')) + '</td>'
+              + '<td class="text-end">'
+              + '<a class="btn btn-sm crm-btn-secondary me-1" href="' + escCpHtml(dlUrl) + '" target="_blank" rel="noopener" title="' + escCpHtml(<?= json_encode($t('common.download', 'Скачать'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-download" aria-hidden="true"></i></a>'
+              + '<button type="button" class="btn btn-sm crm-btn-danger" data-delete-cp-file="' + escCpHtml(fid) + '" title="' + escCpHtml(<?= json_encode($t('common.delete', 'Удалить'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
+              + '</td></tr>';
+          }).join('')
+          + '</tbody></table></div>';
+      } catch (e) {
+        showCpFilesError(<?= json_encode($t('counterparty_detail.files_load_error', 'Не удалось загрузить список файлов'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+        cpFilesListEl.innerHTML = '';
+      }
+    }
+
+    if (cpFilesListEl) {
+      cpFilesListEl.addEventListener('click', async function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-delete-cp-file]') : null;
+        if (!btn) return;
+        var fileId = btn.getAttribute('data-delete-cp-file');
+        if (!fileId) return;
+        btn.disabled = true;
+        try {
+          await api.request('api/v1/files/' + encodeURIComponent(fileId), { method: 'DELETE' });
+          await loadCounterpartyFiles();
+        } catch (e) {
+          showCpFilesError(<?= json_encode($t('counterparty_detail.files_delete_error', 'Не удалось удалить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    if (cpFileUploadBtn && cpFileInputEl) {
+      cpFileUploadBtn.addEventListener('click', function () {
+        cpFileInputEl.click();
+      });
+      cpFileInputEl.addEventListener('change', async function () {
+        if (!cpFileInputEl.files || !cpFileInputEl.files.length) return;
+        showCpFilesError('');
+        cpFileUploadBtn.disabled = true;
+        try {
+          for (var i = 0; i < cpFileInputEl.files.length; i += 1) {
+            var fd = new FormData();
+            fd.append('entity_type', 'counterparty');
+            fd.append('entity_public_id', counterpartyId);
+            fd.append('file', cpFileInputEl.files[i]);
+            await api.request('api/v1/files', { method: 'POST', body: fd });
+          }
+          await loadCounterpartyFiles();
+        } catch (e) {
+          var errMsg = (e && e.envelope && e.envelope.message) ? e.envelope.message : <?= json_encode($t('counterparty_detail.files_upload_error', 'Не удалось загрузить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+          showCpFilesError(errMsg);
+        } finally {
+          cpFileInputEl.value = '';
+          cpFileUploadBtn.disabled = false;
+        }
+      });
+    }
+
+    loadCounterpartyFiles();
   });
 })();
 </script>
