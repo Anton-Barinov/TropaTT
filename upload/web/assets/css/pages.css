@@ -1605,8 +1605,9 @@ body[data-page="organizations"] .crm-table tbody tr:hover {
 }
 
 .crm-kanban-col {
-  flex: 0 0 290px;
+  flex: 1 0 290px;
   min-width: 270px;
+  max-width: 440px;
   background: var(--color-neutral-50);
   border: 1px solid var(--color-neutral-200);
   border-radius: var(--radius-lg);
