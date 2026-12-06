@@ -1,6 +1,6 @@
 # TropaTT — Free Self-Hosted Open-Source CRM & Work Platform
 
-**TropaTT is a free, self-hosted, open-source CRM and work-management platform built on PHP and MySQL. It combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, workflow automation, REST API, OpenAPI 3.1, Model Context Protocol (MCP) server, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits. For freelancers, teams, agencies, and businesses that want complete control over their data on their own server.**
+**TropaTT is a free, self-hosted, open-source CRM and Agent-ready work platform (a self-hosted alternative to Jira, Asana, Trello, ClickUp, and Bitrix24) built on PHP and MySQL. Designed for both human teams and autonomous AI agents (621 MCP tools), it combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, workflow automation, REST API, OpenAPI 3.1, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits.**
 
 **Free forever — no catch.** TropaTT is 100% free and open source (AGPL-3.0): no license fees, no subscriptions, no per-seat pricing, no plan-based limits. You only pay for the hosting you choose — or nothing at all on your own machine.
 
