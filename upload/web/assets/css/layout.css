@@ -562,7 +562,9 @@ a:focus-visible {
 
 .crm-content {
   padding: 28px 36px var(--space-12);
-  max-width: 1480px;
+  width: 100%;
+  max-width: 1840px;
+  margin: 0 auto;
 }
 
 .crm-impersonation-banner {
