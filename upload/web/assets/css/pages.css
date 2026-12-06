@@ -14695,6 +14695,22 @@ a.task-tag:hover {
     max-width: 80px !important;
 }
 
+@media (min-width: 1200px) {
+    .crm-planner-page .crm-planner-task-table thead th:nth-child(2),
+    .crm-planner-page .crm-planner-task-table tbody td:nth-child(2) {
+        width: clamp(124px, 10vw, 176px) !important;
+        min-width: 124px !important;
+        max-width: 176px !important;
+    }
+
+    .crm-planner-page .crm-planner-task-table thead th:nth-child(3),
+    .crm-planner-page .crm-planner-task-table tbody td:nth-child(3) {
+        width: clamp(140px, 11vw, 184px) !important;
+        min-width: 140px !important;
+        max-width: 184px !important;
+    }
+}
+
 .crm-planner-page .crm-planner-task-table thead th {
     padding: 8px 10px;
     font-size: 11px;
