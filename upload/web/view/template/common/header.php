@@ -250,7 +250,7 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
       : '';
   ?>
   <?php if ($moduleCssRouteFile !== ''): ?>
-  <link rel="stylesheet" href="<?= htmlspecialchars($modulesBase, ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($moduleCssRouteFile, ENT_QUOTES, 'UTF-8') ?>?v=<?= urlencode($assetsVersion) ?>">
+  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode($moduleCssRouteFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>">
   <?php endif; ?>
   <script nonce="<?= $csp_nonce ?>">
     window.CRM = window.CRM || {};

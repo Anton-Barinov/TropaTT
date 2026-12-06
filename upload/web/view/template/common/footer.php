@@ -229,7 +229,7 @@ if (isset($module_js_routes) && is_array($module_js_routes) && isset($module_js_
 }
 ?>
 <?php if ($currentModuleJsFile !== ''): ?>
-<script defer src="<?= htmlspecialchars($modulesBase, ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($currentModuleJsFile, ENT_QUOTES, 'UTF-8') ?>?v=<?= urlencode($assetsVersion) ?>"></script>
+<script defer src="module-asset.php?f=<?= urlencode($currentModuleJsFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <?php if (isset($module_js_routes) && $module_js_routes !== []): ?>
 <script nonce="<?= $csp_nonce ?>">
