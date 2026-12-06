@@ -2254,3 +2254,84 @@ html[data-theme-palette="indigo"] {
   --crm-accent-bg: rgba(94, 106, 210, 0.14);
   --bs-primary: #5E6AD2;
 }
+
+
+/* Full structural overrides (sidebar, topbar, primary buttons) for new CRM palettes */
+html[data-theme-palette="cobalt"] .crm-sidebar {
+  background: #0747A6 !important;
+  border-right-color: #003884 !important;
+  color: #DEEBFF !important;
+}
+html[data-theme-palette="cobalt"] .crm-sidebar .crm-brand,
+html[data-theme-palette="cobalt"] .crm-sidebar .nav-link {
+  color: #DEEBFF !important;
+}
+html[data-theme-palette="cobalt"] .crm-sidebar .nav-link:hover,
+html[data-theme-palette="cobalt"] .crm-sidebar .nav-link.active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme-palette="azure"] .crm-sidebar {
+  background: #15283C !important;
+  border-right-color: #0F1E2E !important;
+  color: #D9E2EC !important;
+}
+html[data-theme-palette="azure"] .crm-sidebar .crm-brand,
+html[data-theme-palette="azure"] .crm-sidebar .nav-link {
+  color: #D9E2EC !important;
+}
+html[data-theme-palette="azure"] .crm-sidebar .nav-link:hover,
+html[data-theme-palette="azure"] .crm-sidebar .nav-link.active {
+  background: rgba(47, 198, 246, 0.18) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme-palette="coral"] .crm-sidebar {
+  background: #1E1F21 !important;
+  border-right-color: #141516 !important;
+  color: #ECEAE9 !important;
+}
+html[data-theme-palette="coral"] .crm-sidebar .crm-brand,
+html[data-theme-palette="coral"] .crm-sidebar .nav-link {
+  color: #CFCBC9 !important;
+}
+html[data-theme-palette="coral"] .crm-sidebar .nav-link:hover,
+html[data-theme-palette="coral"] .crm-sidebar .nav-link.active {
+  background: rgba(240, 106, 106, 0.2) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme-palette="emerald"] .crm-sidebar {
+  background: #122620 !important;
+  border-right-color: #0B1915 !important;
+  color: #D8E3DE !important;
+}
+html[data-theme-palette="emerald"] .crm-sidebar .crm-brand,
+html[data-theme-palette="emerald"] .crm-sidebar .nav-link {
+  color: #CFE0D8 !important;
+}
+html[data-theme-palette="emerald"] .crm-sidebar .nav-link:hover,
+html[data-theme-palette="emerald"] .crm-sidebar .nav-link.active {
+  background: rgba(11, 135, 91, 0.28) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme-palette="cobalt"] .crm-btn-primary,
+html[data-theme-palette="azure"] .crm-btn-primary,
+html[data-theme-palette="coral"] .crm-btn-primary,
+html[data-theme-palette="emerald"] .crm-btn-primary,
+html[data-theme-palette="indigo"] .crm-btn-primary {
+  background-color: var(--crm-accent) !important;
+  border-color: var(--crm-accent) !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme-palette="cobalt"] .crm-btn-primary:hover,
+html[data-theme-palette="azure"] .crm-btn-primary:hover,
+html[data-theme-palette="coral"] .crm-btn-primary:hover,
+html[data-theme-palette="emerald"] .crm-btn-primary:hover,
+html[data-theme-palette="indigo"] .crm-btn-primary:hover {
+  background-color: var(--crm-accent-strong) !important;
+  border-color: var(--crm-accent-strong) !important;
+}
