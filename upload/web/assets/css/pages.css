@@ -1605,9 +1605,9 @@ body[data-page="organizations"] .crm-table tbody tr:hover {
 }
 
 .crm-kanban-col {
-  flex: 1 0 290px;
+  flex: 1 0 clamp(275px, 19vw, 420px);
   min-width: 270px;
-  max-width: 440px;
+  max-width: 460px;
   background: var(--color-neutral-50);
   border: 1px solid var(--color-neutral-200);
   border-radius: var(--radius-lg);
@@ -13985,6 +13985,14 @@ a.task-tag:hover {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
     gap: 16px;
     align-items: start;
+}
+
+@media (min-width: 1600px) {
+    .crm-my-day-layout-v2,
+    .crm-my-week-layout-v2 {
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 24vw, 460px);
+        gap: clamp(16px, 1.4vw, 28px);
+    }
 }
 
 .crm-my-day-primary,
