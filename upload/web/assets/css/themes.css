@@ -2129,6 +2129,8 @@ html[data-theme="sepia"] .crm-gantt-page {
 
 /* ── Additional CRM Color Palettes ─────────────────────────────────────── */
 html[data-theme-palette="cobalt"] {
+  --crm-primary: #0C66E4;
+  --crm-primary-hover: #0052CC;
   --color-primary-50: #E9F2FF;
   --color-primary-100: #CCE0FF;
   --color-primary-200: #85B8FF;
@@ -2162,6 +2164,8 @@ html[data-theme-palette="cobalt"] {
 }
 
 html[data-theme-palette="azure"] {
+  --crm-primary: #0088CC;
+  --crm-primary-hover: #006BA1;
   --color-primary-50: #E6F6FF;
   --color-primary-100: #BAE6FD;
   --color-primary-200: #7DD3FC;
@@ -2195,6 +2199,8 @@ html[data-theme-palette="azure"] {
 }
 
 html[data-theme-palette="coral"] {
+  --crm-primary: #E05252;
+  --crm-primary-hover: #C93B3B;
   --color-primary-50: #FDECEC;
   --color-primary-100: #FCD5D5;
   --color-primary-200: #F8A9A9;
@@ -2228,6 +2234,8 @@ html[data-theme-palette="coral"] {
 }
 
 html[data-theme-palette="emerald"] {
+  --crm-primary: #0B875B;
+  --crm-primary-hover: #086B48;
   --color-primary-50: #E6F6EF;
   --color-primary-100: #C6EBDB;
   --color-primary-200: #8ED7B7;
@@ -2262,6 +2270,8 @@ html[data-theme-palette="emerald"] {
 
 html[data-theme-palette="indigo"] {
   color-scheme: dark;
+  --crm-primary: #5E6AD2;
+  --crm-primary-hover: #7480EA;
   --color-primary-50: #1D2033;
   --color-primary-100: #282C47;
   --color-primary-200: #39406E;
