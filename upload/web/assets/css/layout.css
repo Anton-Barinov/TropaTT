@@ -565,21 +565,6 @@ a:focus-visible {
   max-width: 1480px;
 }
 
-.crm-content:has(
-  .crm-kanban-page,
-  .crm-kanban,
-  .crm-gantt-page,
-  .crm-tasks-page,
-  .crm-dashboard-page,
-  .crm-my-day-page,
-  .crm-ideas-page,
-  .crm-projects-page,
-  .crm-analytics-page
-) {
-  max-width: none;
-  width: 100%;
-}
-
 .crm-impersonation-banner {
   display: flex;
   align-items: center;
