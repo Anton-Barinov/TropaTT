@@ -5,34 +5,42 @@
 <div class="crm-main-wrap"><header class="crm-topbar py-2"><div class="container-fluid"></div></header>
 <main class="crm-content crm-projects-page"><div class="crm-page-head"><div class="crm-page-intro"><ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="index.php?route=dashboard" data-i18n="page.dashboard"><?= htmlspecialchars($t('page.dashboard', 'Главная'), ENT_QUOTES, 'UTF-8') ?></a></li><li class="breadcrumb-item active" data-i18n="projects.breadcrumb"><?= htmlspecialchars($t('projects.breadcrumb', 'Проекты'), ENT_QUOTES, 'UTF-8') ?></li></ol><h1 class="crm-page-title" data-i18n="projects.page_title"><?= htmlspecialchars($t('projects.page_title', 'Проекты'), ENT_QUOTES, 'UTF-8') ?></h1><p class="crm-subtitle" data-i18n="projects.page_subtitle"><?= htmlspecialchars($t('projects.page_subtitle', 'Список проектов со статусами, клиентами, командами и сроками.'), ENT_QUOTES, 'UTF-8') ?></p></div><div class="crm-page-actions d-flex gap-2 flex-wrap align-items-center"><div class="btn-group" id="projectsViewToggle" role="group" aria-label="<?= htmlspecialchars($t('tasks.view_toggle_aria', 'Вид списка проектов'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.view_toggle_aria"><button class="btn crm-btn-secondary" type="button" data-projects-view="list" data-i18n="tasks.view_list"><?= htmlspecialchars($t('tasks.view_list', 'Список'), ENT_QUOTES, 'UTF-8') ?></button><button class="btn crm-btn-secondary" type="button" data-projects-view="cards" data-i18n="tasks.view_cards"><?= htmlspecialchars($t('tasks.view_cards', 'Карточки'), ENT_QUOTES, 'UTF-8') ?></button></div><?php if (empty($is_external_user)): // client portal: external guests cannot create projects ?><button class="btn crm-btn-primary" type="button" data-open-modal="createProjectModal" data-i18n="projects.btn_create_project"><?= htmlspecialchars($t('projects.btn_create_project', 'Создать проект'), ENT_QUOTES, 'UTF-8') ?></button><?php endif; ?></div></div>
 
-<section class="crm-kanban-filters crm-filters-card" aria-label="<?= htmlspecialchars($t('projects.filters_aria', 'Фильтры проектов'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="projects.filters_aria">
-  <div class="crm-kanban-search">
-    <label class="crm-filter-label" for="projectsSearchInput" data-i18n="projects.filter_search_label"><?= htmlspecialchars($t('projects.filter_search_label', 'Поиск'), ENT_QUOTES, 'UTF-8') ?></label>
-    <input id="projectsSearchInput" class="form-control" type="search" placeholder="<?= htmlspecialchars($t('projects.filter_search_placeholder', 'Название, описание или код проекта'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="projects.filter_search_placeholder">
-  </div>
-  <div>
-    <label class="crm-filter-label" for="projectsStatusFilter" data-i18n="projects.filter_status_label"><?= htmlspecialchars($t('projects.filter_status_label', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="projectsStatusFilter" class="form-select"><option value="" data-i18n="page.all_statuses"><?= htmlspecialchars($t('page.all_statuses', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option><option value="active" data-i18n="projects.status_active"><?= htmlspecialchars($t('projects.status_active', 'Активный'), ENT_QUOTES, 'UTF-8') ?></option><option value="planning" data-i18n="projects.status_planning"><?= htmlspecialchars($t('projects.status_planning', 'Планирование'), ENT_QUOTES, 'UTF-8') ?></option><option value="in_progress" data-i18n="projects.status_in_progress"><?= htmlspecialchars($t('projects.status_in_progress', 'В работе'), ENT_QUOTES, 'UTF-8') ?></option><option value="blocked" data-i18n="projects.status_blocked"><?= htmlspecialchars($t('projects.status_blocked', 'Блокирован'), ENT_QUOTES, 'UTF-8') ?></option><option value="done" data-i18n="projects.status_done"><?= htmlspecialchars($t('projects.status_done', 'Завершен'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="projectsClientFilter" data-i18n="projects.filter_client_label"><?= htmlspecialchars($t('projects.filter_client_label', 'Клиент'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="projectsClientFilter" class="form-select"><option value="" data-i18n="page.all_clients"><?= htmlspecialchars($t('page.all_clients', 'Все клиенты'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="projectsTeamFilter" data-i18n="projects.filter_team_label"><?= htmlspecialchars($t('projects.filter_team_label', 'Команда'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="projectsTeamFilter" class="form-select"><option value="" data-i18n="page.all_teams"><?= htmlspecialchars($t('page.all_teams', 'Все команды'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="projectsManagerFilter" data-i18n="projects.filter_manager_label"><?= htmlspecialchars($t('projects.filter_manager_label', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="projectsManagerFilter" class="form-select"><option value="" data-i18n="page.all_managers"><?= htmlspecialchars($t('page.all_managers', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="projectsPriorityFilter" data-i18n="projects.filter_priority_label"><?= htmlspecialchars($t('projects.filter_priority_label', 'Приоритет'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="projectsPriorityFilter" class="form-select"><option value="" data-i18n="page.all_priorities"><?= htmlspecialchars($t('page.all_priorities', 'Все приоритеты'), ENT_QUOTES, 'UTF-8') ?></option><option value="low" data-i18n="priority.low"><?= htmlspecialchars($t('priority.low', 'Низкий'), ENT_QUOTES, 'UTF-8') ?></option><option value="normal" data-i18n="priority.normal"><?= htmlspecialchars($t('priority.normal', 'Нормальный'), ENT_QUOTES, 'UTF-8') ?></option><option value="high" data-i18n="priority.high"><?= htmlspecialchars($t('priority.high', 'Высокий'), ENT_QUOTES, 'UTF-8') ?></option><option value="urgent" data-i18n="priority.urgent"><?= htmlspecialchars($t('priority.urgent', 'Срочный'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div class="crm-filters-view-actions">
+<section class="crm-card crm-section-card crm-filters-card mb-3 py-2 px-3" aria-label="<?= htmlspecialchars($t('projects.filters_aria', 'Фильтры проектов'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="projects.filters_aria" data-crm-collapsible-filters="projects">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="flex-grow-1" style="min-width: 220px;">
+      <input id="projectsSearchInput" class="form-control form-control-sm" type="search" placeholder="<?= htmlspecialchars($t('projects.filter_search_placeholder', 'Поиск: название, описание или код проекта'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="projects.filter_search_placeholder">
+    </div>
     <span id="projectsResultSummary" class="text-muted" style="font-size:11px"></span>
-    <button class="btn crm-btn-secondary" type="button" id="projectsFiltersResetBtn" disabled data-i18n="page.reset"><?= htmlspecialchars($t('page.reset', 'Сбросить'), ENT_QUOTES, 'UTF-8') ?></button>
+    <button class="btn btn-sm crm-btn-secondary d-inline-flex align-items-center gap-1" type="button" data-crm-filters-toggle data-bs-toggle="collapse" data-bs-target="#projectsFiltersCollapse" aria-expanded="false" aria-controls="projectsFiltersCollapse">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      <span data-i18n="page.filters"><?= htmlspecialchars($t('page.filters', 'Фильтры'), ENT_QUOTES, 'UTF-8') ?></span>
+      <span class="badge bg-primary d-none" data-crm-filters-count>0</span>
+    </button>
+    <button class="btn btn-sm crm-btn-secondary" type="button" id="projectsFiltersResetBtn" data-crm-filters-reset disabled data-i18n="page.reset"><?= htmlspecialchars($t('page.reset', 'Сбросить'), ENT_QUOTES, 'UTF-8') ?></button>
+  </div>
+  <div class="collapse mt-2 pt-2 border-top" id="projectsFiltersCollapse" data-crm-filters-collapse>
+    <div class="row g-2">
+      <div class="col-md-2">
+        <label class="crm-filter-label" for="projectsStatusFilter" data-i18n="projects.filter_status_label"><?= htmlspecialchars($t('projects.filter_status_label', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="projectsStatusFilter" class="form-select form-select-sm"><option value="" data-i18n="page.all_statuses"><?= htmlspecialchars($t('page.all_statuses', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option><option value="active" data-i18n="projects.status_active"><?= htmlspecialchars($t('projects.status_active', 'Активный'), ENT_QUOTES, 'UTF-8') ?></option><option value="planning" data-i18n="projects.status_planning"><?= htmlspecialchars($t('projects.status_planning', 'Планирование'), ENT_QUOTES, 'UTF-8') ?></option><option value="in_progress" data-i18n="projects.status_in_progress"><?= htmlspecialchars($t('projects.status_in_progress', 'В работе'), ENT_QUOTES, 'UTF-8') ?></option><option value="blocked" data-i18n="projects.status_blocked"><?= htmlspecialchars($t('projects.status_blocked', 'Блокирован'), ENT_QUOTES, 'UTF-8') ?></option><option value="done" data-i18n="projects.status_done"><?= htmlspecialchars($t('projects.status_done', 'Завершен'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="projectsClientFilter" data-i18n="projects.filter_client_label"><?= htmlspecialchars($t('projects.filter_client_label', 'Клиент'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="projectsClientFilter" class="form-select form-select-sm"><option value="" data-i18n="page.all_clients"><?= htmlspecialchars($t('page.all_clients', 'Все клиенты'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="crm-filter-label" for="projectsTeamFilter" data-i18n="projects.filter_team_label"><?= htmlspecialchars($t('projects.filter_team_label', 'Команда'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="projectsTeamFilter" class="form-select form-select-sm"><option value="" data-i18n="page.all_teams"><?= htmlspecialchars($t('page.all_teams', 'Все команды'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="projectsManagerFilter" data-i18n="projects.filter_manager_label"><?= htmlspecialchars($t('projects.filter_manager_label', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="projectsManagerFilter" class="form-select form-select-sm"><option value="" data-i18n="page.all_managers"><?= htmlspecialchars($t('page.all_managers', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="crm-filter-label" for="projectsPriorityFilter" data-i18n="projects.filter_priority_label"><?= htmlspecialchars($t('projects.filter_priority_label', 'Приоритет'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="projectsPriorityFilter" class="form-select form-select-sm"><option value="" data-i18n="page.all_priorities"><?= htmlspecialchars($t('page.all_priorities', 'Все приоритеты'), ENT_QUOTES, 'UTF-8') ?></option><option value="low" data-i18n="priority.low"><?= htmlspecialchars($t('priority.low', 'Низкий'), ENT_QUOTES, 'UTF-8') ?></option><option value="normal" data-i18n="priority.normal"><?= htmlspecialchars($t('priority.normal', 'Нормальный'), ENT_QUOTES, 'UTF-8') ?></option><option value="high" data-i18n="priority.high"><?= htmlspecialchars($t('priority.high', 'Высокий'), ENT_QUOTES, 'UTF-8') ?></option><option value="urgent" data-i18n="priority.urgent"><?= htmlspecialchars($t('priority.urgent', 'Срочный'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+    </div>
   </div>
 </section>
 

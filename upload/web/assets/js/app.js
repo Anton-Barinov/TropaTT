@@ -412,6 +412,60 @@
 
     bindLoginFallback();
     initSessionKeepalive();
+    initCollapsibleFilters();
+  }
+
+  function initCollapsibleFilters() {
+    var roots = document.querySelectorAll('[data-crm-collapsible-filters]');
+    if (!roots || !roots.length) return;
+    Array.prototype.forEach.call(roots, function (root) {
+      var key = String(root.getAttribute('data-crm-collapsible-filters') || '').trim();
+      var collapseEl = root.querySelector('[data-crm-filters-collapse]');
+      var toggleBtn = root.querySelector('[data-crm-filters-toggle]');
+      var countEl = root.querySelector('[data-crm-filters-count]');
+      var resetBtn = root.querySelector('[data-crm-filters-reset]');
+      if (!collapseEl) return;
+
+      var controls = collapseEl.querySelectorAll('input, select');
+      function updateCount() {
+        if (!countEl) return;
+        var active = 0;
+        Array.prototype.forEach.call(controls, function (el) {
+          var val = String(el.value || '').trim();
+          var def = el.hasAttribute('data-default')
+            ? String(el.getAttribute('data-default') || '')
+            : (el.tagName === 'SELECT' && el.options && el.options.length ? String(el.options[0].value || '') : '');
+          if (val !== '' && val !== def) active += 1;
+        });
+        countEl.textContent = String(active);
+        countEl.classList.toggle('d-none', active === 0);
+      }
+
+      Array.prototype.forEach.call(controls, function (el) {
+        el.addEventListener('change', updateCount);
+        el.addEventListener('input', updateCount);
+      });
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          window.setTimeout(updateCount, 0);
+        });
+      }
+      if (key) {
+        try {
+          if (localStorage.getItem('crm_filters_open:' + key) === '1') {
+            collapseEl.classList.add('show');
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+          }
+          collapseEl.addEventListener('shown.bs.collapse', function () {
+            try { localStorage.setItem('crm_filters_open:' + key, '1'); } catch (e) {}
+          });
+          collapseEl.addEventListener('hidden.bs.collapse', function () {
+            try { localStorage.setItem('crm_filters_open:' + key, '0'); } catch (e) {}
+          });
+        } catch (e) {}
+      }
+      updateCount();
+    });
   }
 
   function initSessionKeepalive() {

@@ -12,49 +12,57 @@
 <div id="tasksAiPriorityCard" data-ai-state="idle"><div class="crm-tasks-local-actions"><div class="btn-group crm-tasks-view-toggle" role="group" aria-label="<?= htmlspecialchars($t('tasks.view_toggle_aria', 'Вид списка задач'), ENT_QUOTES, 'UTF-8') ?>" data-tasks-view-toggle data-i18n-aria-label="tasks.view_toggle_aria"><button class="btn crm-btn-secondary" type="button" data-tasks-view="list" data-i18n="tasks.view_list"><?= htmlspecialchars($t('tasks.view_list', 'Список'), ENT_QUOTES, 'UTF-8') ?></button><button class="btn crm-btn-secondary" type="button" data-tasks-view="tree" data-i18n="tasks.view_tree"><?= htmlspecialchars($t('tasks.view_tree', 'Иерархия'), ENT_QUOTES, 'UTF-8') ?></button><button class="btn crm-btn-secondary" type="button" data-tasks-view="cards" data-i18n="tasks.view_cards"><?= htmlspecialchars($t('tasks.view_cards', 'Карточки'), ENT_QUOTES, 'UTF-8') ?></button></div><a class="btn crm-btn-secondary" href="index.php?route=kanban" data-i18n="tasks.kanban_link"><?= htmlspecialchars($t('tasks.kanban_link', 'Канбан'), ENT_QUOTES, 'UTF-8') ?></a><button id="tasksAiPriorityBtn" class="btn crm-btn-secondary" type="button" data-requires-ai-use="1" title="<?= htmlspecialchars($t('tasks.ai_priority_title', 'Сформировать AI-ранжирование задач по риску и срочности'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.ai_priority_title" data-i18n="tasks.ai_priority"><?= htmlspecialchars($t('tasks.ai_priority', 'AI-приоритет'), ENT_QUOTES, 'UTF-8') ?></button><button id="tasksAiPriorityResetBtn" class="btn crm-btn-muted d-none" type="button" data-requires-ai-use="1" title="<?= htmlspecialchars($t('tasks.ai_priority_reset_title', 'Вернуть обычный порядок задач'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.ai_priority_reset_title" data-i18n="tasks.ai_priority_reset"><?= htmlspecialchars($t('tasks.ai_priority_reset', 'Сброс AI-порядка'), ENT_QUOTES, 'UTF-8') ?></button></div>
 <div id="tasksAiPriorityState" class="small text-muted mb-2"></div></div>
 
-<section class="crm-kanban-filters crm-filters-card" aria-label="<?= htmlspecialchars($t('tasks.filters_aria', 'Фильтры задач'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.filters_aria">
-  <div class="crm-kanban-search">
-    <label class="crm-filter-label" for="tasksSearchInput" data-i18n="tasks.filter_search"><?= htmlspecialchars($t('tasks.filter_search', 'Поиск'), ENT_QUOTES, 'UTF-8') ?></label>
-    <input id="tasksSearchInput" class="form-control" type="search" placeholder="<?= htmlspecialchars($t('tasks.filter_search_placeholder', 'Название, описание или код задачи'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="tasks.filter_search_placeholder">
+<section class="crm-card crm-section-card crm-filters-card mb-3 py-2 px-3" aria-label="<?= htmlspecialchars($t('tasks.filters_aria', 'Фильтры задач'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.filters_aria" data-crm-collapsible-filters="tasks">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="flex-grow-1" style="min-width: 220px;">
+      <input id="tasksSearchInput" class="form-control form-control-sm" type="search" placeholder="<?= htmlspecialchars($t('tasks.filter_search_placeholder', 'Поиск: название, описание или код задачи'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="tasks.filter_search_placeholder">
+    </div>
+    <span id="tasksResultSummary" class="text-muted small" data-i18n="tasks.result_summary"><?= htmlspecialchars($t('tasks.result_summary', 'Показано 0 из 0 задач'), ENT_QUOTES, 'UTF-8') ?></span>
+    <button class="btn btn-sm crm-btn-secondary d-inline-flex align-items-center gap-1" type="button" data-crm-filters-toggle data-bs-toggle="collapse" data-bs-target="#tasksFiltersCollapse" aria-expanded="false" aria-controls="tasksFiltersCollapse">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      <span data-i18n="page.filters"><?= htmlspecialchars($t('page.filters', 'Фильтры'), ENT_QUOTES, 'UTF-8') ?></span>
+      <span class="badge bg-primary d-none" data-crm-filters-count>0</span>
+    </button>
+    <button class="btn btn-sm crm-btn-secondary" type="button" id="tasksFiltersResetBtn" data-crm-filters-reset disabled data-i18n="tasks.filter_reset"><?= htmlspecialchars($t('tasks.filter_reset', 'Сбросить'), ENT_QUOTES, 'UTF-8') ?></button>
   </div>
-  <div>
-    <label class="crm-filter-label" for="tasksStatusFilter" data-i18n="tasks.filter_status"><?= htmlspecialchars($t('tasks.filter_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksStatusFilter" class="form-select"><option value="" data-i18n="tasks.filter_all_statuses"><?= htmlspecialchars($t('tasks.filter_all_statuses', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksAssigneeFilter" data-i18n="tasks.filter_assignee"><?= htmlspecialchars($t('tasks.filter_assignee', 'Исполнитель'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksAssigneeFilter" class="form-select"><option value="" data-i18n="tasks.filter_assignee_placeholder"><?= htmlspecialchars($t('tasks.filter_assignee_placeholder', 'Исполнитель'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksManagerFilter" data-i18n="tasks.filter_manager"><?= htmlspecialchars($t('tasks.filter_manager', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksManagerFilter" class="form-select"><option value="" data-i18n="tasks.filter_manager_placeholder"><?= htmlspecialchars($t('tasks.filter_manager_placeholder', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksProjectFilter" data-i18n="tasks.filter_project"><?= htmlspecialchars($t('tasks.filter_project', 'Проект'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksProjectFilter" class="form-select"><option value="" data-i18n="tasks.filter_all_projects"><?= htmlspecialchars($t('tasks.filter_all_projects', 'Все проекты'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksClientFilter" data-i18n="tasks.filter_client"><?= htmlspecialchars($t('tasks.filter_client', 'Клиент'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksClientFilter" class="form-select"><option value="" data-i18n="tasks.filter_all_clients"><?= htmlspecialchars($t('tasks.filter_all_clients', 'Все клиенты'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksCycleFilter" data-i18n="tasks.filter_cycle"><?= htmlspecialchars($t('tasks.filter_cycle', 'Цикл'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksCycleFilter" class="form-select"><option value="" data-i18n="tasks.filter_all_cycles"><?= htmlspecialchars($t('tasks.filter_all_cycles', 'Все циклы'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div>
-    <label class="crm-filter-label" for="tasksTagFilter" data-i18n="tasks.filter_tag"><?= htmlspecialchars($t('tasks.filter_tag', 'Тег'), ENT_QUOTES, 'UTF-8') ?></label>
-    <select id="tasksTagFilter" class="form-select"><option value="" data-i18n="tasks.filter_all_tags"><?= htmlspecialchars($t('tasks.filter_all_tags', 'Все теги'), ENT_QUOTES, 'UTF-8') ?></option></select>
-  </div>
-  <div class="crm-kanban-due-filters" role="group">
-    <button class="btn crm-btn-secondary" type="button" id="tasksHideDoneToggle" data-tasks-filter="hide_done" aria-pressed="false" data-i18n="tasks.filter_hide_done"><?= htmlspecialchars($t('tasks.filter_hide_done', 'Скрыть выполненные'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn crm-btn-secondary" type="button" id="tasksIncludeArchivedProjectsToggle" data-tasks-filter="include_archived_projects" aria-pressed="false" title="<?= htmlspecialchars($t('tasks.filter_include_archived_projects_title', 'Показывать задачи проектов, отправленных в архив. По умолчанию скрыты — как в счётчиках дашборда.'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.filter_include_archived_projects_title" data-i18n="tasks.filter_include_archived_projects"><?= htmlspecialchars($t('tasks.filter_include_archived_projects', 'Включая архивные проекты'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn crm-btn-secondary" type="button" data-kanban-due="overdue" data-i18n="tasks.filter_overdue"><?= htmlspecialchars($t('tasks.filter_overdue', 'Просроченные'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn crm-btn-secondary" type="button" data-kanban-due="today" data-i18n="tasks.filter_today"><?= htmlspecialchars($t('tasks.filter_today', 'Сегодня'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn crm-btn-secondary" type="button" data-kanban-due="week" data-i18n="tasks.filter_week"><?= htmlspecialchars($t('tasks.filter_week', 'На неделе'), ENT_QUOTES, 'UTF-8') ?></button>
-  </div>
-  <div class="crm-kanban-filter-summary">
-    <span id="tasksResultSummary" data-i18n="tasks.result_summary"><?= htmlspecialchars($t('tasks.result_summary', 'Показано 0 из 0 задач'), ENT_QUOTES, 'UTF-8') ?></span>
-    <button class="btn crm-btn-secondary" type="button" id="tasksFiltersResetBtn" disabled data-i18n="tasks.filter_reset"><?= htmlspecialchars($t('tasks.filter_reset', 'Сбросить'), ENT_QUOTES, 'UTF-8') ?></button>
+  <div class="collapse mt-2 pt-2 border-top" id="tasksFiltersCollapse" data-crm-filters-collapse>
+    <div class="row g-2">
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="tasksStatusFilter" data-i18n="tasks.filter_status"><?= htmlspecialchars($t('tasks.filter_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksStatusFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_all_statuses"><?= htmlspecialchars($t('tasks.filter_all_statuses', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="tasksAssigneeFilter" data-i18n="tasks.filter_assignee"><?= htmlspecialchars($t('tasks.filter_assignee', 'Исполнитель'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksAssigneeFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_assignee_placeholder"><?= htmlspecialchars($t('tasks.filter_assignee_placeholder', 'Исполнитель'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="tasksManagerFilter" data-i18n="tasks.filter_manager"><?= htmlspecialchars($t('tasks.filter_manager', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksManagerFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_manager_placeholder"><?= htmlspecialchars($t('tasks.filter_manager_placeholder', 'Менеджер'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-3">
+        <label class="crm-filter-label" for="tasksProjectFilter" data-i18n="tasks.filter_project"><?= htmlspecialchars($t('tasks.filter_project', 'Проект'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksProjectFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_all_projects"><?= htmlspecialchars($t('tasks.filter_all_projects', 'Все проекты'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-4">
+        <label class="crm-filter-label" for="tasksClientFilter" data-i18n="tasks.filter_client"><?= htmlspecialchars($t('tasks.filter_client', 'Клиент'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksClientFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_all_clients"><?= htmlspecialchars($t('tasks.filter_all_clients', 'Все клиенты'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-4">
+        <label class="crm-filter-label" for="tasksCycleFilter" data-i18n="tasks.filter_cycle"><?= htmlspecialchars($t('tasks.filter_cycle', 'Цикл'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksCycleFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_all_cycles"><?= htmlspecialchars($t('tasks.filter_all_cycles', 'Все циклы'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+      <div class="col-md-4">
+        <label class="crm-filter-label" for="tasksTagFilter" data-i18n="tasks.filter_tag"><?= htmlspecialchars($t('tasks.filter_tag', 'Тег'), ENT_QUOTES, 'UTF-8') ?></label>
+        <select id="tasksTagFilter" class="form-select form-select-sm"><option value="" data-i18n="tasks.filter_all_tags"><?= htmlspecialchars($t('tasks.filter_all_tags', 'Все теги'), ENT_QUOTES, 'UTF-8') ?></option></select>
+      </div>
+    </div>
+    <div class="crm-kanban-due-filters mt-2" role="group">
+      <button class="btn crm-btn-secondary" type="button" id="tasksHideDoneToggle" data-tasks-filter="hide_done" aria-pressed="false" data-i18n="tasks.filter_hide_done"><?= htmlspecialchars($t('tasks.filter_hide_done', 'Скрыть выполненные'), ENT_QUOTES, 'UTF-8') ?></button>
+      <button class="btn crm-btn-secondary" type="button" id="tasksIncludeArchivedProjectsToggle" data-tasks-filter="include_archived_projects" aria-pressed="false" title="<?= htmlspecialchars($t('tasks.filter_include_archived_projects_title', 'Показывать задачи проектов, отправленных в архив. По умолчанию скрыты — как в счётчиках дашборда.'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.filter_include_archived_projects_title" data-i18n="tasks.filter_include_archived_projects"><?= htmlspecialchars($t('tasks.filter_include_archived_projects', 'Включая архивные проекты'), ENT_QUOTES, 'UTF-8') ?></button>
+      <button class="btn crm-btn-secondary" type="button" data-kanban-due="overdue" data-i18n="tasks.filter_overdue"><?= htmlspecialchars($t('tasks.filter_overdue', 'Просроченные'), ENT_QUOTES, 'UTF-8') ?></button>
+      <button class="btn crm-btn-secondary" type="button" data-kanban-due="today" data-i18n="tasks.filter_today"><?= htmlspecialchars($t('tasks.filter_today', 'Сегодня'), ENT_QUOTES, 'UTF-8') ?></button>
+      <button class="btn crm-btn-secondary" type="button" data-kanban-due="week" data-i18n="tasks.filter_week"><?= htmlspecialchars($t('tasks.filter_week', 'На неделе'), ENT_QUOTES, 'UTF-8') ?></button>
+    </div>
   </div>
 </section>
 
