@@ -7444,11 +7444,18 @@ window.CRM.pageApiBindings = (function () {
               + '<div>'
               + '<strong class="d-block text-body">' + window.CRM.i18n.t('dashboard.ai_digest_empty', 'AI-сводка не сформирована') + '</strong>'
               + '<p class="text-muted small mb-2">' + window.CRM.i18n.t('dashboard.ai_digest_hint', 'Нажмите кнопку «Обновить AI-сводку», чтобы получить рекомендацию.') + '</p>'
-              + '<button type="button" class="btn btn-sm crm-btn-primary" onclick="var b=document.getElementById(\'dashboardAiDigestRefreshBtn\');if(b)b.click();">'
+              + '<button type="button" class="btn btn-sm crm-btn-primary js-dashboard-ai-refresh">'
               + '<i class="fa-solid fa-bolt me-1" aria-hidden="true"></i> ' + window.CRM.i18n.t('dashboard.ai_digest_refresh', 'Обновить AI-сводку')
               + '</button>'
               + '</div>'
               + '</div>';
+            var emptyDigestBtn = aiDigestSummaryNode.querySelector('.js-dashboard-ai-refresh');
+            if (emptyDigestBtn) {
+              emptyDigestBtn.addEventListener('click', function () {
+                var b = document.getElementById('dashboardAiDigestRefreshBtn');
+                if (b) b.click();
+              });
+            }
           }
         }
         renderDashboardList(
