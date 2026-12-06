@@ -241,7 +241,7 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
   <link rel="stylesheet" href="assets/css/rtl.css?v=<?= urlencode($assetsVersion) ?>">
 <?php endif; ?>
   <?php foreach (($module_css_files ?? []) as $cssFile): ?>
-  <link rel="stylesheet" href="<?= htmlspecialchars($modulesBase, ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($cssFile, ENT_QUOTES, 'UTF-8') ?>?v=<?= urlencode($assetsVersion) ?>">
+  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode((string)$cssFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>">
   <?php endforeach; ?>
   <?php
   $headerCurrentRoute = trim((string)($route ?? ($_GET['route'] ?? '')), '/');
