@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tropatt
+      MYSQL_USER: tropatt
+      MYSQL_PASSWORD: tropatt_dev_password
+      MYSQL_ROOT_PASSWORD: tropatt_root_password
+    volumes:
+      - tropatt_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-ptropatt_root_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: tropatt
+      DB_USERNAME: tropatt
+      DB_PASSWORD: tropatt_dev_password
+    volumes:
+      - tropatt_storage_api:/var/www/html/storage_api
+      - tropatt_storage:/var/www/html/storage
+
+volumes:
+  tropatt_db:
+  tropatt_storage_api:
+  tropatt_storage:
