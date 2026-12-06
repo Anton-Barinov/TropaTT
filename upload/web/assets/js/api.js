@@ -9,7 +9,15 @@ window.CRM.api = (function () {
 
   window.CRM.theme = (function () {
     var STORAGE_KEY = 'crm_theme';
-    var THEMES = ['light', 'dark', 'contrast', 'sepia', 'graphite'];
+    var THEMES = ['light', 'dark', 'contrast', 'sepia', 'graphite', 'cobalt', 'azure', 'coral', 'indigo', 'emerald'];
+    var PALETTE_BASE = {
+      graphite: 'dark',
+      indigo: 'dark',
+      cobalt: 'light',
+      azure: 'light',
+      coral: 'light',
+      emerald: 'light'
+    };
 
     function normalize(value) {
       var candidate = String(value || '').trim().toLowerCase();
@@ -26,11 +34,9 @@ window.CRM.api = (function () {
 
     function apply(name) {
       var theme = normalize(name);
-      // Graphite reuses the dark component-repair layer (data-theme="dark")
-      // and only swaps token values via the palette attribute, mirroring the
-      // pre-paint mapping in header.php.
-      var palette = theme === 'graphite' ? 'graphite' : '';
-      var dataTheme = theme === 'graphite' ? 'dark' : theme;
+      var baseTheme = PALETTE_BASE[theme] || '';
+      var palette = baseTheme ? theme : '';
+      var dataTheme = baseTheme || theme;
       if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
         document.documentElement.setAttribute('data-theme', dataTheme);
         if (palette !== '') {

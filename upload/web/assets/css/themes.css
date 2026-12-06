@@ -2125,3 +2125,70 @@ html[data-theme="sepia"] .crm-gantt-page {
   --gantt-color-release: #1e6b5e;
   --gantt-color-project: #6b4a1f;
 }
+
+
+/* ── Additional CRM Color Palettes ─────────────────────────────────────── */
+html[data-theme-palette="cobalt"] {
+  --crm-bg: #F4F5F7;
+  --crm-surface: #FFFFFF;
+  --crm-surface-subtle: #EBECF0;
+  --crm-text: #172B4D;
+  --crm-text-muted: #5E6C84;
+  --crm-border: #DFE1E6;
+  --crm-accent: #0C66E4;
+  --crm-accent-strong: #0052CC;
+  --crm-accent-soft: #E9F2FF;
+  --bs-primary: #0C66E4;
+}
+
+html[data-theme-palette="azure"] {
+  --crm-bg: #F5F7FA;
+  --crm-surface: #FFFFFF;
+  --crm-surface-subtle: #EAF2F8;
+  --crm-text: #1F2937;
+  --crm-text-muted: #52606D;
+  --crm-border: #D9E2EC;
+  --crm-accent: #0088CC;
+  --crm-accent-strong: #006BA1;
+  --crm-accent-soft: #E6F6FF;
+  --bs-primary: #0088CC;
+}
+
+html[data-theme-palette="coral"] {
+  --crm-bg: #FAFAFA;
+  --crm-surface: #FFFFFF;
+  --crm-surface-subtle: #FFF5F5;
+  --crm-text: #1E1F21;
+  --crm-text-muted: #6D6E6F;
+  --crm-border: #ECEAE9;
+  --crm-accent: #E05252;
+  --crm-accent-strong: #C93B3B;
+  --crm-accent-soft: #FDECEC;
+  --bs-primary: #E05252;
+}
+
+html[data-theme-palette="emerald"] {
+  --crm-bg: #F7F9F8;
+  --crm-surface: #FFFFFF;
+  --crm-surface-subtle: #EDF5F1;
+  --crm-text: #1A2421;
+  --crm-text-muted: #52635D;
+  --crm-border: #D8E3DE;
+  --crm-accent: #0B875B;
+  --crm-accent-strong: #086B48;
+  --crm-accent-soft: #E6F6EF;
+  --bs-primary: #0B875B;
+}
+
+html[data-theme-palette="indigo"] {
+  --crm-bg: #0D0E12;
+  --crm-surface: #15171E;
+  --crm-surface-subtle: #1C1F2A;
+  --crm-text: #EEEEF0;
+  --crm-text-muted: #8A8F98;
+  --crm-border: #262936;
+  --crm-accent: #5E6AD2;
+  --crm-accent-strong: #7480EA;
+  --crm-accent-soft: rgba(94, 106, 210, 0.16);
+  --bs-primary: #5E6AD2;
+}
