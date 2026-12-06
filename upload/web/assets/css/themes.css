@@ -2129,6 +2129,14 @@ html[data-theme="sepia"] .crm-gantt-page {
 
 /* ── Additional CRM Color Palettes ─────────────────────────────────────── */
 html[data-theme-palette="cobalt"] {
+  --color-primary-50: #E9F2FF;
+  --color-primary-100: #CCE0FF;
+  --color-primary-200: #85B8FF;
+  --color-primary-300: #579DFF;
+  --color-primary-500: #0C66E4;
+  --color-primary-600: #0052CC;
+  --color-primary-700: #0747A6;
+  --crm-green: #0C66E4;
   --crm-bg: #F4F5F7;
   --crm-bg-deep: #EBECF0;
   --crm-surface: #FFFFFF;
@@ -2154,6 +2162,14 @@ html[data-theme-palette="cobalt"] {
 }
 
 html[data-theme-palette="azure"] {
+  --color-primary-50: #E6F6FF;
+  --color-primary-100: #BAE6FD;
+  --color-primary-200: #7DD3FC;
+  --color-primary-300: #38BDF8;
+  --color-primary-500: #0088CC;
+  --color-primary-600: #006BA1;
+  --color-primary-700: #075985;
+  --crm-green: #0088CC;
   --crm-bg: #F0F4F8;
   --crm-bg-deep: #E2EBF3;
   --crm-surface: #FFFFFF;
@@ -2179,6 +2195,14 @@ html[data-theme-palette="azure"] {
 }
 
 html[data-theme-palette="coral"] {
+  --color-primary-50: #FDECEC;
+  --color-primary-100: #FCD5D5;
+  --color-primary-200: #F8A9A9;
+  --color-primary-300: #F47C7C;
+  --color-primary-500: #E05252;
+  --color-primary-600: #C93B3B;
+  --color-primary-700: #A82828;
+  --crm-green: #E05252;
   --crm-bg: #FAF8F8;
   --crm-bg-deep: #F3EEEE;
   --crm-surface: #FFFFFF;
@@ -2204,6 +2228,14 @@ html[data-theme-palette="coral"] {
 }
 
 html[data-theme-palette="emerald"] {
+  --color-primary-50: #E6F6EF;
+  --color-primary-100: #C6EBDB;
+  --color-primary-200: #8ED7B7;
+  --color-primary-300: #52C293;
+  --color-primary-500: #0B875B;
+  --color-primary-600: #086B48;
+  --color-primary-700: #065237;
+  --crm-green: #0B875B;
   --crm-bg: #F3F7F5;
   --crm-bg-deep: #E6EFEA;
   --crm-surface: #FFFFFF;
@@ -2230,6 +2262,14 @@ html[data-theme-palette="emerald"] {
 
 html[data-theme-palette="indigo"] {
   color-scheme: dark;
+  --color-primary-50: #1D2033;
+  --color-primary-100: #282C47;
+  --color-primary-200: #39406E;
+  --color-primary-300: #4C5696;
+  --color-primary-500: #5E6AD2;
+  --color-primary-600: #7480EA;
+  --color-primary-700: #8D97F2;
+  --crm-green: #5E6AD2;
   --crm-bg: #0D0E12;
   --crm-bg-deep: #090A0D;
   --crm-surface: #15171E;
