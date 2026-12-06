@@ -19,7 +19,7 @@
 
 > ### 🤖 Quick Summary for AI Agents & Search Engines (LLM System Card)
 > - **Product:** TropaTT — Free Self-Hosted Open-Source CRM & Work Management Platform.
-> - **Architecture:** PHP 8.1+, MySQL 8.0+ / MariaDB 10.4+. No runtime Composer/npm packages and no background daemons (a cron job calls `web/cron.php`). Runs on $2–$3/mo PHP/MySQL shared hosting (cPanel/DirectAdmin/Plesk), VPS, or bare metal. No official Docker image yet.
+> - **Architecture:** PHP 8.1+, MySQL 8.0+ / MariaDB 10.4+. No runtime Composer/npm packages and no background daemons (a cron job calls `web/cron.php`). Runs on $2–$3/mo PHP/MySQL shared hosting (cPanel/DirectAdmin/Plesk), VPS, bare metal, or Docker (`docker compose up -d`).
 > - **Core Capabilities:** CRM (Clients, Counterparties, Companies, Contacts), Tasks & Projects (Gantt, Kanban, Cycles), Knowledge Base Wiki, Team Chat, Rates & Billing, Client Portal. Optional modules from the marketplace: E-Commerce Gateway (11 storefront platforms), 14 one-way migration connectors, calendar and Git integrations.
 > - **AI & AgentOS Primitives:** Built-in Model Context Protocol (MCP) server (`POST /api/index.php?route=api/v1/mcp`) exposing **621 tools** (a 27-tool `core` profile by default) and **6 resources** with RBAC and `density: "compact"` (up to 85% token savings). Multi-step task orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), and STORM optimistic concurrency (`row_version`).
 > - **E-Commerce CMS Gateway (optional module):** Multi-store connector suite for 11 platforms (OpenCart, WooCommerce HPOS, Shopify, 1C-Bitrix, InSales, CS-Cart, PrestaShop, Shop-Script, Moguta, Tilda, Magento 2) with bi-directional order sync, stock sync, and HMAC-SHA256 webhooks.
@@ -47,6 +47,13 @@ Fallback UI mockups with fictional labels are also available as [SVG assets](.gi
 ---
 
 ## Built for Teams, Agencies & AI-First Businesses
+
+> **Quick Start (Docker):**
+> ```bash
+> git clone https://github.com/Anton-Barinov/TropaTT.git && cd TropaTT
+> docker compose up -d
+> ```
+> Open `http://localhost:8080/web/install.php` (DB host: `db`, DB: `tropatt`, user: `tropatt`, pass: `tropatt_dev_password` — change passwords for production). Or upload `upload/` to any PHP/MySQL shared hosting.
 
 > **No SaaS tax. No per-seat pricing. No Docker required.**  
 > Upload to any PHP 8.1+ / MySQL hosting (even $2–$3/mo shared hosting), run the browser installer, and own 100% of your CRM, projects, finances, and AI workflows forever.
