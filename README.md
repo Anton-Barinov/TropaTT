@@ -46,6 +46,42 @@ Fallback UI mockups with fictional labels are also available as [SVG assets](.gi
 
 ---
 
+## Built for Teams, Agencies & AI-First Businesses
+
+> **No SaaS tax. No per-seat pricing. No Docker required.**  
+> Upload to any PHP 8.1+ / MySQL hosting (even $2–$3/mo shared hosting), run the browser installer, and own 100% of your CRM, projects, finances, and AI workflows forever.
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>👤 Freelancers & Solopreneurs</h3>
+      <ul>
+        <li><b>One app instead of 5 subscriptions</b> — CRM, tasks, Kanban, Gantt, time tracking, calendar, and wiki in one place.</li>
+        <li><b>Runs anywhere</b> — works on $2–$3/mo shared hosting (cPanel/Plesk/HestiaCP) with zero Node.js or Docker daemons.</li>
+        <li><b>14 one-way migrators</b> — import from Trello, Asana, Jira, Bitrix24, ClickUp, Todoist, and more.</li>
+      </ul>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🏢 Agencies & Dev Teams</h3>
+      <ul>
+        <li><b>$0 per seat, unlimited users</b> — add your whole team, freelancers, and clients without paying extra.</li>
+        <li><b>Time, rates & margins</b> — built-in worklogs, rate cards, cost vs. billable analytics, and period auto-close.</li>
+        <li><b>Client portal</b> — invite clients with strict row-level isolation and custom branding.</li>
+      </ul>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🤖 AI-First & E-Commerce</h3>
+      <ul>
+        <li><b>621 MCP tools</b> — connect Claude, Cursor, or Codex with RBAC, audit logs, and up to 85% token savings (<code>compact</code> mode).</li>
+        <li><b>E-Commerce Gateway</b> — native sync for 11 platforms (OpenCart, WooCommerce, Shopify, 1C-Bitrix, InSales, etc.).</li>
+        <li><b>Cryptographically hardened</b> — AES-256-GCM secrets, Argon2id passwords, HMAC-SHA256, and PQC-ready TLS 1.3.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Table of Contents
 
 - [English](#english)
