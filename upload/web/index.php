@@ -26,9 +26,12 @@ require_once $baseDir . '/system/I18n/EarlyResponse.php';
  * This block intentionally runs before any redirect, so that the unauthenticated
  * entry point has the same browser protections as every rendered web page.
  */
+$isPublicFormRoute = (($_GET['route'] ?? '') === 'public-form');
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: SAMEORIGIN');
+    if (!$isPublicFormRoute) {
+        header('X-Frame-Options: SAMEORIGIN');
+    }
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
     header('Cross-Origin-Opener-Policy: same-origin-allow-popups');
@@ -55,7 +58,9 @@ if (!headers_sent()) {
         "base-uri 'self'",
         "object-src 'none'",
         "frame-src https://embed.diagrams.net",
-        "frame-ancestors 'none'",
+        $isPublicFormRoute
+            ? "frame-ancestors 'self' https://cutl.pro https://www.cutl.pro"
+            : "frame-ancestors 'none'",
         "img-src 'self' data: blob: https:",
         "font-src 'self' data: https:",
         "style-src 'self' https: 'nonce-{$cspNonce}'",
