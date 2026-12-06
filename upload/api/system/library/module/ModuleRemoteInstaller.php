@@ -692,6 +692,9 @@ final class ModuleRemoteInstaller
                 @chmod($realPath, $file->isDir() ? 0755 : 0644);
             }
             @chmod($realDestDir, 0755);
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
 
             return;
         }
