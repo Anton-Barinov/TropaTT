@@ -188,13 +188,12 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
       var themePalette = '';
       try {
         var stored = localStorage.getItem('crm_theme');
-        if (stored === 'dark' || stored === 'contrast' || stored === 'sepia') {
+        var paletteBase = { graphite: 'dark', indigo: 'dark', cobalt: 'light', azure: 'light', coral: 'light', emerald: 'light' };
+        if (stored === 'dark' || stored === 'contrast' || stored === 'sepia' || stored === 'light') {
           theme = stored;
-        } else if (stored === 'graphite') {
-          // Graphite is a dark palette overlay: reuse the dark component-repair
-          // layer (data-theme="dark") and swap tokens via the palette attribute.
-          theme = 'dark';
-          themePalette = 'graphite';
+        } else if (paletteBase[stored]) {
+          theme = paletteBase[stored];
+          themePalette = stored;
         }
       } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
