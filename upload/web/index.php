@@ -59,7 +59,7 @@ if (!headers_sent()) {
         "object-src 'none'",
         "frame-src https://embed.diagrams.net",
         $isPublicFormRoute
-            ? "frame-ancestors 'self' https://cutl.pro https://www.cutl.pro"
+            ? "frame-ancestors *"
             : "frame-ancestors 'none'",
         "img-src 'self' data: blob: https:",
         "font-src 'self' data: https:",
