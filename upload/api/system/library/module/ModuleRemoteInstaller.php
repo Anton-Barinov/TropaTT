@@ -689,7 +689,9 @@ final class ModuleRemoteInstaller
                 if ($realPath === false || $file->isLink() || !str_starts_with($realPath, $realDestDir . DIRECTORY_SEPARATOR)) {
                     throw new RuntimeException('Archive extraction escaped target directory');
                 }
+                @chmod($realPath, $file->isDir() ? 0755 : 0644);
             }
+            @chmod($realDestDir, 0755);
 
             return;
         }
