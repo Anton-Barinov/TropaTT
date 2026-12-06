@@ -2385,3 +2385,12 @@ html[data-theme-palette="indigo"] .crm-btn-primary:hover {
   background-color: var(--crm-accent-strong) !important;
   border-color: var(--crm-accent-strong) !important;
 }
+
+html[data-theme-palette="cobalt"] #crmApiStatusBar,
+html[data-theme-palette="azure"] #crmApiStatusBar,
+html[data-theme-palette="coral"] #crmApiStatusBar,
+html[data-theme-palette="emerald"] #crmApiStatusBar,
+html[data-theme-palette="indigo"] #crmApiStatusBar {
+  background: var(--crm-primary) !important;
+  color: #ffffff !important;
+}
