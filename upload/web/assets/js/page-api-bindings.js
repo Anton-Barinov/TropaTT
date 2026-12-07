@@ -11578,6 +11578,54 @@ window.CRM.pageApiBindings = (function () {
       'notes'
     ];
 
+    var exportCsvBtn = document.getElementById('counterpartiesExportCsvBtn');
+    if (exportCsvBtn && !exportCsvBtn.dataset.boundExportCsv) {
+      exportCsvBtn.dataset.boundExportCsv = '1';
+      exportCsvBtn.addEventListener('click', async function () {
+        exportCsvBtn.disabled = true;
+        try {
+          var qs = new URLSearchParams();
+          qs.set('limit', '5000');
+          if (filterSearch) qs.set('search', filterSearch);
+          if (filterType) qs.set('counterparty_type', filterType);
+          if (filterStatus) qs.set('status', filterStatus);
+          if (filterHasWebsite) qs.set('has_website', filterHasWebsite);
+          if (filterCreatedFrom) qs.set('created_from', filterCreatedFrom);
+          if (filterCreatedTo) qs.set('created_to', filterCreatedTo);
+          if (sortBy) qs.set('sort_by', sortBy);
+          if (sortDir) qs.set('sort_dir', sortDir);
+          var resp = await window.CRM.api.request('api/v1/counterparties?' + qs.toString(), { method: 'GET' });
+          var rows = (resp && resp.data && Array.isArray(resp.data.items)) ? resp.data.items : [];
+          var headers = ['ID', 'Название', 'Тип', 'Юр. название', 'ИНН', 'КПП', 'ОГРН', 'Email', 'Телефон', 'Сайт', 'Статус', 'Юр. адрес', 'Факт. адрес', 'Заметки'];
+          var keys = ['public_id', 'title', 'counterparty_type', 'legal_name', 'tax_inn', 'tax_kpp', 'tax_ogrn', 'email', 'phone', 'website', 'status', 'address_legal', 'address_actual', 'notes'];
+          var csvCell = function (val) {
+            var s = String(val === null || val === undefined ? '' : val);
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return '"' + s.replace(/"/g, '""') + '"';
+          };
+          var lines = [headers.map(csvCell).join(';')];
+          rows.forEach(function (item) {
+            lines.push(keys.map(function (k) { return csvCell(item && item[k]); }).join(';'));
+          });
+          var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'counterparties-' + new Date().toISOString().slice(0, 10) + '.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          if (window.CRM && window.CRM.ui && typeof window.CRM.ui.showToast === 'function') {
+            window.CRM.ui.showToast((err && err.message) || 'Не удалось экспортировать CSV', 'danger');
+          }
+        } finally {
+          exportCsvBtn.disabled = false;
+        }
+      });
+    }
+
     function normalizeType(value) {
       var type = String(value || '').trim();
       if (type === 'organization' || type === 'sole_proprietor' || type === 'legal_entity') return type;
