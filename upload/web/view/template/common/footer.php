@@ -219,8 +219,15 @@ $needsBr1NotifyOnly = false;
 <script defer src="assets/js/project-modules.js?v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <script defer src="assets/js/app.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php
+$footerModuleAssetVersion = static function (string $relPath) use ($assetsVersion): string {
+  $full = dirname(__DIR__, 4) . '/' . ltrim($relPath, '/');
+  $mtime = is_file($full) ? @filemtime($full) : false;
+  return $mtime !== false ? (string)$mtime : (string)$assetsVersion;
+};
+?>
 <?php foreach (($module_js_files ?? []) as $jsFile): ?>
-<script defer src="<?= htmlspecialchars($modulesBase, ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($jsFile, ENT_QUOTES, 'UTF-8') ?>?v=<?= urlencode($assetsVersion) ?>"></script>
+<script defer src="module-asset.php?f=<?= urlencode((string)$jsFile) ?>&amp;v=<?= urlencode($footerModuleAssetVersion((string)$jsFile)) ?>"></script>
 <?php endforeach; ?>
 <?php
 $currentModuleJsFile = '';
@@ -229,7 +236,7 @@ if (isset($module_js_routes) && is_array($module_js_routes) && isset($module_js_
 }
 ?>
 <?php if ($currentModuleJsFile !== ''): ?>
-<script defer src="module-asset.php?f=<?= urlencode($currentModuleJsFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>"></script>
+<script defer src="module-asset.php?f=<?= urlencode($currentModuleJsFile) ?>&amp;v=<?= urlencode($footerModuleAssetVersion($currentModuleJsFile)) ?>"></script>
 <?php endif; ?>
 <?php if (isset($module_js_routes) && $module_js_routes !== []): ?>
 <script nonce="<?= $csp_nonce ?>">

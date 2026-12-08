@@ -240,8 +240,15 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
 <?php if ($isRtl): ?>
   <link rel="stylesheet" href="assets/css/rtl.css?v=<?= urlencode($assetsVersion) ?>">
 <?php endif; ?>
+  <?php
+  $moduleAssetVersion = static function (string $relPath) use ($assetsVersion): string {
+      $full = dirname(__DIR__, 4) . '/' . ltrim($relPath, '/');
+      $mtime = is_file($full) ? @filemtime($full) : false;
+      return $mtime !== false ? (string)$mtime : (string)$assetsVersion;
+  };
+  ?>
   <?php foreach (($module_css_files ?? []) as $cssFile): ?>
-  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode((string)$cssFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>">
+  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode((string)$cssFile) ?>&amp;v=<?= urlencode($moduleAssetVersion((string)$cssFile)) ?>">
   <?php endforeach; ?>
   <?php
   $headerCurrentRoute = trim((string)($route ?? ($_GET['route'] ?? '')), '/');
@@ -250,7 +257,7 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
       : '';
   ?>
   <?php if ($moduleCssRouteFile !== ''): ?>
-  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode($moduleCssRouteFile) ?>&amp;v=<?= urlencode($assetsVersion) ?>">
+  <link rel="stylesheet" href="module-asset.php?f=<?= urlencode($moduleCssRouteFile) ?>&amp;v=<?= urlencode($moduleAssetVersion($moduleCssRouteFile)) ?>">
   <?php endif; ?>
   <script nonce="<?= $csp_nonce ?>">
     window.CRM = window.CRM || {};

@@ -204,8 +204,8 @@ try {
     $heartbeatUpdate->execute(['value' => $heartbeatValue, 'now' => $heartbeatNow]);
 
     if ($heartbeatUpdate->rowCount() === 0) {
-        $heartbeatInsert = $pdo->prepare("INSERT INTO settings (public_id, scope, name, value, created_at, updated_at) VALUES (:pid, 'system', 'cron.last_web_run_at', :value, :now, :now)");
-        $heartbeatInsert->execute(['pid' => 'set_' . bin2hex(random_bytes(12)), 'value' => $heartbeatValue, 'now' => $heartbeatNow]);
+        $heartbeatInsert = $pdo->prepare("INSERT INTO settings (public_id, scope, name, value, created_at, updated_at) VALUES (:pid, 'system', 'cron.last_web_run_at', :value, :created_at, :updated_at)");
+        $heartbeatInsert->execute(['pid' => 'set_' . bin2hex(random_bytes(12)), 'value' => $heartbeatValue, 'created_at' => $heartbeatNow, 'updated_at' => $heartbeatNow]);
     }
 } catch (\Throwable $e) {
     \Api\System\Library\Support\AppLog::error('[Cron] Failed to record heartbeat: ' . $e->getMessage());
