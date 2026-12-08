@@ -16,7 +16,7 @@
       "parameters": {
         "authentication": "headerAuth",
         "requestMethod": "POST",
-        "url": "https://work.tropatt.com/api/index.php?route=api/v1/tasks",
+        "url": "https://your-crm.example.com/api/index.php?route=api/v1/tasks",
         "jsonParameters": true,
         "options": {}
       },

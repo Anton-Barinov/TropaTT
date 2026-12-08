@@ -127,8 +127,8 @@ final class UpdateCenterClient
      * Whether the domain belongs to the project's test stands.
      *
      * Only the explicitly designated test stands (and reserved test-name
-     * prefixes) may use the develop stream. Production such as work.tropatt.com
-     * stays on main even though it shares the tropatt.com parent domain.
+     * prefixes) may use the develop stream. Production installations
+     * stay on main even if they share the parent domain.
      */
     public static function isTestDomain(string $domain): bool
     {
@@ -155,7 +155,7 @@ final class UpdateCenterClient
      * Stream policy guard: may this installation accept an update whose
      * resolved stream differs from its configured product?
      *
-     * A production installation (including work.tropatt.com) is only ever
+     * A production installation is only ever
      * allowed the stream that matches its configured product (e.g.
      * tropatt-core). Explicitly designated test stands are the only place
      * where the develop stream (tropatt-core-dev) is legitimate. This is

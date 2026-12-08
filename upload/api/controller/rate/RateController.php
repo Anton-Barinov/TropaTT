@@ -29,7 +29,7 @@ final class RateController extends BaseController
      * recalculate). work_logs has no organization_id column of its own, so
      * scope through the owning task's organization_id; a non-root actor
      * scoped to one organization must never lock/unlock/recalculate another
-     * organization's billing data (see AGENTS.md object-level authorization).
+     * organization's billing data (object-level authorization).
      * A worklog with no task (task_id IS NULL) is excluded from a scoped
      * query — fail closed rather than silently including unscoped rows.
      */

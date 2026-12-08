@@ -30,9 +30,8 @@ final class TaskRepository
      * Creating a task without an explicit status used the hard-coded 'new'. On an
      * installation whose dictionary does not contain 'new' (for example
      * todo/in_progress/review/done/canceled) every such task landed in a code the
-     * UI cannot resolve, and dozens of tasks accumulated in an unknown status —
-     * observed on work.tropatt.com on 2026-09-15 (57 tasks in 'new'). Resolve the
-     * dictionary instead; return null when it is empty/unavailable so the caller
+     * UI cannot resolve, and dozens of tasks accumulated in an unknown status.
+     * Resolve the dictionary instead; return null when it is empty/unavailable so the caller
      * can keep the historical fallback.
      */
     public function defaultStatusCode(): ?string

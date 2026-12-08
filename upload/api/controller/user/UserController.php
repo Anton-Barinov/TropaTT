@@ -171,7 +171,7 @@ final class UserController extends BaseController
 
         // SEC-002: Financial fields (cost_rate/bill_rate) are root-only data.
         // The create input never accepts them, but the returned user record
-        // must still be stripped for non-root actors (see AGENTS.md).
+        // must still be stripped for non-root actors.
         if (!$this->isCurrentUserRoot()) {
             $result['user'] = $this->stripFinancialRates($result['user']);
         }
