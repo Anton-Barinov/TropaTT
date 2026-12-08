@@ -6,6 +6,27 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 
 ## Unreleased
 
+### Added
+- **Counterparties CSV Export**: Added zero-dependency CSV export button (`Экспорт CSV`) in the Counterparties directory (`counterparties.php`, `page-api-bindings.js`) respecting active filters and sorting, with UTF-8 BOM and formula-injection protection (`=`, `+`, `-`, `@`).
+
+### Fixed
+- **Module Static Assets & Shared Hosting Resilience**:
+  - Routed module CSS/JS assets (`$module_css_files`, `$module_css_routes`, `$module_js_routes`) through `web/module-asset.php` with strict path validation and MIME types to prevent `403 Forbidden` on Apache/shared hosting.
+  - Normalized extracted archive permissions (`0755` for directories, `0644` for files) and added guarded `opcache_reset()` after module extraction in `ModuleRemoteInstaller`.
+- **Visual Editor Image Scaling**: Removed stray closing brace in `visual-editor.css` (`@media (max-width: 520px)`) that forced `100%` image width and hid left/right resize handles on desktop viewports.
+
+## [v0.2.0.21] - 2026-12-06
+
+### Added
+- **Profile Color Themes**: Added 5 full color palettes (`cobalt`, `azure`, `coral`, `emerald`, `indigo`) in profile preferences with `--crm-primary`, `--crm-primary-hover`, and `#crmApiStatusBar` overrides.
+- **Public Forms Embedding**: Enabled iframe embedding for `route=public-form` via `Content-Security-Policy: frame-ancestors *` (omitting `X-Frame-Options: SAMEORIGIN`) while preserving strict framing protection on all other routes.
+
+### Changed
+- **Wide-Screen Responsive Layout**: Added fluid `.crm-content` scaling (`clamp(1480px, 92vw, 2240px)`) on `>=1600px` screens, responsive Kanban columns, and adaptive "My Day" planner table column widths without header truncation or status badge overlap.
+
+### Fixed
+- **Dashboard CSP Compliance**: Replaced inline `onclick` handler on the empty AI digest refresh button with `addEventListener` in `page-api-bindings.js`.
+
 ## [v0.2.0.16] - 2026-11-24
 
 ### Highlights
