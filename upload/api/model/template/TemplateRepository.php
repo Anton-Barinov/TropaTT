@@ -171,7 +171,7 @@ final class TemplateRepository
     {
         $row = (new QueryBuilder($this->pdo))
             ->from('users')
-            // Explicit columns only — never SELECT * from users (AGENTS.md).
+            // Explicit columns only — never SELECT * from users.
             ->select(['id'])
             ->where('public_id', '=', $userPublicId)
             ->first();

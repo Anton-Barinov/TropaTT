@@ -126,7 +126,7 @@ final class AgentCardController extends BaseController
     {
         $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
-        $host = (string)($_SERVER['HTTP_HOST'] ?? 'work.tropatt.com');
+        $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
         return $proto . '://' . $host;
     }
 }

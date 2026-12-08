@@ -1284,7 +1284,7 @@ final class ChatController extends BaseController
         $available = empty($actor['is_external']) && $this->isAiAvailableForActor($actor);
         if (!empty($actor['is_external'])) return ['available' => false];
         $stmt = $this->container->get('db.pdo')->query("SELECT id, public_id, login, full_name FROM users
-            WHERE public_id = 'usr_D6A6FADCE249FCC1' OR login IN ('ai_agent','agent') ORDER BY id ASC LIMIT 1");
+            WHERE login IN ('ai_agent','agent') ORDER BY id ASC LIMIT 1");
         $user = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['login' => 'ai_agent', 'full_name' => 'AI Ассистент'];
         if (stripos((string)($user['full_name'] ?? ''), 'copilot') !== false) {
             $user['full_name'] = 'AI Ассистент';

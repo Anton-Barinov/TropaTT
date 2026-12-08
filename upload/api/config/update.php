@@ -118,7 +118,6 @@ return [
         'README.md',
         'CHANGELOG.md',
         'SECURITY.md',
-        'AGENTS.md',
         'docs/**',
         'updater/**',
     ],

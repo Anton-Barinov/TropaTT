@@ -5330,8 +5330,8 @@ $tools[] = $this->tool(
     /**
      * Accept the documented `status_code` spelling as an alias of `status`.
      *
-     * MR-9: the agent regulations (AGENT_CONTEXT.md, CRM_WORKFLOW.md) tell callers to
-     * pass `status_code`, but every dispatcher arm reads `status`. The mismatch used to
+     * MR-9: MCP callers may pass `status_code` as an alias of `status`, while every
+     * dispatcher arm reads `status`. The mismatch used to
      * be silent: `action=list status_code="todo"` returned every task unfiltered and
      * `action=update status_code="done"` answered without errors while the status never
      * changed. An explicit `status` always wins over the alias.
@@ -8402,7 +8402,11 @@ $tools[] = $this->tool(
                     $mime = strtolower((string)($f['mime_type'] ?? ''));
                     $name = (string)($f['original_name'] ?? $f['name'] ?? '');
                     $fileId = (string)($f['public_id'] ?? '');
-                    $downloadUrl = 'https://work.tropatt.com/api/index.php?route=api/v1/files/' . $fileId . '/download';
+                    $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+                    $reqHost = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+                    $baseUrl = $reqHost !== '' ? ($proto . '://' . $reqHost) : '';
+                    $downloadUrl = $baseUrl . '/api/index.php?route=api/v1/files/' . $fileId . '/download';
                     $fileEntry = [
                         'public_id' => $fileId,
                         'name' => $name,

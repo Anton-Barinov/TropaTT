@@ -918,7 +918,7 @@ final class AnalyticsService
 
     /**
      * Defence in depth: widget payloads never carry money, even if a repository
-     * later starts selecting rate/cost snapshots (AGENTS.md financial rule).
+     * later starts selecting rate/cost snapshots (financial data protection).
      *
      * @param array<string,mixed> $payload
      * @return array<string,mixed>

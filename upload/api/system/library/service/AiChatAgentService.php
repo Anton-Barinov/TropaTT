@@ -31,8 +31,7 @@ final class AiChatAgentService
     {
         $stmt = $this->pdo->prepare("
             SELECT id, public_id, login, full_name FROM users
-            WHERE public_id = 'usr_D6A6FADCE249FCC1'
-               OR login IN ('ai_agent', 'agent')
+            WHERE login IN ('ai_agent', 'agent')
             ORDER BY id ASC
             LIMIT 1
         ");
