@@ -1944,6 +1944,7 @@
           + '<div class="small text-muted">' + esc(d.updated_at || d.created_at || '') + '</div>'
           + '</div>'
           + '<div class="d-flex align-items-center gap-2 flex-shrink-0">'
+          + '<a class="btn btn-sm crm-btn-secondary" href="' + esc(drawioWebUrl({ edit: d.public_id })) + '" target="_blank" rel="noopener noreferrer" title="' + esc(t('common.edit', 'Редактировать')) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>'
           + '<a class="btn btn-sm crm-btn-secondary" href="' + esc(drawioWebUrl({ view: d.public_id })) + '" target="_blank" rel="noopener noreferrer" title="' + esc(t('common.open', 'Открыть')) + '"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i></a>'
           + '<button class="btn btn-sm crm-btn-primary" type="button" data-kb-drawio-insert="' + esc(d.public_id) + '" data-kb-drawio-title="' + esc(d.title || 'draw.io diagram') + '">' + esc(t('knowledge_page.drawio_insert_btn', 'Вставить')) + '</button>'
           + '</div>'
