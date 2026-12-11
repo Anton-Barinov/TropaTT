@@ -109,6 +109,9 @@ final class TelegramBotService
                 if (!in_array('proxy_password_encrypted', $cols, true)) {
                     $this->db->exec("ALTER TABLE crm_telegram_configs ADD COLUMN proxy_password_encrypted TEXT");
                 }
+                if (!in_array('notification_settings_json', $cols, true)) {
+                    $this->db->exec("ALTER TABLE crm_telegram_configs ADD COLUMN notification_settings_json TEXT");
+                }
             } else {
                 // MySQL / MariaDB
                 $this->db->exec("CREATE TABLE IF NOT EXISTS crm_telegram_dialogs (
@@ -182,6 +185,9 @@ final class TelegramBotService
                 }
                 if (!in_array('proxy_password_encrypted', $cols, true)) {
                     $this->db->exec("ALTER TABLE crm_telegram_configs ADD COLUMN proxy_password_encrypted TEXT NULL");
+                }
+                if (!in_array('notification_settings_json', $cols, true)) {
+                    $this->db->exec("ALTER TABLE crm_telegram_configs ADD COLUMN notification_settings_json TEXT NULL");
                 }
             }
         } catch (Throwable) {
@@ -563,6 +569,7 @@ final class TelegramBotService
             'proxy_username' => $row['proxy_username'] ?? null,
             'proxy_password' => $this->decryptProxyPassword((string)($row['proxy_password_encrypted'] ?? '')),
             'proxy_password_set' => !empty($row['proxy_password_encrypted']),
+            'notification_settings' => $this->parseNotificationSettings($row['notification_settings_json'] ?? null),
             'is_active' => !empty($row['is_active']),
             'is_from_env' => false,
             'created_at' => $row['created_at'] ?? null,
@@ -610,7 +617,8 @@ final class TelegramBotService
         ?string $defaultProject = null,
         ?string $defaultAssignee = null,
         ?string $webhookUrl = null,
-        array $proxySettings = []
+        array $proxySettings = [],
+        ?array $notificationSettings = null
     ): string {
         $this->ensureSchema();
         $now = date('Y-m-d H:i:s');
@@ -623,6 +631,11 @@ final class TelegramBotService
         $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
         $proxy = $this->normalizeProxySettings($proxySettings, is_array($existing) ? $existing : null);
+        $existingNotificationJson = is_array($existing) ? ($existing['notification_settings_json'] ?? null) : null;
+        $normalizedNotifications = $notificationSettings !== null
+            ? $this->normalizeNotificationSettings($notificationSettings)
+            : $this->parseNotificationSettings(is_string($existingNotificationJson) ? $existingNotificationJson : null);
+        $notificationSettingsJson = json_encode($normalizedNotifications, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
 
         // If botToken contains bullets, ciphertext or is empty and existing exists, keep existing token
         if ($existing && ($botToken === '' || str_contains($botToken, '••••') || str_starts_with($botToken, 'gcm:') || str_starts_with($botToken, 'b64:'))) {
@@ -677,6 +690,7 @@ final class TelegramBotService
                      proxy_port = :proxy_port,
                      proxy_username = :proxy_username,
                      proxy_password_encrypted = :proxy_password_encrypted,
+                     notification_settings_json = :notification_settings_json,
                      is_active = 1,
                      updated_at = :now
                  WHERE id = :id"
@@ -695,6 +709,7 @@ final class TelegramBotService
                 ':proxy_port' => $proxy['proxy_port'],
                 ':proxy_username' => $proxy['proxy_username'],
                 ':proxy_password_encrypted' => $proxy['proxy_password_encrypted'],
+                ':notification_settings_json' => $notificationSettingsJson,
                 ':now' => $now,
                 ':id' => $existing['id'],
             ]);
@@ -704,8 +719,8 @@ final class TelegramBotService
         $pubId = 'tgc_' . bin2hex(random_bytes(10));
         $ins = $this->db->prepare(
             "INSERT INTO crm_telegram_configs
-             (public_id, organization_id, bot_token_encrypted, webhook_secret_token, webhook_url, bot_username, auto_create_intake, welcome_message, default_project_public_id, default_assignee_user_public_id, proxy_type, proxy_host, proxy_port, proxy_username, proxy_password_encrypted, is_active, created_at, updated_at)
-             VALUES (:pub_id, :org_id, :tok, :sec, :url, :uname, :intake, :welcome, :proj, :usr, :proxy_type, :proxy_host, :proxy_port, :proxy_username, :proxy_password_encrypted, 1, :created_at, :updated_at)"
+             (public_id, organization_id, bot_token_encrypted, webhook_secret_token, webhook_url, bot_username, auto_create_intake, welcome_message, default_project_public_id, default_assignee_user_public_id, proxy_type, proxy_host, proxy_port, proxy_username, proxy_password_encrypted, notification_settings_json, is_active, created_at, updated_at)
+             VALUES (:pub_id, :org_id, :tok, :sec, :url, :uname, :intake, :welcome, :proj, :usr, :proxy_type, :proxy_host, :proxy_port, :proxy_username, :proxy_password_encrypted, :notification_settings_json, 1, :created_at, :updated_at)"
         );
         $ins->execute([
             ':pub_id' => $pubId,
@@ -723,6 +738,7 @@ final class TelegramBotService
             ':proxy_port' => $proxy['proxy_port'],
             ':proxy_username' => $proxy['proxy_username'],
             ':proxy_password_encrypted' => $proxy['proxy_password_encrypted'],
+            ':notification_settings_json' => $notificationSettingsJson,
             ':created_at' => $now,
             ':updated_at' => $now,
         ]);
@@ -1625,6 +1641,214 @@ final class TelegramBotService
     }
 
     /**
+     * @return array{task_created:bool,task_assigned:bool,task_status_changed:bool,task_comment:bool,ignore_self:bool}
+     */
+    public function defaultNotificationSettings(): array
+    {
+        return [
+            'task_created' => true,
+            'task_assigned' => true,
+            'task_status_changed' => true,
+            'task_comment' => true,
+            'ignore_self' => false,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{task_created:bool,task_assigned:bool,task_status_changed:bool,task_comment:bool,ignore_self:bool}
+     */
+    public function normalizeNotificationSettings(array $input): array
+    {
+        $defaults = $this->defaultNotificationSettings();
+        $out = [];
+        foreach ($defaults as $key => $defaultVal) {
+            if (array_key_exists($key, $input)) {
+                $val = $input[$key];
+                $out[$key] = is_bool($val)
+                    ? $val
+                    : in_array(strtolower(trim((string)$val)), ['1', 'true', 'on', 'yes'], true);
+            } else {
+                $out[$key] = $defaultVal;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @return array{task_created:bool,task_assigned:bool,task_status_changed:bool,task_comment:bool,ignore_self:bool}
+     */
+    private function parseNotificationSettings(?string $rawJson): array
+    {
+        if (!is_string($rawJson) || trim($rawJson) === '') {
+            return $this->defaultNotificationSettings();
+        }
+        $decoded = json_decode($rawJson, true);
+        if (!is_array($decoded)) {
+            return $this->defaultNotificationSettings();
+        }
+        return $this->normalizeNotificationSettings($decoded);
+    }
+
+    /**
+     * Dispatch a CRM module hook event to bound Telegram users when enabled.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function handleModuleEvent(string $event, array $payload): void
+    {
+        $taskId = (int)($payload['task_id'] ?? 0);
+        $taskPublicId = trim((string)($payload['task_public_id'] ?? ''));
+        if ($taskId <= 0 && $taskPublicId === '') {
+            return;
+        }
+
+        $task = $this->loadTaskForNotification($taskId, $taskPublicId);
+        if (!is_array($task)) {
+            return;
+        }
+
+        $orgId = (int)($task['organization_id'] ?? 0);
+        if ($orgId <= 0) {
+            return;
+        }
+
+        $cfg = $this->getConfig($orgId);
+        if (!$cfg || empty($cfg['is_active'])) {
+            return;
+        }
+
+        $settings = is_array($cfg['notification_settings'] ?? null)
+            ? $cfg['notification_settings']
+            : $this->defaultNotificationSettings();
+
+        $actorId = (int)($payload['actor_id'] ?? 0);
+        $assigneeId = (int)($task['assignee_user_id'] ?? 0);
+        $assigneePublicId = trim((string)($task['assignee_public_id'] ?? ''));
+
+        if ($event === 'task.assignee_changed') {
+            $newAssigneeId = (int)($payload['new_assignee_id'] ?? $assigneeId);
+            if ($newAssigneeId <= 0) {
+                return;
+            }
+            if ($newAssigneeId !== $assigneeId) {
+                $assigneePublicId = $this->loadUserPublicIdById($newAssigneeId);
+                $assigneeId = $newAssigneeId;
+            }
+        }
+
+        if ($assigneeId <= 0 || $assigneePublicId === '') {
+            return;
+        }
+        if (!empty($settings['ignore_self']) && $actorId > 0 && $actorId === $assigneeId) {
+            return;
+        }
+
+        $enabled = match ($event) {
+            'task.created' => !empty($settings['task_created']),
+            'task.assignee_changed' => !empty($settings['task_assigned']),
+            'task.status_changed' => !empty($settings['task_status_changed']),
+            'comment.added' => !empty($settings['task_comment']),
+            default => false,
+        };
+        if (!$enabled) {
+            return;
+        }
+
+        $actorName = $actorId > 0 ? $this->loadUserDisplayName($actorId) : '';
+        $message = $this->formatTaskNotificationMessage($event, $task, $payload, $actorName);
+        if ($message === '') {
+            return;
+        }
+
+        $this->notifyUser($orgId, $assigneePublicId, $message);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function loadTaskForNotification(int $taskId, string $taskPublicId): ?array
+    {
+        $sql = "SELECT t.id, t.public_id, t.organization_id, t.task_key, t.title, t.status_code, t.priority_code, t.due_at,
+                       t.assignee_user_id, p.title AS project_title, u.public_id AS assignee_public_id
+                FROM tasks t
+                LEFT JOIN projects p ON p.id = t.project_id
+                LEFT JOIN users u ON u.id = t.assignee_user_id";
+        if ($taskId > 0) {
+            $stmt = $this->db->prepare($sql . " WHERE t.id = :id LIMIT 1");
+            $stmt->execute([':id' => $taskId]);
+        } else {
+            $stmt = $this->db->prepare($sql . " WHERE t.public_id = :pub LIMIT 1");
+            $stmt->execute([':pub' => $taskPublicId]);
+        }
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $row : null;
+    }
+
+    private function loadUserPublicIdById(int $userId): string
+    {
+        $stmt = $this->db->prepare("SELECT public_id FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $userId]);
+        return trim((string)$stmt->fetchColumn());
+    }
+
+    private function loadUserDisplayName(int $userId): string
+    {
+        $stmt = $this->db->prepare("SELECT name, login FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return '';
+        }
+        return trim((string)($row['name'] ?: ($row['login'] ?? '')));
+    }
+
+    /**
+     * @param array<string, mixed> $task
+     * @param array<string, mixed> $payload
+     */
+    private function formatTaskNotificationMessage(string $event, array $task, array $payload, string $actorName): string
+    {
+        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $key = trim((string)($task['task_key'] ?? ''));
+        $title = trim((string)($task['title'] ?? ''));
+        $taskLabel = ($key !== '' ? '[' . $key . '] ' : '') . ($title !== '' ? $title : (string)($task['public_id'] ?? 'Задача'));
+
+        $header = match ($event) {
+            'task.created' => "🆕 <b>Новая задача (вы назначены исполнителем)</b>",
+            'task.assignee_changed' => "📌 <b>Вы назначены исполнителем задачи</b>",
+            'task.status_changed' => "🔄 <b>Изменён статус задачи</b>",
+            'comment.added' => "💬 <b>Новый комментарий к задаче</b>",
+            default => '',
+        };
+        if ($header === '') {
+            return '';
+        }
+
+        $lines = [$header, '<b>' . $esc($taskLabel) . '</b>'];
+        $projectTitle = trim((string)($task['project_title'] ?? ''));
+        if ($projectTitle !== '') {
+            $lines[] = 'Проект: ' . $esc($projectTitle);
+        }
+        if ($event === 'task.status_changed') {
+            $oldStatus = trim((string)($payload['old_status'] ?? ''));
+            $newStatus = trim((string)($payload['new_status'] ?? ($task['status_code'] ?? '')));
+            if ($oldStatus !== '' || $newStatus !== '') {
+                $lines[] = 'Статус: ' . $esc($oldStatus !== '' ? $oldStatus : '—') . ' → ' . $esc($newStatus !== '' ? $newStatus : '—');
+            }
+        }
+        $dueAt = trim((string)($task['due_at'] ?? ''));
+        if ($dueAt !== '' && in_array($event, ['task.created', 'task.assignee_changed'], true)) {
+            $lines[] = 'Срок: ' . $esc($dueAt);
+        }
+        if ($actorName !== '') {
+            $lines[] = 'Автор: ' . $esc($actorName);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * Get recent update logs.
      */
     public function getRecentUpdates(int $organizationId, int $limit = 15): array
@@ -1724,6 +1948,7 @@ final class TelegramBotService
             'proxy_port' => $cfg['proxy_port'] ?? null,
             'proxy_username' => $cfg['proxy_username'] ?? null,
             'proxy_password_set' => !empty($cfg['proxy_password_set']),
+            'notification_settings' => $cfg['notification_settings'] ?? $this->defaultNotificationSettings(),
             'webhook_secret_set' => !empty($cfg['webhook_secret_token']),
             'auto_create_intake' => $cfg ? !empty($cfg['auto_create_intake']) : true,
             'welcome_message' => $cfg['welcome_message'] ?? "Здравствуйте! Я официальный бот TropaTT CRM. Напишите ваш вопрос или заявку, и наша команда свяжется с вами.",

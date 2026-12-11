@@ -166,6 +166,14 @@
     proxy_clear_password: !!$('tgProxyClearPassword')?.checked,
   });
 
+  const getNotificationSettings = () => ({
+    task_created: $('tgNotifyTaskCreated') ? !!$('tgNotifyTaskCreated').checked : true,
+    task_assigned: $('tgNotifyTaskAssigned') ? !!$('tgNotifyTaskAssigned').checked : true,
+    task_status_changed: $('tgNotifyTaskStatus') ? !!$('tgNotifyTaskStatus').checked : true,
+    task_comment: $('tgNotifyTaskComment') ? !!$('tgNotifyTaskComment').checked : true,
+    ignore_self: $('tgNotifyIgnoreSelf') ? !!$('tgNotifyIgnoreSelf').checked : false,
+  });
+
   // Compute standard webhook URL for current host
   const getComputedWebhookUrl = (orgId = 1) => {
     const origin = window.location.origin;
@@ -295,6 +303,13 @@
         $('tgProxyPassword').placeholder = data.proxy_password_set ? 'Пароль сохранён; пустое поле сохранит его' : 'Пароль прокси';
       }
       if ($('tgProxyClearPassword')) $('tgProxyClearPassword').checked = false;
+
+      const ns = data.notification_settings || {};
+      if ($('tgNotifyTaskCreated')) $('tgNotifyTaskCreated').checked = ns.task_created !== false;
+      if ($('tgNotifyTaskAssigned')) $('tgNotifyTaskAssigned').checked = ns.task_assigned !== false;
+      if ($('tgNotifyTaskStatus')) $('tgNotifyTaskStatus').checked = ns.task_status_changed !== false;
+      if ($('tgNotifyTaskComment')) $('tgNotifyTaskComment').checked = ns.task_comment !== false;
+      if ($('tgNotifyIgnoreSelf')) $('tgNotifyIgnoreSelf').checked = !!ns.ignore_self;
 
       // 4. Env Import Button
       const envBtn = $('tgImportEnvBtn');
@@ -1052,6 +1067,7 @@
         auto_create_intake: !!$('tgAutoIntake')?.checked,
         welcome_message: $('tgWelcomeMessage')?.value || '',
         proxy: getProxySettings(),
+        notification_settings: getNotificationSettings(),
       };
 
       try {
