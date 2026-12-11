@@ -11,6 +11,7 @@
         frame: null,
         pendingXml: null,
         loadedXml: null,
+        loadedSvg: null,
     };
 
     function isDrawioPage() {
@@ -194,35 +195,75 @@
 
         if (msg.event === 'save' && typeof msg.xml === 'string') {
             state.loadedXml = msg.xml;
-            persistDiagram();
+            saveDiagram();
             return;
         }
 
         if (msg.event === 'export') {
-            // For format 'xml' the raw diagram XML comes back in msg.xml; keep
-            // msg.data as a fallback and decode data:image/svg+xml or base64 if returned.
-            let exported = (typeof msg.xml === 'string' && msg.xml) ? msg.xml : (typeof msg.data === 'string' ? msg.data : '');
-            if (exported.indexOf('data:') === 0) {
-                const b64Idx = exported.indexOf(';base64,');
-                if (b64Idx !== -1) {
-                    try {
-                        const binStr = atob(exported.slice(b64Idx + 8));
-                        const bytes = new Uint8Array(binStr.length);
-                        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-                        exported = new TextDecoder('utf-8').decode(bytes);
-                    } catch (e) { /* keep raw */ }
+            let svgText = decodeExportPayload(typeof msg.data === 'string' ? msg.data : '');
+            let xmlText = (typeof msg.xml === 'string' && msg.xml.trim()) ? msg.xml : '';
+
+            if (svgText.indexOf('<svg') !== -1) {
+                state.loadedSvg = svgText;
+                if (!xmlText) {
+                    xmlText = extractMxfileFromSvg(svgText);
+                }
+            } else {
+                state.loadedSvg = null;
+                if (!xmlText && svgText.indexOf('<mxfile') !== -1) {
+                    xmlText = svgText;
                 }
             }
-            state.loadedXml = exported;
+
+            if (xmlText) {
+                state.loadedXml = xmlText;
+            }
             persistDiagram();
         }
     }
 
+    function decodeExportPayload(raw) {
+        if (!raw) return '';
+        if (raw.indexOf('data:') === 0) {
+            const b64Idx = raw.indexOf(';base64,');
+            if (b64Idx !== -1) {
+                try {
+                    const binStr = atob(raw.slice(b64Idx + 8));
+                    const bytes = new Uint8Array(binStr.length);
+                    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                    return new TextDecoder('utf-8').decode(bytes);
+                } catch (e) {
+                    return raw;
+                }
+            }
+            const commaIdx = raw.indexOf(',');
+            if (commaIdx !== -1) {
+                try {
+                    return decodeURIComponent(raw.slice(commaIdx + 1));
+                } catch (e) {
+                    return raw.slice(commaIdx + 1);
+                }
+            }
+        }
+        return raw;
+    }
+
+    function extractMxfileFromSvg(svgText) {
+        try {
+            const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+            const root = doc && doc.documentElement;
+            const contentAttr = root ? root.getAttribute('content') : '';
+            if (contentAttr && (contentAttr.indexOf('<mxfile') !== -1 || contentAttr.indexOf('<mxGraphModel') !== -1)) {
+                return contentAttr;
+            }
+        } catch (e) { /* fallback to regex */ }
+        return '';
+    }
+
     function saveDiagram() {
         if (!state.frame) return;
-        // Ask the editor to export the current diagram as raw XML (fastest and
-        // reloads cleanly back into the editor on next open).
-        state.frame.contentWindow.postMessage(JSON.stringify({ action: 'export', format: 'xml', spin: 'Сохранение...' }), EDITOR_ORIGIN);
+        // Export as xmlsvg so we persist both editable <mxfile> XML and crisp SVG preview.
+        state.frame.contentWindow.postMessage(JSON.stringify({ action: 'export', format: 'xmlsvg', appearance: 'light', spin: 'Сохранение...' }), EDITOR_ORIGIN);
     }
 
     function persistDiagram() {
@@ -241,7 +282,12 @@
             return;
         }
 
-        const body = { title: title, page_public_id: page || null, xml_content: xml };
+        const body = {
+            title: title,
+            page_public_id: page || null,
+            xml_content: xml,
+            svg_content: state.loadedSvg || null,
+        };
 
         const action = state.editingId
             ? api('/diagrams/' + encodeURIComponent(state.editingId), 'PATCH', body)
@@ -260,6 +306,7 @@
         state.frame = null;
         state.pendingXml = null;
         state.loadedXml = null;
+        state.loadedSvg = null;
         document.getElementById('drawioEditor').classList.add('d-none');
         document.getElementById('drawioList').classList.remove('d-none');
     }
