@@ -298,6 +298,73 @@ window.CRM.VisualEditor = (function () {
     };
   }
 
+  function buildDrawioWebUrl(extraQuery) {
+    if (window.CRM && window.CRM.api && typeof window.CRM.api.buildWebUrl === 'function') {
+      return window.CRM.api.buildWebUrl('module-drawio', extraQuery || {});
+    }
+    var parts = ['route=' + encodeURIComponent('module-drawio')];
+    if (extraQuery) {
+      Object.keys(extraQuery).forEach(function (k) {
+        if (extraQuery[k]) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(extraQuery[k])));
+      });
+    }
+    return 'index.php' + '?' + parts.join('&');
+  }
+
+  function createDrawioBlock(viewId, title, readonly) {
+    var safeView = String(viewId || '').trim();
+    var safeTitle = String(title || '').trim() || 'draw.io diagram';
+    var iframe = document.createElement('iframe');
+    iframe.setAttribute('src', buildDrawioWebUrl({ view: safeView }));
+    iframe.setAttribute('width', '100%');
+    iframe.setAttribute('height', '600');
+    iframe.setAttribute('style', 'border:0');
+    iframe.setAttribute('loading', 'lazy');
+    iframe.setAttribute('title', safeTitle);
+    if (readonly) {
+      return iframe;
+    }
+
+    var wrap = document.createElement('div');
+    wrap.className = 'crm-ve-drawio-block';
+    wrap.setAttribute('contenteditable', 'false');
+    wrap.setAttribute('data-drawio-view', safeView);
+    wrap.setAttribute('data-drawio-title', safeTitle);
+
+    var bar = document.createElement('div');
+    bar.className = 'crm-ve-drawio-toolbar';
+
+    var label = document.createElement('span');
+    label.className = 'fw-semibold text-truncate';
+    label.textContent = safeTitle;
+
+    var actions = document.createElement('div');
+    actions.className = 'crm-ve-drawio-actions';
+
+    var editLink = document.createElement('a');
+    editLink.className = 'btn btn-sm crm-btn-secondary';
+    editLink.setAttribute('href', buildDrawioWebUrl({ edit: safeView }));
+    editLink.setAttribute('target', '_blank');
+    editLink.setAttribute('rel', 'noopener noreferrer');
+    editLink.textContent = t('common.edit', 'Редактировать');
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-sm crm-btn-danger-icon';
+    delBtn.setAttribute('data-ve-drawio-remove', '1');
+    delBtn.setAttribute('title', t('common.delete', 'Удалить'));
+    delBtn.setAttribute('aria-label', t('common.delete', 'Удалить'));
+    delBtn.innerHTML = '<i class="fa-regular fa-trash-can" aria-hidden="true"></i>';
+
+    actions.appendChild(editLink);
+    actions.appendChild(delBtn);
+    bar.appendChild(label);
+    bar.appendChild(actions);
+    wrap.appendChild(bar);
+    wrap.appendChild(iframe);
+    return wrap;
+  }
+
   var BLOCK_TAGS = {
     P: true, H1: true, H2: true, H3: true, BLOCKQUOTE: true, PRE: true,
     UL: true, OL: true, LI: true, FIGURE: true, DETAILS: true, TABLE: true,
@@ -4003,6 +4070,19 @@ window.CRM.VisualEditor = (function () {
     });
 
     content.addEventListener('click', function (e) {
+      var drawioRemoveBtn = e.target.closest('[data-ve-drawio-remove]');
+      if (drawioRemoveBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        var dBlock = drawioRemoveBtn.closest('.crm-ve-drawio-block');
+        if (dBlock && dBlock.parentNode) {
+          self._history.push(self._content.innerHTML, true);
+          dBlock.parentNode.removeChild(dBlock);
+          self._sync();
+          self._history.push(self._content.innerHTML, true);
+        }
+        return;
+      }
       // Mention menu item click
       var mentionItem = e.target.closest('.crm-ve-mention-item');
       if (mentionItem) {
@@ -5263,6 +5343,17 @@ window.CRM.VisualEditor = (function () {
       block.parentNode.replaceChild(outFigure, block);
     }
 
+    var drawioBlocks = container.querySelectorAll('.crm-ve-drawio-block');
+    for (var db = drawioBlocks.length - 1; db >= 0; db--) {
+      var dWrap = drawioBlocks[db];
+      var dIframe = dWrap.querySelector('iframe');
+      if (dIframe) {
+        dWrap.parentNode.replaceChild(dIframe, dWrap);
+      } else {
+        dWrap.remove();
+      }
+    }
+
     return sanitizeHtml(container.innerHTML);
   };
 
@@ -5327,6 +5418,18 @@ window.CRM.VisualEditor = (function () {
       }
 
       fig.parentNode.replaceChild(block, fig);
+    }
+
+    if (!this._options.readonly) {
+      var drawioFrames = container.querySelectorAll('iframe');
+      for (var df = drawioFrames.length - 1; df >= 0; df--) {
+        var fNode = drawioFrames[df];
+        var dSpec = extractSafeDrawioSpec(fNode.getAttribute('src'), fNode.getAttribute('title'));
+        if (dSpec && !fNode.closest('.crm-ve-drawio-block')) {
+          var wrappedBlock = createDrawioBlock(dSpec.view, dSpec.title, false);
+          fNode.parentNode.replaceChild(wrappedBlock, fNode);
+        }
+      }
     }
 
     // Convert todo lists: ensure classes and data-checked attributes
@@ -6211,16 +6314,7 @@ window.CRM.VisualEditor = (function () {
     var safeView = String(viewId || '').trim();
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(safeView)) return false;
     var safeTitle = String(title || '').trim() || 'draw.io diagram';
-    var iframe = document.createElement('iframe');
-    var viewUrl = (window.CRM && window.CRM.api && typeof window.CRM.api.buildWebUrl === 'function')
-      ? window.CRM.api.buildWebUrl('module-drawio', { view: safeView })
-      : ('index.php' + '?route=' + encodeURIComponent('module-drawio') + '&view=' + encodeURIComponent(safeView));
-    iframe.setAttribute('src', viewUrl);
-    iframe.setAttribute('width', '100%');
-    iframe.setAttribute('height', '600');
-    iframe.setAttribute('style', 'border:0');
-    iframe.setAttribute('loading', 'lazy');
-    iframe.setAttribute('title', safeTitle);
+    var iframe = createDrawioBlock(safeView, safeTitle, Boolean(this._options && this._options.readonly));
 
     var afterP = document.createElement('p');
     afterP.innerHTML = '<br>';

@@ -15,7 +15,7 @@
     </div>
 
     <!-- List view -->
-    <div id="drawioList">
+    <div id="drawioList"<?= $isViewOnly ? ' class="d-none"' : '' ?>>
         <div class="crm-card mb-3">
             <div class="crm-card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Диаграммы</h5>
@@ -35,7 +35,7 @@
     </div>
 
     <!-- Editor view -->
-    <div id="drawioEditor" class="d-none">
+    <div id="drawioEditor"<?= $isViewOnly ? '' : ' class="d-none"' ?>>
         <div class="crm-card mb-3">
             <div class="crm-card-header d-flex justify-content-between align-items-center">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
