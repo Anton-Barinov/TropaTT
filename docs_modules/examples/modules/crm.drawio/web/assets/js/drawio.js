@@ -194,10 +194,7 @@
 
         if (msg.event === 'save' && typeof msg.xml === 'string') {
             state.loadedXml = msg.xml;
-            const titleInput = document.getElementById('diagramTitleInput');
-            if (titleInput && titleInput.value.trim() !== '') {
-                persistDiagram();
-            }
+            persistDiagram();
             return;
         }
 
@@ -235,6 +232,8 @@
 
         if (!title) {
             alert(window.CRM.i18n.t('drawio.title_required', 'Укажите название диаграммы.'));
+            const titleEl = document.getElementById('diagramTitleInput');
+            if (titleEl) titleEl.focus();
             return;
         }
         if (!xml) {
