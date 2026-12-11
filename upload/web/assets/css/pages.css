@@ -17833,9 +17833,10 @@ body[data-page="admin-settings"] [data-settings-group] {
 /* ── Editor writing mode ── */
 .crm-knowledge-writing-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
   padding: 0.65rem 1rem;
   background: var(--crm-surface-2);
   border-bottom: 1px solid var(--crm-border);
@@ -17848,7 +17849,10 @@ body[data-page="admin-settings"] [data-settings-group] {
 
 .crm-knowledge-writing-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.35rem;
+  max-width: 100%;
 }
 
 @media (max-width: 576px) {
@@ -19872,9 +19876,10 @@ body[data-page="admin-settings"] [data-settings-group] {
 /* ── Editor form adjustments ── */
 .kb-editor-form .crm-knowledge-writing-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
   padding: 0.65rem 1rem;
   background: var(--crm-surface-2);
   border-bottom: 1px solid var(--crm-border);
@@ -21851,5 +21856,36 @@ body[data-page="admin-settings"] [data-settings-group] {
   border-radius: 10px;
   background: var(--crm-surface);
   margin: 0.75rem 0;
+}
+
+.crm-ve-drawio-block {
+  margin: 0.75rem 0;
+  border: 1px solid var(--crm-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--crm-surface);
+}
+
+.crm-ve-drawio-block iframe {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.crm-ve-drawio-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--crm-surface-2);
+  border-bottom: 1px solid var(--crm-border);
+  font-size: 0.8125rem;
+}
+
+.crm-ve-drawio-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
