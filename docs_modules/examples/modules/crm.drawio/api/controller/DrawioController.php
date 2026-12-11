@@ -85,7 +85,14 @@ final class DrawioController
         if ($organizationId <= 0 || !$this->hasPermission('knowledge.view') || strlen($pagePublicId) > 64) return false;
         try {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM knowledge_pages p INNER JOIN knowledge_spaces s ON s.id = p.space_id WHERE p.public_id = :public_id AND p.organization_id = :page_org AND s.organization_id = :space_org AND p.deleted_at IS NULL LIMIT 1'
+                'SELECT 1
+                 FROM knowledge_pages p
+                 INNER JOIN knowledge_spaces s ON s.id = p.space_id
+                 WHERE p.public_id = :public_id
+                   AND p.deleted_at IS NULL
+                   AND (p.organization_id IS NULL OR p.organization_id = :page_org)
+                   AND (s.organization_id IS NULL OR s.organization_id = :space_org)
+                 LIMIT 1'
             );
             $stmt->execute(['public_id' => $pagePublicId, 'page_org' => $organizationId, 'space_org' => $organizationId]);
             return (bool)$stmt->fetchColumn();
