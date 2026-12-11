@@ -16646,10 +16646,14 @@ body[data-page="admin-settings"] [data-settings-group] {
 }
 
 .crm-tasks-page .crm-kanban-due-filters .btn.is-active,
-.crm-kanban-page .crm-kanban-due-filters .btn.is-active {
-  background: var(--crm-success-soft);
-  border-color: color-mix(in srgb, var(--crm-accent) 38%, transparent);
-  color: var(--crm-accent-strong);
+.crm-tasks-page .crm-kanban-due-filters .btn.active,
+.crm-tasks-page .crm-kanban-due-filters .btn[aria-pressed="true"],
+.crm-kanban-page .crm-kanban-due-filters .btn.is-active,
+.crm-kanban-page .crm-kanban-due-filters .btn.active,
+.crm-kanban-page .crm-kanban-due-filters .btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--crm-accent) 12%, var(--crm-surface)) !important;
+  border-color: color-mix(in srgb, var(--crm-accent) 55%, transparent) !important;
+  color: var(--crm-accent-strong) !important;
 }
 
 .crm-tasks-page .crm-kanban-filter-summary,
