@@ -3,7 +3,7 @@
 
     const API_PREFIX = '_module/crm.drawio';
     const EDITOR_URL = 'https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&modified=unsavedChanges&proto=json';
-    const VIEWER_URL = 'https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&noSaveBtn=1&saveAndExit=0&noExitBtn=1';
+    const VIEWER_URL = 'https://embed.diagrams.net/?embed=1&spin=1&proto=json&chrome=0&nav=1&layers=1';
     const EDITOR_ORIGIN = 'https://embed.diagrams.net';
 
     let state = {
@@ -34,9 +34,12 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const viewId = urlParams.get('view');
+        const editId = urlParams.get('edit');
         const initialPageId = (urlParams.get('page_public_id') || '').trim();
         if (viewId) {
             openViewer(viewId);
+        } else if (editId) {
+            openEditor(editId, initialPageId || null);
         } else if (initialPageId) {
             openEditor(null, initialPageId);
         } else {
