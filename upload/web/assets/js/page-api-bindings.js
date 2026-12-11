@@ -1326,7 +1326,7 @@ window.CRM.pageApiBindings = (function () {
       + '<td>'
       + '<div class="crm-task-row-actions-wrap">'
       + '<a class="btn btn-sm crm-btn-subtle crm-btn-compact" href="' + taskLink + '">' + window.CRM.i18n.t('js.pab.open', 'Open') + '</a>'
-      + '<button class="btn btn-sm crm-btn-danger crm-btn-compact" data-task-delete="' + safeText(taskId) + '">' + window.CRM.i18n.t('js.pab.delete', 'Delete') + '</button>'
+      + '<button class="btn btn-sm crm-btn-danger-icon" type="button" data-task-delete="' + safeText(taskId) + '" data-task-title="' + safeText(item.title || '') + '" aria-label="' + safeText(window.CRM.i18n.t('js.pab.delete', 'Delete')) + '" title="' + safeText(window.CRM.i18n.t('js.pab.delete', 'Delete')) + '"><span class="crm-icon" aria-hidden="true"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></span></button>'
       + '</div>'
       + '</td>'
       + '</tr>';
@@ -1436,7 +1436,7 @@ window.CRM.pageApiBindings = (function () {
     var taskId = item.public_id || '';
     return '<div class="crm-task-row-actions-wrap">'
       + '<a class="btn btn-sm crm-btn-subtle crm-btn-compact" href="' + taskLink(taskId) + '">' + window.CRM.i18n.t('js.pab.open', 'Open') + '</a>'
-      + '<button class="btn btn-sm crm-btn-danger crm-btn-compact" data-task-delete="' + safeText(taskId) + '">' + window.CRM.i18n.t('js.pab.delete', 'Delete') + '</button>'
+      + '<button class="btn btn-sm crm-btn-danger-icon" type="button" data-task-delete="' + safeText(taskId) + '" data-task-title="' + safeText(item.title || '') + '" aria-label="' + safeText(window.CRM.i18n.t('js.pab.delete', 'Delete')) + '" title="' + safeText(window.CRM.i18n.t('js.pab.delete', 'Delete')) + '"><span class="crm-icon" aria-hidden="true"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></span></button>'
       + '</div>';
   }
 
@@ -1724,19 +1724,79 @@ window.CRM.pageApiBindings = (function () {
   }
 
   function bindTaskDeleteOnPage() {
-    document.querySelectorAll('[data-task-delete]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        var taskId = btn.getAttribute('data-task-delete');
-        if (!taskId) return;
+    var modal = document.getElementById('deleteConfirmModal');
+    var titleNode = document.getElementById('deleteConfirmTitle');
+    var bodyNode = document.getElementById('deleteConfirmBody');
+    var confirmBtn = document.getElementById('deleteConfirmSubmitBtn');
 
-        try {
-          await request('api/v1/tasks/' + taskId, { method: 'DELETE' });
-          notify(window.CRM.i18n.t('js.pab.task_deleted', 'Task deleted'));
-          refreshCurrentPage();
-        } catch (error) {
-          var envelope = error && error.envelope ? error.envelope : null;
-          notify((envelope && envelope.message) || window.CRM.i18n.t('js.pab.task_delete_failed', 'Failed to delete task'), 'error');
+    async function performRowTaskDelete(taskId) {
+      try {
+        await request('api/v1/tasks/' + encodeURIComponent(taskId), { method: 'DELETE' });
+        if (modal && window.bootstrap && window.bootstrap.Modal) {
+          window.bootstrap.Modal.getOrCreateInstance(modal).hide();
         }
+        notify(window.CRM.i18n.t('js.pab.task_deleted', 'Task deleted'));
+        refreshCurrentPage();
+      } catch (error) {
+        var envelope = error && error.envelope ? error.envelope : null;
+        notify((envelope && envelope.message) || window.CRM.i18n.t('js.pab.task_delete_failed', 'Failed to delete task'), 'error');
+      }
+    }
+
+    if (confirmBtn && modal && confirmBtn.dataset.boundTaskRowDelete !== '1') {
+      confirmBtn.addEventListener('click', async function () {
+        if (confirmBtn.dataset.deleteMode !== 'task-row') return;
+        var taskId = String(confirmBtn.dataset.taskRowId || '').trim();
+        if (!taskId) return;
+        confirmBtn.disabled = true;
+        try {
+          await performRowTaskDelete(taskId);
+        } finally {
+          confirmBtn.disabled = false;
+          confirmBtn.dataset.deleteMode = '';
+          confirmBtn.dataset.taskRowId = '';
+        }
+      });
+      confirmBtn.dataset.boundTaskRowDelete = '1';
+    }
+
+    if (modal && modal.dataset.taskRowCleanupBound !== '1') {
+      modal.addEventListener('hidden.bs.modal', function () {
+        if (confirmBtn && confirmBtn.dataset.deleteMode === 'task-row') {
+          confirmBtn.dataset.deleteMode = '';
+          confirmBtn.dataset.taskRowId = '';
+        }
+      });
+      modal.dataset.taskRowCleanupBound = '1';
+    }
+
+    document.querySelectorAll('[data-task-delete]').forEach(function (btn) {
+      if (btn.dataset.boundTaskRowDelete === '1') return;
+      btn.dataset.boundTaskRowDelete = '1';
+      btn.addEventListener('click', async function (e) {
+        e.preventDefault();
+        var taskId = String(btn.getAttribute('data-task-delete') || '').trim();
+        if (!taskId) return;
+        var taskTitle = String(btn.getAttribute('data-task-title') || '').trim();
+
+        if (modal && confirmBtn && window.bootstrap && window.bootstrap.Modal) {
+          if (titleNode) {
+            titleNode.textContent = window.CRM.i18n.t('js.pab.delete_task_q', 'Delete task?');
+          }
+          if (bodyNode) {
+            var label = taskTitle || taskId;
+            bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'This action is irreversible.') + ' ' + label + '.';
+          }
+          confirmBtn.dataset.deleteMode = 'task-row';
+          confirmBtn.dataset.taskRowId = taskId;
+          window.bootstrap.Modal.getOrCreateInstance(modal).show();
+          return;
+        }
+
+        var confirmMsg = window.CRM.i18n.t('js.pab.delete_task_q', 'Delete task?')
+          + (taskTitle ? (' ' + taskTitle) : '');
+        if (!window.confirm(confirmMsg)) return;
+        await performRowTaskDelete(taskId);
       });
     });
   }
@@ -4604,7 +4664,83 @@ window.CRM.pageApiBindings = (function () {
       return ['list', 'tree', 'cards'].indexOf(view) >= 0 ? view : 'list';
     }
 
+    var TASK_FILTER_STORAGE_PREFIX = 'crm_tasks_filters_v1';
+    var TASK_URL_FILTER_KEYS = ['kpi', 'status', 'priority', 'search', 'assignee', 'manager', 'project', 'client', 'cycle_public_id', 'tag', 'due', 'hide_done', 'include_archived_projects', 'sort', 'order', 'page'];
+    var TASK_PERSIST_KEYS = ['search', 'status', 'priority', 'assignee', 'manager', 'project', 'client', 'cycle', 'tag', 'due', 'hide_done', 'include_archived_projects', 'sort'];
+
+    function tasksFilterStorageKey() {
+      try {
+        var user = window.CRM && window.CRM.api && typeof window.CRM.api.getUser === 'function'
+          ? window.CRM.api.getUser()
+          : null;
+        var uid = user && user.public_id ? String(user.public_id).trim() : '';
+        return uid ? (TASK_FILTER_STORAGE_PREFIX + ':' + uid) : TASK_FILTER_STORAGE_PREFIX;
+      } catch (e) {
+        return TASK_FILTER_STORAGE_PREFIX;
+      }
+    }
+
+    function readSavedTaskFilters() {
+      try {
+        var raw = window.localStorage.getItem(tasksFilterStorageKey());
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveTaskFilters(next) {
+      try {
+        var payload = {};
+        var hasAny = false;
+        TASK_PERSIST_KEYS.forEach(function (k) {
+          var v = String((next && next[k]) || '').trim();
+          if (v !== '') {
+            payload[k] = v;
+            hasAny = true;
+          }
+        });
+        var key = tasksFilterStorageKey();
+        if (!hasAny) {
+          window.localStorage.removeItem(key);
+        } else {
+          window.localStorage.setItem(key, JSON.stringify(payload));
+        }
+      } catch (e) {}
+    }
+
     var query = pageQuery();
+    var hasExplicitTaskQuery = TASK_URL_FILTER_KEYS.some(function (k) {
+      return String(query.get(k) || '').trim() !== '';
+    });
+    if (!hasExplicitTaskQuery) {
+      var savedFilters = readSavedTaskFilters();
+      if (savedFilters) {
+        var restoredQueryObj = getCurrentQueryObject();
+        var restoredAny = false;
+        if (savedFilters.search) { restoredQueryObj.search = String(savedFilters.search); restoredAny = true; }
+        if (savedFilters.status) { restoredQueryObj.status = String(savedFilters.status); restoredAny = true; }
+        if (savedFilters.priority) { restoredQueryObj.priority = String(savedFilters.priority); restoredAny = true; }
+        if (savedFilters.assignee) { restoredQueryObj.assignee = String(savedFilters.assignee); restoredAny = true; }
+        if (savedFilters.manager) { restoredQueryObj.manager = String(savedFilters.manager); restoredAny = true; }
+        if (savedFilters.project) { restoredQueryObj.project = String(savedFilters.project); restoredAny = true; }
+        if (savedFilters.client) { restoredQueryObj.client = String(savedFilters.client); restoredAny = true; }
+        if (savedFilters.cycle) { restoredQueryObj.cycle_public_id = String(savedFilters.cycle); restoredAny = true; }
+        if (savedFilters.tag) { restoredQueryObj.tag = String(savedFilters.tag); restoredAny = true; }
+        if (savedFilters.due) { restoredQueryObj.due = String(savedFilters.due); restoredAny = true; }
+        if (savedFilters.hide_done) { restoredQueryObj.hide_done = String(savedFilters.hide_done); restoredAny = true; }
+        if (savedFilters.include_archived_projects) { restoredQueryObj.include_archived_projects = String(savedFilters.include_archived_projects); restoredAny = true; }
+        if (savedFilters.sort) { restoredQueryObj.sort = String(savedFilters.sort); restoredAny = true; }
+        if (restoredAny) {
+          var restoredUrl = window.CRM.api.buildWebUrl('tasks', restoredQueryObj);
+          window.history.replaceState({}, '', restoredUrl);
+          query = pageQuery();
+        }
+      }
+    }
+
     var kpi = String(query.get('kpi') || '');
     var statusFilter = String(query.get('status') || '');
     var priorityFilter = String(query.get('priority') || '');
@@ -4777,6 +4913,7 @@ window.CRM.pageApiBindings = (function () {
       if (next.sort) queryObj.sort = next.sort;
       if (next.order) queryObj.order = next.order;
       if (next.page && Number(next.page) > 1) queryObj.page = String(next.page);
+      saveTaskFilters(next);
       var nextUrl = window.CRM.api.buildWebUrl('tasks', queryObj);
       window.history.replaceState({}, '', nextUrl);
       renderTasksPage();
@@ -5131,11 +5268,17 @@ window.CRM.pageApiBindings = (function () {
         resetBtn.dataset.bound = '1';
       }
 
-      // Enable/disable reset button based on active filters
-      var hasActive = Boolean(searchFilter || statusFilter || assigneeFilter || managerFilter || projectFilter || clientFilter || cycleFilter || tagFilter || dueFilter || hideDoneFilter || includeArchivedProjectsFilter || kpi);
+      // Enable/disable reset button and update active filter count badge
+      var activeFilterItems = [statusFilter, assigneeFilter, managerFilter, projectFilter, clientFilter, cycleFilter, tagFilter, dueFilter, hideDoneFilter ? '1' : '', includeArchivedProjectsFilter ? '1' : ''].filter(Boolean);
+      var hasActive = Boolean(searchFilter || activeFilterItems.length > 0 || kpi);
       if (resetBtn) {
         resetBtn.disabled = !hasActive;
         resetBtn.classList.toggle('is-active', hasActive);
+      }
+      var filtersCountBadge = document.querySelector('[data-crm-collapsible-filters="tasks"] [data-crm-filters-count]');
+      if (filtersCountBadge) {
+        filtersCountBadge.textContent = String(activeFilterItems.length);
+        filtersCountBadge.classList.toggle('d-none', activeFilterItems.length === 0);
       }
     }
 
@@ -5563,6 +5706,7 @@ window.CRM.pageApiBindings = (function () {
           var preview = titles.length ? (' ' + titles.join(', ') + (taskIds.length > titles.length ? ' ' + window.CRM.i18n.t('js.pab.and_others', 'and others.') : '.')) : '';
           bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'This action is irreversible.') + ' ' + window.CRM.i18n.t('js.pab.will_delete_count_tasks', 'Will delete') + ' ' + taskIds.length + ' ' + window.CRM.i18n.t('js.pab.tasks', 'tasks') + '.' + preview;
         }
+        confirmBtn.dataset.deleteMode = 'task-bulk';
         confirmBtn.dataset.taskIds = taskIds.join(',');
         if (window.bootstrap && window.bootstrap.Modal) {
           window.bootstrap.Modal.getOrCreateInstance(modal).show();
@@ -5573,6 +5717,7 @@ window.CRM.pageApiBindings = (function () {
 
     if (confirmBtn.dataset.boundBulkDelete !== '1') {
       confirmBtn.addEventListener('click', async function () {
+        if (confirmBtn.dataset.deleteMode && confirmBtn.dataset.deleteMode !== 'task-bulk') return;
         var taskIds = String(confirmBtn.dataset.taskIds || '').split(',').map(function (id) {
           return String(id || '').trim();
         }).filter(Boolean);
@@ -5621,6 +5766,8 @@ window.CRM.pageApiBindings = (function () {
         }
 
         confirmBtn.disabled = false;
+        confirmBtn.dataset.deleteMode = '';
+        confirmBtn.dataset.taskIds = '';
         await refreshCurrentPage();
       });
       confirmBtn.dataset.boundBulkDelete = '1';

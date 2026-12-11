@@ -3850,27 +3850,35 @@ font-size: 0.72rem;
 
 .crm-tasks-page .crm-task-row-actions-wrap {
   display: grid;
-  grid-template-columns: repeat(2, minmax(74px, 74px));
-  gap: 0.45rem;
+  grid-template-columns: minmax(74px, auto) 34px;
+  gap: 0.4rem;
   justify-content: end;
   align-items: center;
 }
 
 .crm-tasks-page .crm-table thead th:last-child,
 .crm-tasks-page .crm-table tbody td:last-child {
-  width: 170px;
-  min-width: 170px;
+  width: 140px;
+  min-width: 140px;
 }
 
 .crm-tasks-page .crm-task-row-actions-wrap .btn {
   width: 100%;
-  min-height: 38px;
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-      box-shadow: none;
-          background: var(--crm-surface);
+  box-shadow: none;
+  background: var(--crm-surface);
   white-space: nowrap;
+}
+
+.crm-tasks-page .crm-task-row-actions-wrap .crm-btn-danger-icon {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
 }
 
 /* ── My Day / My Week task row styles ── */
@@ -4439,13 +4447,17 @@ body.modal-open {
 }
 
 .crm-tasks-page .crm-task-tree-actions .crm-task-row-actions-wrap {
-  grid-template-columns: repeat(2, minmax(86px, 92px));
+  grid-template-columns: minmax(86px, auto) 34px;
   gap: 0.35rem;
 }
 
 .crm-tasks-page .crm-task-tree-actions .crm-task-row-actions-wrap .btn {
   min-height: 34px;
   padding-inline: 0.65rem;
+}
+
+.crm-tasks-page .crm-task-tree-actions .crm-task-row-actions-wrap .crm-btn-danger-icon {
+  padding-inline: 0;
 }
 
 .crm-tasks-page .crm-task-tree-children {
@@ -4542,7 +4554,7 @@ body.modal-open {
 
 .crm-tasks-page .crm-task-card-footer .crm-task-row-actions-wrap {
   width: 100%;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 
 .crm-table-pager {
