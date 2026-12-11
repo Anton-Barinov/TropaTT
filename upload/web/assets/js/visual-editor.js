@@ -263,16 +263,40 @@ window.CRM.VisualEditor = (function () {
     A: true, H1: true, H2: true, H3: true, FIGURE: true, FIGCAPTION: true, IMG: true,
     DETAILS: true, SUMMARY: true, INPUT: true, TABLE: true, TBODY: true,
     TR: true, TD: true, TH: true, THEAD: true, CAPTION: true, COLGROUP: true, COL: true,
-    SPAN: true, HR: true
+    SPAN: true, HR: true, IFRAME: true
   };
 
   // Tags that must be removed entirely (including their content), never
   // unwrapped: their children are untrusted code, not readable text.
   var DANGEROUS_TAGS = {
-    SCRIPT: true, STYLE: true, IFRAME: true, OBJECT: true, EMBED: true,
+    SCRIPT: true, STYLE: true, OBJECT: true, EMBED: true,
     FORM: true, SVG: true, MATH: true, TEMPLATE: true, NOSCRIPT: true,
     APPLET: true, FRAME: true, FRAMESET: true, BASE: true, META: true, LINK: true
   };
+
+  function extractSafeDrawioSpec(rawSrc, rawTitle) {
+    var src = String(rawSrc || '').trim();
+    if (!src || /^\s*(javascript|data|vbscript):/i.test(src)) return null;
+    var qIdx = src.indexOf('?');
+    if (qIdx === -1) return null;
+    var queryPart = src.slice(qIdx + 1).split('#')[0];
+    var params;
+    try {
+      params = new URLSearchParams(queryPart);
+    } catch (e) {
+      return null;
+    }
+    if (String(params.get('route') || '').trim() !== 'module-drawio') return null;
+    var view = String(params.get('view') || '').trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(view)) return null;
+    var title = String(rawTitle || '').trim() || 'draw.io diagram';
+    var basePath = 'index.php';
+    return {
+      view: view,
+      src: basePath + '?route=' + encodeURIComponent('module-drawio') + '&view=' + encodeURIComponent(view),
+      title: title
+    };
+  }
 
   var BLOCK_TAGS = {
     P: true, H1: true, H2: true, H3: true, BLOCKQUOTE: true, PRE: true,
@@ -454,6 +478,26 @@ window.CRM.VisualEditor = (function () {
     function cleanNode(node) {
       if (node.nodeType === Node.ELEMENT_NODE) {
         var tag = node.tagName.toUpperCase();
+        if (tag === 'IFRAME') {
+          var drawioSpec = extractSafeDrawioSpec(node.getAttribute('src'), node.getAttribute('title'));
+          if (!drawioSpec) {
+            if (node.parentNode) node.parentNode.removeChild(node);
+            return;
+          }
+          Array.prototype.slice.call(node.attributes || []).forEach(function (attr) {
+            node.removeAttribute(attr.name);
+          });
+          while (node.firstChild) {
+            node.removeChild(node.firstChild);
+          }
+          node.setAttribute('src', drawioSpec.src);
+          node.setAttribute('width', '100%');
+          node.setAttribute('height', '600');
+          node.setAttribute('style', 'border:0');
+          node.setAttribute('loading', 'lazy');
+          node.setAttribute('title', drawioSpec.title);
+          return;
+        }
         if (DANGEROUS_TAGS[tag]) {
           if (node.parentNode) node.parentNode.removeChild(node);
           return;
@@ -589,7 +633,7 @@ window.CRM.VisualEditor = (function () {
     // Leftover dangerous blocks pasted from Word/other apps (e.g. a <script>
     // moved up by an unwrap) must not survive as text either.
     var result = template.innerHTML.trim();
-    result = result.replace(/<\/?(?:script|style|iframe|object|embed|form|svg|math|template|noscript|applet|frame|frameset|base|meta|link)\b[^>]*>/gi, '');
+    result = result.replace(/<\/?(?:script|style|object|embed|form|svg|math|template|noscript|applet|frame|frameset|base|meta|link)\b[^>]*>/gi, '');
     result = result.replace(/\u200B/g, '');
     result = result.replace(/\uFEFF/g, '');
     result = result.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '<br>');
@@ -4424,6 +4468,23 @@ window.CRM.VisualEditor = (function () {
     var html = clipboard.getData('text/html');
     var text = clipboard.getData('text/plain');
 
+    if (!html && text) {
+      var trimmedText = String(text).trim();
+      if (/^<iframe\b[^>]*>[\s\S]*?<\/iframe>$/i.test(trimmedText)) {
+        var tmpFrame = document.createElement('div');
+        tmpFrame.innerHTML = trimmedText;
+        var pastedIframe = tmpFrame.querySelector('iframe');
+        if (pastedIframe && extractSafeDrawioSpec(pastedIframe.getAttribute('src'), pastedIframe.getAttribute('title'))) {
+          html = trimmedText;
+        }
+      } else {
+        var directSpec = extractSafeDrawioSpec(trimmedText, '');
+        if (directSpec && !/\s/.test(trimmedText)) {
+          html = '<iframe src="' + escapeHtml(directSpec.src) + '" width="100%" height="600" style="border:0" loading="lazy" title="' + escapeHtml(directSpec.title) + '"></iframe>';
+        }
+      }
+    }
+
     var uploadQueue = [];
 
     if (html) {
@@ -6145,6 +6206,60 @@ window.CRM.VisualEditor = (function () {
       return ed && typeof ed.hasUploadErrors === 'function' && ed.hasUploadErrors();
     });
   }
+
+  Editor.prototype.insertDrawioEmbed = function (viewId, title) {
+    var safeView = String(viewId || '').trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(safeView)) return false;
+    var safeTitle = String(title || '').trim() || 'draw.io diagram';
+    var iframe = document.createElement('iframe');
+    var viewUrl = (window.CRM && window.CRM.api && typeof window.CRM.api.buildWebUrl === 'function')
+      ? window.CRM.api.buildWebUrl('module-drawio', { view: safeView })
+      : ('index.php' + '?route=' + encodeURIComponent('module-drawio') + '&view=' + encodeURIComponent(safeView));
+    iframe.setAttribute('src', viewUrl);
+    iframe.setAttribute('width', '100%');
+    iframe.setAttribute('height', '600');
+    iframe.setAttribute('style', 'border:0');
+    iframe.setAttribute('loading', 'lazy');
+    iframe.setAttribute('title', safeTitle);
+
+    var afterP = document.createElement('p');
+    afterP.innerHTML = '<br>';
+
+    this._history.push(this._content.innerHTML, true);
+    if (this._content) {
+      this._content.focus();
+      var inserted = false;
+      var sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        var range = sel.getRangeAt(0);
+        if (this._content.contains(range.commonAncestorContainer)) {
+          var block = range.commonAncestorContainer;
+          if (block.nodeType === 3) block = block.parentNode;
+          var topBlock = block && block.closest ? block.closest('p, h1, h2, h3, blockquote, pre, ul, ol, figure, iframe') : null;
+          if (topBlock && topBlock.parentNode === this._content) {
+            if (topBlock.nextSibling) {
+              this._content.insertBefore(iframe, topBlock.nextSibling);
+            } else {
+              this._content.appendChild(iframe);
+            }
+            if (iframe.nextSibling) {
+              this._content.insertBefore(afterP, iframe.nextSibling);
+            } else {
+              this._content.appendChild(afterP);
+            }
+            inserted = true;
+          }
+        }
+      }
+      if (!inserted) {
+        this._content.appendChild(iframe);
+        this._content.appendChild(afterP);
+      }
+      this._sync();
+      this._history.push(this._content.innerHTML, true);
+    }
+    return true;
+  };
 
   // Explicit guard for actions that save content without submitting a form.
   function blockSaveForUploads(scope) {

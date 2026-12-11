@@ -32,9 +32,13 @@
 
         window.addEventListener('message', onFrameMessage);
 
-        const viewId = new URLSearchParams(window.location.search).get('view');
+        const urlParams = new URLSearchParams(window.location.search);
+        const viewId = urlParams.get('view');
+        const initialPageId = (urlParams.get('page_public_id') || '').trim();
         if (viewId) {
             openViewer(viewId);
+        } else if (initialPageId) {
+            openEditor(null, initialPageId);
         } else {
             loadDiagrams();
         }
@@ -116,7 +120,7 @@
 
     // --- Editor ---
 
-    function openEditor(publicId) {
+    function openEditor(publicId, defaultPagePublicId) {
         state.editingId = publicId;
         state.pendingXml = null;
         state.loadedXml = null;
@@ -135,7 +139,7 @@
             });
         } else {
             document.getElementById('diagramTitleInput').value = '';
-            document.getElementById('diagramPageInput').value = '';
+            document.getElementById('diagramPageInput').value = defaultPagePublicId ? String(defaultPagePublicId) : '';
             mountFrame('');
         }
     }
@@ -248,7 +252,19 @@
         const viewUrl = base + '?route=module-drawio&view=' + encodeURIComponent(publicId);
         const snippet = '<iframe src="' + viewUrl + '" width="100%" height="600" style="border:0" title="' + htmlEscape(title) + '"></iframe>';
 
-        prompt(window.CRM.i18n.t('drawio.embed_prompt', 'Вставьте этот код в HTML-содержимое страницы базы знаний:'), snippet);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(snippet).then(function () {
+                if (window.CRM && typeof window.CRM.notify === 'function') {
+                    window.CRM.notify(window.CRM.i18n.t('drawio.embed_copied', 'Код вставки скопирован. Вставьте его в редактор статьи (Ctrl+V) или выберите диаграмму кнопкой «Диаграмма draw.io» в статье.'), 'success');
+                } else {
+                    prompt(window.CRM.i18n.t('drawio.embed_prompt', 'Вставьте этот код в редактор статьи базы знаний:'), snippet);
+                }
+            }).catch(function () {
+                prompt(window.CRM.i18n.t('drawio.embed_prompt', 'Вставьте этот код в редактор статьи базы знаний:'), snippet);
+            });
+            return;
+        }
+        prompt(window.CRM.i18n.t('drawio.embed_prompt', 'Вставьте этот код в редактор статьи базы знаний:'), snippet);
     }
 
     function defaultDiagramXml() {

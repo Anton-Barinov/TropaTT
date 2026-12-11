@@ -3243,12 +3243,50 @@ final class KnowledgeRepository
 
     private function sanitizeHtml(string $html): string
     {
+        $preservedDrawio = [];
+        $html = preg_replace_callback(
+            '#<iframe\b([^>]*)>(?:.*?</iframe>)?#is',
+            static function (array $m) use (&$preservedDrawio): string {
+                $attrs = (string)($m[1] ?? '');
+                if (!preg_match('/\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $attrs, $srcMatch)) {
+                    return '';
+                }
+                $rawSrc = html_entity_decode((string)($srcMatch[1] !== '' ? $srcMatch[1] : ($srcMatch[2] !== '' ? $srcMatch[2] : ($srcMatch[3] ?? ''))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $rawSrc = trim($rawSrc);
+                if ($rawSrc === '' || preg_match('/^\s*(javascript|data|vbscript):/i', $rawSrc)) {
+                    return '';
+                }
+                $queryStr = (string)(parse_url($rawSrc, PHP_URL_QUERY) ?? '');
+                parse_str($queryStr, $queryParams);
+                $route = trim((string)($queryParams['route'] ?? ''));
+                $view = trim((string)($queryParams['view'] ?? ''));
+                if ($route !== 'module-drawio' || !preg_match('/^[A-Za-z0-9_-]{3,64}$/', $view)) {
+                    return '';
+                }
+                $title = '';
+                if (preg_match('/\btitle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $attrs, $titleMatch)) {
+                    $title = trim(html_entity_decode((string)($titleMatch[1] !== '' ? $titleMatch[1] : ($titleMatch[2] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                }
+                $token = '__CRM_DRAWIO_IFRAME_' . count($preservedDrawio) . '__';
+                $safeSrc = 'index.php?route=module-drawio&view=' . rawurlencode($view);
+                $safeTitle = htmlspecialchars($title !== '' ? $title : 'draw.io diagram', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $preservedDrawio[$token] = '<iframe src="' . $safeSrc . '" width="100%" height="600" style="border:0" loading="lazy" title="' . $safeTitle . '"></iframe>';
+                return $token;
+            },
+            $html
+        ) ?? $html;
+
         $html = preg_replace('#<(script|style|iframe|object|embed|form|input|button|svg|math)[^>]*>.*?</\1>#is', '', $html) ?? '';
         $html = preg_replace('#</?(script|style|iframe|object|embed|form|input|button|svg|math)[^>]*>#i', '', $html) ?? '';
         $html = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? '';
         $html = preg_replace('/(href|src|action|formaction)\s*=\s*("|\')\s*(javascript|data|vbscript):[^"\']*("|\')/i', '$1="#"', $html) ?? '';
         $html = preg_replace('/<meta[^>]*>/i', '', $html) ?? '';
         $html = preg_replace('/<link[^>]*>/i', '', $html) ?? '';
+
+        if ($preservedDrawio !== []) {
+            $html = strtr($html, $preservedDrawio);
+        }
+
         return trim($html);
     }
 
