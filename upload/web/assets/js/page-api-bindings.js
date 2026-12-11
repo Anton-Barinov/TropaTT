@@ -4305,6 +4305,233 @@ window.CRM.pageApiBindings = (function () {
       }
     }
 
+    var openKanbanLink = document.getElementById('projectOpenKanbanLink');
+    if (openKanbanLink) {
+      openKanbanLink.href = window.CRM.api.buildWebUrl('kanban', { project: projectId });
+    }
+
+    var projectTaskStatusSelect = document.getElementById('projectTaskStatusInput');
+    async function refreshProjectTaskStatusOptions() {
+      if (!projectTaskStatusSelect) return;
+      try {
+        var stEnv = await request('api/v1/statuses', {
+          query: { scope: 'task', is_active: 1, limit: 200, project_public_id: projectId },
+          silent: true
+        });
+        var stItems = mapItems(stEnv);
+        if (stItems.length) {
+          var prevVal = projectTaskStatusSelect.value;
+          projectTaskStatusSelect.innerHTML = stItems.map(function (st) {
+            return '<option value="' + safeText(st.code) + '">' + safeText(st.title || st.code) + '</option>';
+          }).join('');
+          if (stItems.some(function (st) { return st.code === prevVal; })) {
+            projectTaskStatusSelect.value = prevVal;
+          }
+        }
+      } catch (e) {
+        void e;
+      }
+    }
+    refreshProjectTaskStatusOptions();
+
+    var statusesModal = document.getElementById('projectStatusesModal');
+    if (statusesModal && statusesModal.dataset.bound !== '1') {
+      statusesModal.dataset.bound = '1';
+      var stState = { mode: 'default', rows: [], available: [] };
+      var stBody = document.getElementById('projectStatusesTableBody');
+      var stModeDefault = document.getElementById('projectStatusesModeDefault');
+      var stModeCustom = document.getElementById('projectStatusesModeCustom');
+      var stSaveBtn = document.getElementById('projectStatusesSaveBtn');
+      var stAddBtn = document.getElementById('projectNewStatusAddBtn');
+      var stNewTitle = document.getElementById('projectNewStatusTitle');
+      var stNewColor = document.getElementById('projectNewStatusColor');
+      var stNewClosed = document.getElementById('projectNewStatusClosed');
+
+      function renderProjectStatusesModalRows() {
+        if (!stBody) return;
+        var isCustom = stState.mode === 'custom';
+        if (stModeDefault) stModeDefault.checked = !isCustom;
+        if (stModeCustom) stModeCustom.checked = isCustom;
+
+        var selectedByCode = {};
+        var ordered = [];
+        stState.rows.forEach(function (r) {
+          var code = String(r.code || '');
+          if (!code || selectedByCode[code]) return;
+          selectedByCode[code] = true;
+          ordered.push({
+            code: code,
+            title: String(r.title || code),
+            color: String(r.color || '#64748b'),
+            is_closed: Number(r.is_closed || 0) === 1,
+            project_id: r.project_id || null,
+            enabled: isCustom ? (Number(r.is_active != null ? r.is_active : 1) === 1) : (Number(r.is_active != null ? r.is_active : 1) === 1)
+          });
+        });
+        stState.available.forEach(function (av) {
+          var code = String(av.code || '');
+          if (!code || selectedByCode[code]) return;
+          selectedByCode[code] = true;
+          ordered.push({
+            code: code,
+            title: String(av.title || code),
+            color: String(av.color || '#64748b'),
+            is_closed: Number(av.is_closed || 0) === 1,
+            project_id: av.project_id || null,
+            enabled: false
+          });
+        });
+        stState.rows = ordered;
+
+        if (!ordered.length) {
+          stBody.innerHTML = '<tr><td colspan="5" class="text-muted">' + safeText(tp('project_detail.statuses_empty', 'Нет доступных статусов.')) + '</td></tr>';
+          return;
+        }
+        stBody.innerHTML = ordered.map(function (row, idx) {
+          var badge = row.is_closed
+            ? '<span class="badge bg-secondary-subtle text-secondary">' + safeText(tp('project_detail.status_closed', 'Закрывающий')) + '</span>'
+            : '<span class="badge bg-primary-subtle text-primary">' + safeText(tp('project_detail.status_open', 'Рабочий')) + '</span>';
+          var localTag = row.project_id ? ' <span class="badge bg-info-subtle text-info">проект</span>' : '';
+          return '<tr data-status-idx="' + idx + '">'
+            + '<td><input class="form-check-input crm-ps-enabled" type="checkbox"' + (row.enabled ? ' checked' : '') + (isCustom ? '' : ' disabled') + '></td>'
+            + '<td><input class="form-control form-control-sm crm-ps-title" value="' + safeText(row.title) + '"' + (isCustom ? '' : ' disabled') + '>' + localTag + '</td>'
+            + '<td><input class="form-control form-control-sm form-control-color crm-ps-color" type="color" value="' + safeText(/^#[0-9a-f]{6}$/i.test(row.color) ? row.color : '#64748b') + '"' + (isCustom ? '' : ' disabled') + '></td>'
+            + '<td>' + badge + '</td>'
+            + '<td class="text-end"><div class="btn-group btn-group-sm">'
+            + '<button type="button" class="btn crm-btn-secondary crm-ps-up"' + (isCustom && idx > 0 ? '' : ' disabled') + ' title="Вверх">&#8593;</button>'
+            + '<button type="button" class="btn crm-btn-secondary crm-ps-down"' + (isCustom && idx < ordered.length - 1 ? '' : ' disabled') + ' title="Вниз">&#8595;</button>'
+            + '</div></td>'
+            + '</tr>';
+        }).join('');
+      }
+
+      async function loadProjectStatusesModalData() {
+        if (stBody) stBody.innerHTML = '<tr><td colspan="5" class="text-muted">' + safeText(tp('page.loading', 'Загрузка...')) + '</td></tr>';
+        try {
+          var wfEnv = await request('api/v1/projects/' + encodeURIComponent(projectId) + '/statuses', { silent: true });
+          var wf = wfEnv && wfEnv.data ? wfEnv.data : {};
+          stState.mode = wf.mode === 'custom' ? 'custom' : 'default';
+          stState.rows = Array.isArray(wf.items) ? wf.items : [];
+          stState.available = Array.isArray(wf.available_statuses) ? wf.available_statuses : [];
+          renderProjectStatusesModalRows();
+        } catch (err) {
+          if (stBody) stBody.innerHTML = '<tr><td colspan="5" class="text-danger">' + safeText((err && err.message) || 'Не удалось загрузить статусы') + '</td></tr>';
+        }
+      }
+
+      statusesModal.addEventListener('show.bs.modal', loadProjectStatusesModalData);
+      if (stModeDefault) stModeDefault.addEventListener('change', function () {
+        if (stModeDefault.checked) { stState.mode = 'default'; renderProjectStatusesModalRows(); }
+      });
+      if (stModeCustom) stModeCustom.addEventListener('change', function () {
+        if (stModeCustom.checked) { stState.mode = 'custom'; renderProjectStatusesModalRows(); }
+      });
+
+      if (stBody) {
+        stBody.addEventListener('change', function (ev) {
+          var tr = ev.target && ev.target.closest('tr[data-status-idx]');
+          if (!tr) return;
+          var idx = Number(tr.getAttribute('data-status-idx'));
+          var row = stState.rows[idx];
+          if (!row) return;
+          if (ev.target.classList.contains('crm-ps-enabled')) row.enabled = Boolean(ev.target.checked);
+          if (ev.target.classList.contains('crm-ps-title')) row.title = String(ev.target.value || '').trim() || row.code;
+          if (ev.target.classList.contains('crm-ps-color')) row.color = String(ev.target.value || '#64748b');
+        });
+        stBody.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest('.crm-ps-up, .crm-ps-down');
+          if (!btn || stState.mode !== 'custom') return;
+          var tr = btn.closest('tr[data-status-idx]');
+          if (!tr) return;
+          var idx = Number(tr.getAttribute('data-status-idx'));
+          var targetIdx = btn.classList.contains('crm-ps-up') ? idx - 1 : idx + 1;
+          if (targetIdx < 0 || targetIdx >= stState.rows.length) return;
+          var tmp = stState.rows[idx];
+          stState.rows[idx] = stState.rows[targetIdx];
+          stState.rows[targetIdx] = tmp;
+          renderProjectStatusesModalRows();
+        });
+      }
+
+      if (stAddBtn) {
+        stAddBtn.addEventListener('click', async function () {
+          var title = stNewTitle ? String(stNewTitle.value || '').trim() : '';
+          if (!title) {
+            notify(tp('project_detail.enter_status_title', 'Введите название статуса'), 'warning');
+            return;
+          }
+          stAddBtn.disabled = true;
+          try {
+            var res = await request('api/v1/projects/' + encodeURIComponent(projectId) + '/statuses', {
+              method: 'POST',
+              body: {
+                title: title,
+                color: stNewColor ? String(stNewColor.value || '#3b82f6') : '#3b82f6',
+                is_closed: stNewClosed && stNewClosed.checked ? 1 : 0
+              }
+            });
+            if (stNewTitle) stNewTitle.value = '';
+            if (stNewClosed) stNewClosed.checked = false;
+            var wf = res && res.data && res.data.workflow ? res.data.workflow : null;
+            if (wf) {
+              stState.mode = wf.mode === 'custom' ? 'custom' : 'default';
+              stState.rows = Array.isArray(wf.items) ? wf.items : [];
+              stState.available = Array.isArray(wf.available_statuses) ? wf.available_statuses : [];
+              renderProjectStatusesModalRows();
+            } else {
+              await loadProjectStatusesModalData();
+            }
+            await refreshProjectTaskStatusOptions();
+            notify(tp('project_detail.status_added', 'Статус добавлен в проект'));
+          } catch (err) {
+            notify((err && err.message) || 'Не удалось добавить статус', 'error');
+          } finally {
+            stAddBtn.disabled = false;
+          }
+        });
+      }
+
+      if (stSaveBtn) {
+        stSaveBtn.addEventListener('click', async function () {
+          var payload = { mode: stState.mode, items: [] };
+          if (stState.mode === 'custom') {
+            var enabledRows = stState.rows.filter(function (r) { return r.enabled; });
+            if (!enabledRows.length) {
+              notify(tp('project_detail.select_one_status', 'Выберите хотя бы один статус для проекта'), 'warning');
+              return;
+            }
+            payload.items = enabledRows.map(function (r, idx) {
+              return {
+                code: r.code,
+                title_override: r.title,
+                color_override: r.color,
+                sort_order: (idx + 1) * 10,
+                is_active: 1
+              };
+            });
+          }
+          stSaveBtn.disabled = true;
+          try {
+            await request('api/v1/projects/' + encodeURIComponent(projectId) + '/statuses', {
+              method: 'PUT',
+              body: payload
+            });
+            await refreshProjectTaskStatusOptions();
+            await loadProjectTasks();
+            notify(tp('project_detail.statuses_saved', 'Статусы проекта сохранены'));
+            if (window.bootstrap && window.bootstrap.Modal) {
+              var inst = window.bootstrap.Modal.getInstance(statusesModal);
+              if (inst) inst.hide();
+            }
+          } catch (err) {
+            notify((err && err.message) || 'Не удалось сохранить статусы', 'error');
+          } finally {
+            stSaveBtn.disabled = false;
+          }
+        });
+      }
+    }
+
     var createTaskForm = document.getElementById('projectCreateTaskForm');
     if (createTaskForm) {
       createTaskForm.dataset.projectPublicId = projectId;
@@ -22667,6 +22894,45 @@ tableBody.innerHTML = counterparties.map(function (cp) {
   // render when filters are active and on every filter change. All filters are
   // resolved server-side, so the returned tasks AND meta.status_counts reflect
   // the full filtered dataset, not just the loaded chunks.
+  function kanbanNormalizeTaskStatusCode(rawStatus) {
+    var status = String(rawStatus || 'new').trim() || 'new';
+    var known = window.CRM.kanbanFinalOrder || window.CRM.kanbanStatusOrder || [];
+    if (status === 'todo' && known.indexOf('todo') === -1 && known.indexOf('new') !== -1) {
+      return 'new';
+    }
+    return status;
+  }
+
+  async function kanbanSyncStatusesForFilters(filters) {
+    var projList = (filters && Array.isArray(filters.projects)) ? filters.projects : [];
+    var projectKey = (projList.length === 1 && projList[0] && projList[0] !== '__none') ? String(projList[0]) : '';
+    if (window.CRM.kanbanStatusesProjectKey === projectKey && Array.isArray(window.CRM.kanbanStatusOrder) && window.CRM.kanbanStatusOrder.length) {
+      return;
+    }
+    var query = { limit: 200, scope: 'task', is_active: 1 };
+    if (projectKey) {
+      query.project_public_id = projectKey;
+    }
+    try {
+      var statusesEnvelope = await tryRequest('api/v1/statuses', { query: query, silent: true });
+      if (statusesEnvelope && statusesEnvelope.success !== false) {
+        var taskStatuses = mapItems(statusesEnvelope).map(function (s) {
+          return { code: String(s.code || ''), title: String(s.title || s.code || ''), sort_order: Number(s.sort_order || 0), scope: String(s.scope || ''), is_closed: Number(s.is_closed || 0) };
+        }).filter(function (s) { return s.code !== '' && (!s.scope || s.scope === 'task'); }).sort(function (a, b) { return a.sort_order - b.sort_order; });
+        registerStatusSemantics(taskStatuses);
+        if (taskStatuses.length > 0) {
+          window.CRM.kanbanStatusOrder = taskStatuses.map(function (s) { return s.code; });
+          window.CRM.kanbanStatusMap = {};
+          taskStatuses.forEach(function (s) { window.CRM.kanbanStatusMap[s.code] = s.title; });
+          window.CRM.kanbanFinalOrder = null;
+          window.CRM.kanbanStatusesProjectKey = projectKey;
+        }
+      }
+    } catch (e) {
+      // keep existing status map
+    }
+  }
+
   async function kanbanReloadTasks() {
     var filters = window.CRM.kanbanFilters || kanbanReadFiltersFromQuery();
     var query = kanbanBuildTaskQuery(filters);
@@ -22676,7 +22942,11 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     window.CRM.kanbanLoadingMore = true;
     updateKanbanColumns();
     try {
-      var envelope = await tryRequest('api/v1/tasks', { query: query, silent: true });
+      var results = await Promise.all([
+        tryRequest('api/v1/tasks', { query: query, silent: true }),
+        kanbanSyncStatusesForFilters(filters)
+      ]);
+      var envelope = results[0];
       if (seq !== window.CRM.kanbanReloadSeq) return; // a newer filter won
       if (envelope && envelope.success !== false) {
         var tasks = mapItems(envelope);
@@ -22701,6 +22971,8 @@ tableBody.innerHTML = counterparties.map(function (cp) {
   async function renderKanbanPage() {
     window.CRM.kanbanFilters = kanbanReadFiltersFromQuery();
     window.CRM.kanbanStatusCounts = null;
+    window.CRM.kanbanFinalOrder = null;
+    window.CRM.kanbanStatusesProjectKey = null;
     await kanbanLoadCycleOptions();
     await kanbanLoadFilterOptions();
     // Try to load configured statuses (order) from API; fall back to sensible defaults
@@ -22722,11 +22994,12 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       await kanbanReloadTasks();
     }
     try {
-      // fetch global statuses in admin order, then pick those with scope 'task'
-      if (!statusesEnvelope) {
-        statusesEnvelope = await tryRequest('api/v1/statuses', { query: { limit: 200 } });
+      var projList = (window.CRM.kanbanFilters && Array.isArray(window.CRM.kanbanFilters.projects)) ? window.CRM.kanbanFilters.projects : [];
+      var singleProject = (projList.length === 1 && projList[0] && projList[0] !== '__none') ? String(projList[0]) : '';
+      if (!statusesEnvelope && !singleProject) {
+        statusesEnvelope = await tryRequest('api/v1/statuses', { query: { limit: 200, scope: 'task', is_active: 1 } });
       }
-      if (statusesEnvelope && statusesEnvelope.success !== false) {
+      if (statusesEnvelope && statusesEnvelope.success !== false && !singleProject) {
         var allStatuses = mapItems(statusesEnvelope).map(function (s) {
           return { code: String(s.code || ''), title: String(s.title || s.code || ''), sort_order: Number(s.sort_order || 0), scope: String(s.scope || ''), is_closed: Number(s.is_closed || 0) };
         }).filter(function (s) { return s.code !== ''; }).sort(function (a, b) { return a.sort_order - b.sort_order; });
@@ -22736,14 +23009,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
           statusOrder = taskStatuses.map(function (s) { return s.code; });
           window.CRM.kanbanStatusMap = window.CRM.kanbanStatusMap || {};
           taskStatuses.forEach(function (s) { window.CRM.kanbanStatusMap[s.code] = s.title; });
+          window.CRM.kanbanStatusOrder = statusOrder;
+          window.CRM.kanbanStatusesProjectKey = '';
         }
       }
     } catch (e) {
       // ignore and use fallback
     }
-    window.CRM.kanbanStatusOrder = statusOrder;
-    if (!window.CRM.kanbanMobileStatus || statusOrder.indexOf(window.CRM.kanbanMobileStatus) === -1) {
-      window.CRM.kanbanMobileStatus = statusOrder[0] || 'new';
+    if (!Array.isArray(window.CRM.kanbanStatusOrder) || !window.CRM.kanbanStatusOrder.length) {
+      window.CRM.kanbanStatusOrder = statusOrder;
+    }
+    if (!window.CRM.kanbanMobileStatus || window.CRM.kanbanStatusOrder.indexOf(window.CRM.kanbanMobileStatus) === -1) {
+      window.CRM.kanbanMobileStatus = window.CRM.kanbanStatusOrder[0] || 'new';
     }
     bindKanbanFilters();
     applySearchableSelects();
@@ -22875,8 +23152,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
 
     var byStatus = {};
     addedTasks.forEach(function (task) {
-      var status = task.status_code || 'new';
-      if (status === 'todo') status = 'new';
+      var status = kanbanNormalizeTaskStatusCode(task.status_code);
       if (!byStatus[status]) byStatus[status] = [];
       byStatus[status].push(task);
     });
@@ -22913,9 +23189,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       var chip = col.querySelector('.crm-chip');
       if (chip) {
         var colTasks = (window.CRM.kanbanTasks || []).filter(function (t) {
-          var s = t.status_code || 'new';
-          if (s === 'todo') s = 'new';
-          return s === statusCode;
+          return kanbanNormalizeTaskStatusCode(t.status_code) === statusCode;
         });
         chip.textContent = kanbanColumnCount(statusCode, colTasks);
       }
@@ -22927,8 +23201,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       var allTasks = window.CRM.kanbanTasks || [];
       var allByStatus = {};
       allTasks.forEach(function (task) {
-        var status = task.status_code || 'new';
-        if (status === 'todo') status = 'new';
+        var status = kanbanNormalizeTaskStatusCode(task.status_code);
         if (!allByStatus[status]) allByStatus[status] = [];
         allByStatus[status].push(task);
       });
@@ -23096,8 +23369,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     }
     var byStatus = {};
     tasks.forEach(function (task) {
-      var status = task.status_code || 'new';
-      if (status === 'todo') status = 'new';
+      var status = kanbanNormalizeTaskStatusCode(task.status_code);
       if (!byStatus[status]) byStatus[status] = [];
       byStatus[status].push(task);
     });

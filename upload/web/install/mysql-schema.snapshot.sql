@@ -2933,9 +2933,26 @@ CREATE TABLE IF NOT EXISTS `statuses` (
   `wip_limit` int(11) NOT NULL DEFAULT 0,
   `is_closed` int(11) NOT NULL DEFAULT 0,
   `organization_id` int(11) DEFAULT NULL,
+  `project_id` bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
-  KEY `idx_statuses_organization` (`organization_id`)
+  KEY `idx_statuses_organization` (`organization_id`),
+  KEY `idx_statuses_project` (`project_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `project_statuses` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `organization_id` int(11) DEFAULT NULL,
+  `project_id` bigint(20) unsigned NOT NULL,
+  `status_code` varchar(64) NOT NULL,
+  `title_override` varchar(255) DEFAULT NULL,
+  `color_override` varchar(32) DEFAULT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 100,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  UNIQUE KEY `uq_project_status_code` (`project_id`, `status_code`),
+  KEY `idx_project_statuses_org_project` (`organization_id`, `project_id`, `sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3825,7 +3842,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20260929_000001_subtask_organization_backfill', 'Backfill tasks.organization_id for subtasks from their parent tasks', NOW()),
 ('20261001_000001_module_job_contexts', 'Create workspace context and idempotency storage for module jobs', NOW()),
 ('20261002_000001_connector_primitives', 'Create connector credentials and idempotency tables', NOW()),
-('20261013_000001_idempotency_claim_hardening', 'Idempotency keys: actor/organization/request binding, atomic in-flight claims, retention columns', NOW());
+('20261013_000001_idempotency_claim_hardening', 'Idempotency keys: actor/organization/request binding, atomic in-flight claims, retention columns', NOW()),
+('20261211_000001_project_statuses', 'Create project_statuses table and add project_id column to statuses', NOW());
 
 
 -- Baseline core permissions
