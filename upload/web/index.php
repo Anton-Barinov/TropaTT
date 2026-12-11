@@ -27,6 +27,7 @@ require_once $baseDir . '/system/I18n/EarlyResponse.php';
  * entry point has the same browser protections as every rendered web page.
  */
 $isPublicFormRoute = (($_GET['route'] ?? '') === 'public-form');
+$isDrawioViewRoute = (($_GET['route'] ?? '') === 'module-drawio' && !empty($_GET['view']));
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     if (!$isPublicFormRoute) {
@@ -57,10 +58,10 @@ if (!headers_sent()) {
         "default-src 'self'",
         "base-uri 'self'",
         "object-src 'none'",
-        "frame-src https://embed.diagrams.net",
+        "frame-src 'self' https://embed.diagrams.net",
         $isPublicFormRoute
             ? "frame-ancestors *"
-            : "frame-ancestors 'none'",
+            : ($isDrawioViewRoute ? "frame-ancestors 'self'" : "frame-ancestors 'none'"),
         "img-src 'self' data: blob: https:",
         "font-src 'self' data: https:",
         "style-src 'self' https: 'nonce-{$cspNonce}'",

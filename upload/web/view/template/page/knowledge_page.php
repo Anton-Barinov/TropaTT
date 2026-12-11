@@ -700,9 +700,18 @@
     });
   }
   function sanitizePreviewHtml(html) {
+    if (window.CRM && window.CRM.VisualEditor && typeof window.CRM.VisualEditor.sanitizeHtml === 'function') {
+      return window.CRM.VisualEditor.sanitizeHtml(String(html || ''));
+    }
     var template = document.createElement('template');
     template.innerHTML = String(html || '');
-    template.content.querySelectorAll('script, iframe, object, embed').forEach(function (node) { node.remove(); });
+    template.content.querySelectorAll('script, object, embed').forEach(function (node) { node.remove(); });
+    template.content.querySelectorAll('iframe').forEach(function (node) {
+      var src = String(node.getAttribute('src') || '');
+      if (!/[?&]route=module-drawio(?:&|$)/.test(src) || !/[?&]view=[A-Za-z0-9_-]{3,64}(?:&|$)/.test(src)) {
+        node.remove();
+      }
+    });
     template.content.querySelectorAll('*').forEach(function (node) {
       Array.prototype.slice.call(node.attributes || []).forEach(function (attr) {
         var name = attr.name.toLowerCase();

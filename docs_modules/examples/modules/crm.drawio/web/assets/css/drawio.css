@@ -5,3 +5,32 @@
 #drawioFrameWrap iframe {
     display: block;
 }
+
+body.crm-drawio-embed-view .crm-sidebar,
+body.crm-drawio-embed-view .crm-topbar,
+body.crm-drawio-embed-view .crm-page-head,
+body.crm-drawio-embed-view #drawioEditor .crm-card-header,
+body.crm-drawio-embed-view footer,
+body.crm-drawio-embed-view .crm-footer {
+    display: none !important;
+}
+
+body.crm-drawio-embed-view .crm-main-wrap,
+body.crm-drawio-embed-view .crm-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+}
+
+body.crm-drawio-embed-view #drawioEditor .crm-card {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+body.crm-drawio-embed-view #drawioFrameWrap {
+    height: 100vh !important;
+    min-height: 560px;
+}

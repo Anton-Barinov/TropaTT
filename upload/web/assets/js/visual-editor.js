@@ -633,7 +633,7 @@ window.CRM.VisualEditor = (function () {
     // Leftover dangerous blocks pasted from Word/other apps (e.g. a <script>
     // moved up by an unwrap) must not survive as text either.
     var result = template.innerHTML.trim();
-    result = result.replace(/<\/?(?:script|style|iframe|object|embed|form|svg|math|template|noscript|applet|frame|frameset|base|meta|link)\b[^>]*>/gi, '');
+    result = result.replace(/<\/?(?:script|style|object|embed|form|svg|math|template|noscript|applet|frame|frameset|base|meta|link)\b[^>]*>/gi, '');
     result = result.replace(/\u200B/g, '');
     result = result.replace(/\uFEFF/g, '');
     result = result.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '<br>');
@@ -6255,7 +6255,7 @@ window.CRM.VisualEditor = (function () {
         this._content.appendChild(iframe);
         this._content.appendChild(afterP);
       }
-      this._syncToTextarea();
+      this._sync();
       this._history.push(this._content.innerHTML, true);
     }
     return true;
