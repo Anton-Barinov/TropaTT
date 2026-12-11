@@ -286,7 +286,7 @@ window.CRM.intake = (function () {
       label: function (project) { return project.title || project.name || project.public_id; }
     });
     appendOptions(qs(selectors.acceptForm + ' [name="project_public_id"]'), state.projects, {
-      firstLabel: t('intake.accept_project_placeholder', 'Выберите проект'),
+      firstLabel: t('intake.field_no_project', 'Без проекта'),
       label: function (project) { return project.title || project.name || project.public_id; }
     });
 
@@ -575,7 +575,7 @@ window.CRM.intake = (function () {
 
     if (action === 'accept') {
       appendOptions(form.elements.project_public_id, state.projects, {
-        firstLabel: t('intake.accept_project_placeholder', 'Выберите проект'),
+        firstLabel: t('intake.field_no_project', 'Без проекта'),
         label: function (project) { return project.title || project.name || project.public_id; }
       });
     }
@@ -604,10 +604,9 @@ window.CRM.intake = (function () {
     var payload = { action: action, public_ids: ids };
 
     if (action === 'accept') {
-      payload.project_public_id = String(form.elements.project_public_id.value || '').trim();
-      if (!payload.project_public_id) {
-        notify(t('intake.error_accept_project_required', 'Выберите проект'), 'error');
-        return;
+      var bulkProject = String(form.elements.project_public_id.value || '').trim();
+      if (bulkProject) {
+        payload.project_public_id = bulkProject;
       }
     }
     if (action === 'assign') {
@@ -838,8 +837,7 @@ window.CRM.intake = (function () {
     var payload = payloadFromForm(form);
     delete payload.intake_public_id;
     if (!payload.project_public_id) {
-      notify(t('intake.error_accept_project_required', 'Выберите проект'), 'error');
-      return;
+      delete payload.project_public_id;
     }
     if (item && item.row_version) payload.row_version = item.row_version;
     setButtonLoading(button, true);
