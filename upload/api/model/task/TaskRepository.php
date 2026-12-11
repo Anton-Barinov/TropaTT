@@ -34,15 +34,48 @@ final class TaskRepository
      * Resolve the dictionary instead; return null when it is empty/unavailable so the caller
      * can keep the historical fallback.
      */
-    public function defaultStatusCode(): ?string
+    public function defaultStatusCode(?int $projectId = null): ?string
     {
         try {
-            $rows = (new QueryBuilder($this->pdo))
+            if ($projectId !== null && $projectId > 0) {
+                try {
+                    $stmt = $this->pdo->prepare(
+                        "SELECT ps.status_code
+                         FROM project_statuses ps
+                         INNER JOIN statuses s ON s.code = ps.status_code AND (s.project_id IS NULL OR s.project_id = ps.project_id)
+                         WHERE ps.project_id = :project_id
+                           AND ps.is_active = 1
+                           AND s.scope = 'task'
+                           AND (s.is_closed = 0 OR s.is_closed IS NULL)
+                         ORDER BY ps.sort_order ASC, ps.id ASC
+                         LIMIT 1"
+                    );
+                    $stmt->execute([':project_id' => $projectId]);
+                    $projectCode = trim((string)($stmt->fetchColumn() ?: ''));
+                    if ($projectCode !== '') {
+                        return $projectCode;
+                    }
+                } catch (Throwable) {
+                    // project_statuses table absent in older unit fixtures — fall back to global statuses
+                }
+            }
+
+            $query = (new QueryBuilder($this->pdo))
                 ->from('statuses')
                 ->select(['code'])
                 ->where('scope', '=', 'task')
                 ->where('is_active', '=', 1)
-                ->whereRaw('(is_closed = 0 OR is_closed IS NULL)')
+                ->whereRaw('(is_closed = 0 OR is_closed IS NULL)');
+            try {
+                // Prefer global statuses when project_id column exists
+                $colCheck = $this->pdo->query("SELECT project_id FROM statuses LIMIT 0");
+                if ($colCheck !== false) {
+                    $query->whereNull('project_id');
+                }
+            } catch (Throwable) {
+                // Pre-migration schema without project_id
+            }
+            $rows = $query
                 ->orderBy('sort_order', 'ASC')
                 ->orderBy('id', 'ASC')
                 ->limit(1)

@@ -52,11 +52,11 @@ final class StatusService
         return $this->statuses->findByPublicId($publicId, $organizationId);
     }
 
-    public function create(array $input, ?int $organizationId = null)
+    public function create(array $input, ?int $organizationId = null, ?int $projectId = null)
     {
         $scope = trim((string)$input['scope']);
         $code = trim((string)$input['code']);
-        if ($this->statuses->findByScopeAndCode($scope, $code, $organizationId)) {
+        if ($this->statuses->findByScopeAndCode($scope, $code, $organizationId, $projectId)) {
             return 'STATUS_CODE_EXISTS';
         }
 
@@ -77,9 +77,26 @@ final class StatusService
             'updated_at' => $now,
         ];
         if ($organizationId !== null && $organizationId > 0) $payload['organization_id'] = $organizationId;
+        if ($projectId !== null && $projectId > 0 && $this->statuses->hasProjectStatusSchema()) {
+            $payload['project_id'] = $projectId;
+        }
         $this->statuses->create($payload);
+        if ($projectId !== null && $projectId > 0 && $scope === 'task') {
+            $this->statuses->appendProjectStatus($projectId, $code, $organizationId);
+        }
 
         return $this->statuses->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+    }
+
+    public function getProjectWorkflow(int $projectId, ?int $organizationId = null): array
+    {
+        return $this->statuses->getProjectWorkflow($projectId, $organizationId);
+    }
+
+    public function saveProjectWorkflow(int $projectId, array $items, string $mode, ?int $organizationId = null): array
+    {
+        $normalizedMode = $mode === 'custom' ? 'custom' : 'default';
+        return $this->statuses->saveProjectWorkflow($projectId, $items, $normalizedMode, $organizationId);
     }
 
     public function update(string $publicId, array $input, ?int $organizationId = null)

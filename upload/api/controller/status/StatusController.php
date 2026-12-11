@@ -33,6 +33,16 @@ final class StatusController extends BaseController
         $actor = $auth['user'] ?? [];
         if (!empty((int)($actor['is_external'] ?? 0))) {
             $input['scope'] = 'worklog_activity';
+            unset($input['project_public_id'], $input['project_id']);
+        } elseif (!empty($input['project_public_id'])) {
+            $projectPublicId = trim((string)$input['project_public_id']);
+            /** @var \Api\System\Library\Service\ProjectService $projectService */
+            $projectService = $this->container->get('service.project');
+            $projectId = $projectService->resolveProjectIdForActor($projectPublicId, $scopedActor);
+            if ($projectId === null) {
+                return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+            }
+            $input['project_id'] = $projectId;
         }
 
         $cache = $this->cacheApi();
@@ -246,5 +256,142 @@ final class StatusController extends BaseController
         }
 
         return $this->delete($params);
+    }
+
+    public function projectList(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $authUser = $this->user();
+        if (!$authUser) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $actor = $this->organizationScopedActor((array)$authUser['user']);
+        if (!empty((int)($actor['is_external'] ?? 0))) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+
+        /** @var \Api\System\Library\Service\ProjectService $projectService */
+        $projectService = $this->container->get('service.project');
+        $projectId = $projectService->resolveProjectIdForActor((string)($params['public_id'] ?? ''), $actor);
+        if ($projectId === null) {
+            return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+        }
+
+        /** @var StatusService $service */
+        $service = $this->container->get('service.status');
+        $orgId = !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $workflow = $service->getProjectWorkflow($projectId, $orgId);
+
+        return $this->success('PROJECT_STATUSES_LIST', $this->t('status/messages.list'), $workflow);
+    }
+
+    public function projectSave(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $authUser = $this->user();
+        if (!$authUser) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $actor = $this->organizationScopedActor((array)$authUser['user']);
+        if (!empty((int)($actor['is_external'] ?? 0))) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+
+        /** @var \Api\System\Library\Service\ProjectService $projectService */
+        $projectService = $this->container->get('service.project');
+        $projectId = $projectService->resolveProjectIdForActor((string)($params['public_id'] ?? ''), $actor);
+        if ($projectId === null) {
+            return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+        }
+
+        $input = $this->request()->allInput();
+        $mode = strtolower(trim((string)($input['mode'] ?? 'custom')));
+        if (!in_array($mode, ['default', 'custom'], true)) {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
+                'mode' => ['Mode must be default or custom'],
+            ]);
+        }
+        $items = is_array($input['items'] ?? null) ? $input['items'] : [];
+        if ($mode === 'custom' && $items === []) {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
+                'items' => ['Select at least one status for custom project workflow'],
+            ]);
+        }
+
+        /** @var StatusService $service */
+        $service = $this->container->get('service.status');
+        $orgId = !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $workflow = $service->saveProjectWorkflow($projectId, $items, $mode, $orgId);
+
+        $this->invalidateCache('status');
+        $this->invalidateCache('task');
+
+        return $this->success('PROJECT_STATUSES_UPDATED', $this->t('status/messages.updated'), $workflow);
+    }
+
+    public function projectCreate(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $authUser = $this->user();
+        if (!$authUser) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $actor = $this->organizationScopedActor((array)$authUser['user']);
+        if (!empty((int)($actor['is_external'] ?? 0))) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+
+        /** @var \Api\System\Library\Service\ProjectService $projectService */
+        $projectService = $this->container->get('service.project');
+        $projectId = $projectService->resolveProjectIdForActor((string)($params['public_id'] ?? ''), $actor);
+        if ($projectId === null) {
+            return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+        }
+
+        $input = $this->request()->allInput();
+        $input['scope'] = 'task';
+        $title = trim((string)($input['title'] ?? ''));
+        $code = trim((string)($input['code'] ?? ''));
+        if ($code === '' && $title !== '') {
+            $code = 'prj_' . substr(bin2hex(random_bytes(6)), 0, 8);
+            $input['code'] = $code;
+        }
+
+        $v = new Validator();
+        $v->require($input, 'code', $this->t('common/messages.field_required'))
+            ->require($input, 'title', $this->t('common/messages.field_required'))
+            ->maxLen($input, 'code', 64, $this->t('status/messages.max_64'))
+            ->maxLen($input, 'title', 255, $this->t('status/messages.max_255'));
+        if ($v->fails()) {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $v->errors());
+        }
+
+        /** @var StatusService $service */
+        $service = $this->container->get('service.status');
+        $orgId = !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $item = $service->create($input, $orgId, $projectId);
+        if (is_string($item) && $item === 'STATUS_CODE_EXISTS') {
+            return $this->error('STATUS_CODE_EXISTS', $this->t('status/messages.code_exists'), 409, [
+                'code' => [$this->t('status/messages.code_exists_scope')],
+            ]);
+        }
+
+        $this->invalidateCache('status');
+        $this->invalidateCache('task');
+
+        $workflow = $service->getProjectWorkflow($projectId, $orgId);
+        return $this->success('PROJECT_STATUS_CREATED', $this->t('status/messages.created'), [
+            'status' => $item,
+            'workflow' => $workflow,
+        ], 201);
     }
 }

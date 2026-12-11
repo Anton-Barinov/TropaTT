@@ -127,6 +127,7 @@ final class MigrationManager
             new StatusProgressPercentMigration(),
             new CounterpartyRequisitesExpansionMigration(),
             new TaskDescriptionRepairMigration(),
+            new ProjectStatusesMigration(),
         ];
     }
 

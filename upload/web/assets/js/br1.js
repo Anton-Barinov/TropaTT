@@ -1700,14 +1700,19 @@ window.CRM.br1 = (function () {
     }
   }
 
-  async function loadTaskStatusesDictionary() {
+  async function loadTaskStatusesDictionary(projectPublicId) {
     try {
+      var query = {
+        scope: 'task',
+        is_active: 1,
+        limit: 200
+      };
+      var effectiveProjectId = projectPublicId || (currentTask && currentTask.project_public_id ? String(currentTask.project_public_id) : '');
+      if (effectiveProjectId) {
+        query.project_public_id = effectiveProjectId;
+      }
       var statusesEnvelope = await window.CRM.api.request('api/v1/statuses', {
-        query: {
-          scope: 'task',
-          is_active: 1,
-          limit: 200
-        }
+        query: query
       });
       availableTaskStatuses = window.CRM.api.items(statusesEnvelope).map(function (item) {
         return {
@@ -5246,6 +5251,13 @@ window.CRM.br1 = (function () {
     }
 
     renderStatusMenu();
+    if (currentTask && currentTask.project_public_id) {
+      loadTaskStatusesDictionary(currentTask.project_public_id).then(function () {
+        renderStatusMenu();
+        renderTaskStatus(currentTask && currentTask.status_code ? currentTask.status_code : '');
+        renderTaskProgressByStatus(currentTask && currentTask.status_code ? currentTask.status_code : '');
+      }).catch(function () {});
+    }
     var statusChips = document.getElementById('taskMetaChips');
     var reasonForm = document.getElementById('taskStatusReasonForm');
     var reasonInput = document.getElementById('taskStatusReasonInput');

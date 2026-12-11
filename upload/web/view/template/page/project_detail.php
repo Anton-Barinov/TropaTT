@@ -121,7 +121,13 @@
       <h2 class="h6 mb-1" data-i18n="project_detail.section_tasks_toolbar_title"><?= htmlspecialchars($t('project_detail.section_tasks_toolbar_title', 'Задачи проекта'), ENT_QUOTES, 'UTF-8') ?></h2>
       <p class="crm-subtitle mb-0" id="projectTasksSubtitle">0</p>
     </div>
-    <button class="btn crm-btn-primary" type="button" data-open-modal="projectCreateTaskModal" id="projectCreateTaskOpenBtn" data-i18n="project_detail.btn_new_task"><?= htmlspecialchars($t('project_detail.btn_new_task', '+ Новая задача'), ENT_QUOTES, 'UTF-8') ?></button>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <a class="btn crm-btn-secondary" id="projectOpenKanbanLink" href="index.php?route=kanban"><i class="fa-solid fa-table-columns me-1" aria-hidden="true"></i><?= htmlspecialchars($t('project_detail.btn_kanban', 'Канбан проекта'), ENT_QUOTES, 'UTF-8') ?></a>
+      <?php if (empty($is_external_user)): ?>
+      <button class="btn crm-btn-secondary" type="button" data-open-modal="projectStatusesModal" id="projectStatusesBtn"><i class="fa-solid fa-sliders me-1" aria-hidden="true"></i><?= htmlspecialchars($t('project_detail.btn_statuses', 'Статусы проекта'), ENT_QUOTES, 'UTF-8') ?></button>
+      <?php endif; ?>
+      <button class="btn crm-btn-primary" type="button" data-open-modal="projectCreateTaskModal" id="projectCreateTaskOpenBtn" data-i18n="project_detail.btn_new_task"><?= htmlspecialchars($t('project_detail.btn_new_task', '+ Новая задача'), ENT_QUOTES, 'UTF-8') ?></button>
+    </div>
   </div>
 
   <section class="crm-card mb-3">
@@ -323,6 +329,78 @@
           <button type="submit" class="btn crm-btn-primary" id="projectCreateTaskBtn" data-i18n="project_detail.btn_create_task"><?= htmlspecialchars($t('project_detail.btn_create_task', 'Создать задачу'), ENT_QUOTES, 'UTF-8') ?></button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Project statuses modal ===== -->
+<div class="modal fade" id="projectStatusesModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><?= htmlspecialchars($t('project_detail.modal_statuses_title', 'Статусы и колонки Канбана проекта'), ENT_QUOTES, 'UTF-8') ?></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('page.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="page.close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold"><?= htmlspecialchars($t('project_detail.statuses_mode_label', 'Режим статусов проекта'), ENT_QUOTES, 'UTF-8') ?></label>
+          <div class="d-flex gap-3 flex-wrap">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="projectStatusesMode" id="projectStatusesModeDefault" value="default" checked>
+              <label class="form-check-label" for="projectStatusesModeDefault"><?= htmlspecialchars($t('project_detail.statuses_mode_default', 'Общие статусы системы'), ENT_QUOTES, 'UTF-8') ?></label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="projectStatusesMode" id="projectStatusesModeCustom" value="custom">
+              <label class="form-check-label" for="projectStatusesModeCustom"><?= htmlspecialchars($t('project_detail.statuses_mode_custom', 'Свой набор статусов для этого проекта'), ENT_QUOTES, 'UTF-8') ?></label>
+            </div>
+          </div>
+          <div class="form-text"><?= htmlspecialchars($t('project_detail.statuses_mode_hint', 'В режиме своего набора на Канбане проекта и в его задачах отображаются только выбранные колонки в заданном порядке.'), ENT_QUOTES, 'UTF-8') ?></div>
+        </div>
+
+        <div id="projectStatusesListWrap" class="table-responsive mb-3">
+          <table class="table table-sm crm-table align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width:42px;"></th>
+                <th><?= htmlspecialchars($t('project_detail.th_status_title', 'Название'), ENT_QUOTES, 'UTF-8') ?></th>
+                <th style="width:90px;"><?= htmlspecialchars($t('project_detail.th_status_color', 'Цвет'), ENT_QUOTES, 'UTF-8') ?></th>
+                <th style="width:110px;"><?= htmlspecialchars($t('project_detail.th_status_type', 'Тип'), ENT_QUOTES, 'UTF-8') ?></th>
+                <th style="width:96px;" class="text-end"><?= htmlspecialchars($t('project_detail.th_status_order', 'Порядок'), ENT_QUOTES, 'UTF-8') ?></th>
+              </tr>
+            </thead>
+            <tbody id="projectStatusesTableBody">
+              <tr><td colspan="5" class="text-muted"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="border rounded p-3 bg-light-subtle">
+          <div class="fw-semibold small mb-2"><?= htmlspecialchars($t('project_detail.add_project_status_heading', 'Создать новый статус только для этого проекта'), ENT_QUOTES, 'UTF-8') ?></div>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label form-label-sm mb-1" for="projectNewStatusTitle"><?= htmlspecialchars($t('project_detail.field_new_status_title', 'Название колонки'), ENT_QUOTES, 'UTF-8') ?></label>
+              <input class="form-control form-control-sm" id="projectNewStatusTitle" maxlength="100" placeholder="<?= htmlspecialchars($t('project_detail.placeholder_new_status', 'Например: Согласование с 1С'), ENT_QUOTES, 'UTF-8') ?>">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-sm mb-1" for="projectNewStatusColor"><?= htmlspecialchars($t('project_detail.th_status_color', 'Цвет'), ENT_QUOTES, 'UTF-8') ?></label>
+              <input class="form-control form-control-sm form-control-color w-100" id="projectNewStatusColor" type="color" value="#3b82f6">
+            </div>
+            <div class="col-md-3">
+              <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" id="projectNewStatusClosed">
+                <label class="form-check-label small" for="projectNewStatusClosed"><?= htmlspecialchars($t('project_detail.field_new_status_closed', 'Закрывающий'), ENT_QUOTES, 'UTF-8') ?></label>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <button type="button" class="btn btn-sm crm-btn-secondary w-100" id="projectNewStatusAddBtn"><?= htmlspecialchars($t('project_detail.btn_add_status', 'Добавить'), ENT_QUOTES, 'UTF-8') ?></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn crm-btn-secondary" data-bs-dismiss="modal" data-i18n="page.cancel"><?= htmlspecialchars($t('page.cancel', 'Отмена'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button type="button" class="btn crm-btn-primary" id="projectStatusesSaveBtn"><?= htmlspecialchars($t('project_detail.btn_save_statuses', 'Сохранить статусы'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
     </div>
   </div>
 </div>
