@@ -4885,7 +4885,7 @@ window.CRM.VisualEditor = (function () {
 
   Editor.prototype._isEmpty = function () {
     if (!this._content) return true;
-    if (this._content.querySelector('.crm-ve-image-block, img, figure')) return false;
+    if (this._content.querySelector('.crm-ve-image-block, img, figure, iframe')) return false;
     var text = String(this._content.textContent || '')
       .replace(/\u200B/g, '')
       .replace(/\uFEFF/g, '')
