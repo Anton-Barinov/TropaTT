@@ -129,8 +129,29 @@ final class DrawioController
      */
     private function sanitize(array $diagram): array
     {
-        unset($diagram['xml_content']);
+        $diagram['has_svg'] = !empty($diagram['svg_content']);
+        unset($diagram['xml_content'], $diagram['svg_content']);
         return $diagram;
+    }
+
+    private function sanitizeSvgContent(string $rawSvg): ?string
+    {
+        $svg = trim($rawSvg);
+        if ($svg === '' || strlen($svg) > 3000000) {
+            return null;
+        }
+        if (stripos($svg, '<svg') === false) {
+            return null;
+        }
+        $svg = preg_replace('/<script\b[^>]*>[\s\S]*?<\/script>/i', '', $svg) ?? $svg;
+        $svg = preg_replace('/<script\b[^>]*\/?>/i', '', $svg) ?? $svg;
+        $svg = preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $svg) ?? $svg;
+        $svg = preg_replace('/\s(href|xlink:href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript):[^"\']*\2/i', ' $1=$2#$2', $svg) ?? $svg;
+        $svg = preg_replace('/color-scheme\s*:\s*light\s+dark\b/i', 'color-scheme: light', $svg) ?? $svg;
+        if (stripos($svg, '<svg') === false) {
+            return null;
+        }
+        return $svg;
     }
 
     public function listDiagrams(): JsonResponse
@@ -207,11 +228,18 @@ final class DrawioController
             return JsonResponse::error('KNOWLEDGE_PAGE_NOT_FOUND', 'Knowledge page not found in this workspace', 404);
         }
 
+        $svgRaw = (string)($body['svg_content'] ?? $body['svg'] ?? '');
+        if ($svgRaw !== '' && strlen($svgRaw) > 3000000) {
+            return JsonResponse::error('DIAGRAM_TOO_LARGE', 'Diagram SVG exceeds the size limit', 422);
+        }
+        $svgContent = $svgRaw !== '' ? $this->sanitizeSvgContent($svgRaw) : null;
+
         $diagram = $this->repo->createDiagram([
             'title' => $title,
             'page_public_id' => $pagePublicId !== '' ? $pagePublicId : null,
             'organization_id' => $organizationId,
             'xml_content' => $xml,
+            'svg_content' => $svgContent,
             'created_by_user_id' => $this->actorUserId(),
         ]);
 
@@ -260,6 +288,13 @@ final class DrawioController
                 return JsonResponse::error('DIAGRAM_TOO_LARGE', 'Diagram XML exceeds the size limit', 422);
             }
             $update['xml_content'] = $xml;
+        }
+        if (array_key_exists('svg_content', $body) || array_key_exists('svg', $body)) {
+            $svgRaw = (string)($body['svg_content'] ?? $body['svg'] ?? '');
+            if ($svgRaw !== '' && strlen($svgRaw) > 3000000) {
+                return JsonResponse::error('DIAGRAM_TOO_LARGE', 'Diagram SVG exceeds the size limit', 422);
+            }
+            $update['svg_content'] = $svgRaw !== '' ? $this->sanitizeSvgContent($svgRaw) : null;
         }
 
         if ($update !== []) {

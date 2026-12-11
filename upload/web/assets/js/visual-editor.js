@@ -298,6 +298,33 @@ window.CRM.VisualEditor = (function () {
     };
   }
 
+  function extractSafeDrawioImageSpec(rawSrc, rawAlt) {
+    var src = String(rawSrc || '').trim();
+    if (!src || /^\s*(javascript|data|vbscript):/i.test(src)) return null;
+    var qIdx = src.indexOf('?');
+    if (qIdx === -1) return null;
+    var queryPart = src.slice(qIdx + 1).split('#')[0];
+    var params;
+    try {
+      params = new URLSearchParams(queryPart);
+    } catch (e) {
+      return null;
+    }
+    if (String(params.get('route') || '').trim() !== 'module-drawio') return null;
+    var imageId = String(params.get('image') || '').trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(imageId)) return null;
+    var ver = String(params.get('v') || '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+    var title = String(rawAlt || '').trim() || 'draw.io diagram';
+    var url = 'index.php?route=' + encodeURIComponent('module-drawio') + '&image=' + encodeURIComponent(imageId);
+    if (ver) url += '&v=' + encodeURIComponent(ver);
+    return {
+      view: imageId,
+      v: ver,
+      src: url,
+      title: title
+    };
+  }
+
   function buildDrawioWebUrl(extraQuery) {
     if (window.CRM && window.CRM.api && typeof window.CRM.api.buildWebUrl === 'function') {
       return window.CRM.api.buildWebUrl('module-drawio', extraQuery || {});
@@ -311,18 +338,31 @@ window.CRM.VisualEditor = (function () {
     return 'index.php' + '?' + parts.join('&');
   }
 
-  function createDrawioBlock(viewId, title, readonly) {
+  function createDrawioBlock(viewId, title, readonly, options) {
+    var opts = options || {};
     var safeView = String(viewId || '').trim();
     var safeTitle = String(title || '').trim() || 'draw.io diagram';
-    var iframe = document.createElement('iframe');
-    iframe.setAttribute('src', buildDrawioWebUrl({ view: safeView }));
-    iframe.setAttribute('width', '100%');
-    iframe.setAttribute('height', '600');
-    iframe.setAttribute('style', 'border:0');
-    iframe.setAttribute('loading', 'lazy');
-    iframe.setAttribute('title', safeTitle);
+    var mediaEl;
+    if (opts.asImage) {
+      var imgQuery = { image: safeView };
+      if (opts.version) imgQuery.v = String(opts.version);
+      mediaEl = document.createElement('img');
+      mediaEl.setAttribute('src', buildDrawioWebUrl(imgQuery));
+      mediaEl.setAttribute('alt', safeTitle);
+      mediaEl.className = 'crm-ve-drawio-img';
+      mediaEl.setAttribute('style', 'display:block;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--crm-border, #e2e8f0);background:#fff;');
+      mediaEl.setAttribute('loading', 'lazy');
+    } else {
+      mediaEl = document.createElement('iframe');
+      mediaEl.setAttribute('src', buildDrawioWebUrl({ view: safeView }));
+      mediaEl.setAttribute('width', '100%');
+      mediaEl.setAttribute('height', '600');
+      mediaEl.setAttribute('style', 'border:0');
+      mediaEl.setAttribute('loading', 'lazy');
+      mediaEl.setAttribute('title', safeTitle);
+    }
     if (readonly) {
-      return iframe;
+      return mediaEl;
     }
 
     var wrap = document.createElement('div');
@@ -361,7 +401,7 @@ window.CRM.VisualEditor = (function () {
     bar.appendChild(label);
     bar.appendChild(actions);
     wrap.appendChild(bar);
-    wrap.appendChild(iframe);
+    wrap.appendChild(mediaEl);
     return wrap;
   }
 
@@ -5346,9 +5386,9 @@ window.CRM.VisualEditor = (function () {
     var drawioBlocks = container.querySelectorAll('.crm-ve-drawio-block');
     for (var db = drawioBlocks.length - 1; db >= 0; db--) {
       var dWrap = drawioBlocks[db];
-      var dIframe = dWrap.querySelector('iframe');
-      if (dIframe) {
-        dWrap.parentNode.replaceChild(dIframe, dWrap);
+      var dMedia = dWrap.querySelector('img, iframe');
+      if (dMedia) {
+        dWrap.parentNode.replaceChild(dMedia, dWrap);
       } else {
         dWrap.remove();
       }
@@ -5428,6 +5468,15 @@ window.CRM.VisualEditor = (function () {
         if (dSpec && !fNode.closest('.crm-ve-drawio-block')) {
           var wrappedBlock = createDrawioBlock(dSpec.view, dSpec.title, false);
           fNode.parentNode.replaceChild(wrappedBlock, fNode);
+        }
+      }
+      var drawioImages = container.querySelectorAll('img');
+      for (var di = drawioImages.length - 1; di >= 0; di--) {
+        var imgNode = drawioImages[di];
+        var diSpec = extractSafeDrawioImageSpec(imgNode.getAttribute('src'), imgNode.getAttribute('alt'));
+        if (diSpec && !imgNode.closest('.crm-ve-drawio-block')) {
+          var wrappedImgBlock = createDrawioBlock(diSpec.view, diSpec.title, false, { asImage: true, version: diSpec.v });
+          imgNode.parentNode.replaceChild(wrappedImgBlock, imgNode);
         }
       }
     }
@@ -6310,12 +6359,7 @@ window.CRM.VisualEditor = (function () {
     });
   }
 
-  Editor.prototype.insertDrawioEmbed = function (viewId, title) {
-    var safeView = String(viewId || '').trim();
-    if (!/^[A-Za-z0-9_-]{3,64}$/.test(safeView)) return false;
-    var safeTitle = String(title || '').trim() || 'draw.io diagram';
-    var iframe = createDrawioBlock(safeView, safeTitle, Boolean(this._options && this._options.readonly));
-
+  Editor.prototype._insertDrawioNode = function (node) {
     var afterP = document.createElement('p');
     afterP.innerHTML = '<br>';
 
@@ -6329,15 +6373,15 @@ window.CRM.VisualEditor = (function () {
         if (this._content.contains(range.commonAncestorContainer)) {
           var block = range.commonAncestorContainer;
           if (block.nodeType === 3) block = block.parentNode;
-          var topBlock = block && block.closest ? block.closest('p, h1, h2, h3, blockquote, pre, ul, ol, figure, iframe') : null;
+          var topBlock = block && block.closest ? block.closest('p, h1, h2, h3, blockquote, pre, ul, ol, figure, iframe, .crm-ve-drawio-block') : null;
           if (topBlock && topBlock.parentNode === this._content) {
             if (topBlock.nextSibling) {
-              this._content.insertBefore(iframe, topBlock.nextSibling);
+              this._content.insertBefore(node, topBlock.nextSibling);
             } else {
-              this._content.appendChild(iframe);
+              this._content.appendChild(node);
             }
-            if (iframe.nextSibling) {
-              this._content.insertBefore(afterP, iframe.nextSibling);
+            if (node.nextSibling) {
+              this._content.insertBefore(afterP, node.nextSibling);
             } else {
               this._content.appendChild(afterP);
             }
@@ -6346,13 +6390,33 @@ window.CRM.VisualEditor = (function () {
         }
       }
       if (!inserted) {
-        this._content.appendChild(iframe);
+        this._content.appendChild(node);
         this._content.appendChild(afterP);
       }
       this._sync();
       this._history.push(this._content.innerHTML, true);
     }
     return true;
+  };
+
+  Editor.prototype.insertDrawioEmbed = function (viewId, title) {
+    var safeView = String(viewId || '').trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(safeView)) return false;
+    var safeTitle = String(title || '').trim() || 'draw.io diagram';
+    var node = createDrawioBlock(safeView, safeTitle, Boolean(this._options && this._options.readonly));
+    return this._insertDrawioNode(node);
+  };
+
+  Editor.prototype.insertDrawioImage = function (viewId, title, versionStamp) {
+    var safeView = String(viewId || '').trim();
+    if (!/^[A-Za-z0-9_-]{3,64}$/.test(safeView)) return false;
+    var safeTitle = String(title || '').trim() || 'draw.io diagram';
+    var safeVersion = String(versionStamp || '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+    var node = createDrawioBlock(safeView, safeTitle, Boolean(this._options && this._options.readonly), {
+      asImage: true,
+      version: safeVersion
+    });
+    return this._insertDrawioNode(node);
   };
 
   // Explicit guard for actions that save content without submitting a form.
