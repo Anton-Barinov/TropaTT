@@ -1785,7 +1785,8 @@ window.CRM.pageApiBindings = (function () {
           }
           if (bodyNode) {
             var label = taskTitle || taskId;
-            bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'This action is irreversible.') + ' ' + label + '.';
+            var taskLabel = window.CRM.i18n.t('js.pab.task', 'Task');
+            bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'This action is irreversible.') + ' ' + taskLabel + ': «' + label + '».';
           }
           confirmBtn.dataset.deleteMode = 'task-row';
           confirmBtn.dataset.taskRowId = taskId;
