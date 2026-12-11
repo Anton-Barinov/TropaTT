@@ -194,12 +194,29 @@
 
         if (msg.event === 'save' && typeof msg.xml === 'string') {
             state.loadedXml = msg.xml;
+            const titleInput = document.getElementById('diagramTitleInput');
+            if (titleInput && titleInput.value.trim() !== '') {
+                persistDiagram();
+            }
+            return;
         }
 
         if (msg.event === 'export') {
             // For format 'xml' the raw diagram XML comes back in msg.xml; keep
-            // msg.data as a fallback for other formats.
-            state.loadedXml = (typeof msg.xml === 'string' && msg.xml) ? msg.xml : (typeof msg.data === 'string' ? msg.data : '');
+            // msg.data as a fallback and decode data:image/svg+xml or base64 if returned.
+            let exported = (typeof msg.xml === 'string' && msg.xml) ? msg.xml : (typeof msg.data === 'string' ? msg.data : '');
+            if (exported.indexOf('data:') === 0) {
+                const b64Idx = exported.indexOf(';base64,');
+                if (b64Idx !== -1) {
+                    try {
+                        const binStr = atob(exported.slice(b64Idx + 8));
+                        const bytes = new Uint8Array(binStr.length);
+                        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                        exported = new TextDecoder('utf-8').decode(bytes);
+                    } catch (e) { /* keep raw */ }
+                }
+            }
+            state.loadedXml = exported;
             persistDiagram();
         }
     }
