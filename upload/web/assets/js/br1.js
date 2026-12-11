@@ -10243,8 +10243,9 @@ window.CRM.br1 = (function () {
           titleNode.textContent = window.CRM.i18n.t('js.pab.delete_task_q', 'Удалить задачу?');
         }
         if (bodyNode) {
-          var taskTitle = String((currentTask && currentTask.title) || window.CRM.i18n.t('js.pab.task', 'Task'));
-          bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'Это действие необратимо.') + ' ' + taskTitle + '.';
+          var taskLabel = window.CRM.i18n.t('js.pab.task', 'Task');
+          var taskTitle = String((currentTask && currentTask.title) || taskLabel);
+          bodyNode.textContent = window.CRM.i18n.t('js.pab.action_irreversible', 'Это действие необратимо.') + ' ' + taskLabel + ': «' + taskTitle + '».';
         }
         confirmBtn.dataset.taskDetailId = taskId;
         confirmBtn.dataset.deleteMode = 'task-detail';
