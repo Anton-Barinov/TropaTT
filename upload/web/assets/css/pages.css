@@ -21842,3 +21842,14 @@ body[data-page="admin-settings"] [data-settings-group] {
   }
 }
 
+.article-content iframe[src*="route=module-drawio"],
+.crm-ve-content iframe[src*="route=module-drawio"] {
+  display: block;
+  width: 100%;
+  min-height: 460px;
+  border: 1px solid var(--crm-border) !important;
+  border-radius: 10px;
+  background: var(--crm-surface);
+  margin: 0.75rem 0;
+}
+

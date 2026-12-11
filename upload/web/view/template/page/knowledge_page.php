@@ -113,6 +113,7 @@
             <div class="small text-muted" id="knowledgeAutosaveStatus"></div>
           </div>
           <div class="crm-knowledge-writing-actions">
+            <button class="btn crm-btn-secondary btn-sm d-none" type="button" id="knowledgeInsertDrawioBtn"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i> <?= htmlspecialchars($t('knowledge_page.btn_drawio', 'Диаграмма draw.io'), ENT_QUOTES, 'UTF-8') ?></button>
             <button class="btn crm-btn-secondary btn-sm" type="button" id="knowledgeCancelEditBtn"><?= htmlspecialchars($t('common.cancel', 'Отмена'), ENT_QUOTES, 'UTF-8') ?></button>
             <button class="btn crm-btn-secondary btn-sm" type="button" id="knowledgeSaveDraftBtn"><?= htmlspecialchars($t('knowledge_page.btn_save_draft', 'Сохранить черновик'), ENT_QUOTES, 'UTF-8') ?></button>
             <button class="btn crm-btn-primary btn-sm" type="submit"><?= htmlspecialchars($t('knowledge_page.btn_save', 'Сохранить'), ENT_QUOTES, 'UTF-8') ?></button>
@@ -392,6 +393,27 @@
       <button class="btn crm-btn-secondary" type="button" id="knowledgeAiModalInsertBtn" style="display:none"><i class="fa-solid fa-file-import" style="margin-right:0.3rem" aria-hidden="true"></i><?= htmlspecialchars($t('knowledge_page.ai_insert', 'Вставить в материал'), ENT_QUOTES, 'UTF-8') ?></button>
       <button class="btn crm-btn-secondary" type="button" id="knowledgeAiModalRefreshBtn"><i class="fa-solid fa-arrows-rotate" style="margin-right:0.3rem" aria-hidden="true"></i><?= htmlspecialchars($t('knowledge_page.ai_refresh', 'Обновить'), ENT_QUOTES, 'UTF-8') ?></button>
       <button type="button" class="btn crm-btn-primary" data-bs-dismiss="modal"><?= htmlspecialchars($t('common.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?></button>
+    </div>
+  </div></div>
+</div>
+
+<!-- Draw.io Embed Picker Modal -->
+<div class="modal fade" id="kbDrawioModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title"><i class="fa-solid fa-diagram-project me-2" aria-hidden="true"></i><?= htmlspecialchars($t('knowledge_page.drawio_modal_title', 'Вставить диаграмму draw.io'), ENT_QUOTES, 'UTF-8') ?></h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('common.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>"></button>
+    </div>
+    <div class="modal-body">
+      <p class="small text-muted mb-3"><?= htmlspecialchars($t('knowledge_page.drawio_modal_hint', 'Выберите готовую диаграмму для вставки в статью или создайте новую в редакторе draw.io.'), ENT_QUOTES, 'UTF-8') ?></p>
+      <div id="kbDrawioList" class="list-group"></div>
+    </div>
+    <div class="modal-footer justify-content-between">
+      <div class="d-flex gap-2">
+        <a class="btn crm-btn-primary btn-sm" id="kbDrawioCreateLink" href="#" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i><?= htmlspecialchars($t('knowledge_page.drawio_create_new', 'Создать диаграмму'), ENT_QUOTES, 'UTF-8') ?></a>
+        <button class="btn crm-btn-secondary btn-sm" type="button" id="kbDrawioRefreshBtn"><i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i><?= htmlspecialchars($t('common.refresh', 'Обновить'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+      <button type="button" class="btn crm-btn-secondary btn-sm" data-bs-dismiss="modal"><?= htmlspecialchars($t('common.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?></button>
     </div>
   </div></div>
 </div>
@@ -1853,10 +1875,107 @@
     document.addEventListener('scroll', tocScrollHandler, { passive: true });
     tocScrollHandler();
   }
+  var drawioInsertBtn = document.getElementById('knowledgeInsertDrawioBtn');
+  var drawioModalEl = document.getElementById('kbDrawioModal');
+  var drawioListEl = document.getElementById('kbDrawioList');
+  var drawioRefreshBtn = document.getElementById('kbDrawioRefreshBtn');
+  var drawioCreateLink = document.getElementById('kbDrawioCreateLink');
+
+  function drawioWebUrl(extraQuery) {
+    if (window.CRM && window.CRM.api && typeof window.CRM.api.buildWebUrl === 'function') {
+      return window.CRM.api.buildWebUrl('module-drawio', extraQuery || {});
+    }
+    var parts = ['route=' + encodeURIComponent('module-drawio')];
+    if (extraQuery) {
+      Object.keys(extraQuery).forEach(function (k) {
+        if (extraQuery[k]) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(extraQuery[k])));
+      });
+    }
+    return 'index.php' + '?' + parts.join('&');
+  }
+
+  async function initDrawioPicker() {
+    if (!drawioInsertBtn) return;
+    try {
+      var probe = await request('_module/crm.drawio/diagrams', { query: { limit: 1 }, silent: true });
+      if (probe && probe.success) {
+        drawioInsertBtn.classList.remove('d-none');
+      }
+    } catch (e) {
+      // Module crm.drawio is disabled or unavailable for this user
+    }
+  }
+
+  async function loadDrawioDiagramsPicker() {
+    if (!drawioListEl) return;
+    drawioListEl.innerHTML = '<div class="text-muted small py-2">' + esc(t('knowledge.loading', 'Загрузка...')) + '</div>';
+    if (drawioCreateLink) {
+      drawioCreateLink.href = drawioWebUrl(pageId ? { page_public_id: pageId } : {});
+    }
+    try {
+      var res = await request('_module/crm.drawio/diagrams', { silent: true });
+      var items = (res && res.data && Array.isArray(res.data.diagrams)) ? res.data.diagrams : [];
+      if (!items.length) {
+        drawioListEl.innerHTML = '<div class="text-muted small py-2">' + esc(t('knowledge_page.drawio_empty', 'Диаграмм пока нет. Нажмите «Создать диаграмму», затем обновите список.')) + '</div>';
+        return;
+      }
+      items.sort(function (a, b) {
+        var aMatch = String(a.page_public_id || '') === String(pageId || '') ? 0 : 1;
+        var bMatch = String(b.page_public_id || '') === String(pageId || '') ? 0 : 1;
+        return aMatch - bMatch;
+      });
+      drawioListEl.innerHTML = items.map(function (d) {
+        var isCurrentPage = pageId && String(d.page_public_id || '') === String(pageId);
+        var badge = isCurrentPage
+          ? '<span class="badge bg-primary-subtle text-primary-emphasis ms-2">' + esc(t('knowledge_page.drawio_this_page', 'Эта статья')) + '</span>'
+          : (d.page_public_id ? '<span class="badge bg-secondary-subtle text-secondary-emphasis ms-2">' + esc(d.page_public_id) + '</span>' : '');
+        return '<div class="list-group-item d-flex align-items-center justify-content-between gap-2">'
+          + '<div class="min-w-0">'
+          + '<div class="fw-semibold text-truncate">' + esc(d.title || d.public_id) + badge + '</div>'
+          + '<div class="small text-muted">' + esc(d.updated_at || d.created_at || '') + '</div>'
+          + '</div>'
+          + '<div class="d-flex align-items-center gap-2 flex-shrink-0">'
+          + '<a class="btn btn-sm crm-btn-secondary" href="' + esc(drawioWebUrl({ view: d.public_id })) + '" target="_blank" rel="noopener noreferrer" title="' + esc(t('common.open', 'Открыть')) + '"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i></a>'
+          + '<button class="btn btn-sm crm-btn-primary" type="button" data-kb-drawio-insert="' + esc(d.public_id) + '" data-kb-drawio-title="' + esc(d.title || 'draw.io diagram') + '">' + esc(t('knowledge_page.drawio_insert_btn', 'Вставить')) + '</button>'
+          + '</div>'
+          + '</div>';
+      }).join('');
+    } catch (e) {
+      drawioListEl.innerHTML = '<div class="text-danger small py-2">' + esc(t('knowledge_page.drawio_load_error', 'Не удалось загрузить список диаграмм.')) + '</div>';
+    }
+  }
+
+  if (drawioInsertBtn) drawioInsertBtn.addEventListener('click', function () {
+    loadDrawioDiagramsPicker();
+    var m = window.bootstrap && drawioModalEl && bootstrap.Modal.getOrCreateInstance(drawioModalEl);
+    m && m.show();
+  });
+  if (drawioRefreshBtn) drawioRefreshBtn.addEventListener('click', function () {
+    loadDrawioDiagramsPicker();
+  });
+  if (drawioListEl) drawioListEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-kb-drawio-insert]');
+    if (!btn) return;
+    var diagramId = btn.getAttribute('data-kb-drawio-insert') || '';
+    var diagramTitle = btn.getAttribute('data-kb-drawio-title') || 'draw.io diagram';
+    if (!diagramId) return;
+    var editor = getVisualEditorInstance();
+    if (editor && typeof editor.insertDrawioEmbed === 'function') {
+      editor.insertDrawioEmbed(diagramId, diagramTitle);
+      syncHiddenContent();
+      startAutosave();
+    } else {
+      insertVisualHtml('<iframe src="' + esc(drawioWebUrl({ view: diagramId })) + '" width="100%" height="600" style="border:0" loading="lazy" title="' + esc(diagramTitle) + '"></iframe>');
+    }
+    var m = window.bootstrap && drawioModalEl && bootstrap.Modal.getInstance(drawioModalEl);
+    if (m) m.hide();
+  });
+
   waitForApi(async function () {
     await loadTagOptions();
     await load();
     await loadTags();
+    initDrawioPicker();
   });
 })();
 </script>
