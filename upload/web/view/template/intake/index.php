@@ -141,7 +141,7 @@
 <div class="modal fade" id="intakeAcceptModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" data-i18n="intake.accept_title"><?= htmlspecialchars($t('intake.accept_title', 'Принять заявку в работу'), ENT_QUOTES, 'UTF-8') ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть" data-i18n-aria-label="page.close"></button></div><div class="modal-body">
   <form id="intakeAcceptForm">
     <p class="text-muted small mb-3" id="intakeAcceptItemTitle"></p>
-    <div class="mb-3"><label class="form-label" data-i18n="intake.accept_project"><?= htmlspecialchars($t('intake.accept_project', 'Проект для задачи'), ENT_QUOTES, 'UTF-8') ?> <span class="text-danger">*</span></label><select class="form-select" name="project_public_id" required><option value="" data-i18n="intake.field_no_project"><?= htmlspecialchars($t('intake.field_no_project', 'Без проекта'), ENT_QUOTES, 'UTF-8') ?></option></select></div>
+    <div class="mb-3"><label class="form-label" data-i18n="intake.accept_project"><?= htmlspecialchars($t('intake.accept_project', 'Проект для задачи'), ENT_QUOTES, 'UTF-8') ?></label><select class="form-select" name="project_public_id"><option value="" data-i18n="intake.field_no_project"><?= htmlspecialchars($t('intake.field_no_project', 'Без проекта'), ENT_QUOTES, 'UTF-8') ?></option></select></div>
     <div class="mb-3"><label class="form-label" data-i18n="intake.accept_task_title"><?= htmlspecialchars($t('intake.accept_task_title', 'Название задачи'), ENT_QUOTES, 'UTF-8') ?></label><input class="form-control" name="title" maxlength="255"></div>
     <input type="hidden" name="intake_public_id" value="">
   </form>
