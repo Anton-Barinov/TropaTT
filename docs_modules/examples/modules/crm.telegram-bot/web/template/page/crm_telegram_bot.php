@@ -292,6 +292,43 @@ $title = htmlspecialchars($titleRaw, ENT_QUOTES, 'UTF-8');
                             <div class="form-text ms-4">Каждое новое входящее обращение от клиента будет регистрироваться в очереди Intake со статусом «Ожидает». Последующие сообщения клиента в том же диалоге дополняют историю переписки.</div>
                         </div>
 
+                        <div class="col-12 border rounded p-3 mt-3">
+                            <h3 class="h6 mb-1">Уведомления сотрудникам в Telegram</h3>
+                            <p class="small text-muted mb-3">Отправляются привязанным и подтверждённым сотрудникам из таблицы «Привязанные сотрудники» ниже.</p>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tgNotifyTaskCreated" checked>
+                                        <label class="form-check-label" for="tgNotifyTaskCreated">Новая задача (при назначении исполнителя)</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tgNotifyTaskAssigned" checked>
+                                        <label class="form-check-label" for="tgNotifyTaskAssigned">Смена исполнителя задачи</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tgNotifyTaskStatus" checked>
+                                        <label class="form-check-label" for="tgNotifyTaskStatus">Изменение статуса задачи</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tgNotifyTaskComment" checked>
+                                        <label class="form-check-label" for="tgNotifyTaskComment">Новый комментарий к задаче</label>
+                                    </div>
+                                </div>
+                                <div class="col-12 mt-2">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tgNotifyIgnoreSelf">
+                                        <label class="form-check-label" for="tgNotifyIgnoreSelf">Не уведомлять о собственных действиях (если автор и исполнитель совпадают)</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="col-12">
                             <label class="form-label" for="tgWelcomeMessage">Приветственное сообщение бота (/start)</label>
                             <textarea class="form-control" id="tgWelcomeMessage" name="welcome_message" rows="2" placeholder="Здравствуйте! Я официальный бот TropaTT CRM. Напишите ваш вопрос или заявку, и наша команда свяжется с вами."></textarea>

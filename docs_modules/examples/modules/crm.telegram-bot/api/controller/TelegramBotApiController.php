@@ -108,6 +108,10 @@ final class TelegramBotApiController extends BaseController
         if (!is_array($proxySettings)) {
             $proxySettings = [];
         }
+        $notificationSettings = $this->request()->input('notification_settings', null);
+        if (!is_array($notificationSettings)) {
+            $notificationSettings = null;
+        }
 
         try {
             $service = $this->getService();
@@ -121,7 +125,8 @@ final class TelegramBotApiController extends BaseController
                 null,
                 null,
                 $webhookUrl ?: null,
-                $proxySettings
+                $proxySettings,
+                $notificationSettings
             );
 
             $status = $service->getStatus($this->getOrganizationId());
