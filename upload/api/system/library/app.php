@@ -1674,7 +1674,8 @@ final class App
             $c->get('security.hasher'),
             $c->get('logger'),
             $c->get('repository.password_reset'),
-            (string)$this->config->get('default.storage.avatars', dirname($this->basePath) . '/storage_api/avatars')
+            (string)$this->config->get('default.storage.avatars', dirname($this->basePath) . '/storage_api/avatars'),
+            $c->get('service.notification')
         ));
         $this->container->factory('service.email_delivery', fn(Container $c) => new EmailDeliveryService(
             (array)$this->config->get('integrations.email', []),
@@ -2380,7 +2381,7 @@ final class App
         $webhookDispatcher = new ModuleWebhookDispatcher($pdo);
         $this->container->set('module.webhook_dispatcher', $webhookDispatcher);
 
-        $notificationDispatcher = new ModuleNotificationDispatcher($pdo);
+        $notificationDispatcher = new ModuleNotificationDispatcher($pdo, fn() => $this->container->get('service.notification'));
         $this->container->set('module.notification_dispatcher', $notificationDispatcher);
 
         $featureFlags = new ModuleFeatureFlags($pdo);
@@ -2498,6 +2499,18 @@ final class App
                 ));
             } catch (\Throwable $e) {
                 AppLog::error('[FinanceCron] Task registration failed: ' . $e->getMessage());
+            }
+
+            try {
+                $cronScheduler->registerTask('notifications', new \Api\System\Library\Module\ScheduledTask(
+                    name: 'weekly_report.send',
+                    description: 'Send the weekly task/time digest to users who enabled the profile preference',
+                    schedule: '0 9 * * 1',
+                    handler: [\Api\System\Library\Service\WeeklyReportCronHandler::class, 'run'],
+                    timeout: 300,
+                ));
+            } catch (\Throwable $e) {
+                AppLog::error('[WeeklyReportCron] Task registration failed: ' . $e->getMessage());
             }
 
             try {

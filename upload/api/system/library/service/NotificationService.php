@@ -1410,6 +1410,32 @@ final class NotificationService
         }
     }
 
+    /**
+     * In-app security alert after a password change.
+     *
+     * @param array<string,mixed> $user
+     */
+    public function notifySecurityPasswordChanged(array $user): int
+    {
+        $userId = (int)($user['id'] ?? 0);
+        if ($userId <= 0) {
+            return 0;
+        }
+
+        return $this->notifyUsers([$userId], [
+            'category' => 'security',
+            'title' => $this->t('notification/messages.security_password_changed', 'Пароль изменён'),
+            'body' => $this->t(
+                'notification/messages.security_password_changed_body',
+                'Пароль вашей учётной записи был изменён. Если это были не вы, немедленно обратитесь к администратору.'
+            ),
+            'entity_type' => 'user',
+            'entity_public_id' => (string)($user['public_id'] ?? ''),
+            'action_code' => 'security_password_changed',
+            'link' => 'index.php?route=profile',
+        ]);
+    }
+
     /** @param array<string,mixed> $user */
     private function isCriticalEmailEnabled(array $user): bool
     {

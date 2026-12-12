@@ -4,15 +4,32 @@ declare(strict_types=1);
 namespace Api\System\Library\Module;
 
 use Api\System\Library\Support\AppLog;
+use Api\System\Library\Service\NotificationService;
 use PDO;
 
 final class ModuleNotificationDispatcher
 {
-    private PDO $pdo;
+    /** @param NotificationService|callable|null $notifications */
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly mixed $notifications = null,
+    ) {
+    }
 
-    public function __construct(PDO $pdo)
+    private function resolveNotifications(): ?NotificationService
     {
-        $this->pdo = $pdo;
+        if ($this->notifications instanceof NotificationService) {
+            return $this->notifications;
+        }
+        if (is_callable($this->notifications)) {
+            try {
+                $resolved = ($this->notifications)();
+                return $resolved instanceof NotificationService ? $resolved : null;
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -23,6 +40,31 @@ final class ModuleNotificationDispatcher
     {
         $userIds = is_array($userIds) ? $userIds : [$userIds];
         $now = date('Y-m-d H:i:s');
+
+        $notifications = $this->resolveNotifications();
+        if ($notifications !== null) {
+            $notifications->notifyUsers($userIds, [
+                'category' => 'module.' . $moduleName,
+                'title' => $title,
+                'body' => $body,
+                'entity_type' => 'module',
+                'entity_public_id' => $moduleName,
+                'action_code' => 'module_notify',
+                'link' => $actionUrl,
+                'payload' => [
+                    'module' => $moduleName,
+                    'type' => $type,
+                    'action_url' => $actionUrl,
+                ],
+            ]);
+            AppLog::error(sprintf(
+                '[ModuleNotification] %s -> %d user(s): %s',
+                $moduleName,
+                count($userIds),
+                $title
+            ));
+            return;
+        }
 
         $stmt = $this->pdo->prepare("INSERT INTO notifications (public_id, user_id, category, title, body, entity_type, action_code, link, payload_json, is_read, created_at) VALUES (:public_id, :user_id, :category, :title, :body, :entity, :action, :link, :payload, 0, :now)");
 
