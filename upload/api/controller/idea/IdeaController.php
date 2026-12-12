@@ -3205,6 +3205,24 @@ PROMPT;
                     if (is_array($subResult) && !empty($subResult['public_id'])) { $created++; $publicId = $subResult['public_id']; }
                 }
 
+                if ($publicId !== null) {
+                    try {
+                        $createdTask = $taskSvc->get($publicId, $actor);
+                        if (is_array($createdTask)) {
+                            $this->dispatchModuleHook(\Api\System\Library\Module\ModuleEvents::TASK_CREATED, [
+                                'task_id' => (int)($createdTask['id'] ?? 0),
+                                'task_public_id' => $publicId,
+                                'status_code' => (string)($createdTask['status_code'] ?? 'new'),
+                                'assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
+                                'actor_id' => (int)($actor['id'] ?? 0),
+                                'source' => 'idea',
+                            ]);
+                        }
+                    } catch (\Throwable $hookError) {
+                        \Api\System\Library\Support\AppLog::error('[IdeaController] task hook dispatch failed: ' . $hookError->getMessage());
+                    }
+                }
+
                 // Recurse into subtasks — infinite nesting via SubtaskService
                 $subs = $t['subtasks'] ?? [];
                 if ($subs && $publicId) $createTasks($subs, $publicId, $depth + 1);

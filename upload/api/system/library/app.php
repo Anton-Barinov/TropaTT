@@ -1833,7 +1833,7 @@ final class App
             $c->get('repository.project'),
             $c->get('repository.reminder'),
             $c->get('repository.calendar_event'),
-            $c->get('db'),
+            $c->get('db.pdo'),
             $c->get('service.calendar'),
             $c->get('service.task'),
             $c->get('module.domain_event')
