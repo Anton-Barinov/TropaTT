@@ -85,7 +85,23 @@ abstract class BaseController
      */
     protected function dispatchModuleHook(string $event, array $payload): void
     {
-        \Api\System\Library\Module\ModuleHookDispatcher::dispatch($this->container, $event, $payload);
+        // Webhook fan-out is tenant-scoped. The container's auth_user is the raw
+        // login record and usually has no organization_id, so pass the resolved
+        // workspace explicitly; otherwise org-scoped subscriptions never match
+        // and real events stay undelivered.
+        $organizationId = null;
+        try {
+            $auth = $this->user();
+            if (is_array($auth) && isset($auth['user']) && is_array($auth['user'])) {
+                $actor = $this->organizationScopedActor($auth['user']);
+                $id = (int)($actor['organization_id'] ?? 0);
+                $organizationId = $id > 0 ? $id : null;
+            }
+        } catch (\Throwable) {
+            $organizationId = null;
+        }
+
+        \Api\System\Library\Module\ModuleHookDispatcher::dispatch($this->container, $event, $payload, $organizationId);
     }
 
     protected function success(string $code, string $message, array $data = [], int $status = 200, array $meta = []): JsonResponse

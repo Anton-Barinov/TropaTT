@@ -28,6 +28,7 @@ final class UserProfileService
         private readonly JsonLogger $logger,
         private readonly ?PasswordResetRepository $passwordResets = null,
         private readonly ?string $avatarDir = null,
+        private readonly ?NotificationService $notifications = null,
     ) {
     }
 
@@ -318,6 +319,12 @@ final class UserProfileService
             'actor_public_id' => $user['public_id'] ?? null,
             'revoked_sessions' => $revokedCount,
         ]);
+
+        try {
+            $this->notifications?->notifySecurityPasswordChanged($user);
+        } catch (\Throwable $e) {
+            $this->logger->warning('security_notification_failed', ['error' => $e->getMessage()]);
+        }
 
         return ['ok' => true];
     }
