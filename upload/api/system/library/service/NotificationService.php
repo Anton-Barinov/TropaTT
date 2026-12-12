@@ -26,6 +26,8 @@ final class NotificationService
         ?LanguageManager $lang = null,
         private readonly ?SettingService $settings = null,
         private readonly ?CalendarEventRepository $calendarEvents = null,
+        private readonly ?EmailDeliveryService $emailDelivery = null,
+        private readonly ?string $publicUrl = null,
     ) {
         $this->lang = $lang ?? new LanguageManager(__DIR__ . '/../../language');
     }
@@ -75,6 +77,20 @@ final class NotificationService
         $scope = 'user:' . $user['public_id'];
         $name = 'notify_' . $category . '_push';
         $setting = $this->settings->get($scope, $name);
+
+        // The profile page has a legacy "Push по комментариям" switch. Keep it
+        // authoritative only when it is explicitly disabled; the notification
+        // matrix remains the per-category source of truth.
+        if ($category === 'comments') {
+            $legacy = $this->settings->get($scope, 'notify_push_comments');
+            if ($legacy !== null && array_key_exists('value', $legacy)) {
+                $legacyValue = strtolower(trim((string)$legacy['value']));
+                if (in_array($legacyValue, ['0', 'false', 'off', 'no'], true)) {
+                    return false;
+                }
+            }
+        }
+
         if ($setting === null) {
             return true;
         }
@@ -1334,7 +1350,79 @@ final class NotificationService
             ]);
         }
 
+        $this->sendCriticalEmail($userId, $input, $actorPublicId);
+
         return $publicId;
+    }
+
+    /**
+     * Optional email channel for critical deadline/blocked events. The profile
+     * switch defaults to enabled, but nothing is sent unless SMTP delivery is
+     * configured (EmailDeliveryService::isEnabled()).
+     *
+     * @param array<string,mixed> $input
+     */
+    private function sendCriticalEmail(int $userId, array $input, string $actorPublicId): void
+    {
+        if ($this->emailDelivery === null || !$this->emailDelivery->isEnabled()) {
+            return;
+        }
+
+        $action = (string)($input['action_code'] ?? '');
+        $payload = is_array($input['payload'] ?? null) ? $input['payload'] : [];
+        $isCritical = in_array($action, ['task_overdue_assignee', 'task_overdue_manager_digest'], true)
+            || ($action === 'task_status_changed' && (string)($payload['new_status'] ?? '') === 'blocked');
+        if (!$isCritical) {
+            return;
+        }
+
+        $user = $this->users->findById($userId);
+        if (!is_array($user)) {
+            return;
+        }
+        $email = trim((string)($user['email'] ?? ''));
+        if ($email === '' || !$this->isCriticalEmailEnabled($user)) {
+            return;
+        }
+
+        $title = trim((string)($input['title'] ?? ''));
+        $body = trim((string)($input['body'] ?? ''));
+        $link = trim((string)($input['link'] ?? ''));
+        if ($link !== '' && $this->publicUrl !== null && $this->publicUrl !== ''
+            && preg_match('#^https?://#i', $link) !== 1) {
+            $link = rtrim($this->publicUrl, '/') . '/' . ltrim($link, '/');
+        }
+
+        $subject = '[TropaTT] ' . ($title !== '' ? $title : 'Critical notification');
+        $text = $body . ($link !== '' ? "\n\n" . $link : '');
+
+        try {
+            $this->emailDelivery->send($email, $subject, $text);
+        } catch (\Throwable $e) {
+            $this->logger->warning('critical_notification_email_failed', [
+                'user_id' => $userId,
+                'action_code' => $action,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** @param array<string,mixed> $user */
+    private function isCriticalEmailEnabled(array $user): bool
+    {
+        if ($this->settings === null) {
+            return true;
+        }
+        $publicId = trim((string)($user['public_id'] ?? ''));
+        if ($publicId === '') {
+            return true;
+        }
+        $setting = $this->settings->get('user:' . $publicId, 'notify_email_critical');
+        if ($setting === null || !array_key_exists('value', $setting)) {
+            return true;
+        }
+        $value = strtolower(trim((string)$setting['value']));
+        return !in_array($value, ['0', 'false', 'off', 'no'], true);
     }
 
     private function organizationId(array $actor): ?int

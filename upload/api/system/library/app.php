@@ -1792,7 +1792,9 @@ final class App
             $c->get('service.notification_push'),
             $c->get('lang'),
             $c->get('service.setting'),
-            $c->get('repository.calendar_event')
+            $c->get('repository.calendar_event'),
+            $c->get('service.email_delivery'),
+            (string)$this->config->get('integrations.email.public_url', '')
         ));
         $this->container->factory('service.chat', fn(Container $c) => new ChatService(
             $c->get('db.pdo'),
