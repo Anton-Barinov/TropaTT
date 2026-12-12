@@ -742,7 +742,7 @@ final class TaskController extends BaseController
         }
 
         $hasChange = false;
-        foreach (['status', 'priority', 'archived', 'assignee_user_public_id', 'add_tag_public_ids', 'remove_tag_public_ids'] as $key) {
+        foreach (['status', 'priority', 'archived', 'assignee_user_public_id', 'assignee_user_id', 'add_tag_public_ids', 'remove_tag_public_ids'] as $key) {
             if (array_key_exists($key, $changes)) {
                 $hasChange = true;
                 break;
@@ -770,13 +770,16 @@ final class TaskController extends BaseController
 
         /** @var TaskService $taskService */
         $taskService = $this->container->get('service.task');
-        // Snapshot the previous status so TASK_STATUS_CHANGED can be reported
-        // truthfully after the bulk apply (the service only returns the new state).
+        // Snapshot the previous status and assignee so TASK_STATUS_CHANGED and
+        // TASK_ASSIGNEE_CHANGED can be reported truthfully after the bulk apply
+        // (the service only returns the new state).
         $previousStatuses = [];
+        $previousAssignees = [];
         foreach ($taskPublicIds as $taskPublicId) {
             $before = $taskService->get((string)$taskPublicId, $authUser['user']);
             if (is_array($before)) {
                 $previousStatuses[(string)$taskPublicId] = (string)($before['status_code'] ?? '');
+                $previousAssignees[(string)$taskPublicId] = (int)($before['assignee_user_id'] ?? 0);
             }
         }
 
@@ -808,17 +811,32 @@ final class TaskController extends BaseController
             }
 
             $previousStatus = $previousStatuses[$taskPublicId] ?? null;
-            if (isset($input['status']) && $previousStatus !== null && (string)$input['status'] !== $previousStatus) {
+            $newStatus = array_key_exists('status', $changes) ? (string)$changes['status'] : null;
+            if ($newStatus !== null && $previousStatus !== null && $newStatus !== $previousStatus) {
                 $this->fireWorkflowTrigger('task_status_changed', $task, $authUser['user'], [
                     'previous_status' => $previousStatus,
-                    'new_status' => (string)$input['status'],
+                    'new_status' => $newStatus,
                 ]);
                 $this->dispatchModuleHook(ModuleEvents::TASK_STATUS_CHANGED, [
                     'task_id' => (int)($task['id'] ?? 0),
                     'task_public_id' => $taskPublicId,
                     'old_status' => (string)$previousStatus,
-                    'new_status' => (string)$input['status'],
+                    'new_status' => $newStatus,
                     'assignee_id' => (int)($task['assignee_user_id'] ?? 0),
+                    'actor_id' => (int)($authUser['user']['id'] ?? 0),
+                    'bulk' => true,
+                ]);
+            }
+
+            $previousAssignee = $previousAssignees[$taskPublicId] ?? null;
+            $newAssignee = (int)($task['assignee_user_id'] ?? 0);
+            if ($previousAssignee !== null && $previousAssignee !== $newAssignee) {
+                $this->dispatchModuleHook(ModuleEvents::TASK_ASSIGNEE_CHANGED, [
+                    'task_id' => (int)($task['id'] ?? 0),
+                    'task_public_id' => $taskPublicId,
+                    'old_assignee_id' => $previousAssignee,
+                    'new_assignee_id' => $newAssignee,
+                    'status_code' => (string)($task['status_code'] ?? ''),
                     'actor_id' => (int)($authUser['user']['id'] ?? 0),
                     'bulk' => true,
                 ]);

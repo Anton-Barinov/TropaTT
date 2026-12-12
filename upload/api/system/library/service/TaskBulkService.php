@@ -28,16 +28,25 @@ final class TaskBulkService
 
         $changes = (array)($payload['changes'] ?? []);
 
+        $assigneeProvided = array_key_exists('assignee_user_public_id', $changes)
+            || array_key_exists('assignee_user_id', $changes);
         $assigneeUserId = null;
-        if (array_key_exists('assignee_user_public_id', $changes)) {
-            $assigneePublicId = trim((string)$changes['assignee_user_public_id']);
-            if ($assigneePublicId !== '') {
-                $orgId = (int)($actor['organization_id'] ?? 0);
-                $assignee = $this->users->findByPublicIdInOrganization($assigneePublicId, $orgId > 0 ? $orgId : null);
-                if (!$assignee || (int)($assignee['is_active'] ?? 0) !== 1) {
-                    return 'ASSIGNEE_NOT_FOUND';
+        if ($assigneeProvided) {
+            $assigneeRaw = array_key_exists('assignee_user_public_id', $changes)
+                ? trim((string)$changes['assignee_user_public_id'])
+                : $changes['assignee_user_id'];
+            if (is_numeric($assigneeRaw) || $assigneeRaw === null) {
+                $assigneeUserId = (int)$assigneeRaw ?: null;
+            } else {
+                $assigneePublicId = trim((string)$assigneeRaw);
+                if ($assigneePublicId !== '') {
+                    $orgId = (int)($actor['organization_id'] ?? 0);
+                    $assignee = $this->users->findByPublicIdInOrganization($assigneePublicId, $orgId > 0 ? $orgId : null);
+                    if (!$assignee || (int)($assignee['is_active'] ?? 0) !== 1) {
+                        return 'ASSIGNEE_NOT_FOUND';
+                    }
+                    $assigneeUserId = (int)$assignee['id'];
                 }
-                $assigneeUserId = (int)$assignee['id'];
             }
         }
 
@@ -67,7 +76,7 @@ final class TaskBulkService
             if (array_key_exists('archived', $changes)) {
                 $updateInput['archived'] = (bool)$changes['archived'];
             }
-            if (array_key_exists('assignee_user_public_id', $changes)) {
+            if ($assigneeProvided) {
                 $updateInput['assignee_user_id'] = $assigneeUserId;
             }
 

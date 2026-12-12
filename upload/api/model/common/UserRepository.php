@@ -43,6 +43,38 @@ final class UserRepository
             ->first();
     }
 
+    /**
+     * Primary workspace of a user.
+     *
+     * Notifications historically received organization_id only from an actor
+     * array. Most callers pass a skip-user id instead, so records were written
+     * with organization_id = NULL and disappeared from every workspace-scoped
+     * feed. Resolve the recipient's membership as a safe fallback.
+     */
+    public function findOrganizationIdForUser(int $userId): ?int
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+
+        try {
+            $row = (new QueryBuilder($this->pdo))
+                ->from('organization_memberships')
+                ->select(['organization_id'])
+                ->where('user_id', '=', $userId)
+                ->orderBy('organization_id', 'ASC')
+                ->limit(1)
+                ->first();
+        } catch (\Throwable) {
+            // Pre-organizations installs have no membership table.
+            return null;
+        }
+
+        return is_array($row) && (int)($row['organization_id'] ?? 0) > 0
+            ? (int)$row['organization_id']
+            : null;
+    }
+
     public function findByEmail(string $email): ?array
     {
         return (new QueryBuilder($this->pdo))

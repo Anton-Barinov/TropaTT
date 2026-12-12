@@ -128,6 +128,7 @@ final class MigrationManager
             new CounterpartyRequisitesExpansionMigration(),
             new TaskDescriptionRepairMigration(),
             new ProjectStatusesMigration(),
+            new NotificationOrganizationBackfillMigration(),
         ];
     }
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace Api\Controller\Template;
 
 use Api\Controller\Common\BaseController;
+use Api\System\Library\Module\ModuleEvents;
 use Api\System\Library\Service\TemplateService;
+use Api\System\Library\Support\AppLog;
 use Api\System\Library\Validation\Validator;
 
 final class TemplateController extends BaseController
@@ -192,6 +194,25 @@ final class TemplateController extends BaseController
         $service = $this->container->get('service.template');
         $result = $service->apply($kind, $publicId, $authUser['user']);
         if (!$result) return $this->error('TEMPLATE_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+
+        if ($kind === 'task' && !empty($result['public_id'])) {
+            try {
+                $task = $this->container->get('service.task')->get((string)$result['public_id'], $authUser['user']);
+                if (is_array($task)) {
+                    $this->container->get('service.notification')->notifyTaskCreated($task, $authUser['user']);
+                    $this->dispatchModuleHook(ModuleEvents::TASK_CREATED, [
+                        'task_id' => (int)($task['id'] ?? 0),
+                        'task_public_id' => (string)($task['public_id'] ?? ''),
+                        'status_code' => (string)($task['status_code'] ?? ''),
+                        'assignee_id' => (int)($task['assignee_user_id'] ?? 0),
+                        'actor_id' => (int)($authUser['user']['id'] ?? 0),
+                        'source' => 'template',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                AppLog::error('[TemplateController::applyByKind] task notification dispatch failed: ' . $e->getMessage());
+            }
+        }
 
         return $this->success($code, $message, ['entity' => $result], 201);
     }
