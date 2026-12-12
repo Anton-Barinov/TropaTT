@@ -619,6 +619,19 @@ final class IntakeItemService
 
         $updated = $this->repository->findByPublicId($publicId, $this->organizationId($actor));
 
+        // Accepting an intake item creates a real task. Publish TASK_CREATED as
+        // well, otherwise integrations subscribed to task lifecycle events
+        // (notifications, webhooks, automation) never see tasks created from
+        // the Inbox.
+        $this->publishEvent(ModuleEvents::TASK_CREATED, [
+            'task_id' => (int)($task['id'] ?? 0),
+            'task_public_id' => (string)($task['public_id'] ?? ''),
+            'status_code' => (string)($task['status_code'] ?? 'new'),
+            'assignee_id' => (int)($taskInput['assignee_user_id'] ?? 0),
+            'actor_id' => (int)($actor['id'] ?? 0),
+            'source' => 'intake',
+        ], $actor);
+
         $this->publishEvent(ModuleEvents::INTAKE_ACCEPTED, [
             'intake_item_public_id' => $publicId,
             'status' => 'accepted',

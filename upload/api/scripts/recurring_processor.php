@@ -33,24 +33,27 @@ $config->load($basePath . '/config/database.php', 'database');
 $connectionManager = new ConnectionManager($config);
 $pdo = $connectionManager->connect();
 
-$container = new Container();
-
-$container->factory('db.pdo', static fn() => $pdo);
-
-$container->factory('repository.recurring', static fn(Container $c) => new \Api\Model\Recurring\RecurringRepository($c->get('db.pdo')));
-$container->factory('repository.task', static fn(Container $c) => new \Api\Model\Task\TaskRepository($c->get('db.pdo')));
-$container->factory('repository.project', static fn(Container $c) => new \Api\Model\Project\ProjectRepository($c->get('db.pdo')));
-$container->factory('repository.reminder', static fn(Container $c) => new \Api\Model\Reminder\ReminderRepository($c->get('db.pdo')));
-$container->factory('repository.calendar_event', static fn(Container $c) => new \Api\Model\Calendar\CalendarEventRepository($c->get('db.pdo')));
-
-$container->factory('service.recurring_processor', static fn(Container $c) => new RecurringProcessorService(
-    $c->get('repository.recurring'),
-    $c->get('repository.task'),
-    $c->get('repository.project'),
-    $c->get('repository.reminder'),
-    $c->get('repository.calendar_event'),
-    $c->get('db.pdo')
-));
+try {
+    $app = new \Api\System\Library\App($basePath);
+    $container = $app->boot();
+} catch (\Throwable $e) {
+    $container = new Container();
+    $container->factory('db.pdo', static fn() => $pdo);
+    $container->factory('repository.recurring', static fn(Container $c) => new \Api\Model\Recurring\RecurringRepository($c->get('db.pdo')));
+    $container->factory('repository.task', static fn(Container $c) => new \Api\Model\Task\TaskRepository($c->get('db.pdo')));
+    $container->factory('repository.project', static fn(Container $c) => new \Api\Model\Project\ProjectRepository($c->get('db.pdo')));
+    $container->factory('repository.reminder', static fn(Container $c) => new \Api\Model\Reminder\ReminderRepository($c->get('db.pdo')));
+    $container->factory('repository.calendar_event', static fn(Container $c) => new \Api\Model\Calendar\CalendarEventRepository($c->get('db.pdo')));
+    $container->factory('service.recurring_processor', static fn(Container $c) => new RecurringProcessorService(
+        $c->get('repository.recurring'),
+        $c->get('repository.task'),
+        $c->get('repository.project'),
+        $c->get('repository.reminder'),
+        $c->get('repository.calendar_event'),
+        $c->get('db.pdo')
+    ));
+    AppLog::error('[recurring_processor] Application container boot failed, using repository-only fallback: ' . $e->getMessage());
+}
 
 $limit = 20;
 foreach ($argv as $arg) {

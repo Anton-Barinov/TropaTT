@@ -131,6 +131,18 @@ $pdo = $connectionManager->connect();
 $dbConfig = $config->get('database.connections.' . ($config->get('database.default') ?: 'sqlite'));
 $driver = (string)($dbConfig['driver'] ?? 'sqlite');
 
+// Module scheduled-task handlers were written for the web application and read
+// services from `global $container`. This entry point used to build only a PDO,
+// so every such handler (corporate mail sync, integration pollers) returned an
+// empty result from cron while the manual "run now" button worked. Boot the
+// real container once so cron and web share the same service graph.
+try {
+    $app = new Api\System\Library\App($apiRoot);
+    $container = $app->boot();
+} catch (\Throwable $e) {
+    \Api\System\Library\Support\AppLog::error('[Cron] Application container boot failed: ' . $e->getMessage());
+}
+
 $subscriptions = new Api\Model\Notification\PushSubscriptionRepository($pdo);
 $queue = new Api\Model\Notification\PushDispatchQueueRepository($pdo);
 

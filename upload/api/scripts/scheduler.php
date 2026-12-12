@@ -54,6 +54,17 @@ $pdo = $connectionManager->connect();
 $dbConfig = $config->get('database.connections.' . ($config->get('database.default') ?: 'sqlite'));
 $driver = (string)($dbConfig['driver'] ?? 'sqlite');
 
+// Module cron handlers resolve services from `global $container` (the same
+// contract the web application uses). Without booting the application here the
+// global stayed unset and module tasks completed with an empty result instead
+// of doing their work.
+try {
+    $app = new \Api\System\Library\App($basePath);
+    $container = $app->boot();
+} catch (\Throwable $e) {
+    AppLog::error('[scheduler] Application container boot failed: ' . $e->getMessage());
+}
+
 // Register the class paths of every discovered module so handler classes with
 // dashed directories resolve from cron (the fallback path only matches undashed
 // names). Whether a task may actually run is decided per task below: a task

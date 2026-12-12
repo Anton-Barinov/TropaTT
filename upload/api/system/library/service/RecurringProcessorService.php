@@ -9,6 +9,7 @@ use Api\Model\Task\TaskRepository;
 use Api\Model\Project\ProjectRepository;
 use Api\Model\Reminder\ReminderRepository;
 use Api\Model\Calendar\CalendarEventRepository;
+use Api\System\Library\Module\ModuleEvents;
 use Api\System\Library\Support\Ulid;
 use PDO;
 
@@ -27,6 +28,8 @@ final class RecurringProcessorService
         private readonly CalendarEventRepository $events,
         private readonly ?PDO $pdo = null,
         private readonly ?CalendarService $calendarService = null,
+        private readonly ?TaskService $taskService = null,
+        private readonly ?\Api\System\Library\Module\DomainEventPublisher $eventPublisher = null,
     ) {
     }
 
@@ -180,8 +183,53 @@ final class RecurringProcessorService
             return null;
         }
 
-        $newPublicId = Ulid::generate('tsk');
         $now = gmdate('Y-m-d H:i:s');
+        $organizationId = (int)($template['organization_id'] ?? 0);
+        $actor = [
+            'id' => (int)($template['creator_user_id'] ?? 0),
+            'is_root' => true,
+            'organization_id' => $organizationId > 0 ? $organizationId : null,
+        ];
+
+        if ($this->taskService !== null) {
+            $projectPublicId = '';
+            $projectId = (int)($template['project_id'] ?? 0);
+            if ($projectId > 0) {
+                $project = $this->projects->findById($projectId, $organizationId > 0 ? $organizationId : null);
+                $projectPublicId = (string)($project['public_id'] ?? '');
+            }
+            $created = $this->taskService->create([
+                'title' => (string)($template['title'] ?? ''),
+                'description' => (string)($template['description'] ?? ''),
+                'status' => 'new',
+                'priority' => (string)($template['priority_code'] ?? 'normal'),
+                'project_public_id' => $projectPublicId !== '' ? $projectPublicId : null,
+                'assignee_user_id' => (int)($template['assignee_user_id'] ?? 0) ?: null,
+                'source_type' => 'recurring',
+                'created_at' => $now,
+            ], $actor);
+            if (!is_array($created) || empty($created['public_id'])) {
+                return null;
+            }
+            $newPublicId = (string)$created['public_id'];
+            if ($this->eventPublisher !== null) {
+                try {
+                    $this->eventPublisher->publish(ModuleEvents::TASK_CREATED, [
+                        'task_id' => (int)($created['id'] ?? 0),
+                        'task_public_id' => $newPublicId,
+                        'status_code' => (string)($created['status_code'] ?? 'new'),
+                        'assignee_id' => (int)($template['assignee_user_id'] ?? 0),
+                        'actor_id' => (int)($template['creator_user_id'] ?? 0),
+                        'source' => 'cron',
+                    ], $actor, $organizationId > 0 ? $organizationId : null);
+                } catch (\Throwable $e) {
+                    AppLog::error('[RecurringProcessorService] TASK_CREATED dispatch failed: ' . $e->getMessage());
+                }
+            }
+            return $newPublicId;
+        }
+
+        $newPublicId = Ulid::generate('tsk');
 
         $this->tasks->create([
             'public_id' => $newPublicId,

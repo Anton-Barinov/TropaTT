@@ -1239,6 +1239,18 @@ final class IdeaController extends BaseController
 
                 $createdPublicId = (string)$createdTask['public_id'];
                 $idMap[$i] = $createdPublicId;
+                try {
+                    $this->dispatchModuleHook(\Api\System\Library\Module\ModuleEvents::TASK_CREATED, [
+                        'task_id' => (int)($createdTask['id'] ?? 0),
+                        'task_public_id' => $createdPublicId,
+                        'status_code' => (string)($createdTask['status_code'] ?? 'new'),
+                        'assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
+                        'actor_id' => (int)($user['id'] ?? 0),
+                        'source' => 'idea',
+                    ]);
+                } catch (\Throwable $hookError) {
+                    \Api\System\Library\Support\AppLog::error('[IdeaController] task hook dispatch failed: ' . $hookError->getMessage());
+                }
 
                 // idea_task_drafts keeps the internal task id
                 $lookup = $pdo->prepare('SELECT id FROM tasks WHERE public_id = :pid');

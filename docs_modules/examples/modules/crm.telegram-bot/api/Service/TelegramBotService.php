@@ -1710,6 +1710,14 @@ final class TelegramBotService
 
         $orgId = (int)($task['organization_id'] ?? 0);
         if ($orgId <= 0) {
+            $assigneeUserId = (int)($task['assignee_user_id'] ?? 0);
+            $actorUserId = (int)($payload['actor_id'] ?? 0);
+            $orgId = $this->resolveUserOrganizationId($assigneeUserId);
+            if ($orgId <= 0) {
+                $orgId = $this->resolveUserOrganizationId($actorUserId);
+            }
+        }
+        if ($orgId <= 0) {
             return;
         }
 
@@ -1761,7 +1769,32 @@ final class TelegramBotService
             return;
         }
 
-        $this->notifyUser($orgId, $assigneePublicId, $message);
+        $result = $this->notifyUser($orgId, $assigneePublicId, $message);
+        if (empty($result['ok'])) {
+            error_log('[TelegramBotService] notification for task '
+                . ($taskPublicId !== '' ? $taskPublicId : (string)$taskId)
+                . ' was not delivered: ' . (string)($result['description'] ?? 'unknown error'));
+        }
+    }
+
+    /**
+     * Resolve a user's workspace through organization_memberships, so a task
+     * stored without organization_id can still reach the correct bot config.
+     */
+    private function resolveUserOrganizationId(int $userId): int
+    {
+        if ($userId <= 0) {
+            return 0;
+        }
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT organization_id FROM organization_memberships WHERE user_id = :user_id ORDER BY organization_id ASC LIMIT 1'
+            );
+            $stmt->execute([':user_id' => $userId]);
+            return (int)$stmt->fetchColumn();
+        } catch (Throwable) {
+            return 0;
+        }
     }
 
     /**
@@ -1794,13 +1827,13 @@ final class TelegramBotService
 
     private function loadUserDisplayName(int $userId): string
     {
-        $stmt = $this->db->prepare("SELECT name, login FROM users WHERE id = :id LIMIT 1");
+        $stmt = $this->db->prepare("SELECT full_name, login FROM users WHERE id = :id LIMIT 1");
         $stmt->execute([':id' => $userId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!is_array($row)) {
             return '';
         }
-        return trim((string)($row['name'] ?: ($row['login'] ?? '')));
+        return trim((string)(($row['full_name'] ?? '') ?: ($row['login'] ?? '')));
     }
 
     /**

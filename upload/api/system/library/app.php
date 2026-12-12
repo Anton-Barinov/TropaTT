@@ -161,11 +161,27 @@ final class App
         $this->container = new Container();
     }
 
-    public function run(): JsonResponse|RawJsonResponse|RawTextResponse
+    /**
+     * Initialise configuration, security keys and the service container without
+     * routing an HTTP request.
+     *
+     * Cron entry points use this so module scheduled-task handlers receive the
+     * same `$container` they expect from web requests. Previously the CLI/HTTP
+     * cron scripts built only a PDO, so every module handler that reads the
+     * global container silently did nothing (mail sync, integration pollers).
+     */
+    public function boot(): Container
     {
         $this->bootstrapConfig();
         $this->guardKeys();
         $this->bootstrapRuntime();
+
+        return $this->container;
+    }
+
+    public function run(): JsonResponse|RawJsonResponse|RawTextResponse
+    {
+        $this->boot();
 
         /** @var Request $request */
         $request = $this->container->get('request');
@@ -1818,7 +1834,9 @@ final class App
             $c->get('repository.reminder'),
             $c->get('repository.calendar_event'),
             $c->get('db'),
-            $c->get('service.calendar')
+            $c->get('service.calendar'),
+            $c->get('service.task'),
+            $c->get('module.domain_event')
         ));
         $this->container->factory('service.worklog', fn(Container $c) => new WorklogService(
             $c->get('repository.worklog'),

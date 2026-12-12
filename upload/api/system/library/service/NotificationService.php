@@ -186,6 +186,7 @@ final class NotificationService
                 'category' => 'assignments',
                 'title' => $this->t('notification/messages.task_assigned_to_you'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.assigned_task_to_you') . ' "' . $taskTitle . '".',
+                'organization_id' => (int)($task['organization_id'] ?? 0) > 0 ? (int)$task['organization_id'] : null,
                 'entity_type' => 'task',
                 'entity_public_id' => $taskPublicId,
                 'action_code' => 'task_assigned',
@@ -211,6 +212,7 @@ final class NotificationService
                 'category' => 'tasks',
                 'title' => $this->t('notification/messages.task_created'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.created_task') . ' "' . $taskTitle . '".',
+                'organization_id' => (int)($task['organization_id'] ?? 0) > 0 ? (int)$task['organization_id'] : null,
                 'entity_type' => 'task',
                 'entity_public_id' => $taskPublicId,
                 'action_code' => 'task_created',
@@ -254,6 +256,7 @@ final class NotificationService
             'category' => 'tasks',
             'title' => $this->t('notification/messages.task_status_changed'),
             'body' => $actorName . ' ' . $this->t('notification/messages.changed_task_status') . ' "' . $taskTitle . '" ' . $this->t('notification/messages.from') . ' "' . $this->statusLabel($oldStatus) . '" ' . $this->t('notification/messages.to') . ' "' . $this->statusLabel($newStatus) . '".',
+            'organization_id' => (int)(($after['organization_id'] ?? $before['organization_id'] ?? 0)) > 0 ? (int)($after['organization_id'] ?? $before['organization_id']) : null,
             'entity_type' => 'task',
             'entity_public_id' => $taskPublicId,
             'action_code' => 'task_status_changed',
@@ -298,6 +301,7 @@ final class NotificationService
                 'category' => 'assignments',
                 'title' => $beforeAssigneeId > 0 ? $this->t('notification/messages.task_reassigned_to_you') : $this->t('notification/messages.task_assigned_to_you'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.assigned_task_to_you') . ' "' . $taskTitle . '".',
+                'organization_id' => (int)(($after['organization_id'] ?? $before['organization_id'] ?? 0)) > 0 ? (int)($after['organization_id'] ?? $before['organization_id']) : null,
                 'entity_type' => 'task',
                 'entity_public_id' => $taskPublicId,
                 'action_code' => $beforeAssigneeId > 0 ? 'task_reassigned' : 'task_assigned',
@@ -318,6 +322,7 @@ final class NotificationService
                 'category' => 'assignments',
                 'title' => $afterAssigneeId > 0 ? $this->t('notification/messages.unassigned_from_task') : $this->t('notification/messages.task_assignee_removed'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.removed_from_task') . ' "' . $taskTitle . '".',
+                'organization_id' => (int)(($after['organization_id'] ?? $before['organization_id'] ?? 0)) > 0 ? (int)($after['organization_id'] ?? $before['organization_id']) : null,
                 'entity_type' => 'task',
                 'entity_public_id' => $taskPublicId,
                 'action_code' => $afterAssigneeId > 0 ? 'task_reassigned' : 'task_unassigned',
@@ -343,6 +348,7 @@ final class NotificationService
                 'category' => 'tasks',
                 'title' => $this->t('notification/messages.task_assignee_changed'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.changed_task_assignee') . ' "' . $taskTitle . '".',
+                'organization_id' => (int)(($after['organization_id'] ?? $before['organization_id'] ?? 0)) > 0 ? (int)($after['organization_id'] ?? $before['organization_id']) : null,
                 'entity_type' => 'task',
                 'entity_public_id' => $taskPublicId,
                 'action_code' => $afterAssigneeId > 0 ? ($beforeAssigneeId > 0 ? 'task_reassigned' : 'task_assigned') : 'task_unassigned',
@@ -385,6 +391,7 @@ final class NotificationService
             'category' => 'deadlines',
             'title' => $this->t('notification/messages.task_due_changed'),
             'body' => $actorName . ' ' . $this->t('notification/messages.changed_task_due') . ' "' . $taskTitle . '" ' . $this->t('notification/messages.from') . ' ' . $this->dateLabel($beforeDueAt) . ' ' . $this->t('notification/messages.to') . ' ' . $this->dateLabel($afterDueAt) . '.',
+            'organization_id' => (int)(($after['organization_id'] ?? $before['organization_id'] ?? 0)) > 0 ? (int)($after['organization_id'] ?? $before['organization_id']) : null,
             'entity_type' => 'task',
             'entity_public_id' => $taskPublicId,
             'action_code' => 'task_due_changed',
@@ -437,6 +444,7 @@ final class NotificationService
                 'category' => 'comments',
                 'title' => $this->t('notification/messages.new_comment_reply'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.replied_in_task') . ' "' . $taskTitle . '": ' . $snippet,
+                'organization_id' => (int)($task['organization_id'] ?? 0) > 0 ? (int)$task['organization_id'] : null,
                 'entity_type' => 'comment',
                 'entity_public_id' => $commentPublicId !== '' ? $commentPublicId : $taskPublicId,
                 'action_code' => 'task_comment_reply',
@@ -466,6 +474,7 @@ final class NotificationService
                 'category' => 'comments',
                 'title' => $this->t('notification/messages.new_task_comment'),
                 'body' => $actorName . ' ' . $this->t('notification/messages.added_comment_to_task') . ' "' . $taskTitle . '": ' . $snippet,
+                'organization_id' => (int)($task['organization_id'] ?? 0) > 0 ? (int)$task['organization_id'] : null,
                 'entity_type' => 'comment',
                 'entity_public_id' => $commentPublicId !== '' ? $commentPublicId : $taskPublicId,
                 'action_code' => 'task_comment_created',
@@ -1285,6 +1294,13 @@ final class NotificationService
         $actorName = trim((string)($input['actor_name'] ?? $this->actorName($actor)));
 
         $organizationId = (int)($input['organization_id'] ?? ($actor['organization_id'] ?? 0));
+        if ($organizationId <= 0) {
+            // Most notifyUsers() callers pass a skip-user id, not an actor
+            // array, so the payload carries no workspace. Without this fallback
+            // the notification is inserted with organization_id = NULL and is
+            // invisible in every workspace-scoped feed/counter.
+            $organizationId = (int)($this->users->findOrganizationIdForUser($userId) ?? 0);
+        }
         $record = [
             'public_id' => $publicId,
             'user_id' => $userId,
