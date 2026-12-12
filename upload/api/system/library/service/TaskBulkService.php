@@ -80,7 +80,18 @@ final class TaskBulkService
                 $updateInput['assignee_user_id'] = $assigneeUserId;
             }
 
-            $hasTagChanges = $addTagIds !== [] || $removeTagIds !== [];
+            if ($assigneeUserId !== null && $assigneeUserId > 0) {
+            $assignee = $this->users->findById($assigneeUserId);
+            $orgId = (int)($actor['organization_id'] ?? 0);
+            if (!$assignee || (int)($assignee['is_active'] ?? 0) !== 1) {
+                return 'ASSIGNEE_NOT_FOUND';
+            }
+            if ($orgId > 0 && (int)($this->users->findOrganizationIdForUser($assigneeUserId) ?? 0) !== $orgId) {
+                return 'ASSIGNEE_NOT_FOUND';
+            }
+        }
+
+        $hasTagChanges = $addTagIds !== [] || $removeTagIds !== [];
             $leaseContext = $payload['agent_lease_context'] ?? null;
             if ($leaseContext !== null) {
                 $updateInput['agent_lease_context'] = $leaseContext;
