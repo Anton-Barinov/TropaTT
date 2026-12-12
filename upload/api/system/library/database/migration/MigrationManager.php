@@ -129,6 +129,7 @@ final class MigrationManager
             new TaskDescriptionRepairMigration(),
             new ProjectStatusesMigration(),
             new NotificationOrganizationBackfillMigration(),
+            new KnowledgeSpaceOrganizationBackfillMigration(),
         ];
     }
 

@@ -468,7 +468,7 @@ final class CalendarEventRepository
         }
         try {
             $stmt = $this->pdo->prepare('
-                SELECT u.id, u.public_id, u.name, u.email, cea.status, cea.created_at
+                SELECT u.id, u.id AS user_id, u.public_id, u.full_name AS name, u.email, cea.status, cea.created_at
                 FROM calendar_event_attendees cea
                 JOIN users u ON u.id = cea.user_id
                 WHERE cea.event_id = ?

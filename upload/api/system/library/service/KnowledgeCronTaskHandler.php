@@ -23,7 +23,12 @@ final class KnowledgeCronTaskHandler
             $pdo = $this->getPdo();
             $basePath = dirname(__DIR__, 3);
             $lang = new \Api\System\Library\Language\LanguageManager($basePath . '/language');
-            $this->service = new KnowledgeCronService($pdo, null, $lang);
+            $notifications = null;
+            global $container;
+            if ($container instanceof \Api\System\Library\Container && $container->has('service.notification')) {
+                $notifications = $container->get('service.notification');
+            }
+            $this->service = new KnowledgeCronService($pdo, $notifications, $lang);
         }
         return $this->service;
     }

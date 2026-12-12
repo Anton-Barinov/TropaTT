@@ -3083,17 +3083,22 @@ function seedDictionaries(PDO $pdo): void
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        $orgId = (int)$pdo->lastInsertId();
     }
 
-    // Default Knowledge Space
+    // Default Knowledge Space. It must belong to the default workspace: the
+    // knowledge ACL requires an editable space in the actor's organization, so
+    // an unscoped seed made "create page" fail on every fresh installation.
     try {
         $spaceCount = (int)$pdo->query('SELECT COUNT(*) FROM knowledge_spaces')->fetchColumn();
         if ($spaceCount === 0) {
+            $knowledgeOrgId = (int)$orgId > 0 ? (int)$orgId : null;
             $pdo->prepare(
-                "INSERT INTO knowledge_spaces (public_id, title, slug, description, icon, color, visibility, default_access_level, sort_order, is_system, created_at, updated_at)
-                 VALUES (:public_id, 'Общие материалы', 'general', 'Стартовый раздел базы знаний: инструкции, FAQ и регламенты.', 'book-open', '#0f8f72', 'public', 'view', 10, 1, :created_at, :updated_at)"
+                "INSERT INTO knowledge_spaces (public_id, organization_id, title, slug, description, icon, color, visibility, default_access_level, sort_order, is_system, created_at, updated_at)
+                 VALUES (:public_id, :organization_id, 'Общие материалы', 'general', 'Стартовый раздел базы знаний: инструкции, FAQ и регламенты.', 'book-open', '#0f8f72', 'public', 'view', 10, 1, :created_at, :updated_at)"
             )->execute([
                 'public_id' => 'ksp_' . strtoupper(bin2hex(random_bytes(8))),
+                'organization_id' => $knowledgeOrgId,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

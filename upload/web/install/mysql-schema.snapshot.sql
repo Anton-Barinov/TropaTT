@@ -3844,7 +3844,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261002_000001_connector_primitives', 'Create connector credentials and idempotency tables', NOW()),
 ('20261013_000001_idempotency_claim_hardening', 'Idempotency keys: actor/organization/request binding, atomic in-flight claims, retention columns', NOW()),
 ('20261211_000001_project_statuses', 'Create project_statuses table and add project_id column to statuses', NOW()),
-('20261212_000001_notification_organization_backfill', 'Backfill notifications.organization_id from the related task or the recipient user workspace', NOW());
+('20261212_000001_notification_organization_backfill', 'Backfill notifications.organization_id from the related task or the recipient user workspace', NOW()),
+('20261212_000002_knowledge_space_organization_backfill', 'Backfill knowledge_spaces.organization_id from the default workspace', NOW());
 
 
 -- Baseline core permissions
