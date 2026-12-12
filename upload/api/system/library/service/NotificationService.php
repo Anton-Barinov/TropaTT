@@ -84,6 +84,9 @@ final class NotificationService
         if ($category === 'comments') {
             $legacy = $this->settings->get($scope, 'notify_push_comments');
             if ($legacy !== null && array_key_exists('value', $legacy)) {
+                if ($legacy['value'] === false) {
+                    return false;
+                }
                 $legacyValue = strtolower(trim((string)$legacy['value']));
                 if (in_array($legacyValue, ['0', 'false', 'off', 'no'], true)) {
                     return false;
@@ -1420,6 +1423,9 @@ final class NotificationService
         $setting = $this->settings->get('user:' . $publicId, 'notify_email_critical');
         if ($setting === null || !array_key_exists('value', $setting)) {
             return true;
+        }
+        if ($setting['value'] === false) {
+            return false;
         }
         $value = strtolower(trim((string)$setting['value']));
         return !in_array($value, ['0', 'false', 'off', 'no'], true);
