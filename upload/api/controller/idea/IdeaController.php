@@ -477,7 +477,7 @@ final class IdeaController extends BaseController
         if (($contextError = $this->rejectInvalidOrganizationContext()) !== null) return $contextError;
 
         $publicId = (string)($params['public_id'] ?? '');
-        $newStatus = (string)($params['status'] ?? '');
+        $newStatus = trim((string)($params['status'] ?? $this->request()->input('status', '')));
 
         if ($publicId === '' || $newStatus === '') return $this->error('INVALID_PARAM', $this->t('common/messages.invalid_parameter'), 400);
 
