@@ -37,12 +37,20 @@ final class ModuleHookDispatcher
      */
     public static function dispatch(Container $container, string $event, array $payload, ?int $organizationId = null): void
     {
+        $organizationId = $organizationId ?? self::resolveOrganizationId($container);
+        if ($organizationId !== null && $organizationId > 0 && !isset($payload['organization_public_id'])) {
+            $publicId = self::resolveOrganizationPublicId($container, $organizationId);
+            if ($publicId !== '') {
+                $payload['organization_public_id'] = $publicId;
+            }
+        }
+
         self::dispatchHooks($container, $event, $payload);
 
         try {
             /** @var WebhookService $webhooks */
             $webhooks = $container->get('service.webhook');
-            $webhooks->dispatchEvent($event, $payload, $organizationId ?? self::resolveOrganizationId($container));
+            $webhooks->dispatchEvent($event, $payload, $organizationId);
         } catch (\Throwable $e) {
             // Webhook delivery must never break the request that produced the event.
             self::log($container, 'webhook_event_dispatch_failed', $event, $e);
@@ -60,6 +68,25 @@ final class ModuleHookDispatcher
             self::log($container, 'module_hook_dispatch_failed', $event, $e);
         }
 
+    }
+
+    private static function resolveOrganizationPublicId(Container $container, int $organizationId): string
+    {
+        try {
+            if (!$container->has('db.pdo')) {
+                return '';
+            }
+            $pdo = $container->get('db.pdo');
+            if (!$pdo instanceof \PDO) {
+                return '';
+            }
+            $stmt = $pdo->prepare('SELECT public_id FROM organizations WHERE id = :id LIMIT 1');
+            $stmt->execute(['id' => $organizationId]);
+            $value = $stmt->fetchColumn();
+            return $value === false || $value === null ? '' : (string)$value;
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     private static function resolveOrganizationId(Container $container): ?int
