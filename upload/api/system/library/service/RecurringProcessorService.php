@@ -51,7 +51,11 @@ final class RecurringProcessorService
             $inTx = false;
             $this->pendingCalendarDispatches = [];
             try {
-                if ($this->pdo !== null && !$this->pdo->inTransaction()) {
+                // TaskService owns its transaction (task row, relations, key
+                // counter). Opening an outer transaction here made it fail with
+                // "There is already an active transaction" before any hook ran.
+                $taskRule = (string)($rule['entity_type'] ?? '') === 'task' && $this->taskService !== null;
+                if (!$taskRule && $this->pdo !== null && !$this->pdo->inTransaction()) {
                     $this->pdo->beginTransaction();
                     $inTx = true;
                 }
