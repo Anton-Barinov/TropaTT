@@ -37,6 +37,12 @@ if (class_exists(Api\System\Library\Support\EnvLoader::class)) {
     ]);
 }
 
+// Register the autoloader before authentication/rate-limit handling: those
+// branches log through AppLog, and an unregistered class turned a wrong cron
+// key into a 500 instead of the intended 403.
+$autoloader = new Api\System\Library\Support\Autoloader($apiRoot);
+$autoloader->register();
+
 // Self-healing watchdog: clear any abandoned update maintenance mode before running periodic jobs.
 $maintenancePolicyFile = $apiRoot . '/system/library/support/MaintenancePolicy.php';
 if (is_file($maintenancePolicyFile)) {
@@ -95,9 +101,6 @@ if (!hash_equals($secretKey, $providedKey)) {
 if (is_file($rateLimitFile)) {
     @unlink($rateLimitFile);
 }
-
-$autoloader = new Api\System\Library\Support\Autoloader($apiRoot);
-$autoloader->register();
 
 // Module cron handlers live in Module\Vendor\Name\... and are resolved by the
 // module autoloader that the web application registers in app.php on a normal
