@@ -1827,9 +1827,21 @@ final class TelegramBotService
 
     private function loadUserDisplayName(int $userId): string
     {
-        $stmt = $this->db->prepare("SELECT full_name, login FROM users WHERE id = :id LIMIT 1");
-        $stmt->execute([':id' => $userId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->db->prepare("SELECT full_name, login FROM users WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $userId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable) {
+            // Extremely old schemas may not have full_name. A display name is
+            // optional; never let it abort an otherwise valid notification.
+            try {
+                $stmt = $this->db->prepare("SELECT login FROM users WHERE id = :id LIMIT 1");
+                $stmt->execute([':id' => $userId]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            } catch (Throwable) {
+                return '';
+            }
+        }
         if (!is_array($row)) {
             return '';
         }
