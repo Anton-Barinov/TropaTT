@@ -142,6 +142,24 @@ $driver = (string)($dbConfig['driver'] ?? 'sqlite');
 try {
     $app = new Api\System\Library\App($apiRoot);
     $container = $app->boot();
+
+    // The boot-schema cache can skip module task registration for an hour. A
+    // task disabled by an older build (handler class not loaded from cron) then
+    // stays disabled even after the code is fixed. Re-register the declarations
+    // of every active module here so a missing-handler disable heals on the
+    // next cron tick.
+    if ($container->has('module.service_provider_registry') && $container->has('module.cron_scheduler')) {
+        $registry = $container->get('module.service_provider_registry');
+        $taskScheduler = $container->get('module.cron_scheduler');
+        if ($registry instanceof Api\System\Library\Module\ServiceProviderRegistry
+            && $taskScheduler instanceof Api\System\Library\Module\ModuleCronScheduler) {
+            foreach ($registry->getScheduledTasksByModule() as $moduleName => $moduleTasks) {
+                foreach ($moduleTasks as $moduleTask) {
+                    $taskScheduler->registerTask((string)$moduleName, $moduleTask);
+                }
+            }
+        }
+    }
 } catch (\Throwable $e) {
     \Api\System\Library\Support\AppLog::error('[Cron] Application container boot failed: ' . $e->getMessage());
 }

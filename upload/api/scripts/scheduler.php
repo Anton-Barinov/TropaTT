@@ -61,6 +61,22 @@ $driver = (string)($dbConfig['driver'] ?? 'sqlite');
 try {
     $app = new \Api\System\Library\App($basePath);
     $container = $app->boot();
+
+    // Re-register active module declarations so a task disabled by an older
+    // build (missing handler class) is re-enabled even when the boot-schema
+    // cache still considers the module sync fresh.
+    if ($container->has('module.service_provider_registry') && $container->has('module.cron_scheduler')) {
+        $registry = $container->get('module.service_provider_registry');
+        $taskScheduler = $container->get('module.cron_scheduler');
+        if ($registry instanceof \Api\System\Library\Module\ServiceProviderRegistry
+            && $taskScheduler instanceof \Api\System\Library\Module\ModuleCronScheduler) {
+            foreach ($registry->getScheduledTasksByModule() as $moduleName => $moduleTasks) {
+                foreach ($moduleTasks as $moduleTask) {
+                    $taskScheduler->registerTask((string)$moduleName, $moduleTask);
+                }
+            }
+        }
+    }
 } catch (\Throwable $e) {
     AppLog::error('[scheduler] Application container boot failed: ' . $e->getMessage());
 }
