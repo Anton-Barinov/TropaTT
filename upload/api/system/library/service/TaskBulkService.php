@@ -33,8 +33,12 @@ final class TaskBulkService
         $assigneeUserId = null;
         if ($assigneeProvided) {
             $assigneeRaw = array_key_exists('assignee_user_public_id', $changes)
-                ? trim((string)$changes['assignee_user_public_id'])
+                ? $changes['assignee_user_public_id']
                 : $changes['assignee_user_id'];
+            if (is_array($assigneeRaw) || is_object($assigneeRaw)) {
+                return 'ASSIGNEE_NOT_FOUND';
+            }
+            $assigneeRaw = is_string($assigneeRaw) ? trim($assigneeRaw) : $assigneeRaw;
             if (is_numeric($assigneeRaw) || $assigneeRaw === null) {
                 $assigneeUserId = (int)$assigneeRaw ?: null;
             } else {
