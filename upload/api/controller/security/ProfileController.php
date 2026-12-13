@@ -140,9 +140,14 @@ final class ProfileController extends BaseController
         $service = $this->container->get('service.user_profile');
         $preferences = $service->preferences($auth['user']);
 
-        return $this->success('PROFILE_PREFERENCES', $this->t('security/messages.profile_preferences'), [
-            'preferences' => $preferences,
-        ]);
+        $data = ['preferences' => $preferences];
+        if (empty((int)($auth['user']['is_external'] ?? 0))) {
+            $data['module_channels'] = $service->moduleChannelColumns(
+                $this->organizationScopedActor((array)$auth['user'])
+            );
+        }
+
+        return $this->success('PROFILE_PREFERENCES', $this->t('security/messages.profile_preferences'), $data);
     }
 
     public function setPreferences(): \Api\System\Library\Http\JsonResponse
@@ -156,6 +161,16 @@ final class ProfileController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $moduleChannels = null;
+        if (array_key_exists('module_channels', $input)) {
+            $moduleChannels = $input['module_channels'];
+            unset($input['module_channels']);
+            if (!is_array($moduleChannels)) {
+                return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
+                    'module_channels' => ['Expected array'],
+                ]);
+            }
+        }
         if (array_key_exists('preferences', $input)) {
             $preferences = $input['preferences'];
         } else {
@@ -170,7 +185,27 @@ final class ProfileController extends BaseController
 
         /** @var UserProfileService $service */
         $service = $this->container->get('service.user_profile');
-        $updated = $service->setPreferences($auth['user'], $preferences);
+        $actor = $this->organizationScopedActor((array)$auth['user']);
+        if ($moduleChannels !== null) {
+            $result = $service->setPreferencesWithChannels($actor, $preferences, $moduleChannels);
+            if (empty($result['ok'])) {
+                $code = (string)($result['code'] ?? 'PREFERENCES_SAVE_FAILED');
+                $status = match ($code) {
+                    'REVISION_CONFLICT' => 409,
+                    'MODULE_CHANNEL_UNKNOWN', 'MODULE_CHANNEL_INVALID', 'MODULE_CHANNEL_ROWS_INVALID', 'MODULE_CHANNEL_CATEGORY_INVALID' => 422,
+                    'MODULE_CHANNEL_NOT_AVAILABLE' => 403,
+                    default => 422,
+                };
+                return $this->error($code, $this->t('common/messages.validation_error'), $status, [], [
+                    'module_channels' => $service->moduleChannelColumns($actor),
+                ]);
+            }
+            return $this->success('PROFILE_PREFERENCES_UPDATED', $this->t('security/messages.profile_preferences_updated'), [
+                'preferences' => $result['preferences'] ?? [],
+                'module_channels' => $result['module_channels'] ?? [],
+            ]);
+        }
+        $updated = $service->setPreferences($actor, $preferences);
 
         return $this->success('PROFILE_PREFERENCES_UPDATED', $this->t('security/messages.profile_preferences_updated'), [
             'preferences' => $updated,

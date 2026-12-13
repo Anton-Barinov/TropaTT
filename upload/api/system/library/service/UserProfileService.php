@@ -8,6 +8,8 @@ use Api\Model\Security\SessionRepository;
 use Api\Model\User\UserManagementRepository;
 use Api\System\Library\Logger\JsonLogger;
 use Api\System\Library\Security\PasswordHasher;
+use Api\System\Library\Module\ModuleNotificationChannelRegistry;
+use PDO;
 
 final class UserProfileService
 {
@@ -29,6 +31,8 @@ final class UserProfileService
         private readonly ?PasswordResetRepository $passwordResets = null,
         private readonly ?string $avatarDir = null,
         private readonly ?NotificationService $notifications = null,
+        private readonly ?ModuleNotificationChannelRegistry $moduleChannels = null,
+        private readonly ?PDO $pdo = null,
     ) {
     }
 
@@ -253,6 +257,104 @@ final class UserProfileService
         }
 
         return $preferences;
+    }
+
+    /**
+     * Module columns for the personal notification matrix.
+     *
+     * @return array<int,array{id:string,label_key:string,revision:int,rows:array}>
+     */
+    public function moduleChannelColumns(array $actor): array
+    {
+        if ($this->moduleChannels === null || !empty((int)($actor['is_external'] ?? 0))) {
+            return [];
+        }
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        $userId = (int)($actor['id'] ?? 0);
+        if ($organizationId <= 0 || $userId <= 0) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->moduleChannels->all() as $id => $provider) {
+            try {
+                $out[] = [
+                    'id' => $id,
+                    'label_key' => $provider->labelKey(),
+                    'revision' => $provider->revision($organizationId, $userId),
+                    'rows' => $provider->rows($organizationId, $userId),
+                ];
+            } catch (\Throwable $e) {
+                $this->logger->warning('module_notification_channel_read_failed', ['channel' => $id]);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Save legacy flat preferences and module channel rows in one DB
+     * transaction. A module error rolls back the flat preferences too.
+     *
+     * @param array<int,array{id:string,revision:int,rows:array}> $channels
+     * @return array{ok:bool,code?:string,preferences?:array,module_channels?:array}
+     */
+    public function setPreferencesWithChannels(array $actor, array $preferences, array $channels): array
+    {
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $updatedPreferences = $this->setPreferences($actor, $preferences);
+            $organizationId = (int)($actor['organization_id'] ?? 0);
+            $userId = (int)($actor['id'] ?? 0);
+            foreach ($channels as $channel) {
+                if (!is_array($channel)) {
+                    throw new \InvalidArgumentException('MODULE_CHANNEL_INVALID');
+                }
+                $id = strtolower(trim((string)($channel['id'] ?? '')));
+                $provider = $this->moduleChannels?->get($id);
+                if ($provider === null) {
+                    throw new \InvalidArgumentException('MODULE_CHANNEL_UNKNOWN');
+                }
+                $rows = $channel['rows'] ?? null;
+                if (!is_array($rows)) {
+                    throw new \InvalidArgumentException('MODULE_CHANNEL_ROWS_INVALID');
+                }
+                $expected = (int)($channel['revision'] ?? -1);
+                if ($expected !== $provider->revision($organizationId, $userId)) {
+                    return ['ok' => false, 'code' => 'REVISION_CONFLICT'];
+                }
+                if ($this->pdo === null) {
+                    return ['ok' => false, 'code' => 'PREFERENCES_SAVE_FAILED'];
+                }
+                $result = $provider->save($organizationId, $userId, $rows, $expected, $this->pdo);
+                if (is_string($result)) {
+                    if ($ownTransaction) {
+                        $this->pdo->rollBack();
+                    }
+                    return ['ok' => false, 'code' => $result];
+                }
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+            return [
+                'ok' => true,
+                'preferences' => $updatedPreferences,
+                'module_channels' => $this->moduleChannelColumns($actor),
+            ];
+        } catch (\InvalidArgumentException $e) {
+            if ($ownTransaction && $this->pdo?->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            return ['ok' => false, 'code' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            if ($ownTransaction && $this->pdo?->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            $this->logger->error('profile_preferences_channels_failed', ['error' => get_class($e)]);
+            return ['ok' => false, 'code' => 'PREFERENCES_SAVE_FAILED'];
+        }
     }
 
     public function setPreferences(array $actor, array $preferences): array

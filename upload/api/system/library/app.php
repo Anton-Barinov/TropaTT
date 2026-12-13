@@ -1220,6 +1220,7 @@ final class App
         $this->container->set('db.schema', $schema);
         $this->container->set('db.migrations', $migrations);
         $this->container->set('hook.manager', new HookManager());
+        $this->container->set('module.notification_channels', new \Api\System\Library\Module\ModuleNotificationChannelRegistry());
         // Domain-event publisher is resolved lazily; it may run before
         // initModuleSystem (e.g. repository.knowledge), so register it early.
         $this->container->factory('module.domain_event', fn(Container $c) => new DomainEventPublisher($c));
@@ -1676,7 +1677,9 @@ final class App
             $c->get('logger'),
             $c->get('repository.password_reset'),
             (string)$this->config->get('default.storage.avatars', dirname($this->basePath) . '/storage_api/avatars'),
-            $c->get('service.notification')
+            $c->get('service.notification'),
+            $c->has('module.notification_channels') ? $c->get('module.notification_channels') : null,
+            $c->has('db.pdo') ? $c->get('db.pdo') : null
         ));
         $this->container->factory('service.email_delivery', fn(Container $c) => new EmailDeliveryService(
             (array)$this->config->get('integrations.email', []),
