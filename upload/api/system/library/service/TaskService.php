@@ -247,6 +247,9 @@ final class TaskService
 
     public function create(array $input, array $actor, bool $historical = false): array|string
     {
+        if (trim((string)($input['title'] ?? '')) === '') {
+            return 'TITLE_REQUIRED';
+        }
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         // RLS: external users may only create tasks inside a project that
         // already belongs to their own counterparty (checked below via
@@ -700,7 +703,11 @@ final class TaskService
 
         $set = [];
         if (array_key_exists('title', $input)) {
-            $set['title'] = trim((string)$input['title']);
+            $title = trim((string)$input['title']);
+            if ($title === '') {
+                return 'TITLE_REQUIRED';
+            }
+            $set['title'] = $title;
         }
         if (array_key_exists('description', $input)) {
             $set['description'] = trim((string)$input['description']);
