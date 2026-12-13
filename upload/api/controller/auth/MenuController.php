@@ -5,6 +5,7 @@ namespace Api\Controller\Auth;
 
 use Api\System\Library\Support\AppLog;
 use Api\Controller\Common\BaseController;
+use Api\System\Library\Module\MenuIcon;
 use Api\System\Library\Service\AuthzService;
 
 final class MenuController extends BaseController
@@ -187,7 +188,10 @@ final class MenuController extends BaseController
                     }
                     $icon = (string)($mItem['icon'] ?? '');
                     if ($icon !== '' && !str_starts_with($icon, '<')) {
-                        $icon = '<i class="fa-solid fa-' . htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') . '"></i>';
+                        $icon = MenuIcon::normalize($icon);
+                        $icon = $icon !== ''
+                            ? '<i class="fa-solid fa-' . htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') . '"></i>'
+                            : '';
                     }
                     $availableItems[] = [
                         'key' => $rawRoute,
