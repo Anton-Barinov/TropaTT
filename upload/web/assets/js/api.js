@@ -9,7 +9,7 @@ window.CRM.api = (function () {
 
   window.CRM.theme = (function () {
     var STORAGE_KEY = 'crm_theme';
-    var THEMES = ['light', 'dark', 'contrast', 'sepia', 'graphite', 'cobalt', 'azure', 'coral', 'indigo', 'emerald', 'evangelion'];
+    var THEMES = ['light', 'dark', 'contrast', 'sepia', 'graphite', 'cobalt', 'azure', 'coral', 'indigo', 'emerald', 'evangelion', 'evangelion_red'];
     var PALETTE_BASE = {
       graphite: 'dark',
       indigo: 'dark',
@@ -17,7 +17,8 @@ window.CRM.api = (function () {
       azure: 'light',
       coral: 'light',
       emerald: 'light',
-      evangelion: 'dark'
+      evangelion: 'dark',
+      evangelion_red: 'dark'
     };
 
     function normalize(value) {

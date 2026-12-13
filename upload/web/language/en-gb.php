@@ -7160,6 +7160,7 @@ return array (
     'opt_theme_emerald' => 'Emerald (light, green accent)',
     'opt_theme_indigo' => 'Indigo (dark, violet-blue accent)',
     'opt_theme_evangelion' => 'Evangelion (dark, violet neon)',
+    'opt_theme_evangelion_red' => 'Evangelion NERV (dark, red)',
     'note_theme' => 'After choosing a theme, don\'t forget to press "Save changes".',
     'section_notifications' => 'Notifications',
     'note_notifications' => 'Alert channels and frequency of service notifications.',

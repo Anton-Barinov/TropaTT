@@ -1887,7 +1887,8 @@ html[data-theme-palette="graphite"] {
    shared selector in sync if new dark-scoped token groups are added. */
 html[data-theme="dark"],
 html[data-theme-palette="graphite"],
-html[data-theme-palette="evangelion"] {
+html[data-theme-palette="evangelion"],
+html[data-theme-palette="evangelion_red"] {
   --crm-cal-teal-bg: #0F2B28;
   --crm-cal-teal-border: #1E4A43;
   --crm-cal-teal-accent: #169979;
@@ -1924,9 +1925,11 @@ html[data-theme-palette="evangelion"] {
 html[data-theme="dark"] body,
 html[data-theme-palette="graphite"] body,
 html[data-theme-palette="evangelion"] body,
+html[data-theme-palette="evangelion_red"] body,
 html[data-theme="dark"] .crm-app,
 html[data-theme-palette="graphite"] .crm-app,
-html[data-theme-palette="evangelion"] .crm-app {
+html[data-theme-palette="evangelion"] .crm-app,
+html[data-theme-palette="evangelion_red"] .crm-app {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 
@@ -2635,4 +2638,293 @@ html[data-theme-palette="evangelion"] .crm-btn-primary:hover,
 html[data-theme-palette="evangelion"] .crm-btn-primary:focus {
   background-color: var(--crm-accent-strong);
   border-color: var(--crm-accent-strong);
+}
+
+
+/* ======================= EVANGELION NERV THEME ==========================
+   NERV hazard variant: near-black charcoal, red as the interface color and
+   neon green as the signal/data color. Like graphite this is a dark PALETTE
+   OVERLAY — <html> keeps data-theme="dark" (so every dark component repair
+   applies as-is) and adds data-theme-palette="evangelion_red".
+
+   Every structural rule below is scoped to the palette attribute. Switching
+   to another theme removes the attribute, and with it all Evangelion
+   surfaces/accents, so no styles can leak into the next theme. */
+html[data-theme-palette="evangelion_red"] {
+  color-scheme: dark;
+  scrollbar-color: color-mix(in srgb, var(--crm-accent) 55%, transparent) var(--crm-surface-muted);
+
+  --crm-ink: #FFFFFF;
+  --crm-on-accent: #FFFFFF;
+  --crm-priority-high: #FF8A00;
+  /* Deep task-tree nesting accents — hazard red / signal green */
+  --crm-tree-level-3: #FF8A80;
+  --crm-tree-level-deep: #5BF07A;
+
+  /* Legacy semantic aliases — charcoal/red equivalents */
+  --crm-muted: #B3A3A0;
+  --crm-bg-hover: #1F191A;
+  --crm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --crm-accent-bg: rgba(198, 40, 40, 0.18);
+  --crm-bg-inverse: #241D1E;
+  --crm-text-inverse: #F7F1EF;
+  --crm-bg-secondary: #1B1617;
+  --crm-bg-subtle: #0E0B0C;
+  --crm-border-light: rgba(255, 120, 110, 0.08);
+  --crm-green: #5BF07A;
+  --crm-text-secondary: #B3A3A0;
+  --color-primary-200: #3A1917;
+  --color-primary-300: #5C2622;
+
+  --crm-bg: #0A0808;
+  --crm-bg-deep: #050404;
+  --crm-surface: #141011;
+  --crm-surface-2: #1B1617;
+  --crm-surface-muted: #0E0B0C;
+  --crm-surface-soft: #171213;
+  --crm-control-bg: #1F191A;
+  --crm-control-bg-muted: #171213;
+
+  --crm-border: #302627;
+  --crm-border-strong: #4A393A;
+  --crm-border-soft: #241B1C;
+
+  /* Modal/offcanvas/drawer/popover surfaces — charcoal glass */
+  --crm-modal-bg-top: rgba(20, 16, 17, 0.97);
+  --crm-modal-bg-bottom: rgba(10, 8, 8, 0.98);
+  --crm-modal-accent: rgba(198, 40, 40, 0.2);
+  --crm-modal-border: rgba(92, 58, 56, 0.6);
+  --crm-popover-bg: rgba(20, 16, 17, 0.97);
+  --crm-popover-border: rgba(92, 58, 56, 0.6);
+
+  --crm-text: #F2ECE9;
+  --crm-text-muted: #B3A3A0;
+  --crm-text-soft: #93827F;
+
+  /* Hazard red is the action color; neon green stays the data/signal color. */
+  --crm-accent: #C62828;
+  --crm-accent-strong: #A31F1B;
+  --crm-primary: #C62828;
+  --crm-primary-hover: #FF6B66;
+  --crm-primary-soft: #2A1212;
+  --crm-primary-border: #5C2622;
+
+  --crm-success: #5BF07A;
+  --crm-success-soft: #0D2A16;
+  --crm-warning: #FFB020;
+  --crm-warning-soft: #33240B;
+  --crm-warning-border: #5C451A;
+  --crm-danger: #FF5C57;
+  --crm-danger-50: #2B1111;
+  --crm-danger-100: #3A1717;
+  --crm-danger-soft: #351312;
+  --crm-danger-border: #5F2626;
+  --crm-info: #48D9FF;
+  --crm-info-soft: #0F2933;
+
+  --crm-focus: rgba(229, 52, 46, 0.32);
+  --crm-focus-ring: #E5342E;
+
+  /* Loading/status overlay toast — deep hazard red keeps white text readable. */
+  --crm-status-bg: #B71C1C;
+  --crm-error-bg: #B54038;
+
+  --crm-cal-teal-bg: #0B2320;
+  --crm-cal-teal-border: #175046;
+  --crm-cal-teal-accent: #5BF07A;
+  --crm-cal-teal-text: #C9FFD8;
+  --crm-cal-violet-bg: #2A1212;
+  --crm-cal-violet-border: #5C2622;
+  --crm-cal-violet-accent: #E5342E;
+  --crm-cal-violet-text: #FFC9C6;
+  --crm-cal-warning-bg: #33240B;
+  --crm-cal-warning-border: #5C451A;
+  --crm-cal-warning-accent: #FFB020;
+  --crm-cal-warning-text: #FFE0A3;
+  --crm-cal-success-bg: #0D2A16;
+  --crm-cal-success-border: #1C4A2C;
+  --crm-cal-success-accent: #5BF07A;
+  --crm-cal-success-text: #C9FFD8;
+  --crm-cal-danger-bg: #351312;
+  --crm-cal-danger-border: #5F2626;
+  --crm-cal-danger-accent: #FF5C57;
+  --crm-cal-danger-text: #FFC9C6;
+
+  --crm-ve-accent: #FF6B66;
+  --crm-ve-accent-light: rgba(198, 40, 40, 0.2);
+  --crm-ve-surface: #141011;
+  --crm-ve-surface-soft: #1B1617;
+  --crm-ve-border: #302627;
+  --crm-ve-border-strong: #4A393A;
+  --crm-ve-text: #F2ECE9;
+  --crm-ve-text-muted: #B3A3A0;
+  --crm-ve-danger: #FF5C57;
+  --crm-ve-success: #5BF07A;
+
+  --color-primary-50: #1F0F0F;
+  --color-primary-100: #2A1212;
+  --color-primary-500: #C62828;
+  --color-primary-600: #A31F1B;
+  --color-primary-700: #FF6B66;
+
+  --color-neutral-0: #FFFFFF;
+  --color-neutral-50: #0C0A0B;
+  --color-neutral-100: #141011;
+  --color-neutral-200: #302627;
+  --color-neutral-300: #4A393A;
+  --color-neutral-500: #B3A3A0;
+  --color-neutral-700: #DAD0CD;
+  --color-neutral-900: #F7F1EF;
+
+  --color-danger-50: #2B1111;
+  --color-danger-100: #3A1717;
+  --color-danger-500: #FF5C57;
+  --color-danger-600: #FF7F7A;
+
+  --color-warning-50: #2D2310;
+  --color-warning-100: #3D3115;
+  --color-warning-500: #FFB020;
+  --color-warning-600: #FFC24D;
+
+  --color-info-50: #0F2933;
+  --color-info-100: #143742;
+  --color-info-500: #48D9FF;
+  --color-info-600: #7BE6FF;
+
+  --color-success-50: #0D2A16;
+  --color-success-100: #123B20;
+  --color-success-600: #5BF07A;
+
+  /* Bootstrap bridge — native BS components follow the hazard palette. */
+  --bs-primary: #C62828;
+  --bs-primary-rgb: 198, 40, 40;
+  --bs-primary-bg-subtle: #2A1212;
+  --bs-primary-border-subtle: #5C2622;
+  --bs-primary-text-emphasis: #FF8A85;
+  --bs-info: #48D9FF;
+  --bs-info-rgb: 72, 217, 255;
+  --bs-info-bg-subtle: #0F2933;
+  --bs-info-border-subtle: #1C4A55;
+  --bs-info-text-emphasis: #7BE6FF;
+  --bs-link-color: #5BF07A;
+  --bs-link-hover-color: #A8FFBC;
+  --bs-link-color-rgb: 91, 240, 122;
+  --bs-link-hover-color-rgb: 168, 255, 188;
+
+  --bs-body-bg: #0A0808;
+  --bs-body-bg-rgb: 10, 8, 8;
+  --bs-body-color: #F2ECE9;
+  --bs-body-color-rgb: 242, 236, 233;
+  --bs-secondary-color: #B3A3A0;
+  --bs-secondary-color-rgb: 179, 163, 160;
+  --bs-secondary-bg: #1F191A;
+  --bs-tertiary-bg: #0E0B0C;
+  --bs-emphasis-color: #FFFFFF;
+  --bs-emphasis-color-rgb: 255, 255, 255;
+  --bs-border-color: #302627;
+  --bs-border-color-rgb: 48, 38, 39;
+
+  --bs-dropdown-bg: #1B1617;
+  --bs-dropdown-color: #F2ECE9;
+  --bs-dropdown-border-color: #4A393A;
+  --bs-dropdown-link-color: #F2ECE9;
+  --bs-dropdown-link-hover-bg: rgba(198, 40, 40, 0.18);
+  --bs-dropdown-link-hover-color: #FFFFFF;
+  --bs-dropdown-link-active-bg: #C62828;
+  --bs-dropdown-link-active-color: #FFFFFF;
+  --bs-popover-bg: #1B1617;
+  --bs-popover-border-color: #4A393A;
+  --bs-table-color: #F2ECE9;
+  --bs-table-color-rgb: 242, 236, 233;
+  --bs-table-bg: transparent;
+  --bs-table-border-color: #302627;
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
+  --bs-table-hover-bg: rgba(198, 40, 40, 0.12);
+
+  /* Shadows become deeper on the near-black charcoal surfaces. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 1px 3px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --crm-shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --crm-shadow-card: 0 16px 42px rgba(0, 0, 0, 0.55);
+  --crm-shadow-hover: 0 24px 56px rgba(0, 0, 0, 0.65);
+}
+
+/* Structural accents. Scoped to the palette attribute: switching themes
+   removes the attribute, so nothing below survives into another theme. */
+html[data-theme-palette="evangelion_red"] .crm-sidebar {
+  background: #0B0909 !important;
+  border-right-color: #4A1F1F !important;
+}
+html[data-theme-palette="evangelion_red"] .crm-sidebar .crm-brand,
+html[data-theme-palette="evangelion_red"] .crm-sidebar .nav-link {
+  color: #D8C7C3;
+}
+html[data-theme-palette="evangelion_red"] .crm-nav .nav-link.active {
+  background: rgba(198, 40, 40, 0.3);
+  color: #FFFFFF;
+  box-shadow: inset 3px 0 0 #E5342E;
+}
+html[data-theme-palette="evangelion_red"] .crm-nav .nav-link.active .crm-nav-icon {
+  color: #5BF07A;
+}
+/* NERV hazard rail under the sticky top bar. */
+html[data-theme-palette="evangelion_red"] .crm-topbar {
+  border-bottom: 2px solid #E5342E;
+  box-shadow: 0 1px 0 rgba(229, 52, 46, 0.25) !important;
+}
+html[data-theme-palette="evangelion_red"] .crm-topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 3px;
+  background: repeating-linear-gradient(45deg, #E5342E 0 6px, #140F10 6px 12px);
+  pointer-events: none;
+}
+html[data-theme-palette="evangelion_red"] .crm-btn-primary {
+  background-color: var(--crm-accent);
+  border-color: var(--crm-accent);
+  color: var(--crm-on-accent);
+}
+html[data-theme-palette="evangelion_red"] .crm-btn-primary:hover,
+html[data-theme-palette="evangelion_red"] .crm-btn-primary:focus {
+  background-color: var(--crm-accent-strong);
+  border-color: var(--crm-accent-strong);
+}
+html[data-theme-palette="evangelion_red"] .crm-btn-danger-soft {
+  border-color: var(--crm-danger-border);
+  color: var(--crm-danger);
+}
+
+/* Readable hazard text. --crm-primary (#C62828) is tuned for white-on-red
+   buttons and checked controls; as the inherited link color on charcoal it
+   would sit at 3.5:1. Links and primary-tinted chips therefore use the
+   lighter hazard tint, while solid red stays on filled surfaces. */
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge) {
+  color: #FF6B66;
+  text-decoration-color: rgba(255, 107, 102, 0.45);
+}
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):hover,
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):focus {
+  color: #FF9A95;
+}
+html[data-theme-palette="evangelion_red"] .crm-planner-tag-subtask,
+html[data-theme-palette="evangelion_red"] .crm-badge-primary {
+  color: #FF8A85;
+}
+
+/* Accent-tinted micro text (calendar event time/kind, type badges, knowledge
+   counters, intake sort) inherits the deep hazard red and would fall below AA
+   on charcoal. Use the lighter hazard tint for text only. */
+html[data-theme-palette="evangelion_red"] .crm-calendar-task-kind,
+html[data-theme-palette="evangelion_red"] .crm-calendar-event-time,
+html[data-theme-palette="evangelion_red"] .crm-calendar-more,
+html[data-theme-palette="evangelion_red"] .crm-type-badge.badge-team,
+html[data-theme-palette="evangelion_red"] .kb-space-item.active .kb-space-count,
+html[data-theme-palette="evangelion_red"] .kb-tab-draft,
+html[data-theme-palette="evangelion_red"] .crm-intake-th-sort.is-active,
+html[data-theme-palette="evangelion_red"] .crm-planner-ai-details > summary {
+  color: #FF8A85;
 }
