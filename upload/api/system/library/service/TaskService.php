@@ -395,6 +395,25 @@ final class TaskService
 
         $createdTask = $this->tasks->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
         if (is_array($createdTask)) {
+            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'task',
+                $publicId,
+                (int)$organizationId,
+                'create',
+                'create:' . $publicId,
+                [
+                    'old_assignee_id' => null,
+                    'new_assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
+                    'assignment_version' => (int)($createdTask['row_version'] ?? 1),
+                    'actor_id' => $creatorUserId,
+                    'author_id' => $creatorUserId,
+                    'changed_fields' => [],
+                    'origin' => 'task_service',
+                ]
+            );
+            }
             $this->notifications?->notifyTaskCreated($createdTask, $actor);
             $this->activity?->recordTaskCreated($createdTask, $actor, ['source_type' => $input['source_type'] ?? 'web']);
         }
@@ -843,6 +862,53 @@ final class TaskService
             : $this->tasks->findByPublicId($publicId, $organizationId);
         if (!$updatedTask || !$this->canAccess($updatedTask, $actor)) {
             return null;
+        }
+
+        $changedFields = [];
+        if (array_key_exists('assignee_user_id', $set) && (int)($task['assignee_user_id'] ?? 0) !== (int)($updatedTask['assignee_user_id'] ?? 0)) {
+            $changedFields[] = 'assignee';
+        }
+        if (array_key_exists('status_code', $set) && (string)($updatedTask['status_code'] ?? '') !== $oldStatus) {
+            $changedFields[] = 'status';
+        }
+        if (array_key_exists('title', $set) && (string)($task['title'] ?? '') !== (string)($updatedTask['title'] ?? '')) {
+            $changedFields[] = 'title';
+        }
+        if (array_key_exists('description', $set) && (string)($task['description'] ?? '') !== (string)($updatedTask['description'] ?? '')) {
+            $changedFields[] = 'description';
+        }
+        if (array_key_exists('priority_code', $set) && (string)($task['priority_code'] ?? '') !== (string)($updatedTask['priority_code'] ?? '')) {
+            $changedFields[] = 'priority';
+        }
+        foreach (['due_at', 'start_at', 'end_at'] as $dateField) {
+            if (array_key_exists($dateField, $set) && (string)($task[$dateField] ?? '') !== (string)($updatedTask[$dateField] ?? '')) {
+                $changedFields[] = 'dates';
+                break;
+            }
+        }
+        if (array_key_exists('project_id', $set) && (int)($task['project_id'] ?? 0) !== (int)($updatedTask['project_id'] ?? 0)) {
+            $changedFields[] = 'project';
+        }
+        if (array_key_exists('client_public_id', $set) && (string)($task['client_public_id'] ?? '') !== (string)($updatedTask['client_public_id'] ?? '')) {
+            $changedFields[] = 'client';
+        }
+        if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'task',
+                $publicId,
+                (int)($updatedTask['organization_id'] ?? ($task['organization_id'] ?? ($actor['organization_id'] ?? 0))),
+                'update',
+                'v' . (int)($updatedTask['row_version'] ?? 0),
+                [
+                    'old_assignee_id' => (int)($task['assignee_user_id'] ?? 0),
+                    'new_assignee_id' => (int)($updatedTask['assignee_user_id'] ?? 0),
+                    'assignment_version' => (int)($updatedTask['row_version'] ?? 0),
+                    'actor_id' => $actorUserId,
+                    'changed_fields' => array_values(array_unique($changedFields)),
+                    'origin' => 'task_service',
+                ]
+            );
         }
 
         if (array_key_exists('status_code', $set) && (string)($updatedTask['status_code'] ?? '') !== $oldStatus) {

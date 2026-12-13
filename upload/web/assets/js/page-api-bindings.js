@@ -3938,6 +3938,10 @@ window.CRM.pageApiBindings = (function () {
             return '<option value="' + safeText(u.public_id || '') + '"' + (String(project.manager_user_public_id || '') === String(u.public_id || '') ? ' selected' : '') + '>' + safeText(u.full_name || u.login || u.public_id || 'User') + '</option>';
           }).join('');
         }
+        var plannedStart = document.getElementById('projectEditPlannedStart');
+        var plannedEnd = document.getElementById('projectEditPlannedEnd');
+        if (plannedStart) plannedStart.value = String(project.planned_start_date || '');
+        if (plannedEnd) plannedEnd.value = String(project.planned_end_date || '');
         if (teamSelect) {
           teamSelect.innerHTML = '<option value="">' + window.CRM.i18n.t('js.pab.no_team_assigned', 'No team assigned') + '</option>' + teams.map(function (t) {
             return '<option value="' + safeText(t.public_id || '') + '"' + (String(project.team_public_id || '') === String(t.public_id || '') ? ' selected' : '') + '>' + safeText(t.title || t.name || t.public_id || 'Team') + '</option>';
@@ -4160,6 +4164,10 @@ window.CRM.pageApiBindings = (function () {
             body.client_public_id = String((editForm.querySelector('[name="client_public_id"]') || {}).value || '').trim();
             body.manager_user_public_id = String((editForm.querySelector('[name="manager_user_public_id"]') || {}).value || '').trim();
             body.team_public_id = String((editForm.querySelector('[name="team_public_id"]') || {}).value || '').trim();
+            var plannedStartEl = editForm.querySelector('[name="planned_start_date"]');
+            var plannedEndEl = editForm.querySelector('[name="planned_end_date"]');
+            body.planned_start_date = plannedStartEl ? (String(plannedStartEl.value || '').trim() || null) : null;
+            body.planned_end_date = plannedEndEl ? (String(plannedEndEl.value || '').trim() || null) : null;
 
             var updated = await applyProjectPatch(body);
             if (saveBtn) saveBtn.disabled = false;

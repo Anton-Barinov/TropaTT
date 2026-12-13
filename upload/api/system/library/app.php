@@ -1415,7 +1415,8 @@ final class App
             $c->get('service.chat'),
             $c->get('service.task_key'),
             $c->get('repository.task_key_counter'),
-            $c->get('service.external_user')
+            $c->get('service.external_user'),
+            $c->get('db.pdo')
         ));
         // Physical removal of rows a DELETE only parks (archived project, deleted
         // task). Root-only and gated on the row already being in the reversible

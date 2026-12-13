@@ -129,7 +129,14 @@ final class TaskKeyCounterRepository
     {
         $now = gmdate('Y-m-d H:i:s');
 
-        $this->pdo->beginTransaction();
+        // A caller that already owns a transaction (the inbound command
+        // pipeline, an import or a trusted module scenario) must be able to
+        // allocate a key inside it. Starting a nested transaction throws on
+        // MySQL and used to make task creation from a module impossible.
+        $ownTransaction = !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             // Ensure counter row exists
             $stmt = $this->pdo->prepare($this->insertIgnoreSql());
@@ -191,7 +198,9 @@ final class TaskKeyCounterRepository
                 ]);
             }
 
-            $this->pdo->commit();
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
 
             $taskKey = $prefix . '-' . $nextValue;
 
@@ -201,7 +210,9 @@ final class TaskKeyCounterRepository
                 'task_sequence_number' => $nextValue,
             ];
         } catch (\Throwable $e) {
-            $this->pdo->rollBack();
+            if ($ownTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
             throw $e;
         }
     }

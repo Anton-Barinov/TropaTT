@@ -130,6 +130,8 @@ final class MigrationManager
             new ProjectStatusesMigration(),
             new NotificationOrganizationBackfillMigration(),
             new KnowledgeSpaceOrganizationBackfillMigration(),
+            new ProjectPlannedDatesMigration(),
+            new ModuleEventJournalMigration(),
         ];
     }
 

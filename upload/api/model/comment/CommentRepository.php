@@ -12,6 +12,12 @@ final class CommentRepository
     {
     }
 
+    /** Shared connection for transactional core journaling (no business data). */
+    public function getPdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     public function listByTaskPublicId(
         string $taskPublicId,
         int $page = 1,

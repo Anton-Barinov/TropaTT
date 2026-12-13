@@ -62,7 +62,10 @@ final class Router
         if ($pattern !== '' && !str_starts_with($pattern, '/')) {
             $pattern = '/' . $pattern;
         }
-        $route['pattern'] = rtrim($prefix, '/') . $pattern;
+        // Module names contain a literal dot (crm.one-c-connect). The router
+        // builds a PCRE from the stored pattern, so the dot must be escaped —
+        // otherwise an alternate path with any separator reaches the handler.
+        $route['pattern'] = str_replace('.', '\\.', rtrim($prefix, '/') . $pattern);
         unset($route['route']);
 
         if (!isset($route['sse'])) {

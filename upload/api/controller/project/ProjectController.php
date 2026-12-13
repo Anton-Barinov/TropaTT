@@ -102,6 +102,17 @@ final class ProjectController extends BaseController
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $v->errors());
         }
 
+        if (array_key_exists('start_date', $input) && !array_key_exists('planned_start_date', $input)) {
+            $input['planned_start_date'] = $input['start_date'];
+        }
+        if (array_key_exists('end_date', $input) && !array_key_exists('planned_end_date', $input)) {
+            $input['planned_end_date'] = $input['end_date'];
+        }
+        $plannedErrors = $this->validatePlannedDates($input, null);
+        if ($plannedErrors !== []) {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $plannedErrors);
+        }
+
             return $this->withIdempotency(function () use ($service, $input, $authUser): \Api\System\Library\Http\JsonResponse {
             $item = $service->create($input, $authUser['user']);
 
@@ -186,6 +197,20 @@ final class ProjectController extends BaseController
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $v->errors());
         }
 
+        if (array_key_exists('start_date', $input) && !array_key_exists('planned_start_date', $input)) {
+            $input['planned_start_date'] = $input['start_date'];
+        }
+        if (array_key_exists('end_date', $input) && !array_key_exists('planned_end_date', $input)) {
+            $input['planned_end_date'] = $input['end_date'];
+        }
+        /** @var ProjectService $service */
+        $service = $this->container->get('service.project');
+        $existingProject = $service->get((string)$params['public_id'], $authUser['user']);
+        $plannedErrors = $this->validatePlannedDates($input, is_array($existingProject) ? $existingProject : null);
+        if ($plannedErrors !== []) {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $plannedErrors);
+        }
+
         // Validate task_key_prefix
         if (!empty($input['task_key_prefix'])) {
             $prefixError = $this->validateTaskKeyPrefix((string)$input['task_key_prefix'], (string)$params['public_id']);
@@ -197,7 +222,6 @@ final class ProjectController extends BaseController
         }
 
         /** @var ProjectService $service */
-        $service = $this->container->get('service.project');
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
         if ($item === 'ROW_VERSION_CONFLICT') {
             return $this->error('ROW_VERSION_CONFLICT', $this->t('project/messages.row_version_conflict'), 409);
@@ -448,5 +472,46 @@ final class ProjectController extends BaseController
         }
 
         return null;
+    }
+
+    /**
+     * Planned project dates are plain YYYY-MM-DD calendar values. A missing
+     * field preserves the stored value; an explicit null clears it.
+     *
+     * @return array<string,array<int,string>>
+     */
+    private function validatePlannedDates(array $input, ?array $existing): array
+    {
+        $errors = [];
+        $values = [];
+        foreach (['planned_start_date', 'planned_end_date'] as $field) {
+            if (!array_key_exists($field, $input)) {
+                if ($existing !== null) {
+                    $values[$field] = $existing[$field] ?? null;
+                }
+                continue;
+            }
+            $raw = $input[$field];
+            if ($raw === null || $raw === '') {
+                $values[$field] = null;
+                continue;
+            }
+            if (!is_string($raw) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) !== 1) {
+                $errors[$field][] = 'Expected YYYY-MM-DD';
+                continue;
+            }
+            [$year, $month, $day] = array_map('intval', explode('-', $raw));
+            if (!checkdate($month, $day, $year)) {
+                $errors[$field][] = 'Invalid calendar date';
+                continue;
+            }
+            $values[$field] = $raw;
+        }
+        $start = $values['planned_start_date'] ?? null;
+        $end = $values['planned_end_date'] ?? null;
+        if ($start !== null && $end !== null && strcmp((string)$start, (string)$end) > 0) {
+            $errors['planned_end_date'][] = 'planned_end_date must not be before planned_start_date';
+        }
+        return $errors;
     }
 }

@@ -24,7 +24,8 @@ final class ProjectService
         private readonly ?ChatService $chats = null,
         private readonly ?TaskKeyService $taskKeys = null,
         private readonly ?TaskKeyCounterRepository $keyCounters = null,
-        private readonly ?ExternalUserService $externalUsers = null
+        private readonly ?ExternalUserService $externalUsers = null,
+        private readonly ?\PDO $pdo = null
     )
     {
     }
@@ -193,9 +194,17 @@ final class ProjectService
             $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix ?? 'PRJ', null) ?? 'PRJ';
         }
 
+        $plannedDates = [];
+        if (array_key_exists('planned_start_date', $input)) {
+            $plannedDates['planned_start_date'] = $this->normalizePlannedDate($input['planned_start_date']);
+        }
+        if (array_key_exists('planned_end_date', $input)) {
+            $plannedDates['planned_end_date'] = $this->normalizePlannedDate($input['planned_end_date']);
+        }
+
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
-                $this->projects->create([
+                $this->projects->create(array_merge([
                     'public_id' => $publicId,
                     'title' => trim((string)$input['title']),
                     'description' => trim((string)($input['description'] ?? '')),
@@ -209,7 +218,7 @@ final class ProjectService
                     'created_at' => $now,
                     'updated_at' => $now,
                     'row_version' => 1,
-                ], $organizationId);
+                ], $plannedDates), $organizationId);
                 break;
             } catch (PDOException $e) {
                 AppLog::error('[ProjectService::create] task_key_prefix conflict: ' . $e->getMessage());
@@ -240,6 +249,22 @@ final class ProjectService
             $memberIds = $this->extractTeamMemberIdsByPublicId($teamPublicId);
             if ($memberIds !== []) {
                 $this->notifications?->notifyProjectMembersAdded($project, $memberIds, $actor);
+            }
+
+            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'project',
+                $publicId,
+                (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                'create',
+                'create:' . $publicId,
+                [
+                    'actor_id' => $creatorUserId,
+                    'changed_fields' => [],
+                    'origin' => 'project_service',
+                ]
+            );
             }
 
             $this->chats?->ensureProjectChat($project, $actor);
@@ -339,6 +364,12 @@ final class ProjectService
         if (array_key_exists('priority', $input)) {
             $set['priority_code'] = (string)$input['priority'];
         }
+        if (array_key_exists('planned_start_date', $input)) {
+            $set['planned_start_date'] = $this->normalizePlannedDate($input['planned_start_date']);
+        }
+        if (array_key_exists('planned_end_date', $input)) {
+            $set['planned_end_date'] = $this->normalizePlannedDate($input['planned_end_date']);
+        }
         if (array_key_exists('client_public_id', $input)) {
             $set['client_public_id'] = (string)$input['client_public_id'];
         }
@@ -404,6 +435,42 @@ final class ProjectService
             }
         }
 
+        $changedFields = [];
+        $fieldMap = [
+            'title' => 'title',
+            'description' => 'description',
+            'priority_code' => 'priority',
+            'client_public_id' => 'client',
+            'task_key_prefix' => 'prefix',
+            'planned_start_date' => 'dates',
+            'planned_end_date' => 'dates',
+            'manager_user_id' => 'manager',
+            'team_public_id' => 'team',
+            'status_code' => 'status',
+        ];
+        foreach ($fieldMap as $column => $reason) {
+            $before = $project[$column] ?? null;
+            $after = $updated[$column] ?? null;
+            if ((string)$before !== (string)$after && !in_array($reason, $changedFields, true)) {
+                $changedFields[] = $reason;
+            }
+        }
+        if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'project',
+                $publicId,
+                (int)($organizationId ?? ($updated['organization_id'] ?? 0)),
+                'update',
+                'v' . (int)($updated['row_version'] ?? 0),
+                [
+                    'actor_id' => (int)($actor['id'] ?? 0),
+                    'changed_fields' => array_values(array_unique($changedFields)),
+                    'origin' => 'project_service',
+                ]
+            );
+        }
+
         $this->chats?->ensureProjectChat($updated, $actor);
 
         return $updated;
@@ -432,6 +499,21 @@ final class ProjectService
 
         $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
         if ($archived) {
+            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'project',
+                $publicId,
+                (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                'archive',
+                'archive:' . $publicId,
+                [
+                    'actor_id' => (int)($actor['id'] ?? 0),
+                    'changed_fields' => ['archive'],
+                    'origin' => 'project_service',
+                ]
+            );
+            }
             $this->semanticIndex?->removeEntityDocument('project', $publicId);
             // the project's system chat must not outlive the project
             $this->chats?->archiveSystemChatFor(null, (int)($project['id'] ?? 0));
@@ -649,4 +731,18 @@ final class ProjectService
 
         return $project;
     }
+
+    private function normalizePlannedDate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $raw = trim((string)$value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) !== 1) {
+            return null;
+        }
+        [$year, $month, $day] = array_map('intval', explode('-', $raw));
+        return checkdate($month, $day, $year) ? $raw : null;
+    }
+
 }
