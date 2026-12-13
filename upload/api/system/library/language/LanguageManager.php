@@ -143,28 +143,28 @@ final class LanguageManager
     public function loadModuleTranslations(string $vendor, string $name): void
     {
         $locale = $this->locale;
-        $modulePath = $this->basePath . '/../../modules/' . $vendor . '.' . $name . '/api/language/' . $locale . '/module/messages.php';
-
-        if (!is_file($modulePath)) {
-            $modulePath = $this->basePath . '/../../modules/' . $vendor . '.' . $name . '/api/language/' . $this->fallbackLocale . '/module/messages.php';
+        $base = $this->basePath . '/../../modules/' . $vendor . '.' . $name . '/api/language/';
+        $paths = [];
+        if ($locale !== $this->fallbackLocale) {
+            $paths[] = $base . $this->fallbackLocale . '/module/messages.php';
         }
-
-        if (!is_file($modulePath)) {
-            return;
-        }
-
-        $data = require $modulePath;
-        if (!is_array($data)) {
-            return;
-        }
+        $paths[] = $base . $locale . '/module/messages.php';
 
         $prefix = 'module.' . $vendor . '.' . $name . '.';
-
-        foreach ($data as $key => $value) {
-            $fullKey = $prefix . $key;
-            [$group, $name] = array_pad(explode('.', $fullKey, 2), 2, '');
-            if ($group !== '') {
-                $this->catalog[$group][$name] = (string)$value;
+        foreach ($paths as $modulePath) {
+            if (!is_file($modulePath)) {
+                continue;
+            }
+            $data = require $modulePath;
+            if (!is_array($data)) {
+                continue;
+            }
+            foreach ($data as $key => $value) {
+                $fullKey = $prefix . $key;
+                [$group, $name] = array_pad(explode('.', $fullKey, 2), 2, '');
+                if ($group !== '') {
+                    $this->catalog[$group][$name] = (string)$value;
+                }
             }
         }
     }
