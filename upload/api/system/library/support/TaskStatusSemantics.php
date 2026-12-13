@@ -62,6 +62,23 @@ final class TaskStatusSemantics
     }
 
     /**
+     * Successful completion for connector commands: the canonical codes plus a
+     * custom status explicitly marked terminal in the task dictionary, except
+     * cancellation/archive. This is the single source used by the 1C menu.
+     */
+    public static function isSuccessfulCompletion(PDO $pdo, string $code): bool
+    {
+        $normalized = strtolower(trim($code));
+        if (self::isCompleted($normalized)) {
+            return true;
+        }
+        if (in_array($normalized, ['canceled', 'cancelled', 'archived'], true)) {
+            return false;
+        }
+        return (self::map($pdo)[$normalized] ?? false) === true;
+    }
+
+    /**
      * Dictionary-free terminal check for callers that have no PDO (advisory
      * paths such as AI suggestions). Custom statuses marked in the dictionary
      * are only honoured where a connection is available.
