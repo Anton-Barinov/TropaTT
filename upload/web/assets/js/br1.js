@@ -1891,6 +1891,14 @@ window.CRM.br1 = (function () {
             manager_user_public_id: managerEl ? String(managerEl.value || '').trim() : '',
             status: statusEl ? String(statusEl.value || 'active') : 'active',
             priority: priorityEl ? String(priorityEl.value || 'normal') : 'normal',
+            planned_start_date: (function () {
+              var el = form.querySelector('[name="planned_start_date"]');
+              return el ? String(el.value || '').trim() : '';
+            }()),
+            planned_end_date: (function () {
+              var el = form.querySelector('[name="planned_end_date"]');
+              return el ? String(el.value || '').trim() : '';
+            }()),
             task_key_prefix: (function () {
               var prefixEl = form.querySelector('[name="task_key_prefix"]');
               return prefixEl ? String(prefixEl.value || '').trim() : '';

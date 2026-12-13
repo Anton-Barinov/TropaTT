@@ -440,6 +440,14 @@
                 <label class="form-label" for="projectEditPriority" data-i18n="project_detail.field_priority"><?= htmlspecialchars($t('project_detail.field_priority', 'Приоритет'), ENT_QUOTES, 'UTF-8') ?></label>
                 <select class="form-select" id="projectEditPriority" name="priority"></select>
               </div>
+              <div class="col-6">
+                <label class="form-label" for="projectEditPlannedStart" data-i18n="project_detail.field_planned_start"><?= htmlspecialchars($t('project_detail.field_planned_start', 'Плановое начало'), ENT_QUOTES, 'UTF-8') ?></label>
+                <input class="form-control" id="projectEditPlannedStart" name="planned_start_date" type="date">
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="projectEditPlannedEnd" data-i18n="project_detail.field_planned_end"><?= htmlspecialchars($t('project_detail.field_planned_end', 'Плановое завершение'), ENT_QUOTES, 'UTF-8') ?></label>
+                <input class="form-control" id="projectEditPlannedEnd" name="planned_end_date" type="date">
+              </div>
             </div>
           </div>
           <div class="crm-pr-mpanel" data-project-edit-panel="links">
