@@ -364,7 +364,7 @@ abstract class BaseController
             return false;
         }
 
-        if (in_array($key, ['request_id', 'correlation_id', 'job_id', 'backup_id', 'profile_id', 'binding_id', 'line_id', 'bot_author_id', 'connect_user_id', 'test_id'], true)) {
+        if (in_array($key, ['request_id', 'correlation_id', 'job_id', 'backup_id', 'profile_id', 'binding_id', 'line_id', 'bot_author_id', 'connect_user_id', 'test_id', 'channel_id'], true)) {
             return false;
         }
 

@@ -10464,7 +10464,7 @@ window.CRM.pageApiBindings = (function () {
       : {};
     initNotificationsPushControls();
     initNotificationSoundControls(preferences);
-    initNotificationChannelMatrix(preferences);
+    initNotificationChannelMatrix(preferences, preferencesEnvelope && preferencesEnvelope.data ? preferencesEnvelope.data.module_channels : []);
 
     if (!filtered.length) {
       list.innerHTML = '<div class="crm-card crm-empty-state">'
@@ -10897,7 +10897,7 @@ window.CRM.pageApiBindings = (function () {
     updateStatus();
   }
 
-  function initNotificationChannelMatrix(preferences) {
+  function initNotificationChannelMatrix(preferences, moduleChannels) {
     var body = document.getElementById('notificationsMatrixBody');
     var saveBtn = document.getElementById('notificationsMatrixSaveBtn');
     var resetBtn = document.getElementById('notificationsMatrixResetBtn');
@@ -10959,8 +10959,43 @@ window.CRM.pageApiBindings = (function () {
       });
     }
 
+    var moduleColumns = Array.isArray(moduleChannels) ? moduleChannels.filter(function (column) {
+      return column && typeof (column.channel_id || column.id) === 'string' && (column.channel_id || column.id) !== '';
+    }).map(function (column) {
+      return Object.assign({}, column, { id: String(column.channel_id || column.id) });
+    }) : [];
+    var moduleState = {};
+    moduleColumns.forEach(function (column) {
+      moduleState[column.id] = {
+        id: column.id,
+        label_key: String(column.label_key || column.id),
+        revision: Number(column.revision || 0),
+        rows: Array.isArray(column.rows) ? column.rows : []
+      };
+    });
+
+    function moduleRow(column, category) {
+      return (column.rows || []).filter(function (row) { return String(row.category || '') === category; })[0] || null;
+    }
+
+    function ensureModuleHeaders() {
+      var table = body ? body.closest('table') : null;
+      if (!table) return;
+      var headRow = table.querySelector('thead tr');
+      if (!headRow) return;
+      headRow.querySelectorAll('th[data-module-channel-head]').forEach(function (th) { th.remove(); });
+      moduleColumns.forEach(function (column) {
+        var th = document.createElement('th');
+        th.setAttribute('data-module-channel-head', column.id);
+        th.textContent = tp(String(column.label_key || column.id), '1С-Коннект');
+        th.title = tp('notifications.module_channel_hint', 'Module channel; availability and categories are checked on the server');
+        headRow.appendChild(th);
+      });
+    }
+
     function render() {
       if (!body) return;
+      ensureModuleHeaders();
       body.textContent = '';
       categories.forEach(function (category) {
         var tr = document.createElement('tr');
@@ -10985,6 +11020,36 @@ window.CRM.pageApiBindings = (function () {
           td.appendChild(input);
           tr.appendChild(td);
         });
+
+        moduleColumns.forEach(function (column) {
+          var td = document.createElement('td');
+          var row = moduleRow(column, category);
+          if (!row) {
+            td.textContent = '—';
+            td.className = 'text-muted';
+            tr.appendChild(td);
+            return;
+          }
+          var moduleInput = document.createElement('input');
+          moduleInput.type = 'checkbox';
+          moduleInput.className = 'form-check-input';
+          moduleInput.checked = row.enabled !== false;
+          moduleInput.setAttribute('data-module-channel', column.id);
+          moduleInput.setAttribute('data-module-category', category);
+          moduleInput.setAttribute('aria-label', tp(String(column.label_key || column.id), '1С-Коннект') + ': ' + (labels[category] || category));
+          if (row.available === false) {
+            moduleInput.disabled = true;
+            var reason = String(row.reason || 'unavailable');
+            moduleInput.title = reason === 'binding_missing'
+              ? tp('notifications.module_binding_missing', 'Ask an administrator to bind your profile')
+              : reason === 'binding_paused'
+                ? tp('notifications.module_binding_paused', 'The binding is paused')
+                : tp('notifications.module_channel_unavailable', 'Unavailable in this workspace');
+            td.title = moduleInput.title;
+          }
+          td.appendChild(moduleInput);
+          tr.appendChild(td);
+        });
         body.appendChild(tr);
       });
     }
@@ -10998,6 +11063,15 @@ window.CRM.pageApiBindings = (function () {
         matrix[category][channel] = !!input.checked;
       });
       if (matrix.security) matrix.security.in_app = true;
+      body.querySelectorAll('input[data-module-channel][data-module-category]').forEach(function (input) {
+        var channelId = String(input.getAttribute('data-module-channel') || '');
+        var category = String(input.getAttribute('data-module-category') || '');
+        var column = moduleState[channelId];
+        if (!column || !category) return;
+        var row = moduleRow(column, category);
+        if (!row) return;
+        row.enabled = !!input.checked;
+      });
     }
 
     render();
@@ -11012,8 +11086,35 @@ window.CRM.pageApiBindings = (function () {
           preferenceBody.preferences['notify_' + category + '_sound'] = matrix[category].sound ? 1 : 0;
           preferenceBody.preferences['notify_' + category + '_push'] = matrix[category].push ? 1 : 0;
         });
+        var modulePayload = moduleColumns.map(function (column) {
+          var state = moduleState[column.id];
+          return {
+            id: column.id,
+            revision: state.revision,
+            rows: (state.rows || []).filter(function (row) {
+              return row && typeof row.category === 'string';
+            }).map(function (row) {
+              return { category: row.category, enabled: row.enabled !== false };
+            })
+          };
+        });
+        if (modulePayload.length) preferenceBody.module_channels = modulePayload;
         try {
-          await request('api/v1/profile/preferences', { method: 'PATCH', body: preferenceBody });
+          var saveEnvelope = await request('api/v1/profile/preferences', { method: 'PATCH', body: preferenceBody });
+          var savedChannels = saveEnvelope && saveEnvelope.data ? saveEnvelope.data.module_channels : null;
+          if (Array.isArray(savedChannels)) {
+            moduleColumns = savedChannels.map(function (column) {
+              return Object.assign({}, column, { id: String(column.channel_id || column.id || '') });
+            }).filter(function (column) { return column.id !== ''; });
+            moduleState = {};
+            moduleColumns.forEach(function (column) {
+              moduleState[column.id] = {
+                id: column.id, label_key: String(column.label_key || column.id),
+                revision: Number(column.revision || 0),
+                rows: Array.isArray(column.rows) ? column.rows : []
+              };
+            });
+          }
           if (realtime && typeof realtime.setChannelMatrix === 'function') {
             realtime.setChannelMatrix(matrix);
           }
@@ -11032,6 +11133,11 @@ window.CRM.pageApiBindings = (function () {
         categories.forEach(function (category) {
           var def = rowDefault(category);
           matrix[category] = { in_app: category === 'security' ? true : def.in_app, sound: def.sound, push: def.push };
+        });
+        moduleColumns.forEach(function (column) {
+          var state = moduleState[column.id];
+          if (!state) return;
+          state.rows.forEach(function (row) { row.enabled = true; });
         });
         render();
         if (realtime && typeof realtime.setChannelMatrix === 'function') {
