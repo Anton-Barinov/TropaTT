@@ -253,6 +253,25 @@ final class RecurringProcessorService
             'row_version' => 1,
         ]);
 
+        if ($this->pdo !== null && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'task',
+                $newPublicId,
+                $organizationId,
+                'create',
+                'create:' . $newPublicId,
+                [
+                    'new_assignee_id' => (int)($template['assignee_user_id'] ?? 0),
+                    'assignment_version' => 1,
+                    'actor_id' => (int)($template['creator_user_id'] ?? 0),
+                    'author_id' => (int)($template['creator_user_id'] ?? 0),
+                    'changed_fields' => [],
+                    'origin' => 'recurring',
+                ]
+            );
+        }
+
         return $newPublicId;
     }
 
@@ -280,6 +299,23 @@ final class RecurringProcessorService
             'updated_at' => $now,
             'row_version' => 1,
         ]);
+
+        $projectOrganizationId = (int)($template['organization_id'] ?? 0);
+        if ($this->pdo !== null && $projectOrganizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->pdo,
+                'project',
+                $newPublicId,
+                $projectOrganizationId,
+                'create',
+                'create:' . $newPublicId,
+                [
+                    'actor_id' => (int)($template['created_by_user_id'] ?? 0),
+                    'changed_fields' => [],
+                    'origin' => 'recurring',
+                ]
+            );
+        }
 
         return $newPublicId;
     }

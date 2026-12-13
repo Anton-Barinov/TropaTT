@@ -465,7 +465,7 @@ final class ImportService
                 'due_at' => $dueAt,
                 'start_at' => trim((string)($row['start_at'] ?? '')),
                 'end_at' => trim((string)($row['end_at'] ?? '')),
-            ], $actor);
+            ], $actor, true);
 
             $created[] = [
                 'public_id' => (string)($item['public_id'] ?? ''),
