@@ -1160,6 +1160,8 @@ MD;
                 'client_public_id' => ['type' => 'string'],
                 'start_date' => ['type' => 'string'],
                 'end_date' => ['type' => 'string'],
+                'planned_start_date' => ['type' => 'string', 'description' => 'Planned project start date (YYYY-MM-DD).'],
+                'planned_end_date' => ['type' => 'string', 'description' => 'Planned project end date (YYYY-MM-DD).'],
             ], ['title']);
             $tools[] = $this->tool('crm_update_project', 'Update an existing CRM project.', [
                 'public_id' => ['type' => 'string'],
@@ -1168,6 +1170,8 @@ MD;
                 'status' => ['type' => 'string'],
                 'start_date' => ['type' => 'string'],
                 'end_date' => ['type' => 'string'],
+                'planned_start_date' => ['type' => ['string', 'null'], 'description' => 'Planned project start date (YYYY-MM-DD); null clears it.'],
+                'planned_end_date' => ['type' => ['string', 'null'], 'description' => 'Planned project end date (YYYY-MM-DD); null clears it.'],
                 'expected_row_version' => ['type' => 'integer', 'minimum' => 1],
                 'row_version' => ['type' => 'integer', 'minimum' => 1],
             ], ['public_id']);

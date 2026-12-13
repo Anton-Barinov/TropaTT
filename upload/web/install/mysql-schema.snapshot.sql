@@ -2085,6 +2085,46 @@ CREATE TABLE IF NOT EXISTS `milestones` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `module_event_journal` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `module_name` varchar(190) NOT NULL,
+  `organization_id` int(11) NOT NULL,
+  `operation_id` char(32) NOT NULL,
+  `entity_type` varchar(16) NOT NULL,
+  `entity_public_id` varchar(64) NOT NULL,
+  `kind` varchar(16) NOT NULL,
+  `action_key` varchar(64) NOT NULL,
+  `old_assignee_id` int(11) DEFAULT NULL,
+  `new_assignee_id` int(11) DEFAULT NULL,
+  `assignment_version` int(10) unsigned NOT NULL DEFAULT 0,
+  `actor_id` int(11) DEFAULT NULL,
+  `author_id` int(11) DEFAULT NULL,
+  `comment_public_id` varchar(64) DEFAULT NULL,
+  `changed_fields` text DEFAULT NULL,
+  `origin` varchar(32) NOT NULL DEFAULT 'web',
+  `occurred_at` datetime NOT NULL,
+  `state` varchar(16) NOT NULL DEFAULT 'pending',
+  `transferred_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_module_event_fact` (`module_name`,`organization_id`,`entity_type`,`entity_public_id`,`kind`,`action_key`),
+  KEY `idx_module_event_scan` (`module_name`,`organization_id`,`state`,`occurred_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `module_api_quota_usage` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `account_key` char(64) NOT NULL,
+  `scope_key` varchar(190) NOT NULL,
+  `bucket` varchar(16) NOT NULL,
+  `used_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_module_quota_scan` (`account_key`,`bucket`,`used_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `module_audit_log` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `module_name` varchar(190) NOT NULL,
@@ -2567,6 +2607,8 @@ CREATE TABLE IF NOT EXISTS `projects` (
   `description` text DEFAULT NULL,
   `status_code` varchar(64) DEFAULT NULL,
   `priority_code` varchar(64) DEFAULT NULL,
+  `planned_start_date` date DEFAULT NULL,
+  `planned_end_date` date DEFAULT NULL,
   `client_public_id` varchar(64) DEFAULT NULL,
   `manager_user_id` int(11) DEFAULT NULL,
   `team_public_id` varchar(64) DEFAULT NULL,
@@ -3806,6 +3848,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20260821_000001_external_user_roles', 'External users: observer/executor role + per-project access grants for executors', NOW()),
 ('20260821_000003_external_portal_integration', 'Add knowledge_pages.client_visible flag for portal visibility; no schema change needed for chats.type.', NOW()),
 ('20260821_000004_projects_deleted_at', 'Add deleted_at column to projects for soft-delete support', NOW()),
+('20261213_000002_project_planned_dates', 'Add optional planned_start_date and planned_end_date to projects', NOW()),
+('20261213_000001_module_event_journal', 'Create the transactional module event journal and quota ledger', NOW()),
 ('20260821_000002_rate_cards', 'Rate cards: price lists with per-user/role/activity lines and counterparty/project assignments', NOW()),
 ('20260821_000003_worklog_rate_columns', 'Financial rate columns on work_logs, tasks, and users.payout_rate', NOW()),
 ('20260821_000004_worklog_rate_indexes', 'Indexes for financial rate columns on work_logs and tasks', NOW()),

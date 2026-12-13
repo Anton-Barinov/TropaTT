@@ -17,6 +17,7 @@ final class Request
     private const ECOMMERCE_INGEST_MAX_RAW_BODY_BYTES = 1048577;
     private const DRAWIO_MAX_RAW_BODY_BYTES = 2000001;
     private const HUBSPOT_MAX_RAW_BODY_BYTES = 600000;
+    private const ONE_C_CONNECT_WEBHOOK_MAX_RAW_BODY_BYTES = 262145;
 
     /** @var array<string,mixed> */
     private array $jsonBody = [];
@@ -305,6 +306,10 @@ final class Request
 
         if (preg_match('#^/(?:api/v1/)?_module/crm\.ecommerce-gateway/v1/(?:orders|quick-orders|callbacks|feedback|forms|stock)$#D', $normalizedPath) === 1) {
             return self::ECOMMERCE_INGEST_MAX_RAW_BODY_BYTES;
+        }
+
+        if (preg_match('#^/(?:api/v1/)?_module/crm\.one-c-connect/webhook/[a-f0-9]{32}$#D', $normalizedPath) === 1) {
+            return self::ONE_C_CONNECT_WEBHOOK_MAX_RAW_BODY_BYTES;
         }
 
         return null;

@@ -36,6 +36,8 @@ final class ProjectRepository
                 'p.description',
                 'p.status_code',
                 'p.priority_code',
+                'p.planned_start_date',
+                'p.planned_end_date',
                 'p.client_public_id',
                 'p.task_key_prefix',
                 'p.task_key_prefix_locked',

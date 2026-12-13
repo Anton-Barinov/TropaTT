@@ -109,6 +109,25 @@ final class CommentService
 
         $task = $this->tasks->findByPublicId($taskPublicId);
         $comment = $this->comments->findByPublicId($commentPublicId);
+        if ($task && $comment && !$allowHistorical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            \Api\System\Library\Module\ModuleEventJournal::record(
+                $this->comments->getPdo(),
+                'task',
+                $taskPublicId,
+                (int)($task['organization_id'] ?? 0),
+                'comment',
+                'cmt:' . $commentPublicId,
+                [
+                    'new_assignee_id' => (int)($task['assignee_user_id'] ?? 0),
+                    'assignment_version' => (int)($task['row_version'] ?? 0),
+                    'actor_id' => $effectiveAuthorId,
+                    'author_id' => $effectiveAuthorId,
+                    'comment_public_id' => $commentPublicId,
+                    'changed_fields' => [],
+                    'origin' => 'comment_service',
+                ]
+            );
+        }
         if ($task && $comment) {
             $this->notifications?->notifyTaskCommentCreated($task, $comment, [
                 'id' => $effectiveAuthorId,
