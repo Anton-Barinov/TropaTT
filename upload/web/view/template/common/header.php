@@ -188,7 +188,7 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
       var themePalette = '';
       try {
         var stored = localStorage.getItem('crm_theme');
-        var paletteBase = { graphite: 'dark', indigo: 'dark', cobalt: 'light', azure: 'light', coral: 'light', emerald: 'light' };
+        var paletteBase = { graphite: 'dark', indigo: 'dark', cobalt: 'light', azure: 'light', coral: 'light', emerald: 'light', evangelion: 'dark' };
         if (stored === 'dark' || stored === 'contrast' || stored === 'sepia' || stored === 'light') {
           theme = stored;
         } else if (paletteBase[stored]) {
