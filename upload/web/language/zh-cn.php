@@ -7264,6 +7264,7 @@ return array (
     'opt_theme_emerald' => '翡翠（浅色，绿色点缀）',
     'opt_theme_indigo' => '靛蓝（深色，紫蓝色点缀）',
     'opt_theme_evangelion' => '新世纪福音战士（深色，紫色霓虹）',
+    'opt_theme_evangelion_red' => '新世纪福音战士 NERV（深色，红色）',
     'note_theme' => '选择主题后，别忘了点击「保存更改」。',
     'section_notifications' => '通知',
     'note_notifications' => '通知渠道和频率设置。',
