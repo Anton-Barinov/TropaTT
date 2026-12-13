@@ -245,7 +245,7 @@ final class TaskService
         ];
     }
 
-    public function create(array $input, array $actor): array|string
+    public function create(array $input, array $actor, bool $historical = false): array|string
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         // RLS: external users may only create tasks inside a project that
@@ -395,7 +395,7 @@ final class TaskService
 
         $createdTask = $this->tasks->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
         if (is_array($createdTask)) {
-            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            if (!$historical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
             \Api\System\Library\Module\ModuleEventJournal::record(
                 $this->pdo,
                 'task',

@@ -1541,7 +1541,8 @@ final class App
         $this->container->factory('service.template', fn(Container $c) => new \Api\System\Library\Service\TemplateService(
             $c->get('repository.template'),
             $c->get('repository.user_management'),
-            $c->get('policy.hierarchy')
+            $c->get('policy.hierarchy'),
+            $c->get('db.pdo')
         ));
         $this->container->factory('service.recurring', fn(Container $c) => new \Api\System\Library\Service\RecurringService(
             $c->get('repository.recurring'),
