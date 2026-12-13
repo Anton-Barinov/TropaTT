@@ -211,6 +211,130 @@ final class FileService
         return $this->presentForApi($created);
     }
 
+
+    /**
+     * Register a file that was already streamed to a private temporary path
+     * (for example downloaded from a connector). The caller owns the temp file
+     * and must delete it after this method returns.
+     *
+     * The same size, MIME, forbidden-extension and quarantine rules apply as
+     * for a browser upload; only the transfer mechanism differs.
+     */
+    public function createFromPath(
+        array $input,
+        string $sourcePath,
+        string $originalName,
+        int $declaredSize,
+        string $declaredMime,
+        int $uploaderUserId,
+        array $actor
+    ): array {
+        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $publicId = Ulid::generate('fil');
+        $now = gmdate('Y-m-d H:i:s');
+
+        $entityType = trim((string)($input['entity_type'] ?? 'task'));
+        $entityPublicId = trim((string)($input['entity_public_id'] ?? ''));
+        if ($entityPublicId !== '' && !$this->canAccessEntity($entityType, $entityPublicId, $actor)) {
+            throw new \RuntimeException('ENTITY_ACCESS_DENIED');
+        }
+        $isExternal = (bool)($actor['is_external'] ?? false);
+        if ($isExternal && $entityPublicId === '') {
+            throw new \RuntimeException('ENTITY_REQUIRED');
+        }
+        if (!is_file($sourcePath) || is_link($sourcePath) || !is_readable($sourcePath)) {
+            throw new \RuntimeException('SOURCE_UNAVAILABLE');
+        }
+        $size = (int)filesize($sourcePath);
+        if ($size <= 0) {
+            throw new \RuntimeException('FILE_REQUIRED');
+        }
+        if ($declaredSize > 0 && $declaredSize !== $size) {
+            throw new \RuntimeException('FILE_SIZE_MISMATCH');
+        }
+        $this->assertUploadSize($size);
+        $name = $this->sanitizeFileName($originalName);
+        $detectedMime = $this->detectMime($sourcePath);
+        if ($this->isForbidden($name, $detectedMime)) {
+            throw new \RuntimeException('FILE_TYPE_FORBIDDEN');
+        }
+        $mime = $detectedMime !== '' ? $detectedMime : ($declaredMime !== '' ? $declaredMime : 'application/octet-stream');
+        [$isQuarantined, $quarantineReason] = $this->quarantineDecision($name, $declaredMime, $detectedMime);
+        $dir = rtrim($isQuarantined ? $this->quarantineDir : $this->uploadsDir, '/');
+        $this->ensureDir($dir);
+        $storedPath = $dir . '/' . $publicId . '.bin';
+        $source = fopen($sourcePath, 'rb');
+        if ($source === false) {
+            throw new \RuntimeException('SOURCE_UNAVAILABLE');
+        }
+        $target = fopen($storedPath, 'xb');
+        if ($target === false) {
+            fclose($source);
+            throw new \RuntimeException('FILE_STORE_FAILED');
+        }
+        try {
+            $copied = stream_copy_to_stream($source, $target);
+        } finally {
+            fclose($source);
+            fclose($target);
+        }
+        if ($copied !== $size || (int)filesize($storedPath) !== $size) {
+            @unlink($storedPath);
+            throw new \RuntimeException('FILE_SIZE_MISMATCH');
+        }
+        @chmod($storedPath, 0640);
+
+        $fileOrganizationId = $this->resolveEntityOrganizationId($entityType, $entityPublicId) ?? $organizationId;
+        $this->files->create([
+            'public_id' => $publicId,
+            'entity_type' => $entityType,
+            'entity_public_id' => $entityPublicId,
+            'uploader_user_id' => $uploaderUserId,
+            'original_name' => $name,
+            'storage_path' => $storedPath,
+            'mime_type' => $mime,
+            'size_bytes' => $size,
+            'is_deleted' => 0,
+            'is_internal' => $isExternal ? 0 : 1,
+            'created_at' => $now,
+        ], $fileOrganizationId);
+
+        $created = $this->files->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+        if ($entityType === 'task' && $entityPublicId !== '') {
+            $task = $this->tasks->findByPublicId($entityPublicId, $organizationId);
+            if ($task) {
+                $this->activity?->recordFileAdded($task, [
+                    'public_id' => $publicId,
+                    'original_name' => $name,
+                    'mime_type' => $mime,
+                    'size_bytes' => $size,
+                ], $actor, [
+                    'file_public_id' => $publicId,
+                    'original_name' => $name,
+                    'mime_type' => $mime,
+                    'size_bytes' => $size,
+                ]);
+            }
+        }
+        $actorPublicId = (string)($actor['public_id'] ?? '');
+        $this->logger->audit([
+            'actor_public_id' => $actorPublicId,
+            'entity_type' => 'file',
+            'entity_public_id' => $publicId,
+            'action' => 'file_connector_import',
+            'details' => [
+                'entity_type' => $entityType,
+                'entity_public_id' => $entityPublicId,
+                'original_name' => $name,
+                'mime_type' => $mime,
+                'size_bytes' => $size,
+                'is_quarantined' => $isQuarantined,
+                'quarantine_reason' => $quarantineReason,
+            ],
+        ]);
+        return $this->presentForApi($created);
+    }
+
     public function get(string $publicId, array $actor): ?array
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
