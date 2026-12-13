@@ -198,6 +198,7 @@ window.CRM.VisualEditor = (function () {
 
   function syncViewportVars() {
     var root = document.documentElement;
+    var rootStyle = root && root.style ? root.style : null;
     var vv = window.visualViewport;
     var height = vv ? vv.height : window.innerHeight;
     var top = vv ? vv.offsetTop : 0;
@@ -206,13 +207,13 @@ window.CRM.VisualEditor = (function () {
     var topValue = Math.round(top) + 'px';
     // visualViewport.scroll fires on every pan/pinch. Comparing first keeps
     // the page from being restyled for identical values.
-    if (heightValue !== lastViewportHeight) {
+    if (rootStyle && heightValue !== lastViewportHeight) {
       lastViewportHeight = heightValue;
-      root.style.setProperty('--crm-vvh', heightValue);
+      rootStyle.setProperty('--crm-vvh', heightValue);
     }
-    if (topValue !== lastViewportTop) {
+    if (rootStyle && topValue !== lastViewportTop) {
       lastViewportTop = topValue;
-      root.style.setProperty('--crm-vv-top', topValue);
+      rootStyle.setProperty('--crm-vv-top', topValue);
     }
     if (document.body && keyboardOpen !== keyboardWasOpen) {
       document.body.classList.toggle('crm-keyboard-open', keyboardOpen);
@@ -236,11 +237,13 @@ window.CRM.VisualEditor = (function () {
     if (viewportTrackingReady) return;
     viewportTrackingReady = true;
     syncViewportVars();
-    if (window.visualViewport) {
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
       window.visualViewport.addEventListener('resize', scheduleViewportSync);
       window.visualViewport.addEventListener('scroll', scheduleViewportSync, { passive: true });
     }
-    window.addEventListener('resize', scheduleViewportSync, { passive: true });
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', scheduleViewportSync, { passive: true });
+    }
   }
 
   initViewportTracking();
