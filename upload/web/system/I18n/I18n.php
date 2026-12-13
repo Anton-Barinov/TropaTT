@@ -159,11 +159,15 @@ final class I18n
     {
         $modulesDir = dirname($this->baseDir) . '/modules';
         $current = $this->locale();
-        $locales = [$current];
         $fallbackLocale = $current === 'ru-ru' ? 'ru-ru' : 'en-gb';
+        // Load the fallback first, then the active locale, so the active
+        // dictionary overrides English. The previous order made English win
+        // over fr/pl/ar/he/zh module translations.
+        $locales = [];
         if ($current !== $fallbackLocale) {
             $locales[] = $fallbackLocale;
         }
+        $locales[] = $current;
 
         foreach ($locales as $locale) {
             $file = $modulesDir . '/' . $vendor . '.' . $name . '/web/language/' . $locale . '.php';
