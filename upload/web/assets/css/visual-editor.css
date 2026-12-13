@@ -19,6 +19,8 @@
   --crm-ve-btn-size: 30px;
   --crm-ve-btn-radius: 8px;
   --crm-ve-min-height: 160px;
+  --crm-vvh: 100%;
+  --crm-vv-top: 0px;
 }
 
 .crm-ve-editor {
@@ -188,8 +190,12 @@
 }
 
 .crm-ve-toolbar {
-  position: sticky;
-  top: var(--crm-topbar-height, 56px);
+  /* Stay in normal flow above the content. A sticky toolbar floats over the
+     first visible lines while scrolling and, with the mobile keyboard open,
+     over the few lines that still fit. `relative` (not `static`) keeps it in
+     flow but remains the containing block for the "More" menu. */
+  position: relative;
+  top: auto;
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -201,15 +207,6 @@
   border-radius: var(--crm-ve-radius) var(--crm-ve-radius) 0 0;
   min-height: var(--crm-ve-toolbar-height);
   user-select: none;
-}
-
-/* In modals / dialogs, sticky toolbar stays attached to top of modal */
-.modal .crm-ve-toolbar,
-.modal-dialog .crm-ve-toolbar,
-.modal-content .crm-ve-toolbar,
-[role="dialog"] .crm-ve-toolbar,
-.crm-modal .crm-ve-toolbar {
-  top: 0 !important;
 }
 
 .crm-ve-toolbar-separator {
@@ -1222,6 +1219,68 @@
 
   .crm-ve-content {
     padding: 10px 12px;
+  }
+}
+
+/* Visual-viewport sizing for dialogs. --crm-vvh / --crm-vv-top are maintained
+   by visual-editor.js from window.visualViewport, so the dialog stays inside
+   the area that is not covered by the mobile keyboard. */
+.modal.show {
+  height: var(--crm-vvh, 100%);
+  top: var(--crm-vv-top, 0px);
+}
+body.crm-keyboard-open .modal.show .modal-dialog {
+  margin-top: 4px !important;
+  margin-bottom: 4px !important;
+  max-height: calc(var(--crm-vvh, 100%) - 8px) !important;
+}
+body.crm-keyboard-open .modal.show .modal-content {
+  max-height: calc(var(--crm-vvh, 100%) - 8px) !important;
+}
+body.crm-keyboard-open .modal.show .modal-body {
+  padding-bottom: 16px !important;
+}
+/* The keyboard can leave ~200px of usable height on a phone; compact the
+   dialog chrome so most of it belongs to the text being edited. */
+body.crm-keyboard-open .modal.show .modal-header {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+body.crm-keyboard-open .modal.show .modal-header .modal-title {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+body.crm-keyboard-open .modal.show .modal-footer {
+  padding-top: 0.35rem;
+  padding-bottom: calc(0.35rem + env(safe-area-inset-bottom));
+}
+
+/* Android Chrome shrinks the layout viewport when the keyboard opens (so the
+   class above is not set), while iOS keeps it. Compact the dialog chrome and
+   let it use the whole short viewport in both cases. */
+@media (max-height: 600px) {
+  .modal.show .modal-dialog {
+    margin-top: 4px !important;
+    margin-bottom: 4px !important;
+    max-height: calc(var(--crm-vvh, 100%) - 8px) !important;
+  }
+  .modal.show .modal-content {
+    max-height: calc(var(--crm-vvh, 100%) - 8px) !important;
+  }
+  .modal.show .modal-header {
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+  .modal.show .modal-header .modal-title {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .modal.show .modal-footer {
+    padding-top: 0.35rem;
+    padding-bottom: calc(0.35rem + env(safe-area-inset-bottom));
+  }
+  .modal.show .modal-body {
+    padding-bottom: 16px !important;
   }
 }
 

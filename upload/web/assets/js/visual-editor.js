@@ -86,8 +86,9 @@ window.CRM.VisualEditor = (function () {
   }
 
   function getVisibleViewportBounds(wrapper) {
-    var viewBottom = window.innerHeight;
-    var viewTop = 0;
+    var vv = window.visualViewport;
+    var viewBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+    var viewTop = vv ? vv.offsetTop : 0;
 
     if (wrapper) {
       var modalRoot = wrapper.closest('.modal, [role="dialog"], .modal-dialog, .modal-content') || wrapper.closest('.modal-body');
@@ -139,23 +140,110 @@ window.CRM.VisualEditor = (function () {
     }
   }
 
-  function updateStickyToolbarOffset(editorInstance) {
-    if (!editorInstance || !editorInstance._toolbar || !editorInstance._textarea) return;
-    var toolbar = editorInstance._toolbar;
-    var inModal = !!editorInstance._textarea.closest('.modal, .modal-dialog, .modal-content, [role="dialog"], .crm-modal');
-    if (inModal) {
-      toolbar.style.top = '0px';
-      return;
+  var lastTopbarHeight = 0;
+  function syncTopbarHeight() {
+    // Page layout uses var(--crm-topbar-height). Only the real topbar height
+    // is synced here, and only when it actually changes: writing it on every
+    // scroll reflowed the page and shifted other sticky UI while scrolling.
+    var topbar = document.querySelector('.crm-topbar');
+    if (!topbar) return;
+    var h = Math.max(
+      Math.round(topbar.getBoundingClientRect().height || 0),
+      topbar.offsetHeight || 0
+    );
+    if (h > 0 && h !== lastTopbarHeight) {
+      lastTopbarHeight = h;
+      document.documentElement.style.setProperty('--crm-topbar-height', h + 'px');
     }
-    var topbar = document.querySelector('.crm-topbar, .topbar, .navbar, header');
-    var h = 56;
-    if (topbar) {
-      var rect = topbar.getBoundingClientRect();
-      h = Math.max(topbar.offsetHeight || 0, Math.round(rect.height || 0), 56);
-    }
-    toolbar.style.top = h + 'px';
-    document.documentElement.style.setProperty('--crm-topbar-height', h + 'px');
   }
+
+  var viewportTrackingReady = false;
+  var keyboardWasOpen = false;
+  var lastViewportHeight = '';
+  var lastViewportTop = '';
+  var viewportSyncScheduled = false;
+
+  function revealFocusedEditorInsideModal() {
+    var active = document.activeElement;
+    if (!active || !active.closest) return;
+    var content = active.closest('.crm-ve-content');
+    if (!content) return;
+    var body = content.closest('.modal-body');
+    if (!body) return;
+    window.requestAnimationFrame(function () {
+      var vv = window.visualViewport;
+      var vvTop = vv ? vv.offsetTop : 0;
+      var vvBottom = vvTop + (vv ? vv.height : window.innerHeight);
+      var bodyRect = body.getBoundingClientRect();
+      var visibleTop = Math.max(bodyRect.top, vvTop);
+      var visibleBottom = Math.min(bodyRect.bottom, vvBottom);
+      var sel = window.getSelection();
+      var rect = null;
+      if (sel && sel.rangeCount) {
+        try {
+          var range = sel.getRangeAt(0).cloneRange();
+          range.collapse(false);
+          var rects = range.getClientRects();
+          rect = rects && rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+        } catch (e) {}
+      }
+      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+      if (rect.bottom > visibleBottom - 8) {
+        body.scrollTop += rect.bottom - visibleBottom + 24;
+      } else if (rect.top < visibleTop + 8) {
+        body.scrollTop -= visibleTop - rect.top + 24;
+      }
+    });
+  }
+
+  function syncViewportVars() {
+    var root = document.documentElement;
+    var vv = window.visualViewport;
+    var height = vv ? vv.height : window.innerHeight;
+    var top = vv ? vv.offsetTop : 0;
+    var keyboardOpen = vv ? (vv.height < window.innerHeight - 120) : false;
+    var heightValue = Math.round(height) + 'px';
+    var topValue = Math.round(top) + 'px';
+    // visualViewport.scroll fires on every pan/pinch. Comparing first keeps
+    // the page from being restyled for identical values.
+    if (heightValue !== lastViewportHeight) {
+      lastViewportHeight = heightValue;
+      root.style.setProperty('--crm-vvh', heightValue);
+    }
+    if (topValue !== lastViewportTop) {
+      lastViewportTop = topValue;
+      root.style.setProperty('--crm-vv-top', topValue);
+    }
+    if (document.body && keyboardOpen !== keyboardWasOpen) {
+      document.body.classList.toggle('crm-keyboard-open', keyboardOpen);
+    }
+    if (keyboardOpen && !keyboardWasOpen) {
+      revealFocusedEditorInsideModal();
+    }
+    keyboardWasOpen = keyboardOpen;
+  }
+
+  function scheduleViewportSync() {
+    if (viewportSyncScheduled) return;
+    viewportSyncScheduled = true;
+    window.requestAnimationFrame(function () {
+      viewportSyncScheduled = false;
+      syncViewportVars();
+    });
+  }
+
+  function initViewportTracking() {
+    if (viewportTrackingReady) return;
+    viewportTrackingReady = true;
+    syncViewportVars();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', scheduleViewportSync);
+      window.visualViewport.addEventListener('scroll', scheduleViewportSync, { passive: true });
+    }
+    window.addEventListener('resize', scheduleViewportSync, { passive: true });
+  }
+
+  initViewportTracking();
 
   function getCsrfToken() {
     if (window.CRM && window.CRM.api && typeof window.CRM.api.getCsrfToken === 'function') {
@@ -1686,13 +1774,12 @@ window.CRM.VisualEditor = (function () {
     toolbar.setAttribute('role', 'toolbar');
     toolbar.setAttribute('aria-label', t('visual_editor.toolbar_aria', 'Панель форматирования'));
     this._toolbar = toolbar;
-    updateStickyToolbarOffset(this);
+    syncTopbarHeight();
 
     var onResizeOrScroll = function () {
-      updateStickyToolbarOffset(self);
+      syncTopbarHeight();
     };
-    window.addEventListener('resize', onResizeOrScroll);
-    window.addEventListener('scroll', onResizeOrScroll, { passive: true });
+    window.addEventListener('resize', onResizeOrScroll, { passive: true });
     this._onResizeOrScroll = onResizeOrScroll;
 
     var content = document.createElement('div');
@@ -2160,7 +2247,34 @@ window.CRM.VisualEditor = (function () {
   Editor.prototype._showMoreMenu = function () {
     if (!this._moreMenu) return;
     this._moreMenuActive = true;
-    this._moreMenu.style.display = 'block';
+    var menu = this._moreMenu;
+    menu.style.display = 'block';
+    menu.style.top = '';
+    menu.style.bottom = '';
+    menu.style.maxHeight = '';
+
+    // Keep the menu inside the visible dialog body / visual viewport. With the
+    // mobile keyboard open there may be ~100px below the toolbar, so either
+    // shorten the scrollable menu or flip it above the toolbar.
+    var vv = window.visualViewport;
+    var viewTop = vv ? vv.offsetTop : 0;
+    var viewBottom = viewTop + (vv ? vv.height : window.innerHeight);
+    var clip = menu.closest('.modal-body');
+    var clipRect = clip ? clip.getBoundingClientRect() : null;
+    var clipTop = clipRect ? Math.max(viewTop, clipRect.top) : viewTop;
+    var clipBottom = clipRect ? Math.min(viewBottom, clipRect.bottom) : viewBottom;
+    var menuRect = menu.getBoundingClientRect();
+    var btnRect = (this._moreBtn || this._toolbar).getBoundingClientRect();
+    var spaceBelow = clipBottom - menuRect.top - 12;
+    var spaceAbove = btnRect.top - clipTop - 12;
+    if (spaceBelow < Math.min(menuRect.height, 180) && spaceAbove > spaceBelow) {
+      menu.style.top = 'auto';
+      menu.style.bottom = 'calc(100% + 4px)';
+      menu.style.maxHeight = Math.max(96, Math.min(320, spaceAbove)) + 'px';
+    } else if (spaceBelow < menuRect.height) {
+      menu.style.maxHeight = Math.max(96, spaceBelow) + 'px';
+    }
+
     if (this._moreBtn) this._moreBtn.setAttribute('aria-expanded', 'true');
   };
 
@@ -5725,7 +5839,6 @@ window.CRM.VisualEditor = (function () {
 
     if (this._onResizeOrScroll) {
       window.removeEventListener('resize', this._onResizeOrScroll);
-      window.removeEventListener('scroll', this._onResizeOrScroll);
       this._onResizeOrScroll = null;
     }
     if (this._formSubmitGuard && this._parentForm) {
