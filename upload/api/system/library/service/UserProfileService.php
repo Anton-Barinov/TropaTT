@@ -278,7 +278,9 @@ final class UserProfileService
         foreach ($this->moduleChannels->all() as $id => $provider) {
             try {
                 $out[] = [
-                    'id' => $id,
+                    // `id` is stripped by the public response filter; the
+                    // channel key is explicitly public, so name it as such.
+                    'channel_id' => $id,
                     'label_key' => $provider->labelKey(),
                     'revision' => $provider->revision($organizationId, $userId),
                     'rows' => $provider->rows($organizationId, $userId),

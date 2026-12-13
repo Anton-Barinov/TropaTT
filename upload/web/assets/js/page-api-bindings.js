@@ -10960,7 +10960,9 @@ window.CRM.pageApiBindings = (function () {
     }
 
     var moduleColumns = Array.isArray(moduleChannels) ? moduleChannels.filter(function (column) {
-      return column && typeof column.id === 'string' && column.id !== '';
+      return column && typeof (column.channel_id || column.id) === 'string' && (column.channel_id || column.id) !== '';
+    }).map(function (column) {
+      return Object.assign({}, column, { id: String(column.channel_id || column.id) });
     }) : [];
     var moduleState = {};
     moduleColumns.forEach(function (column) {
