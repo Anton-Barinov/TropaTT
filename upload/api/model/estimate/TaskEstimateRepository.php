@@ -70,6 +70,71 @@ final class TaskEstimateRepository
         return $this->listByTaskId((int)$row['id']);
     }
 
+    /**
+     * Active estimates for a page of tasks, grouped by task public id.
+     * Used by the task list when the caller requests embedded estimates for
+     * delta sync. Staff identity fields are intentionally omitted here: the
+     * endpoint is also reachable by external guests.
+     *
+     * @param list<string> $taskPublicIds
+     * @return array<string,array<int,array<string,mixed>>>
+     */
+    public function listActiveByTaskPublicIds(array $taskPublicIds): array
+    {
+        $ids = [];
+        foreach ($taskPublicIds as $id) {
+            $id = trim((string)$id);
+            if ($id !== '') {
+                $ids[$id] = true;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        $grouped = [];
+        foreach (array_chunk(array_keys($ids), 500) as $chunk) {
+            $placeholders = implode(', ', array_fill(0, count($chunk), '?'));
+            $stmt = $this->db->prepare(
+                "SELECT te.public_id,
+                    te.task_public_id,
+                    te.estimate_set_id,
+                    te.estimate_option_id,
+                    te.numeric_value,
+                    te.text_value,
+                    te.currency_code,
+                    te.note,
+                    te.assigned_at,
+                    te.created_at,
+                    te.updated_at,
+                    te.row_version,
+                    es.public_id AS estimate_set_public_id,
+                    es.name AS estimate_set_name,
+                    es.estimate_type,
+                    es.unit_label,
+                    es.currency_code AS set_currency_code,
+                    eo.public_id AS estimate_option_public_id,
+                    eo.label AS option_label
+                FROM task_estimates te
+                INNER JOIN estimate_sets es ON es.id = te.estimate_set_id
+                LEFT JOIN estimate_options eo ON eo.id = te.estimate_option_id
+                WHERE te.task_public_id IN (" . $placeholders . ")
+                  AND te.deleted_at IS NULL
+                ORDER BY es.sort_order ASC, te.id ASC"
+            );
+            $stmt->execute($chunk);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $row['estimate_set_id'] = (int)$row['estimate_set_id'];
+                $row['estimate_option_id'] = $row['estimate_option_id'] !== null ? (int)$row['estimate_option_id'] : null;
+                $row['numeric_value'] = $row['numeric_value'] !== null ? (float)$row['numeric_value'] : null;
+                $row['row_version'] = (int)$row['row_version'];
+                $grouped[(string)$row['task_public_id']][] = $row;
+            }
+        }
+
+        return $grouped;
+    }
+
     public function findByPublicId(string $publicId): ?array
     {
         $stmt = $this->db->prepare(

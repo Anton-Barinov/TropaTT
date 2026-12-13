@@ -8,6 +8,7 @@ use Api\Model\Subtask\SubtaskRepository;
 use Api\Model\Task\TaskRepository;
 use Api\Model\Task\TaskKeyCounterRepository;
 use Api\Model\Task\TaskRelationRepository;
+use Api\Model\Estimate\TaskEstimateRepository;
 use Api\Model\Project\ProjectRepository;
 use Api\System\Library\Security\ActorPermission;
 use Api\System\Library\Security\HtmlSanitizer;
@@ -33,7 +34,8 @@ final class TaskService
         private readonly ?SettingService $settings = null,
         private readonly ?\PDO $pdo = null,
         private readonly ?AgentLeaseService $agentLeases = null,
-        private readonly ?TaskRelationRepository $taskRelations = null
+        private readonly ?TaskRelationRepository $taskRelations = null,
+        private readonly ?TaskEstimateRepository $taskEstimates = null
     )
     {
     }
@@ -132,6 +134,9 @@ final class TaskService
 
     public function list(array $filters, array $actor): array
     {
+        // Captured before the query so a delta client can advance its
+        // watermark to a value that is guaranteed to cover this snapshot.
+        $syncCapturedAt = gmdate('Y-m-d H:i:s');
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         // Strict per-project access check only for a single project filter; a
         // comma-separated multi-project list goes straight to the repository,
@@ -220,10 +225,19 @@ final class TaskService
             $meta['hierarchy'] = $result['hierarchy'];
         }
 
-        if (!empty($filters['updated_since'])) {
-            $meta['sync'] = [
-                'updated_since' => (string)$filters['updated_since'],
-            ];
+        if (!empty($filters['updated_since']) || !empty($filters['estimates_updated_since'])) {
+            $sync = [];
+            if (!empty($filters['updated_since'])) {
+                $sync['updated_since'] = (string)$filters['updated_since'];
+            }
+            if (!empty($filters['estimates_updated_since'])) {
+                $sync['estimates_updated_since'] = (string)$filters['estimates_updated_since'];
+            }
+            // Use server_time (not the max updated_at of the page) as the next
+            // watermark: a task matched through an estimate change may carry an
+            // older tasks.updated_at, so the page maximum would move backwards.
+            $sync['server_time'] = $syncCapturedAt;
+            $meta['sync'] = $sync;
         }
 
         if (!empty($filters['with_status_counts'])) {
@@ -239,8 +253,14 @@ final class TaskService
             );
         }
 
+        $items = array_map(fn(array $item): array => $this->sanitizeTask($item, $actor), $items);
+
+        if (!empty($filters['with_estimates'])) {
+            $items = $this->attachEstimates($items);
+        }
+
         return [
-            'items' => array_map(fn(array $item): array => $this->sanitizeTask($item, $actor), $items),
+            'items' => $items,
             'meta' => $meta,
         ];
     }
@@ -1178,6 +1198,37 @@ final class TaskService
         }
         // Public ID string (e.g. "usr_XXX") — resolve to integer
         return $this->teams->userIdByPublicId($str);
+    }
+
+    /**
+     * Adds the current active estimates to every task of a list page.
+     * Delta consumers replace their stored per-task estimates with this
+     * array, so an empty array means "no estimates left".
+     *
+     * @param array<int,array<string,mixed>> $items
+     * @return array<int,array<string,mixed>>
+     */
+    private function attachEstimates(array $items): array
+    {
+        $publicIds = [];
+        foreach ($items as $item) {
+            $publicId = (string)($item['public_id'] ?? '');
+            if ($publicId !== '') {
+                $publicIds[] = $publicId;
+            }
+        }
+
+        $grouped = ($this->taskEstimates !== null && $publicIds !== [])
+            ? $this->taskEstimates->listActiveByTaskPublicIds($publicIds)
+            : [];
+
+        foreach ($items as &$item) {
+            $publicId = (string)($item['public_id'] ?? '');
+            $item['estimates'] = $grouped[$publicId] ?? [];
+        }
+        unset($item);
+
+        return $items;
     }
 
     /** @param array<string,mixed> $task */

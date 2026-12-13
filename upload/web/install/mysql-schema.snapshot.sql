@@ -3201,6 +3201,7 @@ CREATE TABLE IF NOT EXISTS `task_estimates` (
   KEY `idx_task_estimates_option` (`estimate_option_id`),
   KEY `idx_task_estimates_assigned_by` (`assigned_by_user_id`,`assigned_at`),
   KEY `idx_task_estimates_deleted_at` (`deleted_at`),
+  KEY `idx_task_estimates_updated_at` (`updated_at`),
   KEY `idx_task_estimates_organization` (`organization_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -3889,7 +3890,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261013_000001_idempotency_claim_hardening', 'Idempotency keys: actor/organization/request binding, atomic in-flight claims, retention columns', NOW()),
 ('20261211_000001_project_statuses', 'Create project_statuses table and add project_id column to statuses', NOW()),
 ('20261212_000001_notification_organization_backfill', 'Backfill notifications.organization_id from the related task or the recipient user workspace', NOW()),
-('20261212_000002_knowledge_space_organization_backfill', 'Backfill knowledge_spaces.organization_id from the default workspace', NOW());
+('20261212_000002_knowledge_space_organization_backfill', 'Backfill knowledge_spaces.organization_id from the default workspace', NOW()),
+('20261213_000003_task_estimates_updated_at_index', 'Index task estimate update timestamps for delta task sync', NOW());
 
 
 -- Baseline core permissions

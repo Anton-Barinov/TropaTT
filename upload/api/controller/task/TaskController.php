@@ -69,6 +69,9 @@ final class TaskController extends BaseController
         if (!empty($input['updated_since']) && strtotime((string)$input['updated_since']) === false) {
             $errors['updated_since'][] = $this->t('common/messages.invalid_date');
         }
+        if (!empty($input['estimates_updated_since']) && strtotime((string)$input['estimates_updated_since']) === false) {
+            $errors['estimates_updated_since'][] = $this->t('common/messages.invalid_date');
+        }
         $startBounds = [];
         foreach (['start_at_from', 'start_at_to'] as $field) {
             if (!isset($input[$field]) || trim((string)$input[$field]) === '') {

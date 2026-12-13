@@ -338,6 +338,9 @@ final class OpenApiSpec
                         'limit' => 'Page size (0 = unlimited, default 20, max 500).',
                         'page' => 'Page number (offset pagination).',
                         'cursor' => 'Opaque cursor for cursor pagination.',
+                        'updated_since' => 'Return tasks whose own row changed at or after this ISO/SQL date-time.',
+                        'estimates_updated_since' => 'Delta sync: return tasks changed at or after this date-time, including tasks whose estimates (assigned or removed) changed. Use meta.sync.server_time as the next watermark.',
+                        'with_estimates' => 'Set to "1" to embed the current estimates array in every returned task (replace stored estimates per task; an empty array means none are left).',
                         'with_status_counts' => 'Set to "1" to include per-status counts in meta for the full filtered set.',
                     ];
                     foreach ($queryParams as $paramName => $paramDescription) {
