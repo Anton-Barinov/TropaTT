@@ -2607,8 +2607,8 @@ html[data-theme-palette="evangelion"] {
 /* Structural accents. Scoped to the palette attribute: switching themes
    removes the attribute, so nothing below survives into another theme. */
 html[data-theme-palette="evangelion"] .crm-sidebar {
-  background: #0A0711;
-  border-right-color: #35215C;
+  background: #0A0711 !important;
+  border-right-color: #35215C !important;
 }
 html[data-theme-palette="evangelion"] .crm-sidebar .crm-brand,
 html[data-theme-palette="evangelion"] .crm-sidebar .nav-link {
@@ -2624,7 +2624,7 @@ html[data-theme-palette="evangelion"] .crm-nav .nav-link.active .crm-nav-icon {
 }
 html[data-theme-palette="evangelion"] .crm-topbar {
   border-bottom-color: #2B2140;
-  box-shadow: 0 1px 0 rgba(70, 240, 160, 0.08);
+  box-shadow: 0 1px 0 rgba(70, 240, 160, 0.08) !important;
 }
 html[data-theme-palette="evangelion"] .crm-btn-primary {
   background-color: var(--crm-accent);
