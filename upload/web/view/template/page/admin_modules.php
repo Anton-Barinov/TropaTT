@@ -36,7 +36,10 @@
 </div>
 
 <div class="crm-card crm-section-card p-3 mb-3" id="moduleUpdateProgress" hidden role="status" aria-live="polite">
-    <p id="moduleUpdateProgressText" class="mb-2"></p>
+    <div class="d-flex align-items-start gap-2">
+        <p id="moduleUpdateProgressText" class="mb-2 flex-grow-1"></p>
+        <button type="button" class="btn btn-sm crm-btn-secondary" id="moduleUpdateProgressClose" hidden><?= htmlspecialchars($t('admin_modules.update_hide', 'Скрыть'), ENT_QUOTES, 'UTF-8') ?></button>
+    </div>
     <progress id="moduleUpdateProgressBar" class="w-100" value="0" max="1" aria-label="<?= htmlspecialchars($t('admin_modules.update_progress', 'Ход обновления модулей'), ENT_QUOTES, 'UTF-8') ?>"></progress>
     <ul id="moduleUpdateProgressItems" class="small mb-0 mt-2"></ul>
 </div>
@@ -419,6 +422,9 @@
         var bar = document.getElementById('moduleUpdateProgressBar');
         var list = document.getElementById('moduleUpdateProgressItems');
         panel.hidden = false;
+        var closeButton = document.getElementById('moduleUpdateProgressClose');
+        if (closeButton) { closeButton.hidden = true; closeButton.disabled = true; }
+        bar.hidden = false;
         list.textContent = '';
         bar.max = plan.length;
         bar.value = 0;
@@ -461,6 +467,12 @@
         }).finally(function () {
             state.updateRunning = false;
             controls.forEach(function (control, index) { control.disabled = previousDisabled[index]; });
+            // The request has finished: keep the final per-module result, but
+            // stop showing a live progress bar that looks like a hang.
+            bar.value = bar.max;
+            bar.hidden = true;
+            var closeButton = document.getElementById('moduleUpdateProgressClose');
+            if (closeButton) { closeButton.hidden = false; closeButton.disabled = false; }
         });
     }
 
@@ -1555,6 +1567,13 @@
     bindBulkToolbar();
     bindMarketplaceToolbar();
     mpHandleOneClickHandoff();
+    var updateProgressClose = document.getElementById('moduleUpdateProgressClose');
+    if (updateProgressClose) {
+        updateProgressClose.addEventListener('click', function () {
+            var panel = document.getElementById('moduleUpdateProgress');
+            if (panel) panel.hidden = true;
+        });
+    }
     loadModules();
 })();
 </script>
