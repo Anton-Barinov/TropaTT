@@ -1886,7 +1886,8 @@ html[data-theme-palette="graphite"] {
    event hues, visual-editor accents, ::selection, body transition. Keep the
    shared selector in sync if new dark-scoped token groups are added. */
 html[data-theme="dark"],
-html[data-theme-palette="graphite"] {
+html[data-theme-palette="graphite"],
+html[data-theme-palette="evangelion"] {
   --crm-cal-teal-bg: #0F2B28;
   --crm-cal-teal-border: #1E4A43;
   --crm-cal-teal-accent: #169979;
@@ -1922,8 +1923,10 @@ html[data-theme-palette="graphite"] {
 
 html[data-theme="dark"] body,
 html[data-theme-palette="graphite"] body,
+html[data-theme-palette="evangelion"] body,
 html[data-theme="dark"] .crm-app,
-html[data-theme-palette="graphite"] .crm-app {
+html[data-theme-palette="graphite"] .crm-app,
+html[data-theme-palette="evangelion"] .crm-app {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 
@@ -2393,4 +2396,243 @@ html[data-theme-palette="emerald"] #crmApiStatusBar,
 html[data-theme-palette="indigo"] #crmApiStatusBar {
   background: var(--crm-primary) !important;
   color: #ffffff !important;
+}
+
+/* =========================== EVANGELION THEME ============================
+   NERV / Unit-01 inspired dark palette: near-black violet surfaces, a
+   violet primary and neon-green signal accents. Like graphite this is a
+   dark PALETTE OVERLAY — <html> keeps data-theme="dark" (so every dark
+   component repair applies as-is) and adds data-theme-palette="evangelion".
+
+   Every structural rule below is scoped to the palette attribute. Switching
+   to another theme removes the attribute, and with it all Evangelion
+   surfaces/accents, so no styles can leak into the next theme. */
+html[data-theme-palette="evangelion"] {
+  color-scheme: dark;
+  scrollbar-color: color-mix(in srgb, var(--crm-accent) 55%, transparent) var(--crm-surface-muted);
+
+  --crm-ink: #FFFFFF;
+  --crm-on-accent: #FFFFFF;
+  --crm-priority-high: #FF8A00;
+  /* Deep task-tree nesting accents — neon violet/magenta for legibility */
+  --crm-tree-level-3: #C77DFF;
+  --crm-tree-level-deep: #FF6AC1;
+
+  /* Legacy semantic aliases — violet equivalents */
+  --crm-muted: #A79BC9;
+  --crm-bg-hover: #1B1430;
+  --crm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --crm-accent-bg: rgba(109, 59, 235, 0.2);
+  --crm-bg-inverse: #211933;
+  --crm-text-inverse: #F4EEFF;
+  --crm-bg-secondary: #1B1430;
+  --crm-bg-subtle: #0E0A18;
+  --crm-border-light: rgba(200, 160, 255, 0.08);
+  --crm-green: #46F0A0;
+  --crm-text-secondary: #A79BC9;
+  --color-primary-200: #3A2566;
+  --color-primary-300: #5A3AA0;
+
+  --crm-bg: #08060D;
+  --crm-bg-deep: #040308;
+  --crm-surface: #120E1C;
+  --crm-surface-2: #191324;
+  --crm-surface-muted: #0D0A14;
+  --crm-surface-soft: #151020;
+  --crm-control-bg: #1B1430;
+  --crm-control-bg-muted: #151020;
+
+  --crm-border: #2B2140;
+  --crm-border-strong: #4A3570;
+  --crm-border-soft: #221A33;
+
+  /* Modal/offcanvas/drawer/popover surfaces — violet glass */
+  --crm-modal-bg-top: rgba(18, 14, 28, 0.97);
+  --crm-modal-bg-bottom: rgba(8, 6, 13, 0.98);
+  --crm-modal-accent: rgba(109, 59, 235, 0.2);
+  --crm-modal-border: rgba(86, 64, 128, 0.6);
+  --crm-popover-bg: rgba(18, 14, 28, 0.97);
+  --crm-popover-border: rgba(86, 64, 128, 0.6);
+
+  --crm-text: #EDE6FF;
+  --crm-text-muted: #A79BC9;
+  --crm-text-soft: #8C80AB;
+
+  --crm-accent: #6D3BEB;
+  --crm-accent-strong: #5B2ED6;
+  --crm-primary: #6D3BEB;
+  --crm-primary-hover: #835CF7;
+  --crm-primary-soft: #241640;
+  --crm-primary-border: #4A3380;
+
+  --crm-success: #46F0A0;
+  --crm-success-soft: #0E2A1D;
+  --crm-warning: #FFB020;
+  --crm-warning-soft: #33240B;
+  --crm-warning-border: #5C451A;
+  --crm-danger: #FF5D6C;
+  --crm-danger-soft: #331318;
+  --crm-danger-border: #5F2630;
+  --crm-info: #38E1FF;
+  --crm-info-soft: #102A33;
+
+  --crm-focus: rgba(109, 59, 235, 0.32);
+  --crm-focus-ring: #9B7BFF;
+
+  /* Loading/status overlay toast — deep violet keeps white text readable. */
+  --crm-status-bg: #5B2ED6;
+  --crm-error-bg: #B54038;
+
+  --crm-cal-teal-bg: #0B2320;
+  --crm-cal-teal-border: #175046;
+  --crm-cal-teal-accent: #46F0A0;
+  --crm-cal-teal-text: #C7FFE0;
+  --crm-cal-violet-bg: #241540;
+  --crm-cal-violet-border: #452B72;
+  --crm-cal-violet-accent: #A98BFF;
+  --crm-cal-violet-text: #E2D6FF;
+  --crm-cal-warning-bg: #33240B;
+  --crm-cal-warning-border: #5C451A;
+  --crm-cal-warning-accent: #FFB020;
+  --crm-cal-warning-text: #FFE0A3;
+  --crm-cal-success-bg: #0E2A1D;
+  --crm-cal-success-border: #1C4A33;
+  --crm-cal-success-accent: #46F0A0;
+  --crm-cal-success-text: #C7FFE0;
+  --crm-cal-danger-bg: #331318;
+  --crm-cal-danger-border: #5F2630;
+  --crm-cal-danger-accent: #FF5D6C;
+  --crm-cal-danger-text: #FFC9CE;
+
+  --crm-ve-accent: #A98BFF;
+  --crm-ve-accent-light: rgba(109, 59, 235, 0.2);
+  --crm-ve-surface: #120E1C;
+  --crm-ve-surface-soft: #191324;
+  --crm-ve-border: #2B2140;
+  --crm-ve-border-strong: #4A3570;
+  --crm-ve-text: #EDE6FF;
+  --crm-ve-text-muted: #A79BC9;
+  --crm-ve-danger: #FF5D6C;
+  --crm-ve-success: #46F0A0;
+
+  --color-primary-50: #1A1030;
+  --color-primary-100: #241640;
+  --color-primary-500: #6D3BEB;
+  --color-primary-600: #5B2ED6;
+  --color-primary-700: #835CF7;
+
+  --color-neutral-0: #FFFFFF;
+  --color-neutral-50: #0B0812;
+  --color-neutral-100: #120E1C;
+  --color-neutral-200: #2B2140;
+  --color-neutral-300: #4A3570;
+  --color-neutral-500: #A79BC9;
+  --color-neutral-700: #D6CCEF;
+  --color-neutral-900: #F7F2FF;
+
+  --color-danger-50: #2B1116;
+  --color-danger-100: #3B171E;
+  --color-danger-500: #FF5D6C;
+  --color-danger-600: #FF7F8B;
+
+  --color-warning-50: #2D2310;
+  --color-warning-100: #3D3115;
+  --color-warning-500: #FFB020;
+  --color-warning-600: #FFC24D;
+
+  --color-info-50: #102A33;
+  --color-info-100: #153742;
+  --color-info-500: #38E1FF;
+  --color-info-600: #6BE8FF;
+
+  --color-success-50: #0E2A1D;
+  --color-success-100: #143B29;
+  --color-success-600: #46F0A0;
+
+  /* Bootstrap bridge — native BS components follow the violet palette. */
+  --bs-primary: #6D3BEB;
+  --bs-primary-rgb: 109, 59, 235;
+  --bs-primary-bg-subtle: #241640;
+  --bs-primary-border-subtle: #4A3380;
+  --bs-primary-text-emphasis: #A98BFF;
+  --bs-info: #38E1FF;
+  --bs-info-rgb: 56, 225, 255;
+  --bs-info-bg-subtle: #102A33;
+  --bs-info-border-subtle: #1C4A55;
+  --bs-info-text-emphasis: #6BE8FF;
+  --bs-link-color: #46F0A0;
+  --bs-link-hover-color: #8CFFC4;
+  --bs-link-color-rgb: 70, 240, 160;
+  --bs-link-hover-color-rgb: 140, 255, 196;
+
+  --bs-body-bg: #08060D;
+  --bs-body-bg-rgb: 8, 6, 13;
+  --bs-body-color: #EDE6FF;
+  --bs-body-color-rgb: 237, 230, 255;
+  --bs-secondary-color: #A79BC9;
+  --bs-secondary-color-rgb: 167, 155, 201;
+  --bs-secondary-bg: #1B1430;
+  --bs-tertiary-bg: #0D0A14;
+  --bs-emphasis-color: #FFFFFF;
+  --bs-emphasis-color-rgb: 255, 255, 255;
+  --bs-border-color: #2B2140;
+  --bs-border-color-rgb: 43, 33, 64;
+
+  --bs-dropdown-bg: #191324;
+  --bs-dropdown-color: #EDE6FF;
+  --bs-dropdown-border-color: #4A3570;
+  --bs-dropdown-link-color: #EDE6FF;
+  --bs-dropdown-link-hover-bg: rgba(109, 59, 235, 0.18);
+  --bs-dropdown-link-hover-color: #FFFFFF;
+  --bs-dropdown-link-active-bg: #6D3BEB;
+  --bs-dropdown-link-active-color: #FFFFFF;
+  --bs-popover-bg: #191324;
+  --bs-popover-border-color: #4A3570;
+  --bs-table-color: #EDE6FF;
+  --bs-table-color-rgb: 237, 230, 255;
+  --bs-table-bg: transparent;
+  --bs-table-border-color: #2B2140;
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
+  --bs-table-hover-bg: rgba(109, 59, 235, 0.12);
+
+  /* Shadows become deeper on the near-black violet surfaces. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 1px 3px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --crm-shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --crm-shadow-card: 0 16px 42px rgba(0, 0, 0, 0.55);
+  --crm-shadow-hover: 0 24px 56px rgba(0, 0, 0, 0.65);
+}
+
+/* Structural accents. Scoped to the palette attribute: switching themes
+   removes the attribute, so nothing below survives into another theme. */
+html[data-theme-palette="evangelion"] .crm-sidebar {
+  background: #0A0711 !important;
+  border-right-color: #35215C !important;
+}
+html[data-theme-palette="evangelion"] .crm-sidebar .crm-brand,
+html[data-theme-palette="evangelion"] .crm-sidebar .nav-link {
+  color: #C9BCE6;
+}
+html[data-theme-palette="evangelion"] .crm-nav .nav-link.active {
+  background: rgba(109, 59, 235, 0.24);
+  color: #F2ECFF;
+  box-shadow: inset 3px 0 0 #46F0A0;
+}
+html[data-theme-palette="evangelion"] .crm-nav .nav-link.active .crm-nav-icon {
+  color: #46F0A0;
+}
+html[data-theme-palette="evangelion"] .crm-topbar {
+  border-bottom-color: #2B2140;
+  box-shadow: 0 1px 0 rgba(70, 240, 160, 0.08) !important;
+}
+html[data-theme-palette="evangelion"] .crm-btn-primary {
+  background-color: var(--crm-accent);
+  border-color: var(--crm-accent);
+  color: var(--crm-on-accent);
+}
+html[data-theme-palette="evangelion"] .crm-btn-primary:hover,
+html[data-theme-palette="evangelion"] .crm-btn-primary:focus {
+  background-color: var(--crm-accent-strong);
+  border-color: var(--crm-accent-strong);
 }
