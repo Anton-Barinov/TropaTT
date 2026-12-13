@@ -11103,7 +11103,9 @@ window.CRM.pageApiBindings = (function () {
           var saveEnvelope = await request('api/v1/profile/preferences', { method: 'PATCH', body: preferenceBody });
           var savedChannels = saveEnvelope && saveEnvelope.data ? saveEnvelope.data.module_channels : null;
           if (Array.isArray(savedChannels)) {
-            moduleColumns = savedChannels;
+            moduleColumns = savedChannels.map(function (column) {
+              return Object.assign({}, column, { id: String(column.channel_id || column.id || '') });
+            }).filter(function (column) { return column.id !== ''; });
             moduleState = {};
             moduleColumns.forEach(function (column) {
               moduleState[column.id] = {
