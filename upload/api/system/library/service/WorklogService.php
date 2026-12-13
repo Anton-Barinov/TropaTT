@@ -235,31 +235,38 @@ final class WorklogService
             $taskId = (int)$task['id'];
         }
 
-        $dailyTotal = $this->worklogs->getDailyTotalMinutes($userId, $logDate);
-        if ($dailyTotal + $minutesSpent > 1440) {
+        if (!$this->worklogs->acquireDailyLimitLock($userId, $logDate)) {
             return 'DAILY_LIMIT_EXCEEDED';
         }
+        try {
+            $dailyTotal = $this->worklogs->getDailyTotalMinutes($userId, $logDate);
+            if ($dailyTotal + $minutesSpent > 1440) {
+                return 'DAILY_LIMIT_EXCEEDED';
+            }
 
-        // Check if the target date falls in a locked period (TZ 5.4).
-        if ($this->worklogs->hasLockedWorklogsInDateRange($logDate, $logDate . ' 23:59:59')) {
-            return 'RATE_PERIOD_LOCKED';
-        }
-        if (\Api\Controller\Rate\RateController::isDateLocked($this->worklogs->getPdo(), $logDate)) {
-            return 'RATE_PERIOD_LOCKED';
-        }
+            // Check if the target date falls in a locked period (TZ 5.4).
+            if ($this->worklogs->hasLockedWorklogsInDateRange($logDate, $logDate . ' 23:59:59')) {
+                return 'RATE_PERIOD_LOCKED';
+            }
+            if (\Api\Controller\Rate\RateController::isDateLocked($this->worklogs->getPdo(), $logDate)) {
+                return 'RATE_PERIOD_LOCKED';
+            }
 
-        $this->worklogs->create([
-            'public_id' => $publicId,
-            'user_id' => $userId,
-            'task_id' => $taskId,
-            'minutes_spent' => $minutesSpent,
-            'note' => trim((string)($input['note'] ?? '')),
-            'logged_at' => (string)($input['logged_at'] ?? $now),
-            'started_at' => $this->parseIntervalTime($input['started_at'] ?? null),
-            'ended_at' => $this->parseIntervalTime($input['ended_at'] ?? null),
-            'activity_code' => $input['activity_code'] ?? null,
-            'created_at' => $now,
-        ]);
+            $this->worklogs->create([
+                'public_id' => $publicId,
+                'user_id' => $userId,
+                'task_id' => $taskId,
+                'minutes_spent' => $minutesSpent,
+                'note' => trim((string)($input['note'] ?? '')),
+                'logged_at' => (string)($input['logged_at'] ?? $now),
+                'started_at' => $this->parseIntervalTime($input['started_at'] ?? null),
+                'ended_at' => $this->parseIntervalTime($input['ended_at'] ?? null),
+                'activity_code' => $input['activity_code'] ?? null,
+                'created_at' => $now,
+            ]);
+        } finally {
+            $this->worklogs->releaseDailyLimitLock($userId, $logDate);
+        }
 
         // --- Rate snapshot (TZ 5.1) ---
         try {
@@ -394,18 +401,28 @@ final class WorklogService
         $targetMinutes = (int)($set['minutes_spent'] ?? $existing['minutes_spent'] ?? 0);
         $targetLoggedAt = (string)($set['logged_at'] ?? $existing['logged_at'] ?? gmdate('Y-m-d'));
         $targetDate = $this->parseLogDate($targetLoggedAt);
-        $dailyTotal = $this->worklogs->getDailyTotalMinutes((int)($existing['user_id'] ?? 0), $targetDate, (int)($existing['id'] ?? 0));
+        $lockUser = (int)($existing['user_id'] ?? 0);
+        if (!$this->worklogs->acquireDailyLimitLock($lockUser, $targetDate)) {
+            return 'DAILY_LIMIT_EXCEEDED';
+        }
+        $dailyTotal = $this->worklogs->getDailyTotalMinutes($lockUser, $targetDate, (int)($existing['id'] ?? 0));
         if ($dailyTotal + $targetMinutes > 1440) {
+            $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
             return 'DAILY_LIMIT_EXCEEDED';
         }
 
+        if ($set === []) {
+            $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
+        }
         if ($set !== []) {
             // Check rate_locked_at — locked periods reject ALL edits (TZ 5.1)
             if (!empty($existing['rate_locked_at'])) {
+                $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
                 return 'RATE_PERIOD_LOCKED';
             }
             $existingDate = $this->parseLogDate((string)($existing['logged_at'] ?? ''));
             if (\Api\Controller\Rate\RateController::isDateLocked($this->worklogs->getPdo(), $existingDate)) {
+                $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
                 return 'RATE_PERIOD_LOCKED';
             }
 
@@ -414,6 +431,7 @@ final class WorklogService
                 || array_key_exists('activity_code', $set);
 
             $this->worklogs->updateByPublicId($publicId, $set);
+            $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
 
             // Re-resolve rate snapshot if relevant fields changed
             if ($needsSnapshot) {

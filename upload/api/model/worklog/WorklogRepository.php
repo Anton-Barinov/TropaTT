@@ -238,6 +238,29 @@ final class WorklogRepository
             ->delete() > 0;
     }
 
+    /**
+     * Serialise the per-user/per-day quota check on MySQL. A named lock is
+     * released when the request ends, so an exception cannot leak it.
+     */
+    public function acquireDailyLimitLock(int $userId, string $date): bool
+    {
+        if ((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return true;
+        }
+        $stmt = $this->pdo->prepare('SELECT GET_LOCK(:name, 5)');
+        $stmt->execute(['name' => 'crm_worklog_daily_' . $userId . '_' . $date]);
+        return (int)$stmt->fetchColumn() === 1;
+    }
+
+    public function releaseDailyLimitLock(int $userId, string $date): void
+    {
+        if ((string)$this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return;
+        }
+        $stmt = $this->pdo->prepare('SELECT RELEASE_LOCK(:name)');
+        $stmt->execute(['name' => 'crm_worklog_daily_' . $userId . '_' . $date]);
+    }
+
     public function getDailyTotalMinutes(int $userId, string $date, ?int $excludeWorklogId = null): int
     {
         $startOfDay = $date . ' 00:00:00';
