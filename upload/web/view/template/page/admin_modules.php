@@ -461,9 +461,14 @@
                 ? window.CRM.i18n.t('admin_modules.queue_stopped', 'Очередь остановлена: результат последнего запроса не подтверждён. Проверьте установленную версию перед повтором; остальные модули не запускались.')
                 : window.CRM.i18n.t('admin_modules.batch_update_partial', 'Обновлено модулей: {success}, с ошибками: {fail}.').replace('{success}', String(result.updated.length)).replace('{fail}', String(result.failed.length));
             state.updates = {};
-            return loadModules();
+            return loadModules().then(function () {
+                // Refresh the available-update banner so a completed update
+                // does not leave a stale "updates available" call to action.
+                loadMarketplaceUpdates();
+            });
         }).catch(function () {
             text.textContent = window.CRM.i18n.t('admin_modules.queue_stopped', 'Очередь остановлена: результат последнего запроса не подтверждён. Проверьте установленную версию перед повтором; остальные модули не запускались.');
+            loadMarketplaceUpdates();
         }).finally(function () {
             state.updateRunning = false;
             controls.forEach(function (control, index) { control.disabled = previousDisabled[index]; });
