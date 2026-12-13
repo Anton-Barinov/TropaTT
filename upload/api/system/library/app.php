@@ -1455,7 +1455,8 @@ final class App
             $c->has('service.setting') ? $c->get('service.setting') : null,
             $c->get('db.pdo'),
             new \Api\System\Library\Service\AgentLeaseService($c->get('db.pdo')),
-            $c->get('repository.task_relation')
+            $c->get('repository.task_relation'),
+            $c->get('repository.task_estimate')
         ));
         $this->container->factory('service.task_bulk', fn(Container $c) => new TaskBulkService(
             $c->get('service.task'),

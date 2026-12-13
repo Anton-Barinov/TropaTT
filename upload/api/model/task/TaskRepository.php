@@ -1462,8 +1462,30 @@ final class TaskRepository
             $qb->whereRaw('(' . implode(' OR ', $conditions) . ')', $params);
         }
 
-        if (!empty($filters['updated_since'])) {
-            $qb->where('t.updated_at', '>=', (string)$filters['updated_since']);
+        // Delta sync. `updated_since` keeps its original meaning (the task row
+        // itself changed). `estimates_updated_since` additionally reports tasks
+        // whose estimates changed, because assigning or removing an estimate
+        // writes only to task_estimates and never touches tasks.updated_at.
+        // Soft-deleted estimate rows keep their updated_at, so removals travel
+        // in the same delta.
+        $taskUpdatedSince = trim((string)($filters['updated_since'] ?? ''));
+        $estimatesUpdatedSince = trim((string)($filters['estimates_updated_since'] ?? ''));
+        if ($taskUpdatedSince !== '' && $estimatesUpdatedSince !== '') {
+            $qb->whereRaw(
+                '(t.updated_at >= ? OR EXISTS ('
+                . 'SELECT 1 FROM task_estimates te_sync'
+                . ' WHERE te_sync.task_id = t.id AND te_sync.updated_at >= ?))',
+                [$taskUpdatedSince, $estimatesUpdatedSince]
+            );
+        } elseif ($taskUpdatedSince !== '') {
+            $qb->where('t.updated_at', '>=', $taskUpdatedSince);
+        } elseif ($estimatesUpdatedSince !== '') {
+            $qb->whereRaw(
+                '(t.updated_at >= ? OR EXISTS ('
+                . 'SELECT 1 FROM task_estimates te_sync'
+                . ' WHERE te_sync.task_id = t.id AND te_sync.updated_at >= ?))',
+                [$estimatesUpdatedSince, $estimatesUpdatedSince]
+            );
         }
 
         if (!empty($filters['start_at_from'])) {
