@@ -5517,7 +5517,7 @@ window.CRM.pageApiBindings = (function () {
       document.querySelectorAll('#tasksStates [data-state-item]').forEach(function (node) {
         node.classList.add('d-none');
       });
-      var stateName = (searchFilter || statusFilter || priorityFilter || assigneeFilter || managerFilter || projectFilter || clientFilter || cycleFilter || tagFilter || dueFilter || hideDoneFilter || kpi)
+      var stateName = (searchFilter || statusFilter || priorityFilter || assigneeFilter || managerFilter || projectFilter || clientFilter || cycleFilter || tagFilter || dueFilter || hideDoneFilter || includeArchivedProjectsFilter || kpi)
         ? 'no-results'
         : 'empty';
       var stateEl = document.querySelector('#tasksStates [data-state-item="' + stateName + '"]');
