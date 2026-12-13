@@ -1,6 +1,6 @@
 {
     "name": "crm.starter-kits",
-    "version": "1.0.17",
+    "version": "1.0.18",
     "vendor": "crm",
     "author": "Anton Barinov",
     "author_url": "https://github.com/Anton-Barinov",
@@ -23,7 +23,7 @@
             "id": "starter-kits",
             "title": "Стартовые комплекты",
             "route": "starter-kits",
-            "icon": "sparkles",
+            "icon": "wand-magic-sparkles",
             "permission": "settings.edit"
         }
     ],
