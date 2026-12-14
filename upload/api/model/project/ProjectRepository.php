@@ -291,6 +291,28 @@ final class ProjectRepository
         return (int)$stmt->fetchColumn();
     }
 
+    public function hasTaskForUser(int $projectId, int $actorUserId): bool
+    {
+        if ($projectId <= 0 || $actorUserId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM tasks
+             WHERE project_id = :project_id
+               AND deleted_at IS NULL
+               AND (assignee_user_id = :actor_id OR creator_user_id = :actor_id_2)
+             LIMIT 1'
+        );
+        $stmt->execute([
+            ':project_id' => $projectId,
+            ':actor_id' => $actorUserId,
+            ':actor_id_2' => $actorUserId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
     private function buildListQuery(array $filters, ?int $actorUserId, bool $actorIsRoot, string $order = 'DESC', bool $rlsScoped = false, ?int $organizationId = null): QueryBuilder
     {
         $qb = (new QueryBuilder($this->pdo))
@@ -389,6 +411,12 @@ final class ProjectRepository
                 $sql .= ' OR p.team_public_id IN (' . $placeholders . ')';
                 $params = array_merge($params, $accessibleTeamIds);
             }
+            // Related projects stay visible even when the user is not a team
+            // member: a task assigned to or created by them is enough.
+            $sql .= ' OR EXISTS (SELECT 1 FROM tasks pt WHERE pt.project_id = p.id'
+                . ' AND pt.deleted_at IS NULL'
+                . ' AND (pt.assignee_user_id = ? OR pt.creator_user_id = ?))';
+            $params = array_merge($params, [$actorUserId, $actorUserId]);
             $sql .= ')';
 
             $qb->whereRaw($sql, $params);

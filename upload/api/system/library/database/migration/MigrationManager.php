@@ -65,6 +65,7 @@ final class MigrationManager
             new RecurringRuleTitleMigration(),
             new CronLogDirectoriesMigration(),
             new TaskOwnOnlyPermissionMigration(),
+            new ProjectOwnOnlyPermissionMigration(),
             new GanttPerformanceIndexesMigration(),
             new TaskStartAtRangeIndexMigration(),
             new KnowledgeEntityLinkUniquenessMigration(),

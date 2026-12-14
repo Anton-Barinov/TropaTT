@@ -74,6 +74,22 @@ final class ActorPermission
     }
 
     /**
+     * True when the internal actor may see and edit every project in the
+     * workspace. project.own_only keeps project.manage API access but limits
+     * lists, reads and edits to the actor's own, managed or task-related
+     * projects.
+     */
+    public static function canManageAllProjects(array $actor): bool
+    {
+        if (!self::canManageProjects($actor)) {
+            return false;
+        }
+
+        $codes = $actor['permission_codes'] ?? [];
+        return !(is_array($codes) && in_array('project.own_only', $codes, true));
+    }
+
+    /**
      * True when the internal actor may read projects. Task flows need it as
      * much as the project screens do: picking a project for a new task, moving
      * a task between projects and filtering the task list by project all go
@@ -86,6 +102,17 @@ final class ActorPermission
         }
 
         return self::has($actor, 'project.manage') || self::has($actor, 'task.manage');
+    }
+
+    /** True when the actor may read every project behind the task pickers. */
+    public static function canReadAllProjects(array $actor): bool
+    {
+        if (!self::canReadProjects($actor)) {
+            return false;
+        }
+
+        $codes = $actor['permission_codes'] ?? [];
+        return !(is_array($codes) && in_array('project.own_only', $codes, true));
     }
 
     /**
