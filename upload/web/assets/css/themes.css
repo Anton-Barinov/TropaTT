@@ -813,6 +813,14 @@ html[data-theme="dark"] .crm-chip {
   color: var(--crm-text-muted);
 }
 
+/* Client chips keep their informational tint on dark surfaces (the generic
+   dark chip rule above would otherwise flatten them to a neutral badge). */
+html[data-theme="dark"] .crm-chip.crm-chip-client {
+  background: var(--crm-info-soft);
+  border-color: var(--crm-info-soft);
+  color: var(--crm-info);
+}
+
 /* Searchable dropdown + topbar search field */
 html[data-theme="dark"] .crm-searchable-dropdown {
   background: var(--crm-surface-2);
@@ -2902,12 +2910,12 @@ html[data-theme-palette="evangelion_red"] .crm-btn-danger-soft {
    buttons and checked controls; as the inherited link color on charcoal it
    would sit at 3.5:1. Links and primary-tinted chips therefore use the
    lighter hazard tint, while solid red stays on filled surfaces. */
-html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge) {
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):not(.crm-chip) {
   color: #FF6B66;
   text-decoration-color: rgba(255, 107, 102, 0.45);
 }
-html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):hover,
-html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):focus {
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):not(.crm-chip):hover,
+html[data-theme-palette="evangelion_red"] a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.badge):not(.crm-chip):focus {
   color: #FF9A95;
 }
 html[data-theme-palette="evangelion_red"] .crm-planner-tag-subtask,
