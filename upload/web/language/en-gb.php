@@ -5364,6 +5364,7 @@ return array (
     'summary_dates_due_label' => 'Due date',
     'summary_dates_end_label' => 'Planned completion',
     'summary_project_label' => 'Related project',
+    'summary_client_label' => 'Client',
     'summary_project_edit_aria' => 'Edit project',
     'modal_create_subtask' => 
     array (

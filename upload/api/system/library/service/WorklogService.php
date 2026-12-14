@@ -13,6 +13,7 @@ use Api\System\Library\Database\Builder\QueryBuilder;
 use Api\System\Library\Logger\JsonLogger;
 use Api\System\Library\Module\ModuleEvents;
 use Api\System\Library\Support\TimeOverlapMath;
+use Api\System\Library\Support\WorklogTime;
 use Api\System\Library\Support\Ulid;
 use Api\System\Library\Service\ExternalUserService;
 use Api\System\Library\Service\RateResolutionService;
@@ -172,7 +173,7 @@ final class WorklogService
         );
 
         return [
-            'items' => $items,
+            'items' => array_map(fn(array $row): array => $this->withDisplayTimes($row), $items),
             'meta' => [
                 'pagination' => [
                     'page' => $page,
@@ -192,9 +193,9 @@ final class WorklogService
         }
 
         $now = gmdate('Y-m-d H:i:s');
-        $logDate = $this->parseLogDate((string)($input['logged_at'] ?? $now));
-        $today = gmdate('Y-m-d');
-        if ($logDate > $today) {
+        $loggedAt = WorklogTime::normalize($input['logged_at'] ?? '');
+        $logDate = WorklogTime::dateOf($loggedAt);
+        if ($logDate > WorklogTime::today()) {
             return 'FUTURE_DATE_FORBIDDEN';
         }
         if (!empty($input['started_at'])) {
@@ -258,7 +259,7 @@ final class WorklogService
                 'task_id' => $taskId,
                 'minutes_spent' => $minutesSpent,
                 'note' => trim((string)($input['note'] ?? '')),
-                'logged_at' => (string)($input['logged_at'] ?? $now),
+                'logged_at' => $loggedAt,
                 'started_at' => $this->parseIntervalTime($input['started_at'] ?? null),
                 'ended_at' => $this->parseIntervalTime($input['ended_at'] ?? null),
                 'activity_code' => $input['activity_code'] ?? null,
@@ -270,7 +271,6 @@ final class WorklogService
 
         // --- Rate snapshot (TZ 5.1) ---
         try {
-            $logDate = $this->parseLogDate((string)($input['logged_at'] ?? $now));
             $resolution = $this->getRateResolver()->resolve(
                 $userId,
                 $taskId,
@@ -314,7 +314,7 @@ final class WorklogService
             $this->publishEvent(ModuleEvents::WORKLOG_CREATED, $this->worklogPayload($created), $actor);
         }
 
-        return $created;
+        return is_array($created) ? $this->withDisplayTimes($created) : $created;
     }
 
     public function get(string $publicId, array $actor): ?array
@@ -328,7 +328,7 @@ final class WorklogService
             return null;
         }
 
-        return $item;
+        return $this->withDisplayTimes($item);
     }
 
     public function update(string $publicId, array $input, array $actor)
@@ -354,11 +354,11 @@ final class WorklogService
             $set['note'] = trim((string)$input['note']);
         }
         if (array_key_exists('logged_at', $input)) {
-            $logDate = $this->parseLogDate((string)$input['logged_at']);
-            if ($logDate > gmdate('Y-m-d')) {
+            $loggedAt = WorklogTime::normalize($input['logged_at']);
+            if (WorklogTime::dateOf($loggedAt) > WorklogTime::today()) {
                 return 'FUTURE_DATE_FORBIDDEN';
             }
-            $set['logged_at'] = (string)$input['logged_at'];
+            $set['logged_at'] = $loggedAt;
         }
         if (array_key_exists('started_at', $input) || array_key_exists('ended_at', $input)) {
             if (!empty($input['started_at'])) {
@@ -399,8 +399,8 @@ final class WorklogService
 
         // Validate daily total minutes on update
         $targetMinutes = (int)($set['minutes_spent'] ?? $existing['minutes_spent'] ?? 0);
-        $targetLoggedAt = (string)($set['logged_at'] ?? $existing['logged_at'] ?? gmdate('Y-m-d'));
-        $targetDate = $this->parseLogDate($targetLoggedAt);
+        $targetLoggedAt = (string)($set['logged_at'] ?? $existing['logged_at'] ?? WorklogTime::normalize(''));
+        $targetDate = WorklogTime::dateOf($targetLoggedAt);
         $lockUser = (int)($existing['user_id'] ?? 0);
         if (!$this->worklogs->acquireDailyLimitLock($lockUser, $targetDate)) {
             return 'DAILY_LIMIT_EXCEEDED';
@@ -420,7 +420,7 @@ final class WorklogService
                 $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
                 return 'RATE_PERIOD_LOCKED';
             }
-            $existingDate = $this->parseLogDate((string)($existing['logged_at'] ?? ''));
+            $existingDate = WorklogTime::dateOf((string)($existing['logged_at'] ?? ''));
             if (\Api\Controller\Rate\RateController::isDateLocked($this->worklogs->getPdo(), $existingDate)) {
                 $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
                 return 'RATE_PERIOD_LOCKED';
@@ -441,7 +441,7 @@ final class WorklogService
                         : ($existing['task_id'] ?? null);
                     $currentLoggedAt = array_key_exists('logged_at', $set)
                         ? $set['logged_at']
-                        : ($existing['logged_at'] ?? gmdate('Y-m-d H:i:s'));
+                        : ($existing['logged_at'] ?? WorklogTime::normalize(''));
                     $currentActivityCode = array_key_exists('activity_code', $set)
                         ? $set['activity_code']
                         : ($existing['activity_code'] ?? null);
@@ -554,6 +554,28 @@ final class WorklogService
      * @param array<string, mixed> $extra
      * @return array<string, mixed>
      */
+    /**
+     * Add timezone-aware display values next to the stored wall clocks:
+     * logged_at is app-timezone wall time, started_at/ended_at are UTC.
+     * The UI parses the ISO values so each viewer sees their own local time.
+     *
+     * @param array<string, mixed> $item
+     * @return array<string, mixed>
+     */
+    private function withDisplayTimes(array $item): array
+    {
+        if (array_key_exists('logged_at', $item)) {
+            $item['logged_at_iso'] = WorklogTime::toAppIso($item['logged_at']);
+        }
+        if (array_key_exists('started_at', $item)) {
+            $item['started_at_iso'] = WorklogTime::toUtcIso($item['started_at']);
+        }
+        if (array_key_exists('ended_at', $item)) {
+            $item['ended_at_iso'] = WorklogTime::toUtcIso($item['ended_at']);
+        }
+        return $item;
+    }
+
     private function worklogPayload(array $item, array $extra = []): array
     {
         return [
@@ -564,8 +586,11 @@ final class WorklogService
             'client_public_id' => $item['client_public_id'] ?? null,
             'minutes_spent' => (int)($item['minutes_spent'] ?? 0),
             'logged_at' => $item['logged_at'] ?? null,
+            'logged_at_iso' => WorklogTime::toAppIso($item['logged_at'] ?? null),
             'started_at' => $item['started_at'] ?? null,
+            'started_at_iso' => WorklogTime::toUtcIso($item['started_at'] ?? null),
             'ended_at' => $item['ended_at'] ?? null,
+            'ended_at_iso' => WorklogTime::toUtcIso($item['ended_at'] ?? null),
             'activity_code' => $item['activity_code'] ?? null,
             'created_at' => $item['created_at'] ?? null,
         ] + $extra;
@@ -822,19 +847,7 @@ final class WorklogService
      */
     private function parseLogDate(string $raw): string
     {
-        $raw = trim($raw);
-        if ($raw === '') {
-            return gmdate('Y-m-d');
-        }
-        // If it's a date-only string (Y-m-d), parse in UTC to avoid offset issues.
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
-            return $raw;
-        }
-        // Full datetime — use strtotime with UTC suffix if no timezone info.
-        if (preg_match('/[zZ]$/', $raw) || preg_match('/[+-]\d{2}:?\d{2}$/', $raw)) {
-            return gmdate('Y-m-d', strtotime($raw));
-        }
-        return gmdate('Y-m-d', strtotime($raw . ' UTC'));
+        return WorklogTime::dateOf($raw);
     }
 
     /** Convert a stored UTC 'Y-m-d H:i:s' value to Unix seconds. */

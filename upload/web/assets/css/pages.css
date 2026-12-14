@@ -4012,6 +4012,12 @@ font-size: 0.72rem;
   color: var(--crm-text-muted);
   background: var(--crm-surface-2);
 }
+.crm-chip.crm-chip-client {
+  border-color: var(--crm-info-soft);
+  color: var(--crm-info);
+  background: var(--crm-info-soft);
+  gap: 0.3rem;
+}
 
 .crm-tasks-page .crm-tasks-view-toggle {
   flex-wrap: nowrap;
@@ -13674,6 +13680,22 @@ a.task-tag:hover {
 .crm-kanban-priority {
     background: var(--crm-warning-soft);
     color: var(--crm-warning);
+}
+
+.crm-kanban-client {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--crm-info-soft);
+    color: var(--crm-info);
+    font-size: 10px;
+    font-weight: 600;
 }
 
 .crm-kanban-date {

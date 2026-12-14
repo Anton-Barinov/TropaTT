@@ -564,6 +564,10 @@
           </div>
         </form>
       </div>
+      <div class="crm-info-panel mb-2">
+        <small class="text-muted" data-i18n="task_detail.summary_client_label"><?= htmlspecialchars($t('task_detail.summary_client_label', 'Клиент'), ENT_QUOTES, 'UTF-8') ?></small>
+        <div class="crm-summary-value"><a href="index.php?route=clients" id="taskClientLink">—</a></div>
+      </div>
     </div>
     </div>
   </aside>

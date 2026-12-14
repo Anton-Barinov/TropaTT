@@ -5407,6 +5407,7 @@ return array (
     'summary_dates_due_label' => '截止日期',
     'summary_dates_end_label' => '计划完成日期',
     'summary_project_label' => '关联项目',
+    'summary_client_label' => '客户',
     'summary_project_edit_aria' => '编辑项目',
     'modal_create_subtask' => 
     array (
