@@ -4017,6 +4017,10 @@ font-size: 0.72rem;
   color: var(--crm-info);
   background: var(--crm-info-soft);
   gap: 0.3rem;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .crm-tasks-page .crm-tasks-view-toggle {

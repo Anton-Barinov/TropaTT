@@ -5157,7 +5157,7 @@ window.CRM.br1 = (function () {
       return '<div class="crm-timeline-item">'
         + '<div><strong>' + escapeHtml(headline) + '</strong></div>'
         + (detail ? '<div class="small mt-1">' + escapeHtml(detail) + '</div>' : '')
-        + '<div class="small text-muted mt-1">' + escapeHtml(actor) + ' · ' + escapeHtml(formatDate(item.created_at)) + '</div>'
+        + '<div class="small text-muted mt-1">' + escapeHtml(actor) + ' · ' + escapeHtml(formatDate(item.created_at_iso || item.created_at)) + '</div>'
         + '</div>';
     }).join('') : window.CRM.i18n.t('js.br1.div_class_crm_timeline_item_istoriya_izmeneniy_poka_pus', '<div class="crm-timeline-item">История изменений пока пуста.</div>');
   }
@@ -8437,7 +8437,7 @@ window.CRM.br1 = (function () {
           + window.CRM.i18n.t('js.br1.details_class_crm_worklog_more_summary_class_btn_btn_li', '<details class="crm-worklog-more"><summary class="btn crm-btn-secondary crm-btn-compact" aria-label="Дополнительные действия"><span>...</span></summary><div class="crm-worklog-more-menu"><button class="btn btn-sm crm-btn-danger crm-btn-compact" type="button" data-worklog-delete-view="') + escapeHtml(worklogId) + window.CRM.i18n.t('js.br1.udalit_button_div_details_div', '">Удалить</button></div></details></div>')
           + '</div>'
           + noteHtml
-          + window.CRM.i18n.t('js.br1.div_class_crm_worklog_meta_avtor', '<div class="crm-worklog-meta">Автор: ') + escapeHtml(author) + window.CRM.i18n.t('js.br1.sozdano', ' · Создано: ') + escapeHtml(formatDate(item.created_at)) + '</div>'
+          + window.CRM.i18n.t('js.br1.div_class_crm_worklog_meta_avtor', '<div class="crm-worklog-meta">Автор: ') + escapeHtml(author) + window.CRM.i18n.t('js.br1.sozdano', ' · Создано: ') + escapeHtml(formatDate(item.created_at_iso || item.created_at)) + '</div>'
           + '</article>';
       }
       return '<article class="crm-worklog-card is-editing" data-worklog-id="' + escapeHtml(worklogId) + '">'
@@ -8452,7 +8452,7 @@ window.CRM.br1 = (function () {
         + window.CRM.i18n.t('js.br1.div_class_col_md_3_label_class_form_label_data_vremya_l', '<div class="col-md-3"><label class="form-label">Дата/время</label><input class="form-control" type="datetime-local" name="logged_at" value="') + escapeHtml(draft.logged_at) + '" required></div>'
         + '<div class="col-md-6"><label class="form-label">' + window.CRM.i18n.t('js.br1.worklog_activity_label', 'Вид работ') + '</label><select class="form-select" name="activity_code">' + worklogActivityOptionsHtml(draft.activity_code) + '</select></div>'
         + window.CRM.i18n.t('js.br1.div_class_col_md_6_label_class_form_label_kommentariy_l', '<div class="col-md-6"><label class="form-label">Комментарий</label><input class="form-control" name="note" maxlength="8000" value="') + escapeHtml(draft.note) + '"></div>'
-        + window.CRM.i18n.t('js.br1.div_class_col_12_div_class_crm_worklog_meta_avtor', '<div class="col-12"><div class="crm-worklog-meta">Автор: ') + escapeHtml(author) + window.CRM.i18n.t('js.br1.sozdano_2', ' · Создано: ') + escapeHtml(formatDate(item.created_at)) + '</div></div>'
+        + window.CRM.i18n.t('js.br1.div_class_col_12_div_class_crm_worklog_meta_avtor', '<div class="col-12"><div class="crm-worklog-meta">Автор: ') + escapeHtml(author) + window.CRM.i18n.t('js.br1.sozdano_2', ' · Создано: ') + escapeHtml(formatDate(item.created_at_iso || item.created_at)) + '</div></div>'
         + '<div class="col-12 crm-task-row-actions">'
         + window.CRM.i18n.t('js.br1.button_class_btn_btn_sm_crm_btn_primary_crm_btn_compact_2', '<button class="btn btn-sm crm-btn-primary crm-btn-compact" type="submit">Сохранить</button>')
         + '<button class="btn btn-sm crm-btn-secondary crm-btn-compact" type="button" data-worklog-edit-cancel="' + escapeHtml(worklogId) + window.CRM.i18n.t('js.br1.otmena_button_4', '">Отмена</button>')
