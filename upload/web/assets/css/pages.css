@@ -6716,6 +6716,20 @@ body.modal-open {
   line-height: 1.35;
 }
 
+/* The task key doubles as the short, shareable task address (?task=TASK-155).
+   Keep it visually identical to plain summary text until hover/focus. */
+.crm-task-detail-page .crm-summary-value .crm-task-key-link {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dashed color-mix(in srgb, var(--crm-text-muted) 65%, transparent);
+}
+
+.crm-task-detail-page .crm-summary-value .crm-task-key-link:hover,
+.crm-task-detail-page .crm-summary-value .crm-task-key-link:focus-visible {
+  color: var(--crm-accent-strong);
+  border-bottom-color: currentColor;
+}
+
 .crm-task-detail-page .crm-task-side-actions .btn {
   justify-content: flex-start;
   text-align: left;

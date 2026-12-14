@@ -4596,6 +4596,14 @@ return array (
     'activation_error' => 'Activation error',
     'network_error' => 'Network error',
   ),
+  'task_link_not_found' => 
+  array (
+    'title' => 'Task not found — TropaTT',
+    'heading' => 'Task not found',
+    'message' => 'No task was found for key {key}, or you do not have access to it.',
+    'search_link' => 'Search tasks',
+    'back_link' => 'Back to tasks',
+  ),
   'dashboard' => 
   array (
     'cycles_more' => 'All cycles',
@@ -5173,6 +5181,8 @@ return array (
     'sidebar_save_error' => 'Failed to save column',
     'ai_preview_label' => 'Apply preview:',
     'copy_key_title' => 'Copy key',
+    'short_link_title' => 'Short task link',
+    'copy_short_link_title' => 'Copy short link',
     'history_title' => 'Change history',
     'activity_title' => 'Activity',
     'modal_ai_diff_apply_btn' => 'Apply',

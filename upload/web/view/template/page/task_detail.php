@@ -466,6 +466,7 @@
         <div class="crm-summary-value d-flex align-items-center gap-2">
           <span id="taskKeyValue">—</span>
           <button class="btn btn-sm crm-btn-ghost crm-btn-icon" id="taskKeyCopyBtn" title="<?= htmlspecialchars($t('task_detail.copy_key_title', 'Копировать ключ'), ENT_QUOTES, 'UTF-8') ?>" style="display:none" data-i18n-title="task_detail.copy_key_title"></button>
+          <button class="btn btn-sm crm-btn-ghost crm-btn-icon" id="taskShortLinkCopyBtn" title="<?= htmlspecialchars($t('task_detail.copy_short_link_title', 'Копировать короткую ссылку'), ENT_QUOTES, 'UTF-8') ?>" style="display:none" data-i18n-title="task_detail.copy_short_link_title"></button>
         </div>
       </div>
       <div class="crm-info-panel mb-2">

@@ -20,6 +20,7 @@ return [
     'projects' => [Web\Controller\Page\ProjectsController::class, 'index'],
     'project-detail' => [Web\Controller\Page\ProjectDetailController::class, 'index'],
     'tasks' => [Web\Controller\Page\TasksController::class, 'index'],
+    'task' => [Web\Controller\Page\TaskShortLinkController::class, 'index'],
     'task-detail' => [Web\Controller\Page\TaskDetailController::class, 'index'],
     'kanban' => [Web\Controller\Page\KanbanController::class, 'index'],
     'gantt' => [Web\Controller\Page\GanttController::class, 'index'],

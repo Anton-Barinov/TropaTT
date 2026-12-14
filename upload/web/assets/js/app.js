@@ -128,18 +128,43 @@
         var isExternalUser = Boolean(meUser && meUser.is_external);
         var query = new URLSearchParams(window.location.search || '');
         var returnRoute = query.get('return_route') || query.get('redirect');
+        var returnQuery = query.get('redirect_query') || '';
         // External guest (client portal) users have no dashboard/admin access:
         // web/index.php's $externalAllowedRoutes is the only page shell list
         // they may land on. The ?redirect= param (added when an anonymous
         // visitor hit a protected page) may point at internal-only routes, so
         // validate it and fall back to the projects list otherwise.
         if (isExternalUser) {
-          var externalAllowedRoutes = ['projects', 'project-detail', 'tasks', 'task-detail', 'notifications', 'profile', 'my-earnings'];
+          var externalAllowedRoutes = ['projects', 'project-detail', 'tasks', 'task-detail', 'task', 'notifications', 'profile', 'my-earnings'];
           if (!returnRoute || externalAllowedRoutes.indexOf(returnRoute) === -1) {
             returnRoute = '';
           }
         }
-        window.location.href = withQuery(returnRoute || (isExternalUser ? 'projects' : 'dashboard'));
+        var targetUrl = withQuery(returnRoute || (isExternalUser ? 'projects' : 'dashboard'));
+        // Re-apply deep-link parameters the server stashed on the login URL
+        // when it redirected an anonymous visitor (e.g. ?task=TASK-155 short
+        // links, record ids, filters). Routing/auth parameters are dropped and
+        // the URL is rebuilt with URLSearchParams so crafted input can only add
+        // query parameters, never change the destination page.
+        if (returnQuery) {
+          try {
+            var carry = new URLSearchParams(returnQuery);
+            var extra = new URLSearchParams();
+            carry.forEach(function (value, key) {
+              if (key === 'route' || key === '_route_' || key === 'redirect' || key === 'return_route' || key === 'redirect_query') {
+                return;
+              }
+              extra.append(key, value);
+            });
+            var extraQuery = extra.toString();
+            if (extraQuery) {
+              targetUrl += '&' + extraQuery;
+            }
+          } catch (ignore) {
+            // A malformed carried query must never block sign-in.
+          }
+        }
+        window.location.href = targetUrl;
       } catch (error) {
         try { window.sessionStorage.removeItem(LOGIN_FORM_STATE_KEY); } catch (ignore) { void ignore; }
         var normalized = window.CRM.api && typeof window.CRM.api.normalizeError === 'function'
