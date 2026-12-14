@@ -685,6 +685,8 @@
     var clientChatPublicId = null;
     var clientChatMessages = [];
     var chatW = window.CRM && window.CRM.chat;
+    var clientChatDetail = null;
+    var clientChatParticipants = [];
     var clientReplyTo = null;
     var clientEditingMessage = null;
 
@@ -728,6 +730,288 @@
       node.innerHTML = '<div><strong><?= htmlspecialchars($t('project_detail.client_chat_reply', 'Ответ'), ENT_QUOTES, 'UTF-8') ?></strong><span>' + esc((clientReplyTo.text || '').substring(0, 120)) + '</span></div><button type="button" aria-label="<?= htmlspecialchars($t('project_detail.client_chat_cancel_reply', 'Отменить'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
       var closeBtn = node.querySelector('button');
       if (closeBtn) closeBtn.addEventListener('click', function () { clientReplyTo = null; renderClientReplyPreview(); });
+    }
+
+    function projectChatInfoModal(title, bodyHtml) {
+      var old = document.getElementById('projectChatInfoModal');
+      if (old) old.remove();
+      var modal = document.createElement('div');
+      modal.id = 'projectChatInfoModal';
+      modal.className = 'crm-chat-modal is-open';
+      modal.innerHTML = '<div class="crm-chat-modal-panel crm-chat-info-panel"><div class="crm-chat-modal-head"><h2 class="h5 mb-0">' + chatW.esc(title) + '</h2><button class="btn-close" type="button" aria-label="' + chatW.esc(window.CRM.i18n.t('page.close_aria', 'Закрыть')) + '"></button></div>' + bodyHtml + '</div>';
+      document.body.appendChild(modal);
+      modal.querySelector('.btn-close').addEventListener('click', function () { modal.remove(); });
+      modal.addEventListener('click', function (event) { if (event.target === modal) modal.remove(); });
+    }
+
+    function projectChatPlural(count, one, few, many) {
+      var mod10 = count % 10, mod100 = count % 100;
+      if (mod10 === 1 && mod100 !== 11) return one;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+      return many;
+    }
+
+    function showProjectChatParticipants() {
+      var list = Array.isArray(clientChatParticipants) ? clientChatParticipants : [];
+      var html = '<div class="crm-chat-participants-list">' + list.map(function (user) {
+        var role = String(user.role || '') === 'admin'
+          ? window.CRM.i18n.t('chat.role_admin', 'Администратор')
+          : window.CRM.i18n.t('chat.role_participant', 'Участник');
+        return '<div><strong>' + chatW.esc(user.full_name || user.login || window.CRM.i18n.t('chat.default_sender', 'Пользователь')) + '</strong><span>' + chatW.esc(role + (user.login ? ' · @' + user.login : '')) + '</span></div>';
+      }).join('') + '</div>';
+      projectChatInfoModal(window.CRM.i18n.t('chat.modal_participants_title', 'Участники чата'), html);
+    }
+
+    function showProjectChatImage(url, name) {
+      var title = name || window.CRM.i18n.t('chat.image_default', 'Изображение');
+      projectChatInfoModal(title, '<img class="crm-chat-modal-image" src="' + chatW.esc(url) + '" alt="' + chatW.esc(title) + '">');
+    }
+
+    async function showProjectMessageHistory(messageId) {
+      if (!clientChatPublicId || !messageId) return;
+      var items = [];
+      try {
+        var env = await api.request('api/v1/chats/' + encodeURIComponent(clientChatPublicId) + '/messages/' + encodeURIComponent(messageId) + '/history', { method: 'GET' });
+        items = (env && env.data && env.data.items) || [];
+      } catch (e) { items = []; }
+      var body;
+      if (!items.length) {
+        body = '<div class="crm-chat-history-empty">' + chatW.esc(window.CRM.i18n.t('chat.history_empty', 'Нет записей об изменении.')) + '</div>';
+      } else {
+        body = '<div class="crm-chat-history-list">' + items.map(function (entry) {
+          var actor = entry.actor_name || entry.actor_login || window.CRM.i18n.t('chat.default_sender', 'Пользователь');
+          return '<div class="crm-chat-history-item"><div class="crm-chat-history-meta"><strong>' + chatW.esc(actor) + '</strong><time>' + chatW.esc(entry.created_at || '') + '</time></div>'
+            + (entry.before_text !== null && entry.before_text !== undefined ? '<div class="crm-chat-history-version"><span>' + window.CRM.i18n.t('chat.history_before', 'Было') + '</span><div class="crm-chat-message-text">' + chatW.renderMessageText(String(entry.before_text)) + '</div></div>' : '')
+            + (entry.after_text !== null && entry.after_text !== undefined ? '<div class="crm-chat-history-version"><span>' + window.CRM.i18n.t('chat.history_after', 'Стало') + '</span><div class="crm-chat-message-text">' + chatW.renderMessageText(String(entry.after_text)) + '</div></div>' : '')
+            + '</div>';
+        }).join('') + '</div>';
+      }
+      projectChatInfoModal(window.CRM.i18n.t('chat.history_title', 'История изменений'), body);
+    }
+
+    var projectEmojiSet = ['👍', '👌', '🙏', '🔥', '✅', '⚡', '🙂', '🤝', '💡', '📌', '👀', '🚀'];
+    var projectStickerSet = [
+      { label: window.CRM.i18n.t('chat.sticker_done', 'Сделано'), text: '[стикер: сделано ✅]' },
+      { label: window.CRM.i18n.t('chat.sticker_accepted', 'Принято'), text: '[стикер: принято 🤝]' },
+      { label: window.CRM.i18n.t('chat.sticker_attention', 'Внимание'), text: '[стикер: нужно внимание 📌]' },
+      { label: window.CRM.i18n.t('chat.sticker_great', 'Отлично'), text: '[стикер: отлично 🚀]' },
+      { label: window.CRM.i18n.t('chat.sticker_gif_applause', 'GIF: аплодисменты'), text: '[gif: аплодисменты 👏]' },
+      { label: window.CRM.i18n.t('chat.sticker_gif_in_progress', 'GIF: в работе'), text: '[gif: в работе ⚙️]' }
+    ];
+
+    function insertProjectChatText(text) {
+      var input = document.getElementById('projectClientChatInput');
+      if (!input) return;
+      var start = input.selectionStart != null ? input.selectionStart : input.value.length;
+      var end = input.selectionEnd != null ? input.selectionEnd : input.value.length;
+      input.value = input.value.slice(0, start) + text + input.value.slice(end);
+      input.focus();
+      input.selectionStart = input.selectionEnd = start + text.length;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function renderProjectEmojiPicker() {
+      var picker = document.getElementById('projectClientChatEmojiPicker');
+      if (!picker || picker.dataset.rendered === '1') return;
+      picker.innerHTML = '<div class="crm-chat-picker-section" aria-label="' + chatW.esc(window.CRM.i18n.t('chat.picker_emoji_aria', 'Эмоджи')) + '">' + projectEmojiSet.map(function (item) {
+        return '<button type="button" data-emoji="' + chatW.esc(item) + '" title="' + chatW.esc(window.CRM.i18n.t('chat.picker_add_emoji_title', 'Добавить эмоджи ') + item) + '" aria-label="' + chatW.esc(window.CRM.i18n.t('chat.picker_add_emoji_aria', 'Добавить эмоджи ') + item) + '">' + chatW.esc(item) + '</button>';
+      }).join('') + '</div><div class="crm-chat-picker-section crm-chat-sticker-list" aria-label="' + chatW.esc(window.CRM.i18n.t('chat.picker_stickers_aria', 'Стикеры')) + '">' + projectStickerSet.map(function (item, index) {
+        return '<button type="button" data-sticker="' + index + '" title="' + chatW.esc(window.CRM.i18n.t('chat.picker_send_sticker_title', 'Отправить ') + item.label) + '" aria-label="' + chatW.esc(window.CRM.i18n.t('chat.picker_send_sticker_aria', 'Отправить ') + item.label) + '">' + chatW.esc(item.label) + '</button>';
+      }).join('') + '</div>';
+      picker.dataset.rendered = '1';
+      picker.querySelectorAll('[data-emoji]').forEach(function (btn) { btn.addEventListener('click', function () { insertProjectChatText(btn.getAttribute('data-emoji')); }); });
+      picker.querySelectorAll('[data-sticker]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var item = projectStickerSet[Number(btn.getAttribute('data-sticker'))];
+          var input = document.getElementById('projectClientChatInput');
+          if (!item || !input) return;
+          input.value = item.text;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          picker.classList.add('d-none');
+          var eb = document.getElementById('projectClientChatEmojiBtn');
+          if (eb) eb.setAttribute('aria-expanded', 'false');
+          sendClientChatMsg();
+        });
+      });
+    }
+
+    function toggleProjectEmojiPicker() {
+      var picker = document.getElementById('projectClientChatEmojiPicker');
+      var button = document.getElementById('projectClientChatEmojiBtn');
+      if (!picker) return;
+      renderProjectEmojiPicker();
+      picker.classList.toggle('d-none');
+      if (button) button.setAttribute('aria-expanded', String(!picker.classList.contains('d-none')));
+    }
+
+    function bindProjectMentionAutocomplete(input) {
+      var popup = document.getElementById('projectClientChatMentionPopup');
+      if (!input || !popup) return;
+      var activeIdx = -1;
+      var atPos = -1;
+
+      function hidePopup() {
+        popup.classList.add('d-none');
+        activeIdx = -1;
+        atPos = -1;
+      }
+
+      function getParticipants() {
+        var list = Array.isArray(clientChatParticipants) ? clientChatParticipants.slice() : [];
+        var me = window.CRM && window.CRM.api && typeof window.CRM.api.getUser === 'function' ? window.CRM.api.getUser() : null;
+        var ownLogin = me ? String(me.login || '') : '';
+        if (!ownLogin) return list;
+        return list.filter(function (u) { return String(u.login || '') !== ownLogin; });
+      }
+
+      function insertMention(item) {
+        var login = String(item.login || '').trim();
+        if (!login || atPos < 0) return;
+        var before = input.value.slice(0, atPos);
+        var after = input.value.slice(input.selectionStart);
+        var spaceBefore = before.length > 0 && !/\s$/.test(before) ? ' ' : '';
+        input.value = before + spaceBefore + '@' + login + ' ' + after;
+        input.focus();
+        var cursor = (before + spaceBefore + '@' + login + ' ').length;
+        input.selectionStart = input.selectionEnd = cursor;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        hidePopup();
+      }
+
+      function showPopup(items) {
+        if (!items.length) { hidePopup(); return; }
+        activeIdx = 0;
+        popup.innerHTML = items.map(function (u, i) {
+          return '<button type="button" class="crm-chat-mention-item' + (i === 0 ? ' is-active' : '') + '" data-idx="' + i + '" role="option"><strong>@' + chatW.esc(u.login || '') + '</strong><span>' + chatW.esc(u.full_name || '') + '</span></button>';
+        }).join('');
+        popup.classList.remove('d-none');
+        popup.querySelectorAll('[data-idx]').forEach(function (btn) {
+          btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          btn.addEventListener('mouseenter', function () {
+            activeIdx = parseInt(btn.getAttribute('data-idx'), 10);
+            popup.querySelectorAll('[data-idx]').forEach(function (b, i) { b.classList.toggle('is-active', i === activeIdx); });
+          });
+          btn.addEventListener('click', function () { insertMention(items[activeIdx]); });
+        });
+      }
+
+      input.addEventListener('input', function () {
+        var val = input.value;
+        var cursor = input.selectionStart != null ? input.selectionStart : val.length;
+        var beforeCursor = val.slice(0, cursor);
+        var atIdx = beforeCursor.lastIndexOf('@');
+        if (atIdx === -1 || (beforeCursor.slice(atIdx + 1).indexOf(' ') !== -1)) { hidePopup(); return; }
+        var filterText = beforeCursor.slice(atIdx + 1).toLowerCase();
+        atPos = atIdx;
+        var participants = getParticipants();
+        if (filterText) {
+          participants = participants.filter(function (u) {
+            return String(u.login || '').toLowerCase().indexOf(filterText) === 0
+              || String(u.full_name || '').toLowerCase().indexOf(filterText) !== -1;
+          });
+        }
+        showPopup(participants.slice(0, 8));
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (popup.classList.contains('d-none')) return;
+        var items = popup.querySelectorAll('[data-idx]');
+        if (!items.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0);
+        } else if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          var participants = getParticipants().filter(function (u) {
+            var filterText = input.value.slice(atPos + 1, input.selectionStart).toLowerCase();
+            return !filterText || String(u.login || '').toLowerCase().indexOf(filterText) === 0
+              || String(u.full_name || '').toLowerCase().indexOf(filterText) !== -1;
+          });
+          if (participants[activeIdx]) insertMention(participants[activeIdx]);
+          return;
+        } else if (e.key === 'Escape') {
+          e.preventDefault(); hidePopup(); return;
+        } else {
+          return;
+        }
+        items.forEach(function (b, i) { b.classList.toggle('is-active', i === activeIdx); });
+        if (items[activeIdx]) items[activeIdx].scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    function createProjectKnowledgeFromMessage(messageId) {
+      var message = findClientMessage(messageId);
+      if (!message) return;
+      var text = String(message.text || '').trim();
+      var title = text.substring(0, 80);
+      if (text.length > 80) title += '...';
+      if (!title) title = window.CRM.i18n.t('chat.create_knowledge_default_title', 'Из сообщения');
+      var modal = document.getElementById('projectCreateKnowledgeModal');
+      if (!modal) {
+        var html = '<div class="crm-chat-modal is-open" id="projectCreateKnowledgeModal" role="dialog" aria-modal="true"><div class="crm-chat-modal-panel"><div class="crm-chat-modal-head"><h2 class="h5 mb-0">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_modal_title', 'Создать страницу из сообщения')) + '</h2><button class="btn-close" type="button" aria-label="' + chatW.esc(window.CRM.i18n.t('page.close_aria', 'Закрыть')) + '"></button></div>'
+          + '<div class="row g-3"><div class="col-12"><label class="form-label" for="projectCreateKnowledgeTitleInput">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_title_label', 'Название страницы')) + '</label><input type="text" class="form-control" id="projectCreateKnowledgeTitleInput" maxlength="255"></div>'
+          + '<div class="col-12"><label class="form-label" for="projectCreateKnowledgeSpaceSelect">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_space_label', 'Раздел')) + '</label><select class="form-select" id="projectCreateKnowledgeSpaceSelect"><option value="">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_loading_spaces', 'Загрузка...')) + '</option></select></div></div>'
+          + '<div class="text-danger small mb-2 d-none" id="projectCreateKnowledgeError"></div>'
+          + '<div class="crm-chat-modal-actions"><button class="btn crm-btn-muted" type="button" id="projectCancelCreateKnowledge">' + chatW.esc(window.CRM.i18n.t('page.cancel', 'Отмена')) + '</button><button class="btn crm-btn-primary" type="button" id="projectSubmitCreateKnowledge" disabled>' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_create_btn', 'Создать')) + '</button></div></div></div>';
+        var wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+        document.body.appendChild(wrapper.firstElementChild);
+        modal = document.getElementById('projectCreateKnowledgeModal');
+        modal.querySelector('.btn-close').addEventListener('click', function () { modal.remove(); });
+        document.getElementById('projectCancelCreateKnowledge').addEventListener('click', function () { modal.remove(); });
+        modal.addEventListener('click', function (event) { if (event.target === modal) modal.remove(); });
+        document.getElementById('projectCreateKnowledgeTitleInput').addEventListener('input', function () {
+          document.getElementById('projectSubmitCreateKnowledge').disabled = !this.value.trim() || !document.getElementById('projectCreateKnowledgeSpaceSelect').value;
+        });
+        document.getElementById('projectCreateKnowledgeSpaceSelect').addEventListener('change', function () {
+          document.getElementById('projectSubmitCreateKnowledge').disabled = !this.value || !document.getElementById('projectCreateKnowledgeTitleInput').value.trim();
+        });
+        document.getElementById('projectSubmitCreateKnowledge').addEventListener('click', async function () {
+          var btn = this;
+          var pageTitle = document.getElementById('projectCreateKnowledgeTitleInput').value.trim();
+          var spaceId = document.getElementById('projectCreateKnowledgeSpaceSelect').value;
+          if (!pageTitle || !spaceId) return;
+          btn.disabled = true;
+          btn.textContent = window.CRM.i18n.t('chat.create_knowledge_creating', 'Создание...');
+          document.getElementById('projectCreateKnowledgeError').classList.add('d-none');
+          try {
+            var env = await api.request('api/v1/knowledge/pages', { method: 'POST', body: { title: pageTitle, space_public_id: spaceId, status: 'draft', content_html: '<p>' + esc(text) + '</p>', content_text: text }, idempotent: true });
+            var page = env && env.data && env.data.page;
+            if (!page || !page.public_id) throw new Error('No page returned');
+            try {
+              await api.request('api/v1/knowledge/pages/' + encodeURIComponent(page.public_id) + '/links', { method: 'POST', body: { entity_type: 'chat', entity_public_id: clientChatPublicId, relation_type: 'related' }, idempotent: true });
+            } catch (linkErr) {}
+            modal.remove();
+            projectChatInfoModal(window.CRM.i18n.t('chat.create_knowledge_success_title', 'Страница создана'), '<p>' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_success_text', 'Страница создана и привязана к чату.')) + '</p><a class="btn crm-btn-primary" href="index.php?route=knowledge-page&amp;id=' + encodeURIComponent(page.public_id) + '" target="_blank" rel="noopener">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_open_btn', 'Открыть страницу')) + '</a>');
+          } catch (err) {
+            var errorEl = document.getElementById('projectCreateKnowledgeError');
+            errorEl.textContent = window.CRM.i18n.t('chat.create_knowledge_error', 'Ошибка создания страницы. Попробуйте еще раз.');
+            errorEl.classList.remove('d-none');
+            btn.disabled = false;
+            btn.textContent = window.CRM.i18n.t('chat.create_knowledge_create_btn', 'Создать');
+          }
+        });
+      }
+      document.getElementById('projectCreateKnowledgeTitleInput').value = title;
+      document.getElementById('projectCreateKnowledgeError').classList.add('d-none');
+      document.getElementById('projectSubmitCreateKnowledge').disabled = true;
+      api.request('api/v1/knowledge/spaces', { method: 'GET' }).then(function (env) {
+        var items = (env && env.data && env.data.items) || [];
+        var select = document.getElementById('projectCreateKnowledgeSpaceSelect');
+        select.innerHTML = '<option value="">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_select_space', 'Выберите раздел')) + '</option>' + items.map(function (s) {
+          return '<option value="' + chatW.esc(s.public_id || '') + '">' + chatW.esc(s.title || '') + '</option>';
+        }).join('');
+      }).catch(function () {
+        var select = document.getElementById('projectCreateKnowledgeSpaceSelect');
+        select.innerHTML = '<option value="">' + chatW.esc(window.CRM.i18n.t('chat.create_knowledge_load_error', 'Ошибка загрузки')) + '</option>';
+      });
+      modal.style.display = 'flex';
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+      var titleInput = document.getElementById('projectCreateKnowledgeTitleInput');
+      titleInput.focus();
+      titleInput.setSelectionRange(title.length, title.length);
     }
 
     function syncClientSendBtn() {
@@ -853,9 +1137,9 @@
             window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
           }
         },
-        onCreateKnowledge: function () { /* not implemented in project chat */ },
-        showMessageHistory: function () { /* not implemented in project chat */ },
-        showImageModal: function () { /* not implemented in project chat */ }
+        onCreateKnowledge: function (messageId) { createProjectKnowledgeFromMessage(messageId); },
+        showMessageHistory: function (messageId) { showProjectMessageHistory(messageId); },
+        showImageModal: function (url, name) { showProjectChatImage(url, name); }
       });
       chatMsgsEl.scrollTop = chatMsgsEl.scrollHeight;
     }
@@ -870,6 +1154,24 @@
           await loadClientChatMessages(api, clientChatPublicId, chatMsgsEl);
           if (chatComposeEl) chatComposeEl.style.display = '';
           var detail = await api.request('api/v1/chats/' + encodeURIComponent(clientChatPublicId));
+          clientChatDetail = detail && detail.data && detail.data.chat ? detail.data.chat : null;
+          if (clientChatDetail) {
+            var chatTitleEl = document.getElementById('projectClientChatTitle');
+            if (chatTitleEl) chatTitleEl.textContent = clientChatDetail.title || '';
+            clientChatParticipants = Array.isArray(clientChatDetail.participants) ? clientChatDetail.participants : [];
+            var participantsBtn = document.getElementById('projectClientChatParticipantsBtn');
+            if (participantsBtn) {
+              var pCount = clientChatParticipants.length;
+              var pLabel = pCount + ' ' + projectChatPlural(pCount,
+                window.CRM.i18n.t('chat.participant_one', 'участник'),
+                window.CRM.i18n.t('chat.participant_few', 'участника'),
+                window.CRM.i18n.t('chat.participant_many', 'участников'));
+              participantsBtn.textContent = pLabel;
+              participantsBtn.title = window.CRM.i18n.t('chat.btn_participants_title', 'Показать участников чата');
+              participantsBtn.setAttribute('aria-label', window.CRM.i18n.t('chat.btn_participants_aria', 'Показать участников чата'));
+              participantsBtn.addEventListener('click', showProjectChatParticipants);
+            }
+          }
           if (detail.data && detail.data.chat && detail.data.chat.ai_assistant && detail.data.chat.ai_assistant.available && window.CRM.chat.driveAssistant) {
             var pending = await api.request('api/v1/chats/' + encodeURIComponent(clientChatPublicId) + '/ai-run');
             window.CRM.chat.driveAssistant(clientChatPublicId, pending.data.run, function (run) {
@@ -884,6 +1186,9 @@
               if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendClientChatMsg(); }
             });
           }
+          if (chatInputEl) bindProjectMentionAutocomplete(chatInputEl);
+          var projectEmojiBtn = document.getElementById('projectClientChatEmojiBtn');
+          if (projectEmojiBtn) projectEmojiBtn.addEventListener('click', toggleProjectEmojiPicker);
           if (chatSendBtn) chatSendBtn.addEventListener('click', sendClientChatMsg);
           var attachBtn = document.getElementById('projectClientChatAttachBtn');
           var fileInput = document.getElementById('projectClientChatFileInput');
