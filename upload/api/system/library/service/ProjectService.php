@@ -37,7 +37,7 @@ final class ProjectService
         // Permission = capability: assigned from the actor's envelope so the
         // repository can drop the ownership gate for project managers and for
         // task.manage holders (the task create screen needs the project list).
-        $filters['can_manage_all_projects'] = ActorPermission::canReadProjects($actor);
+        $filters['can_manage_all_projects'] = ActorPermission::canReadAllProjects($actor);
 
         // RLS: external users can only see projects for their counterparty.
         // Fail closed. An external actor whose counterparty cannot be resolved
@@ -564,14 +564,15 @@ final class ProjectService
             return false;
         }
 
-        if (ActorPermission::canReadProjects($actor)) {
+        if (ActorPermission::canReadAllProjects($actor)) {
             return true;
         }
 
         return (int)($project['created_by_user_id'] ?? 0) === $actorId
             || (int)($project['manager_user_id'] ?? 0) === $actorId
             || (int)($project['team_manager_user_id'] ?? 0) === $actorId
-            || in_array($actorId, $this->decodeTeamMemberIds($project['team_member_user_ids'] ?? null), true);
+            || in_array($actorId, $this->decodeTeamMemberIds($project['team_member_user_ids'] ?? null), true)
+            || $this->projects->hasTaskForUser((int)($project['id'] ?? 0), $actorId);
     }
 
     /**
@@ -595,7 +596,7 @@ final class ProjectService
             return false;
         }
 
-        if (ActorPermission::canManageProjects($actor)) {
+        if (ActorPermission::canManageAllProjects($actor)) {
             return true;
         }
 
