@@ -44,14 +44,23 @@ final class ActorPermission
         return array_intersect($normalizedRoles, ['admin', 'administrator', 'super_admin', 'superadmin', 'super_administrator', 'root']) !== [];
     }
 
-    /** True when the internal actor may perform task-management operations. */
+    /**
+     * True when the internal actor may see and edit every task in the
+     * workspace. task.manage grants endpoint access; adding task.own_only
+     * keeps that access but scopes the actor to their own tasks, teams and
+     * projects instead of the whole company backlog.
+     */
     public static function canManageTasks(array $actor): bool
     {
         if (!empty((int)($actor['is_external'] ?? 0))) {
             return false;
         }
+        if (!self::has($actor, 'task.manage')) {
+            return false;
+        }
 
-        return self::has($actor, 'task.manage');
+        $codes = $actor['permission_codes'] ?? [];
+        return !(is_array($codes) && in_array('task.own_only', $codes, true));
     }
 
     /** True when the internal actor may perform project-management operations. */

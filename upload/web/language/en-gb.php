@@ -5179,6 +5179,8 @@ return array (
   ),
   'task_detail' => 
   array (
+    'not_found_title' => 'Task not found',
+    'not_found_subtitle' => 'The task may have been deleted or you do not have access.',
     'custom_fields_title' => 'Custom Fields',
     'sidebar_edit' => 'Customize column',
     'sidebar_hint' => 'Drag blocks to reorder them. Changes apply after saving.',

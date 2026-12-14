@@ -10208,7 +10208,23 @@ window.CRM.br1 = (function () {
       renderTaskDetailOverview();
     } catch (error) {
       var envelopeError = error && error.envelope ? error.envelope : null;
-      notify((envelopeError && envelopeError.message) || window.CRM.i18n.t('js.br1.ne_udalos_zagruzit_kartochku_zadachi', 'Не удалось загрузить карточку задачи'), 'error');
+      var errorMessage = (envelopeError && envelopeError.message) || window.CRM.i18n.t('js.br1.ne_udalos_zagruzit_kartochku_zadachi', 'Не удалось загрузить карточку задачи');
+      var notFound = envelopeError && (envelopeError.status === 404 || envelopeError.code === 'TASK_NOT_FOUND');
+      var titleEl = document.querySelector('.crm-task-page-head .crm-page-title') || document.querySelector('.crm-page-title');
+      var subtitleEl = document.querySelector('.crm-task-page-head .crm-subtitle') || document.querySelector('.crm-subtitle');
+      if (titleEl) {
+        titleEl.removeAttribute('data-i18n');
+        titleEl.textContent = notFound
+          ? window.CRM.i18n.t('task_detail.not_found_title', 'Задача не найдена')
+          : window.CRM.i18n.t('js.br1.ne_udalos_zagruzit_kartochku_zadachi', 'Не удалось загрузить карточку задачи');
+      }
+      if (subtitleEl) {
+        subtitleEl.removeAttribute('data-i18n');
+        subtitleEl.textContent = notFound
+          ? window.CRM.i18n.t('task_detail.not_found_subtitle', 'Возможно, задача удалена или у вас нет доступа к ней.')
+          : errorMessage;
+      }
+      notify(errorMessage, 'error');
       return;
     }
 
