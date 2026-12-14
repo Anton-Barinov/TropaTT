@@ -573,6 +573,9 @@ final class WorklogService
         if (array_key_exists('ended_at', $item)) {
             $item['ended_at_iso'] = WorklogTime::toUtcIso($item['ended_at']);
         }
+        if (array_key_exists('created_at', $item)) {
+            $item['created_at_iso'] = WorklogTime::toUtcIso($item['created_at']);
+        }
         return $item;
     }
 
@@ -593,6 +596,7 @@ final class WorklogService
             'ended_at_iso' => WorklogTime::toUtcIso($item['ended_at'] ?? null),
             'activity_code' => $item['activity_code'] ?? null,
             'created_at' => $item['created_at'] ?? null,
+            'created_at_iso' => WorklogTime::toUtcIso($item['created_at'] ?? null),
         ] + $extra;
     }
 

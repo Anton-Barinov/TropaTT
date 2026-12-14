@@ -17823,7 +17823,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       html += '<div class="mb-3">' + evBadge(row.kind === 'errors' ? (raw._source || 'error') : (raw.action || raw.event_type || row.kind)) ;
       html += ' <span class="text-muted small ms-1">' + safeText(kindTitle[row.kind] || '') + '</span></div>';
 
-      html += drawerTile(tp('admin.log_time', 'Время'), safeText(formatDate(raw.created_at || raw.logged_at_iso || raw.logged_at || raw._sort_time)));
+      html += drawerTile(tp('admin.log_time', 'Время'), safeText(formatDate(raw.created_at_iso || raw.created_at || raw.logged_at_iso || raw.logged_at || raw._sort_time)));
 
       if (row.kind === 'errors') {
         var src = raw._source || 'server_error';
