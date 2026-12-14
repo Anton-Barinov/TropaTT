@@ -4585,6 +4585,9 @@ return array (
   ),
   'invitation_accept' => 
   array (
+    'btn_login' => '登录',
+    'success_with_login' => '邀请已接受。您的登录名：',
+    'success_login_hint' => '请使用该登录名和您刚设置的密码登录。',
     'title' => 'TropaTT — 接受邀请',
     'page_title' => '接受邀请',
     'subtitle' => '完成管理员邀请的账户创建。',

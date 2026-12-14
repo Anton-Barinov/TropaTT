@@ -4573,6 +4573,9 @@ return array (
   ),
   'invitation_accept' => 
   array (
+    'btn_login' => 'Sign in',
+    'success_with_login' => 'Invitation accepted. Your login: ',
+    'success_login_hint' => 'Sign in with this login and the password you just set.',
     'title' => 'TropaTT — Accept Invitation',
     'page_title' => 'Accept Invitation',
     'subtitle' => 'Complete your account setup using the admin invitation.',
