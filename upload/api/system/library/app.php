@@ -3142,7 +3142,11 @@ final class App
 
         $name = (string)($result['name'] ?? basename($path));
         $mime = (string)($result['mime'] ?? 'application/octet-stream');
-        $size = (int)($result['size'] ?? (filesize($path) ?: 0));
+        // The stored metadata can be stale (e.g. an image re-encoded after
+        // upload); Content-Length must match the bytes on disk or clients
+        // abort the response with a truncated body.
+        $actualSize = @filesize($path);
+        $size = $actualSize !== false ? (int)$actualSize : (int)($result['size'] ?? 0);
 
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . $size);
