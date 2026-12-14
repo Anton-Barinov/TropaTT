@@ -458,7 +458,7 @@ Browser-based installer. No terminal, no composer, no npm. Designed for shared h
 - An empty MySQL database (MySQL 8.0+ or MariaDB 10.4+)
 - Any web server (Apache, Nginx, or PHP-compatible host)
 - Write access for the `api/` config and `storage/` directories
-- **A cron job** calling `web/cron.php` every minute (set `CRON_SECRET_KEY` in `api/.env` and send it as the `X-Cron-Key` header) — it drains the notification queue, runs the module scheduler (period auto-close, knowledge, cycles), and records a heartbeat so the admin panel can tell a working cron from a silent one. See [`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
+- **A cron job** calling `web/cron.php` every minute (set `CRON_SECRET_KEY` in `api/.env` and send it as the `X-Cron-Key` header) — it drains the notification queue, runs the module scheduler (period auto-close, knowledge, cycles), materialises due recurring tasks/projects/reminders/events, and records a heartbeat so the admin panel can tell a working cron from a silent one. See [`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
 - **Outbound HTTPS** from the server to browser push services (Firefox autopush, Google FCM) for web push notifications
 - The **`openssl`** extension with `prime256v1` EC key support for VAPID push signing
 
@@ -1069,7 +1069,7 @@ TropaTT полностью открыта. Разворачивайте сист
 - База данных MySQL 8.0+ или MariaDB 10.4+
 - Любой веб-сервер (Apache, Nginx, LiteSpeed)
 - Права на запись в директорию конфигурации `api/` и хранилище `storage/`
-- **Крон-задача (Cron)** для вызова `web/cron.php` каждую минуту (задайте `CRON_SECRET_KEY` в `api/.env` и передавайте заголовок `X-Cron-Key`). Крон обрабатывает очередь уведомлений, запускает регламентные задачи модулей и шлёт heartbeat для мониторинга в админке. См. [`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
+- **Крон-задача (Cron)** для вызова `web/cron.php` каждую минуту (задайте `CRON_SECRET_KEY` в `api/.env` и передавайте заголовок `X-Cron-Key`). Крон обрабатывает очередь уведомлений, запускает регламентные задачи модулей, создаёт экземпляры периодических задач/проектов/напоминаний/событий и шлёт heartbeat для мониторинга в админке. См. [`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
 - **Исходящий HTTPS** с сервера к службам браузерного push (Google FCM, Mozilla autopush) для веб-пушей
 - Расширение **`openssl`** с поддержкой криптографических кривых `prime256v1` для подписи VAPID
 
@@ -1664,7 +1664,7 @@ TropaTT 彻底开源。将其部署在您所信任的服务器上，随意审查
 - MySQL 8.0+ 或 MariaDB 10.4+ 空白数据库
 - 常见 Web 服务器（Apache、Nginx、LiteSpeed 等）
 - 对 `api/` 配置目录及 `storage/` 运行时存储目录具备读写权限
-- **定时任务（Cron Job）**：每分钟调用一次 `web/cron.php`（在 `api/.env` 中设置 `CRON_SECRET_KEY` 并附带 `X-Cron-Key` 请求头）。用于处理后台通知队列、周期性模块调度（工时封账、周期流转）以及心跳检测。参考手册：[`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
+- **定时任务（Cron Job）**：每分钟调用一次 `web/cron.php`（在 `api/.env` 中设置 `CRON_SECRET_KEY` 并附带 `X-Cron-Key` 请求头）。用于处理后台通知队列、周期性模块调度（工时封账、周期流转）、按模板创建周期性任务/项目/提醒/事件以及心跳检测。参考手册：[`SHARED_HOSTING_GUIDE.md`](SHARED_HOSTING_GUIDE.md)
 - **服务器出站 HTTPS 访问能力**：用于对接浏览器 Web Push 推送服务（Google FCM、Firefox autopush）
 - PHP **`openssl`** 扩展，支持 `prime256v1` 椭圆曲线加密以用于 VAPID 消息签名
 

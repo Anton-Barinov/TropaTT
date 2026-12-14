@@ -63,6 +63,7 @@ final class MigrationManager
             new KnowledgeSpacesHierarchyMigration(),
             new RecurringProcessorMigration(),
             new RecurringRuleTitleMigration(),
+            new CronLogDirectoriesMigration(),
             new GanttPerformanceIndexesMigration(),
             new TaskStartAtRangeIndexMigration(),
             new KnowledgeEntityLinkUniquenessMigration(),

@@ -204,6 +204,35 @@ try {
     $moduleJobsSummary['failed']++;
 }
 
+// Recurring templates: materialise due task/project/reminder/calendar
+// instances. Shared hosting usually calls only this HTTP endpoint, so without
+// this block periodic tasks never fired even though the scheduler ran.
+$recurringSummary = ['created' => 0, 'skipped' => 0, 'errors' => 0, 'locked' => false];
+try {
+    if (isset($container) && $container instanceof \Api\System\Library\Container
+        && $container->has('service.recurring_processor')) {
+        $recurringProcessor = $container->get('service.recurring_processor');
+        $recurringResult = $recurringProcessor->process(20);
+        $recurringSummary = [
+            'created' => (int)($recurringResult['created'] ?? 0),
+            'skipped' => (int)($recurringResult['skipped'] ?? 0),
+            'errors' => (int)($recurringResult['errors'] ?? 0),
+            'locked' => !empty($recurringResult['locked']),
+        ];
+        foreach (($recurringResult['results'] ?? []) as $recurringItem) {
+            if (($recurringItem['status'] ?? '') === 'error') {
+                \Api\System\Library\Support\AppLog::error(
+                    '[Cron] Recurring rule ' . (string)($recurringItem['rule_id'] ?? '')
+                    . ' failed: ' . (string)($recurringItem['error'] ?? 'unknown error')
+                );
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    $recurringSummary['errors']++;
+    \Api\System\Library\Support\AppLog::error('[Cron] Recurring processor failed: ' . $e->getMessage());
+}
+
 $userRepo = new Api\Model\Common\UserRepository($pdo);
 $calendarRepo = new Api\Model\Calendar\CalendarEventRepository($pdo);
 $notificationRepo = new Api\Model\Notification\NotificationRepository($pdo);
@@ -254,6 +283,7 @@ $response = [
     'errors' => $result['errors'],
     'scheduler' => $schedulerSummary,
     'module_jobs' => $moduleJobsSummary,
+    'recurring' => $recurringSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
 ];

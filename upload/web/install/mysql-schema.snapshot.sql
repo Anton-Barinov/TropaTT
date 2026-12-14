@@ -3822,6 +3822,7 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20260615_000001_knowledge_spaces_hierarchy', 'Add parent_id to knowledge_spaces for nested subspaces hierarchy', NOW()),
 ('20260606_000001_recurring_processor', 'Add last_processed_at to recurring_rules and next_occurrence to recurring_instances', NOW()),
 ('20260607_000001_recurring_rule_title', 'Add human-readable titles to recurring rules', NOW()),
+('20261214_000001_cron_log_directories', 'Ensure storage/logs and storage_api/logs exist for scheduled CLI jobs', NOW()),
 ('20260611_000001_gantt_performance_indexes', 'Add missing indexes for Gantt page performance (milestones, dependencies, entity_tags)', NOW()),
 ('20261004_000002_task_start_at_range_index', 'Index task start dates for bounded calendar range queries', NOW()),
 ('20260613_000001_knowledge_base', 'Add Knowledge Base spaces, pages, drafts, versions, links, templates and permissions', NOW()),

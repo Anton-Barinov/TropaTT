@@ -35,6 +35,35 @@ final class RecurringProcessorService
 
     public function process(int $limit = self::DEFAULT_LIMIT): array
     {
+        // Both the CLI scheduler and the web-cron endpoint may run on the same
+        // host. A non-blocking lock keeps two passes from creating the same
+        // occurrence twice when their schedules overlap.
+        $lockPath = rtrim(sys_get_temp_dir(), '/\\') . '/crm_recurring_processor_' . substr(hash('sha256', __DIR__), 0, 12) . '.lock';
+        $lock = @fopen($lockPath, 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+            return [
+                'total' => 0,
+                'created' => 0,
+                'skipped' => 0,
+                'errors' => 0,
+                'results' => [],
+                'locked' => true,
+            ];
+        }
+
+        try {
+            return $this->processRules($limit);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function processRules(int $limit): array
+    {
         $now = new \DateTimeImmutable('now');
         $rules = $this->recurring->list([
             'is_active' => 1,
