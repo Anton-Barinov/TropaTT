@@ -303,7 +303,15 @@ window.CRM.api = (function () {
     return hasAnyPermission(ROUTE_PERMISSIONS[routeKey] || []);
   }
 
+  function clearImpersonationState() {
+    sessionRemove(IMPERSONATION_TOKEN_KEY);
+    sessionRemove(IMPERSONATION_ORIGINAL_TOKEN_KEY);
+    sessionRemove(IMPERSONATION_AUDIT_KEY);
+    sessionRemove(IMPERSONATION_TARGET_KEY);
+  }
+
   function clearAuth() {
+    clearImpersonationState();
     setToken('');
     setCsrfToken('');
     setUser(null);
@@ -442,10 +450,7 @@ window.CRM.api = (function () {
 
   function restoreOriginalSessionAfterImpersonation() {
     var originalToken = sessionGet(IMPERSONATION_ORIGINAL_TOKEN_KEY, '');
-    sessionRemove(IMPERSONATION_TOKEN_KEY);
-    sessionRemove(IMPERSONATION_ORIGINAL_TOKEN_KEY);
-    sessionRemove(IMPERSONATION_AUDIT_KEY);
-    sessionRemove(IMPERSONATION_TARGET_KEY);
+    clearImpersonationState();
     setToken(originalToken || '');
     setCsrfToken('');
     setUser(null);
@@ -1209,6 +1214,9 @@ window.CRM.api = (function () {
     var accessToken = envelope.data && envelope.data.access_token ? envelope.data.access_token : '';
 
     if (!envelope.data || !envelope.data.requires_two_factor) {
+      // A fresh login always ends any impersonation left in this tab, so a
+      // stale impersonation token cannot override the new session on reload.
+      clearImpersonationState();
       setToken(accessToken);
       setCsrfToken(csrfToken);
       setUser(user);
@@ -1228,6 +1236,7 @@ window.CRM.api = (function () {
       body: { login_token: loginToken, code: code, is_backup: !!isBackup }
     });
     var data = envelope.data || {};
+    clearImpersonationState();
     setToken(String(data.access_token || ''));
     setCsrfToken(String(data.csrf_token || ''));
     setUser(data.user || null);
