@@ -4608,6 +4608,14 @@ return array (
     'activation_error' => '激活错误',
     'network_error' => '网络错误',
   ),
+  'task_link_not_found' => 
+  array (
+    'title' => '未找到任务 — TropaTT',
+    'heading' => '未找到任务',
+    'message' => '未找到键为 {key} 的任务，或您无权访问该任务。',
+    'search_link' => '搜索任务',
+    'back_link' => '返回任务列表',
+  ),
   'dashboard' => 
   array (
     'cycles_more' => 'All cycles',
@@ -5185,6 +5193,8 @@ return array (
     'sidebar_save_error' => '无法保存列',
     'ai_preview_label' => 'Apply preview:',
     'copy_key_title' => 'Copy key',
+    'short_link_title' => '任务短链接',
+    'copy_short_link_title' => '复制短链接',
     'estimates_add_btn' => '+ Estimate',
     'estimates_empty' => 'No estimates yet',
     'estimates_eyebrow' => 'Estimates',

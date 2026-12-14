@@ -225,6 +225,20 @@ if ($route === '') {
     $route = 'dashboard';
 }
 
+// Short task links: /web/?task=TASK-155 is a stable, copyable address that
+// redirects to the canonical task detail page. Only the default entry page is
+// re-routed, so an explicit ?route= (including API calls) is never hijacked;
+// the key itself is validated by TaskShortLinkController before any lookup.
+$shortTaskParam = $_GET['task'] ?? null;
+$shortTaskKey = is_string($shortTaskParam) ? trim($shortTaskParam) : '';
+$explicitRouteParam = $_GET['route'] ?? $_GET['_route_'] ?? null;
+$explicitRoute = is_string($explicitRouteParam) ? trim($explicitRouteParam) : '';
+if ($shortTaskKey !== ''
+    && $route === 'dashboard'
+    && $explicitRoute === '') {
+    $route = 'task';
+}
+
 // SEC-008: Hide install API endpoints after setup.
 // Return 404 instead of leaking that the installer endpoint exists.
 // The browser installer (web/install.php) is unaffected — it is served
@@ -923,7 +937,34 @@ if (!$isPublic) {
             // working even when the server does not populate SCRIPT_NAME.
             $loginEntry = './index.php';
         }
-        header('Location: ' . $loginEntry . '?route=login&redirect=' . rawurlencode($redirectRoute), true, 302);
+
+        // Preserve deep-link parameters (?task=TASK-155, record ids, search
+        // filters) across sign-in. Only scalar request parameters are carried;
+        // routing/auth parameters are dropped and the login form re-applies the
+        // rest after a successful sign-in. Without this a shared short task
+        // link would drop its key and land the user on an empty page.
+        $carryParams = $_GET;
+        unset(
+            $carryParams['route'],
+            $carryParams['_route_'],
+            $carryParams['redirect'],
+            $carryParams['return_route'],
+            $carryParams['redirect_query']
+        );
+        $carryParams = array_filter(
+            $carryParams,
+            static fn(mixed $value): bool => is_scalar($value) && trim((string)$value) !== ''
+        );
+        $carryQuery = http_build_query($carryParams);
+        if ($carryQuery === '' || strlen($carryQuery) > 1000) {
+            $carryQuery = '';
+        }
+
+        $loginUrl = $loginEntry . '?route=login&redirect=' . rawurlencode($redirectRoute);
+        if ($carryQuery !== '') {
+            $loginUrl .= '&redirect_query=' . rawurlencode($carryQuery);
+        }
+        header('Location: ' . $loginUrl, true, 302);
         exit;
     }
 }
@@ -1018,7 +1059,7 @@ if ($route === 'admin-logs') {
 // protected route — including ones with no entry in $adminRoutePermissions,
 // like 'dashboard' or 'kanban' — 403s at the shell for an external actor so
 // they never see internal page chrome, even before any API call runs.
-$externalAllowedRoutes = ['projects', 'project-detail', 'tasks', 'task-detail', 'notifications', 'profile', 'my-earnings'];
+$externalAllowedRoutes = ['projects', 'project-detail', 'tasks', 'task-detail', 'task', 'notifications', 'profile', 'my-earnings'];
 $crmIsExternalUser = false;
 $crmExternalRole = '';
 if (!$isPublic) {

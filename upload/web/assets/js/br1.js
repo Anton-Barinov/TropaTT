@@ -512,6 +512,20 @@ window.CRM.br1 = (function () {
     return 'index.php?route=' + encodeURIComponent(route) + '&' + encodeURIComponent(key) + '=' + encodeURIComponent(value);
   }
 
+  // Short, shareable task address resolved by TaskShortLinkController
+  // (?task=TASK-155 -> canonical task-detail page).
+  function taskShortLink(taskKey, absolute) {
+    var key = String(taskKey || '').trim();
+    if (!key) return '';
+    var relative = 'index.php?task=' + encodeURIComponent(key);
+    if (!absolute) return relative;
+    try {
+      return new URL(relative, window.location.href).href;
+    } catch (ignore) {
+      return relative;
+    }
+  }
+
   function statusBadgeClass(code) {
     var key = String(code || '').trim().toLowerCase();
     if (key === 'done' || key === 'completed' || key === 'closed' || key === 'resolved') return 'success';
@@ -3657,8 +3671,14 @@ window.CRM.br1 = (function () {
 
     var taskKeyEl = document.getElementById('taskKeyValue');
     if (taskKeyEl) {
+      taskKeyEl.textContent = '';
       if (currentTask.task_key) {
-        taskKeyEl.textContent = currentTask.task_key;
+        var keyLink = document.createElement('a');
+        keyLink.className = 'crm-task-key-link';
+        keyLink.href = taskShortLink(currentTask.task_key);
+        keyLink.textContent = currentTask.task_key;
+        keyLink.title = window.CRM.i18n.t('task_detail.short_link_title', 'Короткая ссылка на задачу');
+        taskKeyEl.appendChild(keyLink);
       } else {
         taskKeyEl.textContent = window.CRM.i18n.t('js.br1.bez_klyucha', 'Без ключа');
       }
@@ -3698,6 +3718,35 @@ window.CRM.br1 = (function () {
       }
     }
 
+    var shortLinkBtn = document.getElementById('taskShortLinkCopyBtn');
+    if (shortLinkBtn) {
+      var shortUrl = taskShortLink(currentTask.task_key, true);
+      if (shortUrl) {
+        shortLinkBtn.style.display = '';
+        shortLinkBtn.innerHTML = '<span class="crm-icon" aria-hidden="true"><i class="fa-solid fa-link" aria-hidden="true"></i></span>';
+        if (shortLinkBtn.dataset.crmShortLinkBound !== '1') {
+          shortLinkBtn.dataset.crmShortLinkBound = '1';
+          shortLinkBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            navigator.clipboard.writeText(taskShortLink(currentTask && currentTask.task_key, true)).then(function () {
+              shortLinkBtn.innerHTML = '<span class="crm-icon" aria-hidden="true"><i class="fa-solid fa-check" aria-hidden="true"></i></span>';
+              shortLinkBtn.classList.add('crm-btn-success');
+              setTimeout(function () {
+                shortLinkBtn.innerHTML = '<span class="crm-icon" aria-hidden="true"><i class="fa-solid fa-link" aria-hidden="true"></i></span>';
+                shortLinkBtn.classList.remove('crm-btn-success');
+              }, 1500);
+            })['catch'](function () {
+              shortLinkBtn.innerHTML = '<span class="crm-icon" aria-hidden="true"><i class="fa-solid fa-xmark" aria-hidden="true"></i></span>';
+              setTimeout(function () {
+                shortLinkBtn.innerHTML = '<span class="crm-icon" aria-hidden="true"><i class="fa-solid fa-link" aria-hidden="true"></i></span>';
+              }, 1500);
+            });
+          });
+        }
+      } else {
+        shortLinkBtn.style.display = 'none';
+      }
+    }
     var datesEl = document.getElementById('taskDatesValue');
     if (datesEl) {
       var parts = [];

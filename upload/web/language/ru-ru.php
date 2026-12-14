@@ -4617,6 +4617,14 @@ return array (
     'activation_error' => 'Ошибка активации',
     'network_error' => 'Ошибка сети',
   ),
+  'task_link_not_found' => 
+  array (
+    'title' => 'Задача не найдена — TropaTT',
+    'heading' => 'Задача не найдена',
+    'message' => 'По ключу {key} задача не найдена или у вас нет к ней доступа.',
+    'search_link' => 'Найти в задачах',
+    'back_link' => 'К списку задач',
+  ),
   'dashboard' => 
   array (
     'cycles_more' => 'Все циклы',
@@ -5194,6 +5202,8 @@ return array (
     'sidebar_save_error' => 'Не удалось сохранить настройки колонки',
     'ai_preview_label' => 'Предпросмотр применения:',
     'copy_key_title' => 'Копировать ключ',
+    'short_link_title' => 'Короткая ссылка на задачу',
+    'copy_short_link_title' => 'Копировать короткую ссылку',
     'modal_ai_diff_apply_btn' => 'Применить',
     'modal_ai_diff_current' => 'Текущее',
     'modal_ai_diff_desc' => 'Сравните текущее и предложенное описание. Применение обновит описание задачи.',
