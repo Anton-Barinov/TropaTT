@@ -1353,6 +1353,16 @@ final class ChatController extends BaseController
         return (int)(($this->user()['user'] ?? [])['id'] ?? 0);
     }
 
+    private function organizationId(): int
+    {
+        $auth = $this->user();
+        if (!$auth) {
+            return 0;
+        }
+        $actor = $this->organizationScopedActor((array)($auth['user'] ?? []));
+        return (int)($actor['organization_id'] ?? 0);
+    }
+
     private function participantsForChat(int $chatId): array
     {
         // L-4: email is excluded — client-chat participants include external
