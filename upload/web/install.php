@@ -1442,6 +1442,8 @@ function writeEnvFile(array $data): bool
     $corsOrigin = extractOriginFromUrl($siteUrl);
     $envContent .= "# CORS allowlist\n";
     $envContent .= "CORS_ALLOW_ORIGIN=" . quoteEnvValue($corsOrigin !== '' ? $corsOrigin : $siteUrl) . "\n\n";
+    $envContent .= "# Canonical public URL (callbacks, module links, cron workers)\n";
+    $envContent .= "CRM_PUBLIC_URL=" . quoteEnvValue($siteUrl) . "\n\n";
 
     $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
     $hasProxyHeaders = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')) !== ''
