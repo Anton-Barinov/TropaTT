@@ -5587,6 +5587,17 @@ return array (
   ),
   'project_detail' => 
   array (
+    'tab_files' => 'Files',
+    'section_files' => 'Project files',
+    'section_files_note' => 'Documents, designs and project materials.',
+    'btn_upload_file' => 'Upload file',
+    'files_empty' => 'No files yet',
+    'files_th_name' => 'File',
+    'files_th_size' => 'Size',
+    'files_th_date' => 'Date',
+    'files_load_error' => 'Failed to load the file list',
+    'files_delete_error' => 'Failed to delete the file',
+    'files_upload_error' => 'Failed to upload the file',
     'btn_kanban' => 'Project Kanban',
     'btn_statuses' => 'Project statuses',
     'modal_statuses_title' => 'Project statuses and Kanban columns',

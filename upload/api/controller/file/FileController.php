@@ -61,6 +61,30 @@ final class FileController extends BaseController
         ]);
     }
 
+    public function listByProject(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $authUser = $this->user();
+        if (!$authUser) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) return $contextError;
+        $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
+
+        /** @var FileService $service */
+        $service = $this->container->get('service.file');
+        $items = $service->listByEntity('project', (string)($params['public_id'] ?? ''), $authUser['user']);
+        if ($items === null) {
+            return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.project_not_found'), 404, [
+                'project' => [$this->t('common/messages.project_not_found')],
+            ]);
+        }
+
+        return $this->success('FILE_LIST', $this->t('file/messages.list'), [
+            'items' => $items,
+        ]);
+    }
+
     public function create(): \Api\System\Library\Http\JsonResponse
     {
         $authUser = $this->user();
