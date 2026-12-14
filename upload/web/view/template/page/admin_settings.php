@@ -4,9 +4,9 @@
 <div class="crm-main-wrap"><header class="crm-topbar py-2"><div class="container-fluid"></div></header>
 <main class="crm-content crm-admin-page crm-admin-settings-page"><div class="crm-page-head"><div><ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="index.php?route=admin" data-i18n="admin_settings.link_admin"><?= htmlspecialchars($t('admin_settings.link_admin', 'Админка'), ENT_QUOTES, 'UTF-8') ?></a></li><li class="breadcrumb-item active" data-i18n="admin_settings.breadcrumb"><?= htmlspecialchars($t('admin_settings.breadcrumb', 'Системные настройки'), ENT_QUOTES, 'UTF-8') ?></li></ol><h1 class="crm-page-title" data-i18n="admin_settings.page_title"><?= htmlspecialchars($t('admin_settings.page_title', 'Системные настройки'), ENT_QUOTES, 'UTF-8') ?></h1><p class="crm-subtitle" data-i18n="admin_settings.subtitle"><?= htmlspecialchars($t('admin_settings.subtitle', 'Обзор без изменения критичных данных, безопасное редактирование и политика хранения.'), ENT_QUOTES, 'UTF-8') ?></p></div><div class="d-flex gap-2"><button id="adminSettingsRefreshBtn" class="btn crm-btn-secondary" type="button" data-i18n="admin_settings.refresh_btn"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> <?= htmlspecialchars($t('admin_settings.refresh_btn', 'Обновить'), ENT_QUOTES, 'UTF-8') ?></button></div></div>
 
-<div class="crm-admin-settings-note mb-3 d-flex align-items-start gap-2" role="note" data-i18n="admin_settings.note">
+<div class="crm-admin-settings-note mb-3 d-flex align-items-start gap-2" role="note">
   <i class="fa-solid fa-triangle-exclamation crm-admin-settings-note-icon" aria-hidden="true"></i>
-  <span><?= htmlspecialchars($t('admin_settings.note', 'Опасные изменения требуют подтверждения. Изменения записываются в журнал аудита через API.'), ENT_QUOTES, 'UTF-8') ?></span>
+  <span data-i18n="admin_settings.note"><?= htmlspecialchars($t('admin_settings.note', 'Опасные изменения требуют подтверждения. Изменения записываются в журнал аудита через API.'), ENT_QUOTES, 'UTF-8') ?></span>
 </div>
 
 <nav class="crm-admin-settings-nav" aria-label="<?= htmlspecialchars($t('admin_settings.nav_label', 'Категории настроек'), ENT_QUOTES, 'UTF-8') ?>">

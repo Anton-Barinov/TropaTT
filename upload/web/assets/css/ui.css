@@ -551,6 +551,14 @@ a.btn {
   color: var(--crm-text);
 }
 
+.form-control[type="color"] {
+  width: 64px;
+  min-width: 64px;
+  height: 40px;
+  padding: 4px;
+  cursor: pointer;
+}
+
 .form-control,
 .crm-input,
 .crm-textarea {
@@ -641,6 +649,7 @@ textarea.form-control::placeholder {
 .crm-field-w-200 { max-width: 200px; }
 .crm-field-w-220 { max-width: 220px; }
 .crm-field-w-240 { max-width: 240px; }
+.crm-field-w-250 { max-width: 250px; }
 .crm-field-w-260 { max-width: 260px; }
 .crm-field-w-280 { max-width: 280px; }
 .crm-field-w-420 { max-width: 420px; }
@@ -2277,6 +2286,7 @@ textarea.form-control:focus {
   .crm-field-w-200,
   .crm-field-w-220,
   .crm-field-w-240,
+  .crm-field-w-250,
   .crm-field-w-260,
   .crm-field-w-280,
   .crm-field-w-420 {
@@ -5401,6 +5411,21 @@ select::after {
     min-width: 620px !important;
   }
 }
+/* The clients table pins each column width with !important at desktop size.
+   On phones those fixed widths survived the card layout and turned every
+   email/phone cell into a many-line column. Reset every cell to the card
+   grid so each row stays compact. */
+@media (max-width: 767.98px) {
+  .crm-clients-page #clientsTable tbody td:nth-child(n+2) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+}
+
 
 .crm-admin-page .crm-table td,
 .crm-admin-page .crm-table th,
@@ -6180,4 +6205,22 @@ body.crm-login-page .crm-login-proof-grid span {
 
 #projectModulesBody td {
   vertical-align: middle;
+}
+
+/* Final mobile pass for card-style data tables. Earlier desktop rules pin
+   fixed column widths / nowrap with !important; on phones that turned cells
+   into extremely tall columns and clipped long emails. Keep every card cell
+   inside the card and let long values break. */
+@media (max-width: 767.98px) {
+  .crm-clients-page #clientsTable tbody td:nth-child(n+2),
+  .crm-contacts-page .crm-table tbody td,
+  .crm-companies-page .crm-table tbody td,
+  .crm-admin-page .crm-table tbody td {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
 }

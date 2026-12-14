@@ -281,6 +281,7 @@ if ($cyclesAssetsVersion === '') {
   display: grid;
   gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .crm-cycle-command-text span {
   color: var(--crm-text-muted);
@@ -291,6 +292,9 @@ if ($cyclesAssetsVersion === '') {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  /* Never shrink the metric strip: the fourth counter used to wrap onto its
+     own line and the 2x2 block looked broken. */
+  flex: 0 0 auto;
 }
 .crm-cycle-command-metric {
   display: grid;

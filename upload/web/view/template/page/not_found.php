@@ -12,7 +12,7 @@
         <a href="index.php?route=admin-modules" class="btn btn-sm crm-btn-secondary ms-2"><?= htmlspecialchars($t('not_found.go_modules', 'Перейти к модулям'), ENT_QUOTES, 'UTF-8') ?></a>
       </p>
       <div id="activateResult" class="mt-2" style="display:none"></div>
-      <script>
+      <script nonce="<?= htmlspecialchars((string)($csp_nonce ?? ''), ENT_QUOTES, 'UTF-8') ?>">
       (function() {
         var t = (window.CRM && window.CRM.i18n) ? window.CRM.i18n.t.bind(window.CRM.i18n) : function(k, d) { return d; };
         document.getElementById('activateModuleBtn').addEventListener('click', async function() {

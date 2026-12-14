@@ -13135,6 +13135,16 @@ tableBody.innerHTML = counterparties.map(function (cp) {
   }
 
   async function renderClientDetailPage() {
+    function clientStatusLabel(value) {
+      var normalized = String(value || '').trim().toLowerCase();
+      var labels = {
+        active: tp('clients.status_active', 'Active'),
+        inactive: tp('clients.status_inactive', 'Inactive'),
+        archived: tp('clients.status_archived', 'Archived')
+      };
+      return labels[normalized] || String(value || '—');
+    }
+
     var query = pageQuery();
     var clientPublicId = String(query.get('client_public_id') || '').trim();
     if (!clientPublicId) {
@@ -13325,7 +13335,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         [tp('client_detail.field_messenger', 'Messenger'), client.messenger],
         [tp('client_detail.field_address_legal', 'Legal address'), client.address_legal],
         [tp('client_detail.field_address_postal', 'Postal address'), client.address_postal],
-        [tp('client_detail.field_status', 'Status'), client.status],
+        [tp('client_detail.field_status', 'Status'), clientStatusLabel(client.status)],
         [tp('client_detail.field_notes', 'Comment'), client.notes]
       ].filter(function (entry) {
         return hasDisplayValue(entry[1]);
@@ -13439,7 +13449,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     function baselineClientFacts() {
       var facts = [];
       facts.push(tp('client_detail.fact_type_prefix', 'Client type: ') + clientTypeLabel(client.client_type || ''));
-      if (hasDisplayValue(client.status)) facts.push(tp('client_detail.fact_status_prefix', 'Status: ') + String(client.status));
+      if (hasDisplayValue(client.status)) facts.push(tp('client_detail.fact_status_prefix', 'Status: ') + clientStatusLabel(client.status));
       if (hasDisplayValue(client.email)) facts.push('Email: ' + String(client.email));
       if (hasDisplayValue(client.phone || client.phone_number)) facts.push(tp('client_detail.fact_phone_prefix', 'Phone: ') + String(client.phone || client.phone_number));
       facts.push(tp('client_detail.fact_tasks_prefix', 'Related tasks: ') + String(tasks.length));
@@ -13730,6 +13740,16 @@ tableBody.innerHTML = counterparties.map(function (cp) {
   }
 
   async function renderClientCabinetPage() {
+    function clientStatusLabel(value) {
+      var normalized = String(value || '').trim().toLowerCase();
+      var labels = {
+        active: tp('clients.status_active', 'Active'),
+        inactive: tp('clients.status_inactive', 'Inactive'),
+        archived: tp('clients.status_archived', 'Archived')
+      };
+      return labels[normalized] || String(value || '—');
+    }
+
     var query = pageQuery();
     var selectedClientId = String(query.get('client_public_id') || '').trim();
     var selectedView = String(query.get('view') || '').trim();
@@ -14215,11 +14235,11 @@ tableBody.innerHTML = counterparties.map(function (cp) {
             + '<td data-label="' + safeText(tp('client_cabinet.th_phone', 'Телефон')) + '">' + safeText(client.phone || client.phone_number || '—') + '</td>'
             + '<td data-label="' + safeText(tp('client_cabinet.th_requisites', 'Реквизиты')) + '">' + requisites + '</td>'
             + '<td data-label="' + safeText(tp('client_cabinet.th_tasks', 'Задачи')) + '">' + safeText(String(rowTasksCount)) + '</td>'
-            + '<td data-label="' + safeText(tp('client_cabinet.th_actions', 'Действия')) + '"><div class="d-flex gap-1 flex-wrap justify-content-end">'
-            + '<a class="btn btn-sm crm-btn-secondary" href="' + openLink + '">' + tp('client_cabinet.open_cabinet', 'Open cabinet') + '</a>'
-            + '<button class="btn btn-sm ' + (isActive ? 'crm-btn-primary' : 'crm-btn-secondary') + '" data-client-select="' + safeText(clientId) + '">' + (isActive ? tp('client_cabinet.selected', 'Selected') : tp('client_cabinet.select', 'Select')) + '</button>'
-            + '<button class="btn btn-sm crm-btn-secondary" data-client-edit="' + safeText(clientId) + '">' + tp('client_cabinet.edit', 'Edit') + '</button>'
-            + '<button class="btn btn-sm crm-btn-danger" data-client-delete="' + safeText(clientId) + '">' + tp('client_cabinet.delete', 'Delete') + '</button>'
+            + '<td data-label="' + safeText(tp('client_cabinet.th_actions', 'Действия')) + '"><div class="crm-client-cabinet-actions">'
+            + '<a class="btn btn-sm crm-btn-secondary-icon" href="' + openLink + '" title="' + safeText(tp('client_cabinet.open_cabinet', 'Open cabinet')) + '" aria-label="' + safeText(tp('client_cabinet.open_cabinet', 'Open cabinet')) + '"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>'
+            + '<button class="btn btn-sm crm-btn-secondary-icon' + (isActive ? ' is-active' : '') + '" data-client-select="' + safeText(clientId) + '" title="' + safeText(isActive ? tp('client_cabinet.selected', 'Selected') : tp('client_cabinet.select', 'Select')) + '" aria-label="' + safeText(isActive ? tp('client_cabinet.selected', 'Selected') : tp('client_cabinet.select', 'Select')) + '" aria-pressed="' + (isActive ? 'true' : 'false') + '"><i class="fa-solid fa-check" aria-hidden="true"></i></button>'
+            + '<button class="btn btn-sm crm-btn-secondary-icon" data-client-edit="' + safeText(clientId) + '" title="' + safeText(tp('client_cabinet.edit', 'Edit')) + '" aria-label="' + safeText(tp('client_cabinet.edit', 'Edit')) + '"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>'
+            + '<button class="btn btn-sm crm-btn-danger-icon" data-client-delete="' + safeText(clientId) + '" title="' + safeText(tp('client_cabinet.delete', 'Delete')) + '" aria-label="' + safeText(tp('client_cabinet.delete', 'Delete')) + '"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>'
             + '</div></td>'
             + '</tr>';
         }).join('');
@@ -14277,7 +14297,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
           { label: tp('client_detail.field_bank_name', 'Bank'), value: selectedClient.bank_name },
           { label: tp('client_detail.field_address_legal', 'Legal address'), value: selectedClient.address_legal },
           { label: tp('client_detail.field_address_postal', 'Postal address'), value: selectedClient.address_postal },
-          { label: tp('client_detail.field_status', 'Status'), value: selectedClient.status },
+          { label: tp('client_detail.field_status', 'Status'), value: clientStatusLabel(selectedClient.status) },
           { label: tp('client_detail.field_notes', 'Comment'), value: selectedClient.notes }
         ];
 
@@ -19059,10 +19079,17 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     var tbody = document.getElementById('adminRolesTableBody');
     if (!tbody) return;
     tbody.innerHTML = roles.map(function (role) {
-      var permissionsList = (roleMatrix[role.public_id] || []).map(function (permCode) {
+      var permissionTitles = (roleMatrix[role.public_id] || []).map(function (permCode) {
         var perm = permissions.find(function (p) { return p.code === permCode; });
         return perm ? perm.title : permCode;
-      }).join(', ');
+      });
+      // A role can hold dozens of permissions; printing the whole set made a
+      // single table row hundreds of pixels tall. Show a short preview and keep
+      // the full list in the native tooltip.
+      var permissionPreview = permissionTitles.length
+        ? permissionTitles.slice(0, 3).join(', ') + (permissionTitles.length > 3 ? ' +' + (permissionTitles.length - 3) : '')
+        : tp('admin.no_permissions', 'No permissions');
+      var permissionTitle = permissionTitles.join(', ');
       var typeLabel = role.is_system ? tp('admin.role_system', 'System') : tp('admin.role_custom', 'Custom');
       var actions = '<div class="d-flex gap-1"><button class="btn btn-sm crm-btn-secondary" data-role-edit="' + safeText(role.public_id) + '">' + safeText(tp('common.edit', 'Edit')) + '</button>' +
         '<button class="btn btn-sm crm-btn-secondary" data-role-menu="' + safeText(role.public_id) + '" title="' + safeText(tp('admin.role_menu_title', 'Menu template')) + '"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>' +
@@ -19070,7 +19097,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         '</div>';
       return '<tr>' +
         '<td><strong>' + safeText(role.title) + '</strong><small class="text-muted d-block">' + safeText(role.code) + '</small></td>' +
-        '<td>' + safeText(permissionsList || tp('admin.no_permissions', 'No permissions')) + '</td>' +
+        '<td class="crm-role-permissions" title="' + safeText(permissionTitle) + '">' + safeText(permissionPreview) + '</td>' +
         '<td>' + typeLabel + '</td>' +
         '<td>' + safeText(formatDate(role.updated_at)) + '</td>' +
         '<td>' + actions + '</td>' +
@@ -35837,6 +35864,13 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     var isMultiple = select.multiple;
     var wrapper = document.createElement('div');
     wrapper.className = 'crm-searchable-select';
+    // Preserve the original select's width utility classes (crm-field-w-220 …)
+    // so a searchable replacement does not stretch to 100% of a flex toolbar.
+    String(select.className || '').split(/\s+/).forEach(function (className) {
+      if (/^crm-field-(w|min-w)-\d+$/.test(className)) {
+        wrapper.classList.add(className);
+      }
+    });
 
     // Chips container for multi-select
     var chipsRow = null;
