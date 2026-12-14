@@ -4323,10 +4323,25 @@ body.modal-open {
 }
 
 .crm-tasks-page .crm-task-tree-main {
-  grid-template-columns: minmax(260px, 0.95fr) minmax(420px, 1.45fr) auto;
-  gap: 1rem;
+  /* Title + actions on the first line, all context fields on a full-width
+     second line. With project, client, deadline, status and priority the
+     old three-column grid could not fit and clipped the status/actions. */
+  grid-template-columns: minmax(240px, 1fr) auto;
+  grid-template-areas:
+    "title actions"
+    "meta meta";
+  align-items: start;
+  gap: 0.55rem 1rem;
   padding: 0.2rem 0;
   border-bottom: 1px solid var(--crm-border-soft);
+}
+.crm-tasks-page .crm-task-tree-main > .crm-task-tree-title-wrap {
+  grid-area: title;
+  align-self: center;
+}
+.crm-tasks-page .crm-task-tree-main > .crm-task-tree-actions {
+  grid-area: actions;
+  align-self: center;
 }
 
 .crm-tasks-page .crm-task-tree-group-children .crm-task-tree-item:last-child .crm-task-tree-main,
@@ -4378,7 +4393,10 @@ body.modal-open {
 
 .crm-tasks-page .crm-task-tree-meta {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(118px, 0.45fr) minmax(152px, 0.55fr) minmax(142px, 0.5fr);
+  grid-area: meta;
+  /* Auto-fit keeps all five fields (including the client) readable and wraps
+     them instead of overflowing into the action buttons. */
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: 0.45rem;
   align-items: stretch;
   min-width: 0;
@@ -4719,6 +4737,13 @@ body.modal-open {
   .crm-tasks-page .crm-task-tree-main,
   .crm-tasks-page .crm-task-tree-meta {
     grid-template-columns: 1fr;
+  }
+
+  .crm-tasks-page .crm-task-tree-main {
+    grid-template-areas:
+      "title"
+      "meta"
+      "actions";
   }
 
   .crm-tasks-page .crm-task-tree-meta.is-compact,
