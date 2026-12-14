@@ -100,9 +100,16 @@
       var submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn) submitBtn.disabled = true;
 
-      request('api/v1/security/invitations/accept', body).then(function () {
+      request('api/v1/security/invitations/accept', body).then(function (envelope) {
+        var user = (envelope && envelope.data && envelope.data.user) || {};
+        var login = String(user.login || '');
+        var message = login
+          ? t('invitation_accept.success_with_login', 'Приглашение принято. Ваш логин: ') + login + '. ' + t('invitation_accept.success_login_hint', 'Войдите в систему под этим логином и заданным паролем.')
+          : t('js.br1.priglashenie_prinyato_voydite_v_sistemu_pod_novym_login', 'Приглашение принято. Войдите в систему под новым логином.');
         form.classList.add('d-none');
-        showAlert('invitationAcceptSuccess', t('js.br1.priglashenie_prinyato_voydite_v_sistemu_pod_novym_login', 'Приглашение принято. Войдите в систему под новым логином.'), 'success');
+        showAlert('invitationAcceptSuccess', message, 'success');
+        var loginLink = document.getElementById('invitationAcceptLoginLink');
+        if (loginLink) loginLink.classList.remove('d-none');
       }).catch(function (error) {
         if (submitBtn) submitBtn.disabled = false;
         showAlert('invitationAcceptError', errorMessage(error, t('js.br1.ne_udalos_prinyat_priglashenie', 'Не удалось принять приглашение')), 'error');

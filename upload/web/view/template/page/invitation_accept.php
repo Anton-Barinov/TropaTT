@@ -26,10 +26,11 @@
         <div class="form-text" data-i18n="invitation_accept.password_hint"><?= htmlspecialchars($t('invitation_accept.password_hint', 'Пароль должен содержать не менее 6 символов, включая заглавные и строчные буквы и цифры.'), ENT_QUOTES, 'UTF-8') ?></div>
       </div>
       <div id="invitationAcceptError" class="alert alert-danger d-none py-2"></div>
-      <div id="invitationAcceptSuccess" class="alert alert-success d-none py-2"></div>
       <button type="submit" class="btn crm-btn-primary w-100" data-i18n="invitation_accept.btn_submit"><?= htmlspecialchars($t('invitation_accept.btn_submit', 'Принять приглашение'), ENT_QUOTES, 'UTF-8') ?></button>
       <div class="small text-muted mt-3"><a href="index.php?route=login" data-i18n="invitation_accept.link_back_to_login"><?= htmlspecialchars($t('invitation_accept.link_back_to_login', 'Вернуться ко входу'), ENT_QUOTES, 'UTF-8') ?></a></div>
     </form>
+    <div id="invitationAcceptSuccess" class="alert alert-success d-none py-2"></div>
+    <a id="invitationAcceptLoginLink" class="btn crm-btn-primary w-100 mt-3 d-none" href="index.php?route=login" data-i18n="invitation_accept.btn_login"><?= htmlspecialchars($t('invitation_accept.btn_login', 'Войти в систему'), ENT_QUOTES, 'UTF-8') ?></a>
   </section>
   <section class="crm-login-cover">
     <div class="crm-card">
