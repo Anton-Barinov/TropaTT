@@ -5599,6 +5599,17 @@ return array (
   ),
   'project_detail' => 
   array (
+    'tab_files' => '文件',
+    'section_files' => '项目文件',
+    'section_files_note' => '项目文档、设计稿及其他资料。',
+    'btn_upload_file' => '上传文件',
+    'files_empty' => '暂无文件',
+    'files_th_name' => '文件',
+    'files_th_size' => '大小',
+    'files_th_date' => '日期',
+    'files_load_error' => '无法加载文件列表',
+    'files_delete_error' => '无法删除文件',
+    'files_upload_error' => '无法上传文件',
     'btn_kanban' => '项目看板',
     'btn_statuses' => '项目状态',
     'modal_statuses_title' => '项目状态与看板列',

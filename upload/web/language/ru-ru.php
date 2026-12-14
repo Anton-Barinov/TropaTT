@@ -5608,6 +5608,17 @@ return array (
   ),
   'project_detail' => 
   array (
+    'tab_files' => 'Файлы',
+    'section_files' => 'Файлы проекта',
+    'section_files_note' => 'Документы, макеты и материалы проекта.',
+    'btn_upload_file' => 'Загрузить файл',
+    'files_empty' => 'Файлов пока нет',
+    'files_th_name' => 'Файл',
+    'files_th_size' => 'Размер',
+    'files_th_date' => 'Дата',
+    'files_load_error' => 'Не удалось загрузить список файлов',
+    'files_delete_error' => 'Не удалось удалить файл',
+    'files_upload_error' => 'Не удалось загрузить файл',
     'btn_kanban' => 'Канбан проекта',
     'btn_statuses' => 'Статусы проекта',
     'modal_statuses_title' => 'Статусы и колонки Канбана проекта',

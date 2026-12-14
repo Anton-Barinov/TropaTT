@@ -44,6 +44,9 @@
 <div class="crm-pr-tabs" role="tablist" aria-label="<?= htmlspecialchars($t('project_detail.tabs_label', 'Разделы проекта'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="project_detail.tabs_label">
   <button class="crm-pr-tab active" type="button" role="tab" aria-selected="true" data-project-tab="overview" id="projectTabOverview" data-i18n="project_detail.tab_overview"><?= htmlspecialchars($t('project_detail.tab_overview', 'Обзор'), ENT_QUOTES, 'UTF-8') ?></button>
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-project-tab="tasks" id="projectTabTasks"><span data-i18n="project_detail.tab_tasks"><?= htmlspecialchars($t('project_detail.tab_tasks', 'Задачи'), ENT_QUOTES, 'UTF-8') ?></span> <span class="crm-pr-tab-count" id="projectTaskTabCount">0</span></button>
+<?php if (empty($is_external_user)): ?>
+  <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-project-tab="files" id="projectTabFiles"><span data-i18n="project_detail.tab_files"><?= htmlspecialchars($t('project_detail.tab_files', 'Файлы'), ENT_QUOTES, 'UTF-8') ?></span> <span class="crm-pr-tab-count" id="projectFilesTabCount">0</span></button>
+<?php endif; ?>
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-project-tab="chat" id="projectTabChat" data-i18n="project_detail.tab_client_chat"><?= htmlspecialchars($t('project_detail.tab_client_chat', 'Чат'), ENT_QUOTES, 'UTF-8') ?></button>
 <?php if (empty($is_external_user)): // client portal: internal-only block ?>
   <button class="crm-pr-tab" type="button" role="tab" aria-selected="false" data-project-tab="ai" id="projectTabAi" data-i18n="project_detail.tab_ai"><?= htmlspecialchars($t('project_detail.tab_ai', 'AI-инсайты'), ENT_QUOTES, 'UTF-8') ?></button>
@@ -159,6 +162,26 @@
     </div></div>
   </section><?php endif; ?>
 </div>
+
+<?php if (empty($is_external_user)): ?>
+<!-- ============ PROJECT FILES ============ -->
+<div class="crm-pr-panel" data-project-panel="files" role="tabpanel">
+  <section class="crm-card crm-section-card">
+    <div class="crm-section-head">
+      <div>
+        <h2 class="h6 mb-0" data-i18n="project_detail.section_files"><?= htmlspecialchars($t('project_detail.section_files', 'Файлы проекта'), ENT_QUOTES, 'UTF-8') ?></h2>
+        <div class="crm-section-note" data-i18n="project_detail.section_files_note"><?= htmlspecialchars($t('project_detail.section_files_note', 'Документы, макеты и материалы проекта.'), ENT_QUOTES, 'UTF-8') ?></div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <input type="file" id="projectFilesInput" class="d-none" multiple>
+        <button type="button" class="btn btn-sm crm-btn-primary" id="projectFilesUploadBtn" data-i18n="project_detail.btn_upload_file"><?= htmlspecialchars($t('project_detail.btn_upload_file', 'Загрузить файл'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+    </div>
+    <div id="projectFilesAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+    <div id="projectFilesList"><div class="text-muted small" data-i18n="page.loading"><?= htmlspecialchars($t('page.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div>
+  </section>
+</div>
+<?php endif; ?>
 
 <!-- ============ CLIENT CHAT ============ -->
 <!-- Rendered for everyone with access: external users chat with the team here,
@@ -875,6 +898,120 @@
         chatMsgsEl.innerHTML = '<div class="text-muted small">—</div>';
       }
     }
+
+<?php if (empty($is_external_user)): ?>
+    /* ---- Project files ---- */
+    var projectFilesListEl = document.getElementById('projectFilesList');
+    var projectFilesCountEl = document.getElementById('projectFilesTabCount');
+    var projectFilesAlertEl = document.getElementById('projectFilesAlert');
+    var projectFilesInputEl = document.getElementById('projectFilesInput');
+    var projectFilesUploadBtn = document.getElementById('projectFilesUploadBtn');
+
+    function projectFileEsc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[ch];
+      });
+    }
+
+    function projectFileSize(bytes) {
+      var n = Number(bytes || 0);
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(1) + ' MB';
+    }
+
+    function showProjectFilesError(msg) {
+      if (!projectFilesAlertEl) return;
+      if (!msg) {
+        projectFilesAlertEl.textContent = '';
+        projectFilesAlertEl.classList.add('d-none');
+        return;
+      }
+      projectFilesAlertEl.textContent = msg;
+      projectFilesAlertEl.classList.remove('d-none');
+    }
+
+    async function loadProjectFiles() {
+      if (!projectFilesListEl) return;
+      showProjectFilesError('');
+      try {
+        var env = await api.request('api/v1/projects/' + encodeURIComponent(projectId) + '/files', { method: 'GET' });
+        var items = env && env.data && Array.isArray(env.data.items) ? env.data.items : [];
+        if (projectFilesCountEl) projectFilesCountEl.textContent = String(items.length);
+        if (!items.length) {
+          projectFilesListEl.innerHTML = '<div class="text-muted small">' + projectFileEsc(<?= json_encode($t('project_detail.files_empty', 'Файлов пока нет'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</div>';
+          return;
+        }
+        projectFilesListEl.innerHTML = '<div class="table-responsive"><table class="table table-sm crm-table mb-0"><thead><tr>'
+          + '<th>' + projectFileEsc(<?= json_encode($t('project_detail.files_th_name', 'Файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + projectFileEsc(<?= json_encode($t('project_detail.files_th_size', 'Размер'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th>' + projectFileEsc(<?= json_encode($t('project_detail.files_th_date', 'Дата'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '</th>'
+          + '<th class="text-end"></th>'
+          + '</tr></thead><tbody>'
+          + items.map(function (f) {
+            var fid = String(f.public_id || '');
+            var dlUrl = api.buildUrl('api/v1/files/' + encodeURIComponent(fid) + '/download');
+            return '<tr>'
+              + '<td><a href="' + projectFileEsc(dlUrl) + '" target="_blank" rel="noopener">' + projectFileEsc(f.original_name || fid) + '</a></td>'
+              + '<td class="text-muted small">' + projectFileEsc(projectFileSize(f.size_bytes)) + '</td>'
+              + '<td class="text-muted small">' + projectFileEsc(String(f.created_at || '').slice(0, 16).replace('T', ' ')) + '</td>'
+              + '<td class="text-end">'
+              + '<a class="btn btn-sm crm-btn-secondary me-1" href="' + projectFileEsc(dlUrl) + '" target="_blank" rel="noopener" title="' + projectFileEsc(<?= json_encode($t('common.download', 'Скачать'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-download" aria-hidden="true"></i></a>'
+              + '<button type="button" class="btn btn-sm crm-btn-danger" data-project-file-delete="' + projectFileEsc(fid) + '" title="' + projectFileEsc(<?= json_encode($t('common.delete', 'Удалить'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
+              + '</td></tr>';
+          }).join('')
+          + '</tbody></table></div>';
+      } catch (e) {
+        showProjectFilesError(<?= json_encode($t('project_detail.files_load_error', 'Не удалось загрузить список файлов'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+        projectFilesListEl.innerHTML = '';
+      }
+    }
+
+    if (projectFilesListEl) {
+      projectFilesListEl.addEventListener('click', async function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-project-file-delete]') : null;
+        if (!btn) return;
+        var fileId = btn.getAttribute('data-project-file-delete');
+        if (!fileId) return;
+        btn.disabled = true;
+        try {
+          await api.request('api/v1/files/' + encodeURIComponent(fileId), { method: 'DELETE' });
+          await loadProjectFiles();
+        } catch (e) {
+          showProjectFilesError(<?= json_encode($t('project_detail.files_delete_error', 'Не удалось удалить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    if (projectFilesUploadBtn && projectFilesInputEl) {
+      projectFilesUploadBtn.addEventListener('click', function () {
+        projectFilesInputEl.click();
+      });
+      projectFilesInputEl.addEventListener('change', async function () {
+        if (!projectFilesInputEl.files || !projectFilesInputEl.files.length) return;
+        showProjectFilesError('');
+        projectFilesUploadBtn.disabled = true;
+        try {
+          for (var pfIdx = 0; pfIdx < projectFilesInputEl.files.length; pfIdx += 1) {
+            var pfd = new FormData();
+            pfd.append('entity_type', 'project');
+            pfd.append('entity_public_id', projectId);
+            pfd.append('file', projectFilesInputEl.files[pfIdx]);
+            await api.request('api/v1/files', { method: 'POST', body: pfd });
+          }
+          await loadProjectFiles();
+        } catch (e) {
+          var pfErr = (e && e.envelope && e.envelope.message) ? e.envelope.message : <?= json_encode($t('project_detail.files_upload_error', 'Не удалось загрузить файл'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+          showProjectFilesError(pfErr);
+        } finally {
+          projectFilesInputEl.value = '';
+          projectFilesUploadBtn.disabled = false;
+        }
+      });
+      loadProjectFiles();
+    }
+<?php endif; ?>
 
     async function loadClientChatMessages(api, chatId, container) {
       try {
