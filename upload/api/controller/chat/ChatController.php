@@ -1466,6 +1466,12 @@ final class ChatController extends BaseController
         // from uploaded images to prevent leaking personal information.
         if (str_starts_with($mime, 'image/')) {
             $this->stripExifMetadata($path, $mime);
+            // Re-encoding changes the byte size; keep the stored metadata in
+            // sync with the file that will actually be streamed later.
+            $actualSize = @filesize($path);
+            if ($actualSize !== false) {
+                $size = (int)$actualSize;
+            }
         }
 
         try {

@@ -17363,6 +17363,10 @@ $tools[] = $this->tool(
 
         if (str_starts_with($mime, 'image/')) {
             $this->stripExifMetadata($path, $mime);
+            $actualSize = @filesize($path);
+            if ($actualSize !== false) {
+                $size = (int)$actualSize;
+            }
         }
 
         try {
