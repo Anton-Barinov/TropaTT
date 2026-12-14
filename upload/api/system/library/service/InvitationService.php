@@ -212,10 +212,11 @@ final class InvitationService
             return ['ok' => false, 'code' => 'USER_EMAIL_EXISTS'];
         }
 
-        $authFactor = trim((string)($input['token'] ?? ''));
-        if ($authFactor === '') {
-            $authFactor = $this->tokens->generate(16);
-        }
+        // Invitation acceptance must not silently create an API token factor:
+        // AuthService requires that token at login, but the accept form never
+        // shows it to the invited user, so the new account could never sign in
+        // with its password. Admins can issue an API token later if needed.
+        $authFactor = '';
 
         $password = (string)($input['password'] ?? '');
         // L-4: 12+ characters with an uppercase letter, a lowercase letter and a digit.
@@ -230,7 +231,7 @@ final class InvitationService
             'login' => $login,
             'email' => $email,
             'password_hash' => $this->hasher->hash($password),
-            'auth_token_hash' => $this->tokens->hash($authFactor),
+            'auth_token_hash' => '',
             'full_name' => trim((string)($input['full_name'] ?? '')),
             'locale' => (string)($input['locale'] ?? 'en-gb'),
             'is_active' => 1,
