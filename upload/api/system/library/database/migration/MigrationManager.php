@@ -66,6 +66,7 @@ final class MigrationManager
             new CronLogDirectoriesMigration(),
             new TaskOwnOnlyPermissionMigration(),
             new ProjectOwnOnlyPermissionMigration(),
+            new SessionHygieneMigration(),
             new GanttPerformanceIndexesMigration(),
             new TaskStartAtRangeIndexMigration(),
             new KnowledgeEntityLinkUniquenessMigration(),
