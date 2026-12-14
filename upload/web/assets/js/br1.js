@@ -1690,6 +1690,16 @@ window.CRM.br1 = (function () {
     } catch (error) {
       var isAuthError = error && error.envelope && (error.envelope.code === 'UNAUTHORIZED' || error.envelope.status === 401);
       if (!isAuthError) return;
+      var activeImpersonation = (window.CRM.api && typeof window.CRM.api.getActiveImpersonation === 'function')
+        ? window.CRM.api.getActiveImpersonation()
+        : null;
+      if (activeImpersonation && activeImpersonation.active) {
+        if (typeof window.CRM.api.restoreOriginalSessionAfterImpersonation === 'function') {
+          window.CRM.api.restoreOriginalSessionAfterImpersonation();
+        }
+        window.location.reload();
+        return;
+      }
       var retryKey = 'crm_me_401_retry_at';
       var lastRetry = window.sessionStorage ? parseInt(window.sessionStorage.getItem(retryKey) || '0', 10) : 0;
       var now = Date.now();
