@@ -109,4 +109,6 @@ return [
     'ai_incident_reason_credits' => '提供商报告余额不足',
     'ai_incident_reason_error_rate' => 'AI 调用错误率超过阈值',
     'ai_incident_reason_unreachable' => '提供商未响应健康检查',
+    'security_password_changed' => '密码已更改',
+    'security_password_changed_body' => '您的账户密码已更改。如果这不是您本人操作，请立即联系管理员。',
 ];
