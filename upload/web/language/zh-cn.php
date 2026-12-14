@@ -5191,6 +5191,8 @@ return array (
   ),
   'task_detail' => 
   array (
+    'not_found_title' => '未找到任务',
+    'not_found_subtitle' => '任务可能已被删除，或您没有访问权限。',
     'custom_fields_title' => '自定义字段',
     'sidebar_edit' => '自定义列',
     'sidebar_hint' => '拖动区块以更改顺序。保存后生效。',
