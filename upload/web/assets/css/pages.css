@@ -4655,6 +4655,13 @@ body.modal-open {
   padding-top: 0.15rem;
 }
 
+/* Push-device rows pair a long device label with a compact "Отключить"
+   button; without this guard the flex container shrinks the button and clips
+   its label on tablet widths. */
+.crm-notifications-disclosure-body .d-flex > .btn {
+  flex-shrink: 0;
+}
+
 @media (max-width: 991.98px) {
   .crm-gantt-page {
     --gantt-left-width: 340px;
@@ -4913,6 +4920,21 @@ main.crm-admin-settings-page table.crm-admin-settings-table-stacked.crm-table {
 #recurringStatusFilter .btn,
 #votesPeriodBtns .btn {
   flex: 0 0 auto;
+}
+
+/* Ideas/comments period toggles are covered by the global segmented-control
+   rule (flex:1 1 0 !important + overflow:hidden), so override it with an
+   element-qualified selector and let the strip scroll instead of clipping
+   the longest label. */
+body .crm-content #votesPeriodBtns,
+body .crm-content #commentsPeriodBtns {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+body .crm-content #votesPeriodBtns > .btn,
+body .crm-content #commentsPeriodBtns > .btn {
+  flex: 0 0 auto !important;
 }
 
 .crm-admin-api-page #apcMcpCopyBtn {
@@ -22125,3 +22147,60 @@ body[data-page="admin-settings"] [data-settings-group] {
   gap: 0.35rem;
 }
 
+
+/* Mobile action rows: keep button labels intact. Section heads and settings
+   rows wrap so their compact buttons keep their intrinsic width; the update
+   and jobs action grids collapse to one column on phones. */
+@media (max-width: 767.98px) {
+  .crm-section-head {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .crm-section-head > .d-flex {
+    flex-wrap: wrap;
+  }
+
+  .crm-section-head .btn {
+    flex-shrink: 0;
+  }
+
+  .crm-settings-row {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .crm-settings-row .btn {
+    flex-shrink: 0;
+  }
+
+  .crm-notification-actions .btn {
+    flex-shrink: 0;
+  }
+
+  .crm-admin-updates-page .updates-details-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .crm-admin-jobs-page .crm-admin-jobs-cron-actions {
+    grid-template-columns: 1fr !important;
+  }
+
+  .crm-calendar-current-period {
+    min-width: max-content;
+  }
+
+  #adminLogsResetBtn,
+  #adminLogsApplyBtn {
+    flex: 0 0 auto;
+  }
+
+  body[data-page="notifications"] .crm-notifications-page .crm-notification-actions .btn {
+    flex: 0 0 auto;
+  }
+
+  body[data-page="calendar"] .crm-calendar-local-nav .crm-calendar-current-period {
+    min-width: max-content;
+    max-width: none;
+  }
+}

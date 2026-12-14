@@ -1896,6 +1896,7 @@ return array (
     ),
     'pab' => 
     array (
+      'searching' => 'Searching...',
       'rate_cards' => 
       array (
         'any_activity' => 'Any',
@@ -5158,6 +5159,7 @@ return array (
     'empty_text' => 'Create the first task to get the team workflow started.',
     'no_results_title' => 'Nothing found',
     'no_results_text' => 'Try clearing filters or changing your search query.',
+    'no_results_reset' => 'Reset filters',
     'error_title' => 'Error loading tasks',
     'error_text' => 'Could not update the list. Refresh the page or try again later.',
     'no_access_title' => 'No access to section',
@@ -8521,7 +8523,7 @@ return array (
     'th_source_event' => 'Source/event',
     'th_object_route' => 'Object/route',
     'th_ip_status' => 'IP/Status',
-    'chart_title' => 'Browser (API) errors by hour',
+    'chart_title' => 'API errors by hour',
     'chart_note' => 'Server communication failures: network, timeouts, bad responses.',
     'chart_24h' => '24 hours',
     'chart_48h' => '48 hours',
@@ -8533,7 +8535,7 @@ return array (
     'chart_last_7d' => 'last 7 days',
     'chart_summary' => 'Total for {range}: {total} ({transport} transport)',
     'chart_total_tip' => 'total: {total}, transport: {transport}',
-    'chart_empty' => 'No errors for the selected period',
+    'chart_empty' => 'No API errors for the selected period. Warnings and events are shown in the table below.',
     'th_details' => 'Details',
     'loading_logs' => 'Loading logs...',
     'kpi_events_today' => 'Events today',
