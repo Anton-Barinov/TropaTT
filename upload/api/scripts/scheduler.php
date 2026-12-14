@@ -172,6 +172,34 @@ switch ($command) {
             // Non-blocking: table might not exist yet or transient DB issue
         }
 
+        // Recurring rules: materialise due task/project/reminder/calendar
+        // instances. This used to be a separate cron entry, which shared
+        // hosting commonly missed, so periodic tasks never fired. The processor
+        // has its own overlap lock and advances last_processed_at per rule.
+        try {
+            if (isset($container) && $container instanceof \Api\System\Library\Container
+                && $container->has('service.recurring_processor')) {
+                $recurringProcessor = $container->get('service.recurring_processor');
+                $recurringResult = $recurringProcessor->process(20);
+                if (empty($recurringResult['locked'])) {
+                    out(
+                        "Recurring rules: {$recurringResult['created']} created, "
+                        . "{$recurringResult['skipped']} skipped, {$recurringResult['errors']} errors"
+                    );
+                    foreach ($recurringResult['results'] as $recurringItem) {
+                        if (($recurringItem['status'] ?? '') === 'error') {
+                            AppLog::error(
+                                '[scheduler] Recurring rule ' . (string)($recurringItem['rule_id'] ?? '')
+                                . ' failed: ' . (string)($recurringItem['error'] ?? 'unknown error')
+                            );
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[scheduler] Recurring processor failed: ' . $e->getMessage());
+        }
+
         // Cleanup old update backups, staging extractions, and abandoned updater jobs
         $runUpdaterRetention($projectRoot);
         break;

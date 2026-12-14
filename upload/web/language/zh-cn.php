@@ -1887,6 +1887,7 @@ return array (
     ),
     'pab' => 
     array (
+      'searching' => '搜索中...',
       'rate_cards' => 
       array (
         'any_activity' => '任意',
@@ -5168,6 +5169,7 @@ return array (
     'empty_text' => '创建第一个任务以启动团队工作流程。',
     'no_results_title' => '未找到内容',
     'no_results_text' => '请尝试清除筛选条件或更改搜索关键词。',
+    'no_results_reset' => '重置筛选',
     'error_title' => '加载任务出错',
     'error_text' => '无法更新列表。请刷新页面或稍后重试。',
     'no_access_title' => '无权访问该板块',
@@ -8541,7 +8543,7 @@ return array (
     'kpi_change_events' => '变更事件',
     'drawer_title' => '事件详情',
     'drawer_empty' => '请在表格中选择事件以查看详情。',
-    'chart_title' => '浏览器（API）错误按小时统计',
+    'chart_title' => 'API 错误（按小时）',
     'chart_note' => '与服务器通信故障：网络、超时、无效响应。',
     'chart_24h' => '24 小时',
     'chart_48h' => '48 小时',
@@ -8553,7 +8555,7 @@ return array (
     'chart_last_7d' => '过去 7 天',
     'chart_summary' => '{range} 总计：{total}（{transport} 个传输）',
     'chart_total_tip' => '总计：{total}，传输：{transport}',
-    'chart_empty' => '所选时间段内没有错误',
+    'chart_empty' => '所选时间段内没有 API 错误。警告和事件显示在下方的表格中。',
     'chart_loading' => '正在加载...',
     'load_error' => '无法加载日志。',
     'empty' => '根据当前筛选条件未找到日志。',

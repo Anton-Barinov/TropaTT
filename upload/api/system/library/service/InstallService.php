@@ -305,6 +305,14 @@ final class InstallService
         if (!is_dir($logsDir)) {
             @mkdir($logsDir, 0770, true);
         }
+        // Cron commands redirect stdout to storage/logs and storage_api/logs.
+        // A missing directory makes the shell fail before PHP starts, so an
+        // otherwise healthy install silently runs no periodic work at all.
+        foreach ([dirname($storageBase) . '/storage/logs', $storageBase . '/logs'] as $cronLogsDir) {
+            if (!is_dir($cronLogsDir)) {
+                @mkdir($cronLogsDir, 0775, true);
+            }
+        }
 
         $configPath = trim((string)$this->config->get('install.logging_config_file', ''));
         if ($configPath === '') {

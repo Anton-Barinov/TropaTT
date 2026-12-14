@@ -309,7 +309,9 @@ location @opencart {
   - delivers queued **push notifications** to the browser push services;
   - creates upcoming **calendar reminders**;
   - runs **scheduled tasks** (knowledge freshness scan, cycle snapshots, financial
-    period auto-close).
+    period auto-close);
+  - materialises due **recurring tasks, projects, reminders and calendar events**
+    from their templates.
 
   Without this cron job push notifications are queued but never delivered. If your
   hosting has no cron at all, an external scheduler (cron-job.org, EasyCron and similar)

@@ -5233,11 +5233,29 @@ window.CRM.pageApiBindings = (function () {
         searchInput.value = searchFilter;
         if (searchInput.dataset.bound !== '1') {
           var timer = null;
+          var runSearch = function () {
+            if (timer) {
+              window.clearTimeout(timer);
+              timer = null;
+            }
+            applyTaskRouteQuery(tasksFiltersFromDom());
+          };
           searchInput.addEventListener('input', function () {
+            // The request is debounced; label the list as searching right away
+            // so the previous result set is never mistaken for the new query
+            // (e.g. typing a task key while a client filter is active).
+            var liveSummary = document.getElementById('tasksResultSummary');
+            if (liveSummary) {
+              liveSummary.textContent = window.CRM.i18n.t('js.pab.searching', 'Поиск...');
+            }
             if (timer) window.clearTimeout(timer);
-            timer = window.setTimeout(function () {
-              applyTaskRouteQuery(tasksFiltersFromDom());
-            }, 250);
+            timer = window.setTimeout(runSearch, 250);
+          });
+          searchInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              runSearch();
+            }
           });
           searchInput.dataset.bound = '1';
         }
@@ -5302,6 +5320,21 @@ window.CRM.pageApiBindings = (function () {
         });
         resetBtn.dataset.bound = '1';
       }
+
+      // The no-results state explains that active filters may hide the task;
+      // give the user an immediate way to clear them (e.g. searching a key
+      // while a client filter is still selected).
+      document.querySelectorAll('[data-tasks-empty-reset]').forEach(function (emptyResetBtn) {
+        if (emptyResetBtn.dataset.bound === '1') return;
+        emptyResetBtn.addEventListener('click', function () {
+          if (resetBtn) {
+            resetBtn.click();
+            return;
+          }
+          applyTaskRouteQuery({ search: '', status: '', priority: '', assignee: '', manager: '', project: '', client: '', cycle: '', tag: '', due: '', hide_done: '', include_archived_projects: '', sort: '' });
+        });
+        emptyResetBtn.dataset.bound = '1';
+      });
 
       // Enable/disable reset button and update active filter count badge
       var activeFilterItems = [statusFilter, assigneeFilter, managerFilter, projectFilter, clientFilter, cycleFilter, tagFilter, dueFilter, hideDoneFilter ? '1' : '', includeArchivedProjectsFilter ? '1' : ''].filter(Boolean);

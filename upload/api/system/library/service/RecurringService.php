@@ -219,11 +219,19 @@ final class RecurringService
         }
 
         try {
+            $appTimezone = new \DateTimeZone(date_default_timezone_get());
+            // last_processed_at is written by the processor in the application
+            // timezone; created_at is a UTC database timestamp. Parse each in
+            // its own zone, then render the next occurrence as company-local
+            // wall clock (the recurring UI shows this value verbatim).
             $from = $this->parseDate((string)($item['last_processed_at'] ?? ''))
-                ?? $this->parseDate((string)($item['created_at'] ?? ''))
-                ?? new \DateTimeImmutable('now');
+                ?? $this->parseUtcDate((string)($item['created_at'] ?? ''))
+                ?? new \DateTimeImmutable('now', $appTimezone);
             $next = (new RruleParser($rrule))->getNextDueDate($from);
-            return $next ? $next->format('Y-m-d H:i:s') : null;
+            if ($next === null) {
+                return null;
+            }
+            return $next->setTimezone($appTimezone)->format('Y-m-d H:i:s');
         } catch (\Throwable $e) {
             AppLog::error('[RecurringService::nextRunAt] ' . $e->getMessage());
             return null;
@@ -239,5 +247,20 @@ final class RecurringService
 
         $timestamp = strtotime($value);
         return $timestamp === false ? null : new \DateTimeImmutable('@' . $timestamp);
+    }
+
+    private function parseUtcDate(string $value): ?\DateTimeImmutable
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return new \DateTimeImmutable($value, new \DateTimeZone('UTC'));
+        } catch (\Throwable $e) {
+            AppLog::error('[RecurringService::parseUtcDate] ' . $e->getMessage());
+            return null;
+        }
     }
 }
