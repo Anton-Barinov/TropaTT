@@ -43,6 +43,38 @@ final class AuthRepository
             ->first();
     }
 
+    public function expireOverdueByUserId(int $userId, string $now): int
+    {
+        if ($userId <= 0) {
+            return 0;
+        }
+
+        return (new QueryBuilder($this->pdo))
+            ->from('user_sessions')
+            ->where('user_id', '=', $userId)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '<=', $now)
+            ->update(['revoked_at' => $now]);
+    }
+
+    public function revokeByDeviceFingerprint(int $userId, string $fingerprint, string $revokedAt, ?string $ip = null): int
+    {
+        if ($userId <= 0 || trim($fingerprint) === '') {
+            return 0;
+        }
+
+        $query = (new QueryBuilder($this->pdo))
+            ->from('user_sessions')
+            ->where('user_id', '=', $userId)
+            ->where('device_fingerprint', '=', $fingerprint)
+            ->whereNull('revoked_at');
+        if ($ip !== null && trim($ip) !== '') {
+            $query->where('ip', '=', $ip);
+        }
+
+        return $query->update(['revoked_at' => $revokedAt]);
+    }
+
     public function extendSessionByTokenHash(string $hash, string $expiresAt): bool
     {
         return (new QueryBuilder($this->pdo))

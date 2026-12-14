@@ -219,6 +219,14 @@ final class AuthService
         $expiresAt = gmdate('Y-m-d H:i:s', time() + $this->tokenTtlSeconds);
         $deviceFingerprint = $this->buildDeviceFingerprint($userAgent);
         $deviceName = $this->buildDeviceName($userAgent);
+        $sessionNow = gmdate('Y-m-d H:i:s');
+        // Keep one live session per device: repeated logins in the same browser
+        // replace the previous token instead of piling up valid sessions, and
+        // expired rows are closed immediately.
+        $this->auth->expireOverdueByUserId((int)$user['id'], $sessionNow);
+        if ($deviceFingerprint !== '') {
+            $this->auth->revokeByDeviceFingerprint((int)$user['id'], $deviceFingerprint, $sessionNow, $ip);
+        }
 
         $this->auth->createSession([
             'public_id' => $sessionPublicId,
@@ -608,6 +616,14 @@ final class AuthService
         $expiresAt = gmdate('Y-m-d H:i:s', time() + $this->tokenTtlSeconds);
         $deviceFingerprint = $this->buildDeviceFingerprint($userAgent);
         $deviceName = $this->buildDeviceName($userAgent);
+        $sessionNow = gmdate('Y-m-d H:i:s');
+        // Keep one live session per device: repeated logins in the same browser
+        // replace the previous token instead of piling up valid sessions, and
+        // expired rows are closed immediately.
+        $this->auth->expireOverdueByUserId((int)$user['id'], $sessionNow);
+        if ($deviceFingerprint !== '') {
+            $this->auth->revokeByDeviceFingerprint((int)$user['id'], $deviceFingerprint, $sessionNow, $ip);
+        }
 
         $this->auth->createSession([
             'public_id' => $sessionPublicId,

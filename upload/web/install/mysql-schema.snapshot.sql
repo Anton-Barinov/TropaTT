@@ -3825,6 +3825,7 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261214_000001_cron_log_directories', 'Ensure storage/logs and storage_api/logs exist for scheduled CLI jobs', NOW()),
 ('20261214_000002_task_own_only_permission', 'Seed task.own_only permission for scoped human roles', NOW()),
 ('20261214_000003_project_own_only_permission', 'Seed project.own_only permission for scoped human roles', NOW()),
+('20261214_000004_session_hygiene', 'Mark expired user_sessions rows as revoked', NOW()),
 ('20260611_000001_gantt_performance_indexes', 'Add missing indexes for Gantt page performance (milestones, dependencies, entity_tags)', NOW()),
 ('20261004_000002_task_start_at_range_index', 'Index task start dates for bounded calendar range queries', NOW()),
 ('20260613_000001_knowledge_base', 'Add Knowledge Base spaces, pages, drafts, versions, links, templates and permissions', NOW()),
