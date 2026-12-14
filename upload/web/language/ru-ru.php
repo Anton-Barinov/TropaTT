@@ -5385,6 +5385,7 @@ return array (
     'summary_dates_due_label' => 'Дедлайн',
     'summary_dates_end_label' => 'Планируемое завершение',
     'summary_project_label' => 'Связанный проект',
+    'summary_client_label' => 'Клиент',
     'summary_project_edit_aria' => 'Редактировать проект',
     'modal_create_subtask' => 
     array (

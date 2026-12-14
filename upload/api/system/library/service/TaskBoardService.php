@@ -270,6 +270,10 @@ final class TaskBoardService
             'row_version' => (int)($item['row_version'] ?? 1),
             'project_public_id' => $item['project_public_id'] ?? null,
             'project_title' => $item['project_title'] ?? null,
+            'client_public_id' => $item['client_public_id'] ?? null,
+            'client_title' => $item['client_title'] ?? null,
+            'task_client_public_id' => $item['task_client_public_id'] ?? null,
+            'task_client_title' => $item['task_client_title'] ?? null,
             'assignee_user_public_id' => $item['assignee_user_public_id'] ?? null,
             'assignee_name' => $item['assignee_name'] ?? null,
         ];

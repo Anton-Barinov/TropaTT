@@ -840,6 +840,10 @@ final class TaskRepository
                 't.row_version',
                 'p.public_id AS project_public_id',
                 'p.title AS project_title',
+                'p.client_public_id AS client_public_id',
+                'c.title AS client_title',
+                'tc.public_id AS task_client_public_id',
+                'tc.title AS task_client_title',
                 'u.public_id AS assignee_user_public_id',
                 'u.full_name AS assignee_name',
                 "(SELECT CONCAT('[', GROUP_CONCAT(JSON_OBJECT('public_id', tg.public_id, 'code', tg.code, 'title', tg.title, 'color', tg.color)), ']')

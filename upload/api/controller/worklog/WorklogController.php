@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Api\Controller\Worklog;
 
 use Api\System\Library\Support\AppLog;
+use Api\System\Library\Support\WorklogTime;
 use Api\Controller\Common\BaseController;
 use Api\System\Library\Security\FinancialFieldPolicy;
 use Api\System\Library\Service\WorklogService;
@@ -104,7 +105,7 @@ final class WorklogController extends BaseController
                 'minutes_spent' => [$this->t('worklog/messages.minutes_max_1440', 'Single entry cannot exceed 1440 minutes (24 hours)')],
             ]);
         }
-        if (!empty($input['logged_at']) && date('Y-m-d', strtotime((string)$input['logged_at'])) > gmdate('Y-m-d')) {
+        if (!empty($input['logged_at']) && WorklogTime::dateOf((string)$input['logged_at']) > WorklogTime::today()) {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
                 'logged_at' => [$this->t('worklog/messages.cannot_log_future', 'Logging time in the future is not allowed')],
             ]);
@@ -184,7 +185,7 @@ final class WorklogController extends BaseController
             $wf = $this->container->get('service.workflow');
             // The day window in WorklogRepository filters on logged_at, so the
             // same field must define the day (matches analytics grouping too).
-            $day = gmdate('Y-m-d', (int)strtotime((string)($worklog['logged_at'] ?? 'now')));
+            $day = WorklogTime::dateOf((string)($worklog['logged_at'] ?? ''));
             $context = [
                 'worklog_id' => (int)($worklog['id'] ?? 0),
                 'worklog_public_id' => (string)($worklog['public_id'] ?? ''),
@@ -288,7 +289,7 @@ final class WorklogController extends BaseController
                 ]);
             }
         }
-        if (array_key_exists('logged_at', $input) && !empty($input['logged_at']) && date('Y-m-d', strtotime((string)$input['logged_at'])) > gmdate('Y-m-d')) {
+        if (array_key_exists('logged_at', $input) && !empty($input['logged_at']) && WorklogTime::dateOf((string)$input['logged_at']) > WorklogTime::today()) {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
                 'logged_at' => [$this->t('worklog/messages.cannot_log_future', 'Logging time in the future is not allowed')],
             ]);

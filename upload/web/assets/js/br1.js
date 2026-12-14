@@ -3640,6 +3640,21 @@ window.CRM.br1 = (function () {
       }
     }
 
+    var clientLinkEl = document.getElementById('taskClientLink');
+    if (clientLinkEl) {
+      var summaryClientTitle = String(currentTask.task_client_title || currentTask.client_title || '').trim();
+      var summaryClientPublicId = String(currentTask.task_client_public_id || currentTask.client_public_id || '').trim();
+      if (summaryClientTitle) {
+        clientLinkEl.textContent = summaryClientTitle;
+        clientLinkEl.href = summaryClientPublicId
+          ? 'index.php?route=client-detail&client_public_id=' + encodeURIComponent(summaryClientPublicId)
+          : 'index.php?route=clients';
+      } else {
+        clientLinkEl.textContent = window.CRM.i18n.t('js.br1.ne_ukazan', 'Не указан');
+        clientLinkEl.href = 'index.php?route=clients';
+      }
+    }
+
     var taskKeyEl = document.getElementById('taskKeyValue');
     if (taskKeyEl) {
       if (currentTask.task_key) {
@@ -4119,6 +4134,12 @@ window.CRM.br1 = (function () {
     var chips = document.getElementById('taskMetaChips');
     if (!chips || !currentTask) return;
 
+    var taskClientTitle = String(currentTask.task_client_title || currentTask.client_title || '').trim();
+    var taskClientPublicId = String(currentTask.task_client_public_id || currentTask.client_public_id || '').trim();
+    var clientChip = taskClientTitle
+      ? '<a class="crm-chip crm-chip-client text-decoration-none" href="index.php?route=client-detail&client_public_id=' + encodeURIComponent(taskClientPublicId) + '" title="' + escapeHtml(window.CRM.i18n.t('js.pab.client', 'Client') + ': ' + taskClientTitle) + '"><i class="fa-regular fa-building me-1" aria-hidden="true"></i>' + escapeHtml(taskClientTitle) + '</a>'
+      : '';
+
     var tagsHtml = currentTaskTags.map(function (tag) {
       return '<span class="crm-chip crm-tag-chip-link" data-task-tag-filter="' + escapeHtml(tag.public_id || '') + '" style="background:' + escapeHtml(tag.color || '#6b7280') + ';color:#fff;cursor:pointer">'
         + escapeHtml(tag.title || tag.code || tag.public_id || '') + '</span>';
@@ -4142,6 +4163,7 @@ window.CRM.br1 = (function () {
           + '</ul>'
           + '</div>')
       + '<span class="crm-chip" id="taskPriorityChip">' + escapeHtml(priorityLabel(currentTask.priority_code)) + '</span>'
+      + clientChip
       + tagsHtml;
 
     applyTaskStatusBadgeColor(document.getElementById('taskStatusBadge'), currentTask.status_code);
@@ -6524,14 +6546,21 @@ window.CRM.br1 = (function () {
   function toApiDatetimeFromLocal(value) {
     var raw = String(value || '').trim();
     if (!raw) return '';
-    if (raw.indexOf('T') > -1 && raw.length === 16) return raw.replace('T', ' ') + ':00';
-    if (raw.indexOf('T') > -1) return raw.replace('T', ' ');
+    // datetime-local has no zone: interpret it in the browser's timezone and
+    // send an RFC 3339 instant. The API converts it to the company timezone
+    // for storage and day limits, so users in another zone log the right time.
+    var date = new Date(raw);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
     return raw;
   }
 
   function toLocalDatetimeValue(value) {
     var raw = String(value || '').trim();
     if (!raw) return '';
+    // ISO values (with an offset) must be converted to the viewer's local
+    // clock; legacy space-separated wall-clock values are already local.
+    var date = new Date(raw);
+    if (!Number.isNaN(date.getTime())) return formatForDatetimeLocal(date);
     var normalized = raw.replace(' ', 'T');
     return normalized.length >= 16 ? normalized.slice(0, 16) : normalized;
   }
@@ -8312,7 +8341,7 @@ window.CRM.br1 = (function () {
     return {
       hours_spent: String(Math.floor(total / 60)),
       minutes_spent: String(total % 60),
-      logged_at: toLocalDatetimeValue(item && item.logged_at ? item.logged_at : ''),
+      logged_at: toLocalDatetimeValue(item && (item.logged_at_iso || item.logged_at) ? (item.logged_at_iso || item.logged_at) : ''),
       note: String(item && item.note ? item.note : ''),
       activity_code: String(item && item.activity_code ? item.activity_code : '')
     };
@@ -8394,8 +8423,8 @@ window.CRM.br1 = (function () {
         ? '<div class="crm-worklog-note">' + escapeHtml(note) + '</div>'
         : window.CRM.i18n.t('js.br1.div_class_crm_worklog_note_text_muted_kommentariy_ne_uk', '<div class="crm-worklog-note text-muted">Комментарий не указан</div>');
       if (!isEditing) {
-        var intervalNote = (item.started_at && item.ended_at)
-          ? '<span class="crm-worklog-entry-interval"><i class="fa-regular fa-hourglass" aria-hidden="true"></i>' + escapeHtml(window.CRM.i18n.t('js.br1.interval_label', 'Интервал: ')) + escapeHtml(formatDate(item.started_at) + ' — ' + formatDate(item.ended_at)) + '</span>'
+        var intervalNote = ((item.started_at_iso || item.started_at) && (item.ended_at_iso || item.ended_at))
+          ? '<span class="crm-worklog-entry-interval"><i class="fa-regular fa-hourglass" aria-hidden="true"></i>' + escapeHtml(window.CRM.i18n.t('js.br1.interval_label', 'Интервал: ')) + escapeHtml(formatDate(item.started_at_iso || item.started_at) + ' — ' + formatDate(item.ended_at_iso || item.ended_at)) + '</span>'
           : '';
         var activityNote = item.activity_code
           ? '<span class="crm-worklog-entry-activity" title="' + escapeHtml(window.CRM.i18n.t('js.br1.worklog_activity_label', 'Вид работ')) + '"><i class="fa-solid fa-tag" aria-hidden="true"></i>' + escapeHtml(worklogActivityLabel(item.activity_code)) + '</span>'
@@ -8403,7 +8432,7 @@ window.CRM.br1 = (function () {
         return '<article class="crm-worklog-card" data-worklog-id="' + escapeHtml(worklogId) + '">'
           + '<div class="crm-worklog-view-head">'
           + '<div class="crm-worklog-view-main"><span class="crm-worklog-entry-icon" aria-hidden="true"><i class="fa-regular fa-clock" aria-hidden="true"></i></span><strong>' + escapeHtml(worklogDurationLabel(item)) + '</strong>'
-          + '<span class="crm-worklog-entry-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>' + escapeHtml(formatDate(item.logged_at)) + '</span>' + intervalNote + activityNote + '</div>'
+          + '<span class="crm-worklog-entry-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>' + escapeHtml(formatDate(item.logged_at_iso || item.logged_at)) + '</span>' + intervalNote + activityNote + '</div>'
           + '<div class="crm-worklog-view-actions"><button class="btn crm-btn-secondary crm-btn-compact" type="button" data-worklog-edit-open="' + escapeHtml(worklogId) + window.CRM.i18n.t('js.br1.redaktirovat_button_4', '" aria-label="Редактировать запись" title="Редактировать"><i class="fa-solid fa-pen" aria-hidden="true"></i><span class="visually-hidden">Редактировать</span></button>')
           + window.CRM.i18n.t('js.br1.details_class_crm_worklog_more_summary_class_btn_btn_li', '<details class="crm-worklog-more"><summary class="btn crm-btn-secondary crm-btn-compact" aria-label="Дополнительные действия"><span>...</span></summary><div class="crm-worklog-more-menu"><button class="btn btn-sm crm-btn-danger crm-btn-compact" type="button" data-worklog-delete-view="') + escapeHtml(worklogId) + window.CRM.i18n.t('js.br1.udalit_button_div_details_div', '">Удалить</button></div></details></div>')
           + '</div>'

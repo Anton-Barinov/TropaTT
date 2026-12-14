@@ -1415,6 +1415,22 @@ window.CRM.pageApiBindings = (function () {
       : 'index.php?route=projects';
   }
 
+  function clientLink(publicId) {
+    return publicId
+      ? 'index.php?route=client-detail&client_public_id=' + encodeURIComponent(String(publicId || ''))
+      : 'index.php?route=clients';
+  }
+
+  // A task may carry its own client (direct link) or inherit the project's
+  // client. Show the direct one first — that is the client the work is for.
+  function taskClientTitle(item) {
+    return String(item && (item.task_client_title || item.client_title) || '').trim();
+  }
+
+  function taskClientPublicId(item) {
+    return String(item && (item.task_client_public_id || item.client_public_id) || '').trim();
+  }
+
   function taskHierarchyLabel(item) {
     var taskId = String(item && item.public_id || '').trim();
     var parentTaskPublicId = String(item.parent_task_public_id || '').trim();
@@ -1451,8 +1467,13 @@ window.CRM.pageApiBindings = (function () {
     var tagChips = taskTagsHtml(item.tags, 5);
     var taskKey = item.task_key || '';
     var taskKeyHtml = taskKey ? '<span class="crm-task-key-badge" title="' + window.CRM.i18n.t('js.pab.task_key', 'Task key') + '">' + safeText(taskKey) + '</span> ' : '';
+    var clientTitle = taskClientTitle(item);
+    var clientRow = clientTitle
+      ? '<div><span>' + window.CRM.i18n.t('js.pab.client', 'Client') + '</span><a href="' + clientLink(taskClientPublicId(item)) + '">' + safeText(clientTitle) + '</a></div>'
+      : '';
     return '<div class="crm-task-card-meta">'
       + '<div><span>' + window.CRM.i18n.t('js.pab.project', 'Project') + '</span><a href="' + projectLink(item.project_public_id) + '">' + safeText(item.project_title || '—') + '</a></div>'
+      + clientRow
       + '<div><span>' + window.CRM.i18n.t('js.pab.deadline', 'Deadline') + '</span><strong>' + safeText(formatDate(item.due_at)) + '</strong></div>'
       + '<div><span>' + window.CRM.i18n.t('js.pab.priority', 'Priority') + '</span><strong>' + safeText(priorityLabel(item.priority_code || 'normal')) + '</strong></div>'
       + aiRow
@@ -1476,8 +1497,13 @@ window.CRM.pageApiBindings = (function () {
   function taskTreeMetaHtml(item, options) {
     var config = options || {};
     var metaClass = 'crm-task-tree-meta' + (config.showProject === false ? ' is-compact' : ' has-project');
+    var clientTitle = taskClientTitle(item);
+    var clientItem = !clientTitle
+      ? ''
+      : '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.client', 'Client') + '</span><a href="' + clientLink(taskClientPublicId(item)) + '">' + safeText(clientTitle) + '</a></span>';
     return '<div class="' + metaClass + '">'
       + (config.showProject === false ? '' : '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.project', 'Project') + '</span><a href="' + projectLink(item.project_public_id) + '">' + safeText(item.project_title || '—') + '</a></span>')
+      + clientItem
       + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.task_deadline', 'Task deadline') + '</span><strong>' + safeText(formatDate(item.due_at)) + '</strong></span>'
       + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.status', 'Status') + '</span>' + taskStatusBadgeHtml(item.status_code) + '</span>'
       + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.priority', 'Priority') + '</span><b class="crm-chip">' + safeText(priorityLabel(item.priority_code || 'normal')) + '</b></span>'
@@ -17636,7 +17662,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         id: String(item.public_id || ''),
         minutes: item.minutes_spent,
         cells: [
-          rowCell(safeText(formatDate(item.logged_at || item.created_at))),
+          rowCell(safeText(formatDate(item.logged_at_iso || item.logged_at || item.created_at))),
           rowCell(safeText(resolveUserLabel(item.user_full_name || item.user_login || '', item.user_public_id || '', '—'))),
           rowCell('<span class="small">' + safeText(item.task_title || item.task_public_id || '—') + '</span>'),
           rowCell('<strong>' + safeText(String(item.minutes_spent || 0)) + '</strong> <span class="small text-muted">' + safeText(tp('min', 'мин')) + '</span>')
@@ -17797,7 +17823,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       html += '<div class="mb-3">' + evBadge(row.kind === 'errors' ? (raw._source || 'error') : (raw.action || raw.event_type || row.kind)) ;
       html += ' <span class="text-muted small ms-1">' + safeText(kindTitle[row.kind] || '') + '</span></div>';
 
-      html += drawerTile(tp('admin.log_time', 'Время'), safeText(formatDate(raw.created_at || raw.logged_at || raw._sort_time)));
+      html += drawerTile(tp('admin.log_time', 'Время'), safeText(formatDate(raw.created_at || raw.logged_at_iso || raw.logged_at || raw._sort_time)));
 
       if (row.kind === 'errors') {
         var src = raw._source || 'server_error';
@@ -22943,6 +22969,10 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     var priority = String(task.priority_code || '').trim();
     var projectTitle = String(task.project_title || '').trim();
     var projectBadge = projectTitle ? '<span class="crm-kanban-project" title="' + safeText(projectTitle) + '">' + safeText(projectTitle) + '</span>' : '';
+    var cardClientTitle = taskClientTitle(task);
+    var clientBadge = cardClientTitle
+      ? '<span class="crm-kanban-client" title="' + safeText(window.CRM.i18n.t('js.pab.client', 'Client') + ': ' + cardClientTitle) + '"><i class="fa-regular fa-building" aria-hidden="true"></i> ' + safeText(cardClientTitle) + '</span>'
+      : '';
     var priorityBadge = '';
     if (priority && priority !== 'normal') {
       var cls = 'kanban-priority-' + priority;
@@ -22978,7 +23008,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       + '<h6>' + (task.task_key ? '<span class="crm-task-key-badge">' + safeText(task.task_key) + '</span> ' : '') + '<a href="' + taskLink(task.public_id) + '">' + safeText(task.title || kanbanT('kanban.no_title', 'Без названия')) + '</a></h6>'
       + (desc ? '<p>' + desc + '</p>' : '')
       + tagChips
-      + '<div class="crm-kanban-card-bottom"><div>' + knowledgeBadge + dueBadge + '</div>' + avatarStack + '</div>'
+      + '<div class="crm-kanban-card-bottom"><div>' + clientBadge + knowledgeBadge + dueBadge + '</div>' + avatarStack + '</div>'
       + managerHtml
       + '</div>';
   }
