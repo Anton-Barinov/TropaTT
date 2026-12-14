@@ -140,6 +140,13 @@ $publicAuthRoutes = [
 ];
 $needsBr1 = !in_array($currentRoute, $publicAuthRoutes, true);
 $needsBr1NotifyOnly = false;
+// br1 is intentionally not loaded on public auth pages, so the invitation and
+// password-reset forms need their own small handler bundle there.
+$needsPublicAuthForms = in_array($currentRoute, [
+  'password-reset-request',
+  'password-reset-confirm',
+  'invitation-accept',
+], true);
 // WEB-VE-001: the visual editor bundle is enqueued unconditionally below.
 // modals.js runs on every route and injects the global create/edit-task modal
 // with a `data-crm-visual-editor="1"` description field, so gating the bundle
@@ -219,6 +226,9 @@ $needsBr1NotifyOnly = false;
 <script defer src="assets/js/project-modules.js?v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <script defer src="assets/js/app.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php if ($needsPublicAuthForms): ?>
+<script defer src="assets/js/public-auth.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php endif; ?>
 <?php
 $footerModuleAssetVersion = static function (string $relPath) use ($assetsVersion): string {
   $full = dirname(__DIR__, 4) . '/' . ltrim($relPath, '/');
