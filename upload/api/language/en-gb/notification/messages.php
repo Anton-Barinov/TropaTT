@@ -109,4 +109,6 @@ return [
     'ai_incident_reason_credits' => 'the provider reports insufficient credits',
     'ai_incident_reason_error_rate' => 'the AI call error rate crossed the threshold',
     'ai_incident_reason_unreachable' => 'the provider does not answer the health check',
+    'security_password_changed' => 'Password changed',
+    'security_password_changed_body' => 'Your account password was changed. If this was not you, contact your administrator immediately.',
 ];

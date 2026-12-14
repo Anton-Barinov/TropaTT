@@ -1034,6 +1034,10 @@ return array (
   ),
   'knowledge_page' => 
   array (
+    'btn_drawio' => 'Диаграмма draw.io',
+    'drawio_modal_title' => 'Вставить диаграмму draw.io',
+    'drawio_modal_hint' => 'Выберите готовую диаграмму для вставки в статью или создайте новую в редакторе draw.io.',
+    'drawio_create_new' => 'Создать диаграмму',
     'actions_title' => 'Действия',
     'ai_check_settings' => 'Проверить настройки AI',
     'ai_copied' => 'Скопировано',
@@ -4382,6 +4386,7 @@ return array (
   ),
   'page' => 
   array (
+    'filters' => 'Фильтры',
     'all' => 'Все',
     'all_counterparties' => 'Все контрагенты',
     'all_roles' => 'Все роли',
@@ -4482,6 +4487,8 @@ return array (
   ),
   'common' => 
   array (
+    'download' => 'Скачать',
+    'refresh' => 'Обновить',
     'active' => 'Активен',
     'cancel' => 'Отмена',
     'close' => 'Закрыть',
@@ -5511,6 +5518,8 @@ return array (
   ),
   'projects' => 
   array (
+    'create_field_planned_start' => 'Плановое начало',
+    'create_field_planned_end' => 'Плановое завершение',
     'create_field_client' => 'Клиент',
     'create_field_description' => 'Описание',
     'create_field_manager' => 'Менеджер проекта',
@@ -5594,6 +5603,32 @@ return array (
   ),
   'project_detail' => 
   array (
+    'btn_kanban' => 'Канбан проекта',
+    'btn_statuses' => 'Статусы проекта',
+    'modal_statuses_title' => 'Статусы и колонки Канбана проекта',
+    'statuses_mode_label' => 'Режим статусов проекта',
+    'statuses_mode_default' => 'Общие статусы системы',
+    'statuses_mode_custom' => 'Свой набор статусов для этого проекта',
+    'statuses_mode_hint' => 'В режиме своего набора на Канбане проекта и в его задачах отображаются только выбранные колонки в заданном порядке.',
+    'th_status_title' => 'Название',
+    'th_status_color' => 'Цвет',
+    'th_status_type' => 'Тип',
+    'th_status_order' => 'Порядок',
+    'add_project_status_heading' => 'Создать новый статус только для этого проекта',
+    'field_new_status_title' => 'Название колонки',
+    'placeholder_new_status' => 'Например: Согласование с 1С',
+    'field_new_status_closed' => 'Закрывающий',
+    'btn_add_status' => 'Добавить',
+    'btn_save_statuses' => 'Сохранить статусы',
+    'field_planned_start' => 'Плановое начало',
+    'field_planned_end' => 'Плановое завершение',
+    'statuses_empty' => 'Нет доступных статусов.',
+    'status_closed' => 'Закрывающий',
+    'status_open' => 'Рабочий',
+    'enter_status_title' => 'Введите название статуса',
+    'status_added' => 'Статус добавлен в проект',
+    'select_one_status' => 'Выберите хотя бы один статус для проекта',
+    'statuses_saved' => 'Статусы проекта сохранены',
     'breadcrumb' => 'Карточка проекта',
     'btn_add_module' => '+ Модуль',
     'label_id' => 'ID: —',
@@ -5802,6 +5837,7 @@ return array (
   ),
   'counterparties' => 
   array (
+    'btn_export_csv' => 'Экспорт CSV',
     'bulk_delete_body_prefix' => 'Будет удалено контрагентов: ',
     'bulk_delete_title' => 'Удалить выбранных контрагентов?',
     'bulk_deleted_prefix' => 'Удалено контрагентов: ',
@@ -5960,6 +5996,16 @@ return array (
   ),
   'counterparty_detail' => 
   array (
+    'section_files' => 'Файлы',
+    'section_files_note' => 'Договоры, документы и любые вложения по контрагенту.',
+    'btn_upload_file' => 'Загрузить файл',
+    'files_empty' => 'Файлов пока нет',
+    'files_th_name' => 'Файл',
+    'files_th_size' => 'Размер',
+    'files_th_date' => 'Дата',
+    'files_load_error' => 'Не удалось загрузить список файлов',
+    'files_delete_error' => 'Не удалось удалить файл',
+    'files_upload_error' => 'Не удалось загрузить файл',
     'rates_card_lines_title' => 'Строки назначенного прайса',
     'rates_th_activity' => 'Вид работ',
     'rates_th_role' => 'Роль',
@@ -6269,6 +6315,18 @@ return array (
   ),
   'client_detail' => 
   array (
+    'tab_overview' => 'Профиль и задачи',
+    'tab_files' => 'Файлы',
+    'section_files' => 'Файлы клиента',
+    'section_files_note' => 'Договоры, документы и любые вложения по контрагенту.',
+    'btn_upload_file' => 'Загрузить файл',
+    'files_empty' => 'Файлов пока нет',
+    'files_th_name' => 'Файл',
+    'files_th_size' => 'Размер',
+    'files_th_date' => 'Дата',
+    'files_load_error' => 'Не удалось загрузить список файлов',
+    'files_delete_error' => 'Не удалось удалить файл',
+    'files_upload_error' => 'Не удалось загрузить файл',
     'ai_action_failed' => 'Не удалось выполнить AI-действие',
     'ai_crm_facts_missing' => 'Факты из CRM отсутствуют.',
     'ai_crm_facts_not_specified' => 'Факты из CRM не указаны.',
@@ -6863,6 +6921,10 @@ return array (
   ),
   'notifications' => 
   array (
+    'module_channel_hint' => 'Канал модуля; доступность и категории проверяются на сервере',
+    'module_binding_missing' => 'Попросите администратора привязать ваш профиль',
+    'module_binding_paused' => 'Привязка приостановлена',
+    'module_channel_unavailable' => 'Недоступно в этом рабочем пространстве',
     'all_categories' => 'Все категории',
     'aria_with_count_prefix' => 'Уведомления (',
     'badge_new' => 'новые',
@@ -9296,6 +9358,7 @@ return array (
   ),
   'admin_modules' => 
   array (
+    'update_hide' => 'Скрыть',
     'action_success' => 'Действие выполнено успешно',
     'aria_activate' => 'Активировать модуль',
     'aria_deactivate' => 'Деактивировать модуль',

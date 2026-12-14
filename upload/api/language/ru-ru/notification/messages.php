@@ -109,4 +109,6 @@ return [
     'ai_incident_reason_credits' => 'провайдер отвечает ошибкой «закончились средства»',
     'ai_incident_reason_error_rate' => 'доля ошибок вызовов AI превысила порог',
     'ai_incident_reason_unreachable' => 'провайдер не отвечает на проверку',
+    'security_password_changed' => 'Пароль изменён',
+    'security_password_changed_body' => 'Пароль вашей учётной записи был изменён. Если это были не вы, немедленно обратитесь к администратору.',
 ];

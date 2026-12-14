@@ -168,7 +168,12 @@ final class RecurringProcessorService
             return ['status' => 'skipped', 'error' => null];
         }
 
-        $lastCheck = $lastProcessedAt ?? $now->sub(new \DateInterval('P1D'));
+        // If a rule has never been processed, start from its creation date.
+        // Falling back to now-1day silently skipped a monthly/weekly occurrence
+        // missed while cron was down or the rule was paused, leaving
+        // next_run_at in the past forever.
+        $createdAt = $this->parseUtcDateTime($rule['created_at'] ?? null);
+        $lastCheck = $lastProcessedAt ?? $createdAt ?? $now->sub(new \DateInterval('P1D'));
 
         if (!$parser->isDue($lastCheck, $now)) {
             return ['status' => 'skipped', 'error' => null];
@@ -417,6 +422,19 @@ final class RecurringProcessorService
         ]);
 
         return $createdId > 0 ? $newPublicId : null;
+    }
+
+    private function parseUtcDateTime(?string $value): ?\DateTimeImmutable
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return new \DateTimeImmutable(trim($value), new \DateTimeZone('UTC'));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function parseDateTime(?string $value): ?\DateTimeImmutable
