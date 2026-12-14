@@ -1034,6 +1034,10 @@ return array (
   ),
   'knowledge_page' => 
   array (
+    'btn_drawio' => 'draw.io diagram',
+    'drawio_modal_title' => 'Insert draw.io diagram',
+    'drawio_modal_hint' => 'Pick an existing diagram to insert into the article or create a new one in the draw.io editor.',
+    'drawio_create_new' => 'Create diagram',
     'actions_title' => 'Actions',
     'ai_check_settings' => 'Check AI settings',
     'ai_copied' => 'Copied',
@@ -4361,6 +4365,7 @@ return array (
   ),
   'page' => 
   array (
+    'filters' => 'Filters',
     'all' => 'All',
     'all_counterparties' => 'All counterparties',
     'all_roles' => 'All roles',
@@ -4461,6 +4466,8 @@ return array (
   ),
   'common' => 
   array (
+    'download' => 'Download',
+    'refresh' => 'Refresh',
     'active' => 'Active',
     'cancel' => 'Cancel',
     'close' => 'Close',
@@ -5490,6 +5497,8 @@ return array (
   ),
   'projects' => 
   array (
+    'create_field_planned_start' => 'Planned start',
+    'create_field_planned_end' => 'Planned end',
     'create_field_client' => 'Client',
     'create_field_description' => 'Description',
     'create_field_manager' => 'Project manager',
@@ -5573,6 +5582,32 @@ return array (
   ),
   'project_detail' => 
   array (
+    'btn_kanban' => 'Project Kanban',
+    'btn_statuses' => 'Project statuses',
+    'modal_statuses_title' => 'Project statuses and Kanban columns',
+    'statuses_mode_label' => 'Project status mode',
+    'statuses_mode_default' => 'System-wide statuses',
+    'statuses_mode_custom' => 'Custom status set for this project',
+    'statuses_mode_hint' => 'With a custom set, the project Kanban and its tasks show only the selected columns in the given order.',
+    'th_status_title' => 'Title',
+    'th_status_color' => 'Color',
+    'th_status_type' => 'Type',
+    'th_status_order' => 'Order',
+    'add_project_status_heading' => 'Create a status only for this project',
+    'field_new_status_title' => 'Column title',
+    'placeholder_new_status' => 'For example: Approval with 1C',
+    'field_new_status_closed' => 'Closed',
+    'btn_add_status' => 'Add',
+    'btn_save_statuses' => 'Save statuses',
+    'field_planned_start' => 'Planned start',
+    'field_planned_end' => 'Planned end',
+    'statuses_empty' => 'No statuses available.',
+    'status_closed' => 'Closed',
+    'status_open' => 'Open',
+    'enter_status_title' => 'Enter a status title',
+    'status_added' => 'Status added to the project',
+    'select_one_status' => 'Select at least one status for the project',
+    'statuses_saved' => 'Project statuses saved',
     'breadcrumb' => 'Project card',
     'btn_add_module' => '+ Module',
     'label_id' => 'ID: —',
@@ -5781,6 +5816,7 @@ return array (
   ),
   'counterparties' => 
   array (
+    'btn_export_csv' => 'Export CSV',
     'bulk_delete_body_prefix' => 'Counterparties to delete: ',
     'bulk_delete_title' => 'Delete selected counterparties?',
     'bulk_deleted_prefix' => 'Counterparties deleted: ',
@@ -5939,6 +5975,16 @@ return array (
   ),
   'counterparty_detail' => 
   array (
+    'section_files' => 'Files',
+    'section_files_note' => 'Contracts, documents and any attachments for the counterparty.',
+    'btn_upload_file' => 'Upload file',
+    'files_empty' => 'No files yet',
+    'files_th_name' => 'File',
+    'files_th_size' => 'Size',
+    'files_th_date' => 'Date',
+    'files_load_error' => 'Failed to load the file list',
+    'files_delete_error' => 'Failed to delete the file',
+    'files_upload_error' => 'Failed to upload the file',
     'rates_card_lines_title' => 'Lines of the assigned price list',
     'rates_th_activity' => 'Activity type',
     'rates_th_role' => 'Role',
@@ -6248,6 +6294,18 @@ return array (
   ),
   'client_detail' => 
   array (
+    'tab_overview' => 'Profile and tasks',
+    'tab_files' => 'Files',
+    'section_files' => 'Client files',
+    'section_files_note' => 'Contracts, documents and any attachments for the client.',
+    'btn_upload_file' => 'Upload file',
+    'files_empty' => 'No files yet',
+    'files_th_name' => 'File',
+    'files_th_size' => 'Size',
+    'files_th_date' => 'Date',
+    'files_load_error' => 'Failed to load the file list',
+    'files_delete_error' => 'Failed to delete the file',
+    'files_upload_error' => 'Failed to upload the file',
     'ai_action_failed' => 'Failed to perform AI action',
     'ai_crm_facts_missing' => 'CRM facts are missing.',
     'ai_crm_facts_not_specified' => 'CRM facts are not specified.',
@@ -6842,6 +6900,10 @@ return array (
   ),
   'notifications' => 
   array (
+    'module_channel_hint' => 'Module channel; availability and categories are checked on the server',
+    'module_binding_missing' => 'Ask an administrator to bind your profile',
+    'module_binding_paused' => 'The binding is paused',
+    'module_channel_unavailable' => 'Unavailable in this workspace',
     'all_categories' => 'All categories',
     'aria_with_count_prefix' => 'Notifications (',
     'badge_new' => 'new',
@@ -9176,6 +9238,7 @@ return array (
   ),
   'admin_modules' => 
   array (
+    'update_hide' => 'Hide',
     'action_success' => 'Action completed successfully',
     'aria_activate' => 'Activate module',
     'aria_deactivate' => 'Deactivate module',

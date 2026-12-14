@@ -1031,6 +1031,10 @@ return array (
   ),
   'knowledge_page' => 
   array (
+    'btn_drawio' => 'draw.io 图表',
+    'drawio_modal_title' => '插入 draw.io 图表',
+    'drawio_modal_hint' => '选择要插入文章的现有图表，或在 draw.io 编辑器中新建图表。',
+    'drawio_create_new' => '创建图表',
     'actions_title' => 'Actions',
     'ai_check_settings' => 'Check AI settings',
     'ai_copied' => 'Copied',
@@ -4373,6 +4377,7 @@ return array (
   ),
   'page' => 
   array (
+    'filters' => '筛选',
     'copied' => '已复制',
     'copy' => '复制',
     'done' => '完成',
@@ -4473,6 +4478,8 @@ return array (
   ),
   'common' => 
   array (
+    'download' => '下载',
+    'refresh' => '刷新',
     'active' => 'Active',
     'add' => 'Add',
     'cancel' => 'Cancel',
@@ -5502,6 +5509,8 @@ return array (
   ),
   'projects' => 
   array (
+    'create_field_planned_start' => '计划开始',
+    'create_field_planned_end' => '计划完成',
     'create_field_client' => 'Client',
     'create_field_description' => 'Description',
     'create_field_manager' => 'Project manager',
@@ -5585,6 +5594,32 @@ return array (
   ),
   'project_detail' => 
   array (
+    'btn_kanban' => '项目看板',
+    'btn_statuses' => '项目状态',
+    'modal_statuses_title' => '项目状态与看板列',
+    'statuses_mode_label' => '项目状态模式',
+    'statuses_mode_default' => '系统通用状态',
+    'statuses_mode_custom' => '此项目的自定义状态',
+    'statuses_mode_hint' => '使用自定义集合时，项目看板及其任务仅按设定顺序显示所选列。',
+    'th_status_title' => '名称',
+    'th_status_color' => '颜色',
+    'th_status_type' => '类型',
+    'th_status_order' => '顺序',
+    'add_project_status_heading' => '仅为此项目创建新状态',
+    'field_new_status_title' => '列名称',
+    'placeholder_new_status' => '例如：等待 1C 确认',
+    'field_new_status_closed' => '关闭',
+    'btn_add_status' => '添加',
+    'btn_save_statuses' => '保存状态',
+    'field_planned_start' => '计划开始',
+    'field_planned_end' => '计划完成',
+    'statuses_empty' => '暂无可用状态。',
+    'status_closed' => '关闭',
+    'status_open' => '进行中',
+    'enter_status_title' => '请输入状态名称',
+    'status_added' => '状态已添加到项目',
+    'select_one_status' => '请为项目至少选择一个状态',
+    'statuses_saved' => '项目状态已保存',
     'breadcrumb' => 'Project card',
     'btn_add_module' => '+ Module',
     'label_id' => 'ID: —',
@@ -5793,6 +5828,7 @@ return array (
   ),
   'counterparties' => 
   array (
+    'btn_export_csv' => '导出 CSV',
     'bulk_delete_body_prefix' => 'Counterparties to delete: ',
     'bulk_delete_title' => 'Delete selected counterparties?',
     'bulk_deleted_prefix' => 'Counterparties deleted: ',
@@ -5951,6 +5987,16 @@ return array (
   ),
   'counterparty_detail' => 
   array (
+    'section_files' => '文件',
+    'section_files_note' => '合同、文档及该往来单位的其他附件。',
+    'btn_upload_file' => '上传文件',
+    'files_empty' => '暂无文件',
+    'files_th_name' => '文件',
+    'files_th_size' => '大小',
+    'files_th_date' => '日期',
+    'files_load_error' => '无法加载文件列表',
+    'files_delete_error' => '无法删除文件',
+    'files_upload_error' => '无法上传文件',
     'project_untitled' => '无标题',
     'projects_empty' => '该对手方没有项目。',
     'projects_empty_create' => '创建第一个项目',
@@ -6253,6 +6299,18 @@ return array (
   ),
   'client_detail' => 
   array (
+    'tab_overview' => '资料与任务',
+    'tab_files' => '文件',
+    'section_files' => '客户文件',
+    'section_files_note' => '合同、文档及该客户的其他附件。',
+    'btn_upload_file' => '上传文件',
+    'files_empty' => '暂无文件',
+    'files_th_name' => '文件',
+    'files_th_size' => '大小',
+    'files_th_date' => '日期',
+    'files_load_error' => '无法加载文件列表',
+    'files_delete_error' => '无法删除文件',
+    'files_upload_error' => '无法上传文件',
     'ai_action_failed' => 'Failed to perform AI action',
     'ai_crm_facts_missing' => 'CRM facts are missing.',
     'ai_crm_facts_not_specified' => 'CRM facts are not specified.',
@@ -6847,6 +6905,10 @@ return array (
   ),
   'notifications' => 
   array (
+    'module_channel_hint' => '模块通道；可用性和类别在服务器端检查',
+    'module_binding_missing' => '请管理员绑定您的资料',
+    'module_binding_paused' => '绑定已暂停',
+    'module_channel_unavailable' => '在此工作空间不可用',
     'all_categories' => 'All categories',
     'aria_with_count_prefix' => 'Notifications (',
     'badge_new' => 'new',
@@ -9189,6 +9251,7 @@ return array (
   ),
   'admin_modules' => 
   array (
+    'update_hide' => '隐藏',
     'action_success' => 'Action completed successfully',
     'aria_activate' => 'Activate module',
     'aria_deactivate' => 'Deactivate module',
