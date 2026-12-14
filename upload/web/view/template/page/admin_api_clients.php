@@ -82,7 +82,7 @@
 </div><div class="modal-footer"><button class="btn crm-btn-primary" type="button" data-bs-dismiss="modal" data-i18n="page.done"><?= htmlspecialchars($t('page.done', 'Готово'), ENT_QUOTES, 'UTF-8') ?></button></div></div></div></div>
 
 </main></div></div>
-<script>
+<script nonce="<?= htmlspecialchars((string)($csp_nonce ?? ''), ENT_QUOTES, 'UTF-8') ?>">
 (function () {
   var endpoint = document.getElementById('apcMcpEndpoint');
   var config = document.getElementById('apcMcpConfig');

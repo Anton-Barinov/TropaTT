@@ -2973,7 +2973,12 @@ font-size: 0.72rem;
   font-weight: 700;
 }
 
-.crm-admin-page .crm-admin-ai-tabs,
+.crm-admin-page .crm-admin-ai-tabs {
+  /* The tab strip is a full-width card; keep it out of the icon sizing rule
+     below (a merged selector list used to pin it to 28px). */
+  width: auto;
+}
+
 /* Module marketplace card icon (catalog entries may ship no icon at all) */
 .crm-admin-modules-page .crm-mp-icon,
 .crm-admin-modules-page .crm-mp-icon-fallback {
@@ -3882,6 +3887,10 @@ font-size: 0.72rem;
 }
 
 /* ── My Day / My Week task row styles ── */
+.crm-my-day-page .crm-planner-task-table th:nth-child(2),
+.crm-my-week-page .crm-planner-task-table th:nth-child(2) {
+  min-width: 104px;
+}
 .crm-my-day-page .crm-task-row-main a,
 .crm-my-week-page .crm-task-row-main a {
   display: inline-block;
@@ -4849,6 +4858,108 @@ body.modal-open {
   min-height: 100%;
 }
 
+/* Roles list: the permission preview is intentionally short; the full granted
+   set lives in the tooltip instead of stretching the whole row. */
+#adminCacheClearBtn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-width: 126px;
+}
+
+.crm-admin-settings-page .crm-table {
+  min-width: 0;
+}
+
+main.crm-admin-settings-page table.crm-admin-settings-table-stacked.crm-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed;
+}
+
+.crm-admin-settings-page .crm-admin-settings-table-stacked th:nth-child(1) {
+  width: 42%;
+}
+
+.crm-admin-settings-page .crm-admin-settings-table-stacked th:nth-child(2) {
+  width: 38%;
+}
+
+.crm-admin-settings-page .crm-admin-settings-table-stacked th:nth-child(3) {
+  width: 20%;
+}
+
+.crm-admin-settings-page .crm-table th,
+.crm-admin-settings-page .crm-table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* View/filter button groups must not squeeze their labels. Overlong strips
+   scroll horizontally instead of clipping the counters. */
+.crm-calendar-view-switch .btn {
+  flex: 0 0 auto;
+  min-width: 86px;
+}
+
+#approvalsStatusFilter,
+#recurringStatusFilter,
+#votesPeriodBtns {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+#approvalsStatusFilter .btn,
+#recurringStatusFilter .btn,
+#votesPeriodBtns .btn {
+  flex: 0 0 auto;
+}
+
+.crm-admin-api-page #apcMcpCopyBtn {
+  flex-shrink: 0;
+}
+
+/* Small 2–3 column tables inside narrow admin cards must not inherit the
+   760px floor used by dense data tables. */
+body[data-page="admin-calendar"] .crm-table,
+body[data-page="admin-templates"] .crm-table {
+  min-width: 0;
+}
+
+body[data-page="admin-calendar"] .crm-table th,
+body[data-page="admin-calendar"] .crm-table td,
+body[data-page="admin-templates"] .crm-table th,
+body[data-page="admin-templates"] .crm-table td {
+  overflow-wrap: anywhere;
+}
+
+/* Four-action admin rows read better as a 2×2 grid than as 3 + 1 wrapped
+   lines; two actions stay on a single line. */
+.crm-admin-page .crm-table-actions .crm-action-list {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
+}
+
+.crm-automation-page .crm-table-actions .crm-action-list {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
+}
+
+/* Estimate set row actions must keep their full labels. */
+.crm-admin-estimate-actions .btn {
+  flex-shrink: 0;
+}
+
+.crm-role-permissions {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+
 .crm-clients-page .crm-clients-filters {
   border-bottom: 1px solid color-mix(in srgb, var(--crm-ink) 6%, transparent);
   padding-bottom: .75rem;
@@ -5116,7 +5227,7 @@ body.modal-open {
   justify-content: flex-end;
 }
 
-@media (max-width: 1199.98px) {
+@media (max-width: 1399.98px) {
   .crm-counterparties-page .crm-counterparties-actions {
     grid-template-columns: 1fr;
   }
@@ -5394,6 +5505,28 @@ body.modal-open {
   gap: 8px;
 }
 
+/* Clients / counterparties carry a long toolbar (saved views, cross-links,
+   compact mode, export, create). On laptop widths the title column used to be
+   squeezed and the primary action wrapped alone; give the title a full row and
+   lay the toolbar out underneath in one line. */
+@media (max-width: 1399.98px) {
+  .crm-clients-page .crm-page-head,
+  .crm-counterparties-page .crm-page-head {
+    display: block;
+  }
+
+  .crm-clients-page .crm-page-actions,
+  .crm-counterparties-page .crm-page-actions {
+    justify-content: flex-start;
+    margin-top: 0.85rem;
+  }
+
+  .crm-clients-page .crm-page-actions .crm-btn-primary,
+  .crm-counterparties-page .crm-page-actions .crm-btn-primary {
+    margin-left: auto;
+  }
+}
+
 .crm-counterparties-page .crm-filters-card {
   padding-bottom: 1rem;
 }
@@ -5666,12 +5799,22 @@ body.modal-open {
   white-space: nowrap;
 }
 
-.crm-client-cabinet-page #clientCabinetClientsBody td:last-child .btn {
-  min-width: 74px;
+.crm-client-cabinet-page .crm-client-cabinet-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
 }
 
-.crm-client-cabinet-page #clientCabinetClientsBody td:last-child .btn-outline-danger {
-  min-width: 84px;
+.crm-client-cabinet-page #clientCabinetClientsBody td:last-child .crm-btn-secondary-icon,
+.crm-client-cabinet-page #clientCabinetClientsBody td:last-child .crm-btn-danger-icon {
+  margin: 0;
+}
+
+.crm-client-cabinet-page #clientCabinetClientsBody td:last-child .crm-btn-secondary-icon.is-active {
+  border-color: var(--crm-success-border, #3da65f);
+  background: var(--crm-success-soft, #eaf6ee);
+  color: var(--crm-success);
 }
 
 .crm-client-cabinet-page [data-client-type-group] {
@@ -6099,6 +6242,23 @@ body.modal-open {
   width: 34px;
   height: 34px;
   min-height: 34px;
+}
+
+/* The row actions live in an inner block wrapper; without an explicit flex
+   layout the three 38px icon buttons wrapped onto two lines and doubled every
+   row height. Keep them on one line and ignore the global icon-button margin. */
+.crm-teams-page .crm-tree-col-actions .crm-team-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.crm-teams-page .crm-tree-col-actions .crm-team-actions .btn {
+  margin: 0;
+  min-width: 34px;
+  width: 34px;
 }
 
 /* Dark theme adjustments */
@@ -11959,9 +12119,9 @@ body.modal-open {
 }
 
 .crm-gantt-page .crm-gantt-row-main {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  /* Title on its own line, dates/assignee underneath. A horizontal flex row
+     squeezed the title to ~8 characters in the narrow left pane. */
+  display: block;
 }
 
 .crm-gantt-page .crm-gantt-row-main strong {
@@ -21458,6 +21618,17 @@ body[data-page="admin-settings"] [data-settings-group] {
     #contactPortalInviteModal [data-portal-result] .input-group .form-control {
         min-width: 0;
     }
+}
+
+/* Project modules header: the project select used to grow to every free pixel
+   (the crm-field-w-250 utility was missing) and squeezed the button labels. */
+.crm-project-modules-page .crm-project-modules-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.crm-project-modules-page .crm-project-modules-toolbar .btn {
+  flex-shrink: 0;
 }
 
 /* Mobile layouts for ideas, project modules and module administration. */

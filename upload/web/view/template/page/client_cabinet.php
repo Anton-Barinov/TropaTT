@@ -36,7 +36,7 @@
               </div>
             </div>
             <div class="row g-2 mb-3 crm-client-filters">
-              <div class="col-md-5">
+              <div class="col-md-4">
                 <label class="form-label" for="clientCabinetFilterSearch" data-i18n="client_cabinet.filter_search_label"><?= htmlspecialchars($t('client_cabinet.filter_search_label', 'Поиск'), ENT_QUOTES, 'UTF-8') ?></label>
                 <input class="form-control" id="clientCabinetFilterSearch" placeholder="<?= htmlspecialchars($t('client_cabinet.filter_search_placeholder', 'Название, email, телефон, ИНН'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="client_cabinet.filter_search_placeholder">
               </div>
@@ -49,7 +49,7 @@
                   <option value="legal_entity" data-i18n="clients.type_legal_entity"><?= htmlspecialchars($t('clients.type_legal_entity', 'Юрлицо'), ENT_QUOTES, 'UTF-8') ?></option>
                 </select>
               </div>
-              <div class="col-md-2">
+              <div class="col-md-3">
                 <label class="form-label" for="clientCabinetFilterStatus" data-i18n="client_cabinet.filter_status_label"><?= htmlspecialchars($t('client_cabinet.filter_status_label', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
                 <select class="form-select" id="clientCabinetFilterStatus">
                   <option value="" data-i18n="page.all_statuses"><?= htmlspecialchars($t('page.all_statuses', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option>
@@ -207,7 +207,7 @@
               </div>
               <div class="col-12">
                 <label class="form-label" data-i18n="clients.field_status"><?= htmlspecialchars($t('clients.field_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
-                <input class="form-control" name="status" maxlength="64" value="active">
+                <select class="form-select" name="status"><option value="active" selected data-i18n="clients.status_active">Активен</option><option value="inactive" data-i18n="clients.status_inactive">Неактивен</option><option value="archived" data-i18n="clients.status_archived">Архив</option></select>
               </div>
               <div class="col-12">
                 <label class="form-label" data-i18n="clients.field_notes"><?= htmlspecialchars($t('clients.field_notes', 'Комментарий'), ENT_QUOTES, 'UTF-8') ?></label>
@@ -323,7 +323,7 @@
               </div>
               <div class="col-12">
                 <label class="form-label" data-i18n="clients.field_status"><?= htmlspecialchars($t('clients.field_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></label>
-                <input class="form-control" name="status" maxlength="64">
+                <select class="form-select" name="status"><option value="active" data-i18n="clients.status_active">Активен</option><option value="inactive" data-i18n="clients.status_inactive">Неактивен</option><option value="archived" data-i18n="clients.status_archived">Архив</option></select>
               </div>
               <div class="col-12">
                 <label class="form-label" data-i18n="clients.field_notes"><?= htmlspecialchars($t('clients.field_notes', 'Комментарий'), ENT_QUOTES, 'UTF-8') ?></label>

@@ -9963,8 +9963,8 @@ return array (
     'edit_title' => 'Изменить рабочее пространство',
     'updated_notify' => 'Рабочее пространство обновлено',
     'update_failed' => 'Не удалось обновить рабочее пространство',
-    'select' => 'Выбрать workspace',
-    'selected' => 'Активный workspace',
+    'select' => 'Выбрать',
+    'selected' => 'Активное',
   ),
   'template' => 
   array (
