@@ -220,12 +220,13 @@ final class RecurringService
 
         try {
             $appTimezone = new \DateTimeZone(date_default_timezone_get());
-            // last_processed_at is written by the processor in the application
-            // timezone; created_at is a UTC database timestamp. Parse each in
-            // its own zone, then render the next occurrence as company-local
-            // wall clock (the recurring UI shows this value verbatim).
-            $from = $this->parseDate((string)($item['last_processed_at'] ?? ''))
-                ?? $this->parseUtcDate((string)($item['created_at'] ?? ''))
+            // last_processed_at is written by the processor as company-local
+            // wall clock; created_at is a UTC database timestamp. Normalize
+            // both to the application timezone before computing the next
+            // occurrence. Parsing the local value as UTC and rebuilding it in
+            // the default zone shifted monthly rules by the UTC offset.
+            $from = $this->parseLocalDate((string)($item['last_processed_at'] ?? ''), $appTimezone)
+                ?? $this->parseUtcDate((string)($item['created_at'] ?? ''))?->setTimezone($appTimezone)
                 ?? new \DateTimeImmutable('now', $appTimezone);
             $next = (new RruleParser($rrule))->getNextDueDate($from);
             if ($next === null) {
@@ -238,15 +239,19 @@ final class RecurringService
         }
     }
 
-    private function parseDate(string $value): ?\DateTimeImmutable
+    private function parseLocalDate(string $value, \DateTimeZone $timezone): ?\DateTimeImmutable
     {
         $value = trim($value);
         if ($value === '') {
             return null;
         }
 
-        $timestamp = strtotime($value);
-        return $timestamp === false ? null : new \DateTimeImmutable('@' . $timestamp);
+        try {
+            return new \DateTimeImmutable($value, $timezone);
+        } catch (\Throwable $e) {
+            AppLog::error('[RecurringService::parseLocalDate] ' . $e->getMessage());
+            return null;
+        }
     }
 
     private function parseUtcDate(string $value): ?\DateTimeImmutable

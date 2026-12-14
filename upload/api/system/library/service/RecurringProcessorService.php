@@ -172,7 +172,8 @@ final class RecurringProcessorService
         // Falling back to now-1day silently skipped a monthly/weekly occurrence
         // missed while cron was down or the rule was paused, leaving
         // next_run_at in the past forever.
-        $createdAt = $this->parseUtcDateTime($rule['created_at'] ?? null);
+        $createdAt = $this->parseUtcDateTime($rule['created_at'] ?? null)
+            ?->setTimezone(new \DateTimeZone(date_default_timezone_get()));
         $lastCheck = $lastProcessedAt ?? $createdAt ?? $now->sub(new \DateInterval('P1D'));
 
         if (!$parser->isDue($lastCheck, $now)) {
@@ -443,11 +444,14 @@ final class RecurringProcessorService
             return null;
         }
 
-        $ts = strtotime($value);
-        if ($ts === false) {
+        // last_processed_at is stored as company-local wall clock, so it must
+        // stay in the application timezone. Converting it to a UTC instant and
+        // letting RruleParser rebuild the date in the default timezone shifted
+        // monthly occurrences by the UTC offset on every run.
+        try {
+            return new \DateTimeImmutable(trim($value), new \DateTimeZone(date_default_timezone_get()));
+        } catch (\Throwable) {
             return null;
         }
-
-        return new \DateTimeImmutable('@' . $ts);
     }
 }
