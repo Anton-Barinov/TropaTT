@@ -207,6 +207,9 @@
       <div class="crm-chat-picker d-none" id="projectClientChatEmojiPicker"></div>
       <div class="crm-chat-compose-row">
         <button class="btn crm-icon-btn" type="button" id="projectClientChatAttachBtn" aria-label="<?= htmlspecialchars($t('chat.btn_attach_aria', 'Прикрепить файл'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($t('chat.btn_attach_title', 'Прикрепить файл'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-paperclip" aria-hidden="true"></i></button>
+<?php if (empty($is_external_user)): ?>
+        <button class="btn crm-icon-btn" type="button" id="projectClientChatKnowledgeBtn" aria-label="<?= htmlspecialchars($t('chat.btn_knowledge_aria', 'Вставить страницу базы знаний'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($t('chat.btn_knowledge_title', 'База знаний'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-book-open" aria-hidden="true"></i></button>
+<?php endif; ?>
         <button class="btn crm-icon-btn" type="button" id="projectClientChatEmojiBtn" aria-label="<?= htmlspecialchars($t('chat.btn_emoji_aria', 'Эмоджи и стикеры'), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($t('chat.btn_emoji_title', 'Эмоджи и стикеры'), ENT_QUOTES, 'UTF-8') ?>" aria-expanded="false" aria-controls="projectClientChatEmojiPicker"><i class="fa-regular fa-face-smile" aria-hidden="true"></i></button>
         <input class="d-none" type="file" id="projectClientChatFileInput" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/csv,application/zip">
         <label class="visually-hidden" for="projectClientChatInput"><?= htmlspecialchars($t('chat.msg_input_label', 'Сообщение'), ENT_QUOTES, 'UTF-8') ?></label>
@@ -888,6 +891,10 @@
             attachBtn.addEventListener('click', function () { fileInput.click(); });
             fileInput.addEventListener('change', uploadClientChatFile);
           }
+<?php if (empty($is_external_user)): ?>
+          var projectKnowledgeBtn = document.getElementById('projectClientChatKnowledgeBtn');
+          if (projectKnowledgeBtn) projectKnowledgeBtn.addEventListener('click', openProjectKnowledgePicker);
+<?php endif; ?>
           renderClientReplyPreview();
           syncClientSendBtn();
         } else {
@@ -1010,6 +1017,85 @@
         }
       });
       loadProjectFiles();
+    }
+
+    /* ---- Project chat: insert a knowledge base page ---- */
+    var projectKnowledgeSearchTimer = null;
+
+    function createProjectKnowledgePickerModal() {
+      var html = '<div class="modal fade" id="projectKnowledgePickerModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_modal_title', 'Вставить страницу')) + '</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' + projectFileEsc(window.CRM.i18n.t('page.close', 'Закрыть')) + '"></button></div><div class="modal-body"><input id="projectKnowledgePickerSearch" class="form-control mb-2" placeholder="' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_search_placeholder', 'Поиск страниц...')) + '"><div id="projectKnowledgePickerList" class="crm-knowledge-picker-list" style="max-height:300px;overflow-y:auto"><div class="text-muted small py-2">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_search_hint', 'Начните ввод для поиска...')) + '</div></div></div></div></div></div>';
+      var wrapper = document.createElement('div');
+      wrapper.innerHTML = html;
+      document.body.appendChild(wrapper.firstElementChild);
+      var input = document.getElementById('projectKnowledgePickerSearch');
+      if (input) input.addEventListener('input', function () { debounceProjectKnowledgeSearch(input.value); });
+    }
+
+    function openProjectKnowledgePicker() {
+      var modal = document.getElementById('projectKnowledgePickerModal');
+      if (!modal) { createProjectKnowledgePickerModal(); modal = document.getElementById('projectKnowledgePickerModal'); }
+      if (!modal || !window.bootstrap || !window.bootstrap.Modal) return;
+      window.bootstrap.Modal.getOrCreateInstance(modal).show();
+      setTimeout(function () {
+        var input = document.getElementById('projectKnowledgePickerSearch');
+        if (input) { input.value = ''; input.focus(); }
+        var list = document.getElementById('projectKnowledgePickerList');
+        if (list) list.innerHTML = '<div class="text-muted small py-2">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_search_hint', 'Начните ввод для поиска...')) + '</div>';
+      }, 200);
+    }
+
+    function debounceProjectKnowledgeSearch(q) {
+      if (projectKnowledgeSearchTimer) clearTimeout(projectKnowledgeSearchTimer);
+      var list = document.getElementById('projectKnowledgePickerList');
+      if (!q.trim()) {
+        if (list) list.innerHTML = '<div class="text-muted small py-2">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_search_hint', 'Начните ввод для поиска...')) + '</div>';
+        return;
+      }
+      projectKnowledgeSearchTimer = setTimeout(function () {
+        api.request('api/v1/knowledge/search', { method: 'GET', query: { q: q.trim(), limit: 10 } }).then(function (env) {
+          var items = env && env.data && env.data.items ? env.data.items : [];
+          var listEl = document.getElementById('projectKnowledgePickerList');
+          if (!listEl) return;
+          if (!items.length) {
+            listEl.innerHTML = '<div class="text-muted small py-2">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_no_results', 'Ничего не найдено')) + '</div>';
+            return;
+          }
+          listEl.innerHTML = items.map(function (p) {
+            return '<div class="crm-knowledge-picker-item" data-id="' + projectFileEsc(p.public_id) + '" data-title="' + projectFileEsc(p.title || '') + '" style="cursor:pointer;padding:6px 8px;border-radius:6px">'
+              + '<div style="font-weight:500">' + projectFileEsc(p.title || '') + '</div>'
+              + '<div class="text-muted small">' + projectFileEsc(p.space_title || '') + '</div>'
+              + '</div>';
+          }).join('');
+          listEl.querySelectorAll('.crm-knowledge-picker-item').forEach(function (el) {
+            el.addEventListener('click', function () {
+              var id = el.getAttribute('data-id');
+              var title = el.getAttribute('data-title');
+              if (id) {
+                insertProjectKnowledgePage(id, title);
+                var modal = document.getElementById('projectKnowledgePickerModal');
+                if (modal && window.bootstrap && window.bootstrap.Modal) window.bootstrap.Modal.getInstance(modal).hide();
+              }
+            });
+          });
+        }).catch(function () {
+          var listEl = document.getElementById('projectKnowledgePickerList');
+          if (listEl) listEl.innerHTML = '<div class="text-danger small py-2">' + projectFileEsc(window.CRM.i18n.t('chat.knowledge_search_error', 'Ошибка поиска')) + '</div>';
+        });
+      }, 300);
+    }
+
+    function insertProjectKnowledgePage(publicId, title) {
+      var input = document.getElementById('projectClientChatInput');
+      if (!input) return;
+      var link = 'kb:' + publicId + ':' + (title || 'Page');
+      var text = input.value;
+      var start = input.selectionStart != null ? input.selectionStart : text.length;
+      var end = input.selectionEnd != null ? input.selectionEnd : text.length;
+      var prefix = (start > 0 && text[start - 1] !== '\n' && text[start - 1] !== ' ') ? '\n' : '';
+      input.value = text.substring(0, start) + prefix + link + '\n' + text.substring(end);
+      input.selectionStart = input.selectionEnd = start + prefix.length + link.length + 1;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
     }
 <?php endif; ?>
 
