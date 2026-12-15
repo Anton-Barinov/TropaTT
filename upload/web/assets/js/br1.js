@@ -4650,13 +4650,22 @@ window.CRM.br1 = (function () {
           + '</a></div>';
       }
 
+      var canDeleteFile = Boolean(file.can_delete);
+      var deleteFileLabel = window.CRM.i18n.t('task_detail.btn_delete', 'Удалить');
+      var deleteFileBtn = canDeleteFile
+        ? '<button type="button" class="btn btn-sm crm-btn-danger" data-file-delete="' + escapeHtml(String(file.public_id || '')) + '" title="' + escapeHtml(deleteFileLabel) + '" aria-label="' + escapeHtml(deleteFileLabel) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
+        : '';
+
       return '<div class="crm-file-item mb-2 d-flex justify-content-between align-items-center p-2 rounded" style="background:var(--crm-card-bg,#fff);border:1px solid var(--crm-border-subtle,#e2e8f0);">'
         + '<div class="d-flex align-items-center">'
         + previewHtml
         + '<div><strong>' + escapeHtml(displayName) + '</strong><div class="small text-muted">'
         + escapeHtml(formatDate(file.created_at || new Date().toISOString())) + '</div></div>'
         + '</div>'
-        + '<button type="button" class="btn btn-sm crm-btn-secondary ms-2" data-file-download="' + escapeHtml(String(file.public_id || '')) + '" data-file-name="' + escapeHtml(displayName) + window.CRM.i18n.t('js.br1.skachat_button', '">Скачать</button>')
+        + '<div class="d-flex align-items-center gap-2 ms-2">'
+        + '<button type="button" class="btn btn-sm crm-btn-secondary" data-file-download="' + escapeHtml(String(file.public_id || '')) + '" data-file-name="' + escapeHtml(displayName) + window.CRM.i18n.t('js.br1.skachat_button', '">Скачать</button>')
+        + deleteFileBtn
+        + '</div>'
         + '</div>';
     }).join('') : window.CRM.i18n.t('js.br1.div_class_text_muted_fayly_k_zadache_poka_ne_zagruzheny', '<div class="text-muted">Файлы к задаче пока не загружены.</div>');
   }
@@ -5921,6 +5930,26 @@ window.CRM.br1 = (function () {
 
     if (list && list.dataset.downloadBound !== '1') {
       list.addEventListener('click', async function (e) {
+        var deleteBtn = e.target.closest('[data-file-delete]');
+        if (deleteBtn) {
+          var deleteFileId = String(deleteBtn.getAttribute('data-file-delete') || '').trim();
+          if (!deleteFileId) return;
+          if (!window.confirm(window.CRM.i18n.t('js.br1.file_delete_confirm', 'Удалить файл?'))) return;
+          deleteBtn.disabled = true;
+          try {
+            await window.CRM.api.request('api/v1/files/' + encodeURIComponent(deleteFileId), {
+              method: 'DELETE'
+            });
+            await loadTaskFiles(taskId);
+            notify(window.CRM.i18n.t('js.br1.file_deleted', 'Файл удалён'));
+          } catch (error) {
+            deleteBtn.disabled = false;
+            var deleteError = error && error.envelope ? error.envelope : null;
+            notify((deleteError && deleteError.message) || window.CRM.i18n.t('js.br1.file_delete_error', 'Не удалось удалить файл'), 'error');
+          }
+          return;
+        }
+
         var downloadBtn = e.target.closest('[data-file-download]');
         if (!downloadBtn) return;
 

@@ -161,7 +161,7 @@ final class FileService
             'created_at' => $now,
         ], $fileOrganizationId);
 
-        $created = $this->files->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+        $created = $this->files->findByPublicId($publicId, null) ?: ['public_id' => $publicId];
 
         if ($entityType === 'task' && $entityPublicId !== '') {
             $task = $this->tasks->findByPublicId($entityPublicId, $organizationId);
@@ -208,7 +208,7 @@ final class FileService
             ]);
         }
 
-        return $this->presentForApi($created);
+        return $this->presentForApi($created, $actor);
     }
 
 
@@ -299,7 +299,7 @@ final class FileService
             'created_at' => $now,
         ], $fileOrganizationId);
 
-        $created = $this->files->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+        $created = $this->files->findByPublicId($publicId, null) ?: ['public_id' => $publicId];
         if ($entityType === 'task' && $entityPublicId !== '') {
             $task = $this->tasks->findByPublicId($entityPublicId, $organizationId);
             if ($task) {
@@ -332,13 +332,12 @@ final class FileService
                 'quarantine_reason' => $quarantineReason,
             ],
         ]);
-        return $this->presentForApi($created);
+        return $this->presentForApi($created, $actor);
     }
 
     public function get(string $publicId, array $actor): ?array
     {
-        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
-        $file = $this->files->findByPublicId($publicId, $organizationId);
+        $file = $this->files->findByPublicId($publicId, null);
         if (!$file) {
             return null;
         }
@@ -347,7 +346,7 @@ final class FileService
             return null;
         }
 
-        return $this->presentForApi($file);
+        return $this->presentForApi($file, $actor);
     }
 
     public function listByEntity(string $entityType, string $entityPublicId, array $actor): ?array
@@ -375,21 +374,28 @@ final class FileService
             $items = array_values(array_filter($items, fn(array $file): bool => (int)($file['is_internal'] ?? 0) === 0));
         }
 
-        return array_map(fn(array $file): array => $this->presentForApi($file), $items);
+        return array_map(fn(array $file): array => $this->presentForApi($file, $actor), $items);
     }
 
     public function delete(string $publicId, array $actor): bool
     {
-        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
-        $file = $this->files->findByPublicId($publicId, $organizationId);
-        if (!$file) {
+        $file = $this->files->findByPublicId($publicId, null);
+        if (!$file || (int)($file['is_deleted'] ?? 0) === 1) {
             return false;
         }
         if (!$this->canDeleteFile($file, $actor)) {
             return false;
         }
 
-        $deleted = $this->files->softDelete($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
+        $fileOrganizationId = $this->fileOrganizationId($file);
+        $storedOrganizationId = (int)($file['organization_id'] ?? 0);
+        if ($storedOrganizationId <= 0 && $fileOrganizationId !== null && $fileOrganizationId > 0) {
+            $this->files->adoptOrganization($publicId, $fileOrganizationId);
+            $file['organization_id'] = $fileOrganizationId;
+        }
+        $deleteScopeOrganizationId = $fileOrganizationId;
+
+        $deleted = $this->files->softDelete($publicId, gmdate('Y-m-d H:i:s'), $deleteScopeOrganizationId);
         if ($deleted) {
             $this->semanticIndex?->removeEntityDocument('file', $publicId);
             $path = (string)$file['storage_path'];
@@ -397,7 +403,7 @@ final class FileService
                 @rename($path, $path . '.deleted');
             }
             if (($file['entity_type'] ?? '') === 'task' && ($file['entity_public_id'] ?? '') !== '') {
-                $task = $this->tasks->findByPublicId((string)$file['entity_public_id'], $organizationId);
+                $task = $this->tasks->findByPublicId((string)$file['entity_public_id'], null);
                 if ($task) {
                     $this->activity?->recordFileDeleted($task, [
                         'public_id' => $publicId,
@@ -406,7 +412,7 @@ final class FileService
                     ], $actor);
                 }
             }
-            $this->queueRecycleBinEntry($file, $actor);
+            $this->queueRecycleBinEntry($file, $actor, $fileOrganizationId);
             $this->logger->audit([
                 'actor_public_id' => (string)($actor['public_id'] ?? ''),
                 'entity_type' => 'file',
@@ -424,8 +430,7 @@ final class FileService
 
     public function canDownloadInternal(string $publicId, array $actor): array
     {
-        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
-        $file = $this->files->findByPublicId($publicId, $organizationId);
+        $file = $this->files->findByPublicId($publicId, null);
         if (!$file || (int)($file['is_deleted'] ?? 0) === 1) {
             return ['ok' => false, 'error' => 'FILE_NOT_FOUND'];
         }
@@ -502,6 +507,9 @@ final class FileService
                 'project' => $this->projects->findByPublicId($entityPublicId, null),
                 'knowledge_page' => $this->knowledge->page($entityPublicId),
                 'comment' => $this->resolveCommentParentRow($entityPublicId),
+                'counterparty', 'client' => $this->resolveTableOrganizationId('counterparties', $entityPublicId),
+                'chat_message' => $this->resolveTableOrganizationId('chat_messages', $entityPublicId),
+                'intake_item' => $this->resolveTableOrganizationId('intake_items', $entityPublicId),
                 default => null,
             };
         } catch (\Throwable) {
@@ -509,6 +517,39 @@ final class FileService
         }
         $orgId = is_array($row) ? (int)($row['organization_id'] ?? 0) : 0;
         return $orgId > 0 ? $orgId : null;
+    }
+
+    /** Read the owning workspace of a linked row for legacy files with organization_id = NULL. */
+    private function resolveTableOrganizationId(string $table, string $publicId): ?array
+    {
+        if ($this->db === null || $publicId === '') {
+            return null;
+        }
+        $allowed = ['counterparties', 'chat_messages', 'intake_items'];
+        if (!in_array($table, $allowed, true)) {
+            return null;
+        }
+        try {
+            $stmt = $this->db->prepare("SELECT organization_id FROM {$table} WHERE public_id = :public_id LIMIT 1");
+            $stmt->execute([':public_id' => $publicId]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return is_array($row) ? $row : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Effective workspace of a file row: stored value, or its linked entity's workspace for legacy rows. */
+    private function fileOrganizationId(array $file): ?int
+    {
+        $stored = (int)($file['organization_id'] ?? 0);
+        if ($stored > 0) {
+            return $stored;
+        }
+        return $this->resolveEntityOrganizationId(
+            (string)($file['entity_type'] ?? ''),
+            (string)($file['entity_public_id'] ?? '')
+        );
     }
 
     private function resolveCommentParentRow(string $commentPublicId): ?array
@@ -533,11 +574,15 @@ final class FileService
     /** @param array<string,mixed> $actor */
     public function canDeleteFile(array $file, array $actor): bool
     {
+        if ((int)($file['is_deleted'] ?? 0) === 1) {
+            return false;
+        }
         if (!$this->canAccessFile($file, $actor)) {
             return false;
         }
 
-        if ((bool)($actor['is_root'] ?? false)) {
+        // Root and platform administrators can remove any file in the system.
+        if (ActorPermission::isPrivileged($actor)) {
             return true;
         }
 
@@ -546,53 +591,54 @@ final class FileService
             return false;
         }
 
-        $uploaderId = (int)($file['uploader_user_id'] ?? 0);
-        // The uploader can always delete their own file
-        if ($uploaderId > 0 && $actorId === $uploaderId) {
-            return true;
-        }
-
-        // External users (guests) can never delete someone else's file
+        // The external client portal is read-only for attachments: guests can
+        // upload to visible entities but never delete files, not even their own.
         if (!empty((int)($actor['is_external'] ?? 0))) {
             return false;
         }
 
-        // Permission = capability: task.manage may remove attachments of their
-        // workspace (the upload/download routes are gated by task.manage too).
-        if (ActorPermission::canManageTasks($actor)) {
+        $uploaderId = (int)($file['uploader_user_id'] ?? 0);
+        // The author of an upload can always remove their own file.
+        if ($uploaderId > 0 && $actorId === $uploaderId) {
             return true;
         }
 
-        $roleCode = (string)($actor['role_code'] ?? '');
-        if (in_array($roleCode, ['admin', 'super_admin'], true)) {
-            return true;
-        }
-
-        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         $entityType = (string)($file['entity_type'] ?? '');
         $entityPublicId = (string)($file['entity_public_id'] ?? '');
 
         if ($entityType === 'task') {
-            $task = $this->tasks->findByPublicId($entityPublicId, $organizationId);
-            if ($task) {
-                return (int)($task['creator_user_id'] ?? 0) === $actorId
-                    || (int)($task['project_creator_user_id'] ?? 0) === $actorId
-                    || (int)($task['project_manager_user_id'] ?? 0) === $actorId
-                    || (int)($task['project_team_manager_user_id'] ?? 0) === $actorId;
+            $task = $this->tasks->findByPublicId($entityPublicId, null);
+            if (!$task || !ActorPermission::sameOrganization($actor, $task)) {
+                return false;
             }
+            if (ActorPermission::canManageTasks($actor)) {
+                return true;
+            }
+            return (int)($task['creator_user_id'] ?? 0) === $actorId
+                || (int)($task['project_creator_user_id'] ?? 0) === $actorId
+                || (int)($task['project_manager_user_id'] ?? 0) === $actorId
+                || (int)($task['project_team_manager_user_id'] ?? 0) === $actorId;
         }
 
         if ($entityType === 'project') {
-            $project = $this->projects->findByPublicId($entityPublicId, $organizationId);
-            if ($project) {
-                return (int)($project['created_by_user_id'] ?? 0) === $actorId
-                    || (int)($project['manager_user_id'] ?? 0) === $actorId
-                    || (int)($project['team_manager_user_id'] ?? 0) === $actorId;
+            $project = $this->projects->findByPublicId($entityPublicId, null);
+            if (!$project || !ActorPermission::sameOrganization($actor, $project)) {
+                return false;
             }
+            if (ActorPermission::canManageProjects($actor)) {
+                return true;
+            }
+            return (int)($project['created_by_user_id'] ?? 0) === $actorId
+                || (int)($project['manager_user_id'] ?? 0) === $actorId
+                || (int)($project['team_manager_user_id'] ?? 0) === $actorId;
         }
 
-        if ($entityType === 'counterparty') {
+        if ($entityType === 'counterparty' || $entityType === 'client') {
             return $this->actorCanAccessCounterparty($entityPublicId, $actor);
+        }
+
+        if ($entityType === 'knowledge_page') {
+            return $this->knowledge->page($entityPublicId, $actor, 'edit') !== null;
         }
 
         return false;
@@ -607,12 +653,14 @@ final class FileService
             return false;
         }
 
-        if ((bool)($actor['is_root'] ?? false)) {
-            return true;
+        // Enforce the workspace boundary even when the caller is the uploader
+        // and even for legacy rows whose stored organization_id is NULL: the
+        // linked entity's workspace is resolved as a fallback.
+        if (!ActorPermission::sameOrganization($actor, ['organization_id' => $this->fileOrganizationId($file)])) {
+            return false;
         }
 
-        $roleCode = (string)($actor['role_code'] ?? '');
-        if (in_array($roleCode, ['admin', 'super_admin'], true)) {
+        if (ActorPermission::isPrivileged($actor)) {
             return true;
         }
 
@@ -637,12 +685,7 @@ final class FileService
     /** @param array<string,mixed> $actor */
     private function canAccessEntity(string $entityType, string $entityPublicId, array $actor): bool
     {
-        if ((bool)($actor['is_root'] ?? false)) {
-            return true;
-        }
-
-        $roleCode = (string)($actor['role_code'] ?? '');
-        if (in_array($roleCode, ['admin', 'super_admin'], true)) {
+        if (ActorPermission::isPrivileged($actor)) {
             return true;
         }
 
@@ -884,14 +927,14 @@ final class FileService
 
     /** @param array<string,mixed> $file */
     /** @param array<string,mixed> $actor */
-    private function queueRecycleBinEntry(array $file, array $actor): void
+    private function queueRecycleBinEntry(array $file, array $actor, ?int $organizationId = null): void
     {
         $publicId = (string)($file['public_id'] ?? '');
         if ($publicId === '') {
             return;
         }
 
-        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $organizationId = $organizationId !== null && $organizationId > 0 ? $organizationId : null;
         $existing = $this->recycleBin->findActiveByEntity('file', $publicId, $organizationId);
         if ($existing) {
             return;
@@ -1224,7 +1267,7 @@ final class FileService
         return str_starts_with($normalizedPath, $normalizedQuarantine . '/');
     }
 
-    private function presentForApi(array $file): array
+    private function presentForApi(array $file, array $actor): array
     {
         $path = (string)($file['storage_path'] ?? '');
 
@@ -1239,6 +1282,7 @@ final class FileService
             'deleted_at' => $file['deleted_at'] ?? null,
             'is_deleted' => (bool)($file['is_deleted'] ?? false),
             'is_quarantined' => $this->isQuarantinedPath($path),
+            'can_delete' => $this->canDeleteFile($file, $actor),
             'uploader' => [
                 'public_id' => (string)($file['uploader_public_id'] ?? ''),
                 'name' => (string)($file['uploader_name'] ?? ''),

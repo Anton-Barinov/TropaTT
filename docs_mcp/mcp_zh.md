@@ -26,7 +26,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 
 | Mega-tool / 编排工具 | 领域 | 操作 / 范围 |
 |----------------------|------|-------------|
-| `crm_task` | 任务、子任务、评论、标签、清单、依赖、关系、看板、活动、侧栏布局 | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, get_sidebar, save_sidebar + 20 个子操作 |
+| `crm_task` | 任务、子任务、评论、标签、清单、依赖、关系、看板、活动、文件、侧栏布局 | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, list_files, upload_file, delete_file, get_sidebar, save_sidebar + 20 个子操作 |
 | `crm_project` | 项目、里程碑、周期、模块、模板、项目状态、文件、客户门户 | list, get, create, update, delete, summary, risks, timeline, workload, list_statuses, create_status, save_statuses, list_files, upload_file, delete_file + 25 个子操作 |
 | `crm_people` | 用户、团队、部门、角色、菜单模板、邀请、模拟登录 | list_users, get_user, create_user, get_role_menu_template, save_role_menu_template, get_team_menu_template, save_team_menu_template, get_user_menu_preferences, save_user_menu_preferences + 20 个子操作 |
 | `crm_crm` | 客户、对方单位、公司、联系人、组织、组织邀请、外部门户用户、文件 | list_clients, get_client, create_client, list_organization_invitations, list_external_users, list_files, upload_file, delete_file + 20 个子操作 |

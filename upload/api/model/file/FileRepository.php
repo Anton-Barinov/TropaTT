@@ -54,6 +54,23 @@ final class FileRepository
             ->get();
     }
 
+    /**
+     * Attach a legacy unscoped file row to the workspace of its linked entity
+     * once it is touched by a workspace-scoped delete. Explicit organization
+     * values are never overwritten.
+     */
+    public function adoptOrganization(string $publicId, int $organizationId): bool
+    {
+        if ($organizationId <= 0) {
+            return false;
+        }
+        return (new QueryBuilder($this->pdo))
+            ->from('files')
+            ->where('public_id', '=', $publicId)
+            ->whereNull('organization_id')
+            ->update(['organization_id' => $organizationId]) > 0;
+    }
+
     public function softDelete(string $publicId, string $deletedAt, ?int $organizationId = null): bool
     {
         $query = (new QueryBuilder($this->pdo))

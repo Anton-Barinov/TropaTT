@@ -26,7 +26,7 @@ The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consol
 
 | Mega-tool / Hub | Domain | Actions / Scope |
 |-----------------|--------|-----------------|
-| `crm_task` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, board, activity, sidebar layout | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, get_sidebar, save_sidebar, + 20 sub-actions |
+| `crm_task` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, board, activity, files, sidebar layout | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, list_files, upload_file, delete_file, get_sidebar, save_sidebar, + 20 sub-actions |
 | `crm_project` | Projects, milestones, cycles, modules, templates, project statuses, files, client cabinet | list, get, create, update, delete, summary, risks, timeline, workload, list_statuses, create_status, save_statuses, list_files, upload_file, delete_file, + 25 sub-actions |
 | `crm_people` | Users, teams, departments, roles, menu templates, invitations, impersonation | list_users, get_user, create_user, get_role_menu_template, save_role_menu_template, get_team_menu_template, save_team_menu_template, get_user_menu_preferences, save_user_menu_preferences, + 20 sub-actions |
 | `crm_crm` | Clients, counterparties, companies, contacts, organizations, organization invitations, external portal users, files | list_clients, get_client, create_client, list_organization_invitations, list_external_users, list_files, upload_file, delete_file, + 20 sub-actions |

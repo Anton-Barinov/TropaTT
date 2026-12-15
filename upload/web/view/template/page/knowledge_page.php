@@ -1063,7 +1063,10 @@
       var sizeLabel = f.size_bytes >= 1048576 ? (f.size_bytes / 1048576).toFixed(1) + ' MB' : f.size_bytes >= 1024 ? (f.size_bytes / 1024).toFixed(0) + ' KB' : f.size_bytes + ' B';
       var fileUrl = buildUrl('api/v1/files/' + encodeURIComponent(String(f.public_id || '')) + '/download');
       var preview = isImage ? '<a href="' + esc(fileUrl) + '" target="_blank" rel="noopener"><img src="' + esc(fileUrl) + '" alt="' + esc(f.original_name) + '" style="max-width:120px;max-height:80px;border-radius:4px;object-fit:cover;display:block;margin-bottom:4px" loading="lazy"></a>' : '';
-      return '<li>' + preview + '<div class="crm-knowledge-attach-info"><a href="' + esc(fileUrl) + '" target="_blank" rel="noopener">' + esc(f.original_name) + '</a> <span class="text-muted small">(' + sizeLabel + ')</span> <button class="btn btn-sm crm-btn-danger-soft" data-attach-delete="' + esc(f.public_id) + '" style="font-size:0.7rem">' + esc(t('knowledge_page.attachments_delete', 'Удалить')) + '</button></div></li>';
+      var deleteAttachmentBtn = (f.can_delete === true || f.can_delete === 1)
+        ? ' <button class="btn btn-sm crm-btn-danger-soft" data-attach-delete="' + esc(f.public_id) + '" style="font-size:0.7rem">' + esc(t('knowledge_page.attachments_delete', 'Удалить')) + '</button>'
+        : '';
+      return '<li>' + preview + '<div class="crm-knowledge-attach-info"><a href="' + esc(fileUrl) + '" target="_blank" rel="noopener">' + esc(f.original_name) + '</a> <span class="text-muted small">(' + sizeLabel + ')</span>' + deleteAttachmentBtn + '</div></li>';
     }).join('') + '</ul>';
   }
   async function uploadFile(file) {

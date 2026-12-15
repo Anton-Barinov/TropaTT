@@ -1269,7 +1269,7 @@
               + '<td class="text-muted small">' + projectFileEsc(String(f.created_at || '').slice(0, 16).replace('T', ' ')) + '</td>'
               + '<td class="text-end">'
               + '<a class="btn btn-sm crm-btn-secondary me-1" href="' + projectFileEsc(dlUrl) + '" target="_blank" rel="noopener" title="' + projectFileEsc(<?= json_encode($t('common.download', 'Скачать'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-download" aria-hidden="true"></i></a>'
-              + '<button type="button" class="btn btn-sm crm-btn-danger" data-project-file-delete="' + projectFileEsc(fid) + '" title="' + projectFileEsc(<?= json_encode($t('common.delete', 'Удалить'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
+              + ((f.can_delete === true || f.can_delete === 1) ? '<button type="button" class="btn btn-sm crm-btn-danger" data-project-file-delete="' + projectFileEsc(fid) + '" title="' + projectFileEsc(<?= json_encode($t('common.delete', 'Удалить'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>' : '')
               + '</td></tr>';
           }).join('')
           + '</tbody></table></div>';
