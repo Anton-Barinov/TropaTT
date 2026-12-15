@@ -270,41 +270,55 @@ final class RecurringProcessorService
 
         $newPublicId = Ulid::generate('tsk');
 
-        $this->tasks->create([
-            'public_id' => $newPublicId,
-            'project_id' => (int)($template['project_id'] ?? 0) ?: null,
-            'parent_task_public_id' => null,
-            'title' => (string)($template['title'] ?? ''),
-            'description' => (string)($template['description'] ?? ''),
-            'status_code' => 'new',
-            'priority_code' => (string)($template['priority_code'] ?? 'normal'),
-            'due_at' => null,
-            'start_at' => null,
-            'end_at' => null,
-            'assignee_user_id' => (int)($template['assignee_user_id'] ?? 0) ?: null,
-            'creator_user_id' => 0,
-            'created_at' => $now,
-            'updated_at' => $now,
-            'row_version' => 1,
-        ]);
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->tasks->create([
+                'public_id' => $newPublicId,
+                'project_id' => (int)($template['project_id'] ?? 0) ?: null,
+                'parent_task_public_id' => null,
+                'title' => (string)($template['title'] ?? ''),
+                'description' => (string)($template['description'] ?? ''),
+                'status_code' => 'new',
+                'priority_code' => (string)($template['priority_code'] ?? 'normal'),
+                'due_at' => null,
+                'start_at' => null,
+                'end_at' => null,
+                'assignee_user_id' => (int)($template['assignee_user_id'] ?? 0) ?: null,
+                'creator_user_id' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'row_version' => 1,
+            ]);
 
-        if ($this->pdo !== null && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'task',
-                $newPublicId,
-                $organizationId,
-                'create',
-                'create:' . $newPublicId,
-                [
-                    'new_assignee_id' => (int)($template['assignee_user_id'] ?? 0),
-                    'assignment_version' => 1,
-                    'actor_id' => (int)($template['creator_user_id'] ?? 0),
-                    'author_id' => (int)($template['creator_user_id'] ?? 0),
-                    'changed_fields' => [],
-                    'origin' => 'recurring',
-                ]
-            );
+            if ($this->pdo !== null && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    'task',
+                    $newPublicId,
+                    $organizationId,
+                    'create',
+                    'create:' . $newPublicId,
+                    [
+                        'new_assignee_id' => (int)($template['assignee_user_id'] ?? 0),
+                        'assignment_version' => 1,
+                        'actor_id' => (int)($template['creator_user_id'] ?? 0),
+                        'author_id' => (int)($template['creator_user_id'] ?? 0),
+                        'changed_fields' => [],
+                        'origin' => 'recurring',
+                    ]
+                );
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
         return $newPublicId;
@@ -320,36 +334,50 @@ final class RecurringProcessorService
         $newPublicId = Ulid::generate('prj');
         $now = gmdate('Y-m-d H:i:s');
 
-        $this->projects->create([
-            'public_id' => $newPublicId,
-            'title' => (string)($template['title'] ?? ''),
-            'description' => (string)($template['description'] ?? ''),
-            'status_code' => 'active',
-            'priority_code' => (string)($template['priority_code'] ?? 'normal'),
-            'client_public_id' => (string)($template['client_public_id'] ?? ''),
-            'manager_user_id' => (int)($template['manager_user_id'] ?? 0) ?: null,
-            'team_public_id' => (string)($template['team_public_id'] ?? ''),
-            'created_by_user_id' => 0,
-            'created_at' => $now,
-            'updated_at' => $now,
-            'row_version' => 1,
-        ]);
-
         $projectOrganizationId = (int)($template['organization_id'] ?? 0);
-        if ($this->pdo !== null && $projectOrganizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'project',
-                $newPublicId,
-                $projectOrganizationId,
-                'create',
-                'create:' . $newPublicId,
-                [
-                    'actor_id' => (int)($template['created_by_user_id'] ?? 0),
-                    'changed_fields' => [],
-                    'origin' => 'recurring',
-                ]
-            );
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->projects->create([
+                'public_id' => $newPublicId,
+                'title' => (string)($template['title'] ?? ''),
+                'description' => (string)($template['description'] ?? ''),
+                'status_code' => 'active',
+                'priority_code' => (string)($template['priority_code'] ?? 'normal'),
+                'client_public_id' => (string)($template['client_public_id'] ?? ''),
+                'manager_user_id' => (int)($template['manager_user_id'] ?? 0) ?: null,
+                'team_public_id' => (string)($template['team_public_id'] ?? ''),
+                'created_by_user_id' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'row_version' => 1,
+            ]);
+
+            if ($this->pdo !== null && $projectOrganizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    'project',
+                    $newPublicId,
+                    $projectOrganizationId,
+                    'create',
+                    'create:' . $newPublicId,
+                    [
+                        'actor_id' => (int)($template['created_by_user_id'] ?? 0),
+                        'changed_fields' => [],
+                        'origin' => 'recurring',
+                    ]
+                );
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
         return $newPublicId;

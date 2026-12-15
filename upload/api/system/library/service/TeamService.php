@@ -128,48 +128,66 @@ final class TeamService
         }
 
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
-        $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor));
+        $pdo = $this->teams->pdo();
+        $ownTransaction = !$pdo->inTransaction();
+        if ($ownTransaction) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor));
 
-        $updated = $this->teams->findByPublicId($publicId, $this->organizationId($actor));
-        if (!$updated) {
-            return null;
+            $updated = $this->teams->findByPublicId($publicId, $this->organizationId($actor));
+            if (!$updated) {
+                if ($ownTransaction) {
+                    $pdo->rollBack();
+                }
+                return null;
+            }
+
+            $afterMemberIds = $this->memberIds($updated['member_user_ids'] ?? null);
+            $addedMemberIds = array_values(array_diff($afterMemberIds, $beforeMemberIds));
+            $afterManagerId = (int)($updated['manager_user_id'] ?? 0);
+            $reasons = [];
+            if ($beforeManagerId !== $afterManagerId || $this->memberSetsDiffer($beforeMemberIds, $afterMemberIds)) {
+                $reasons[] = 'members';
+                foreach ($addedMemberIds as $addedId) {
+                    if ($addedId > 0) {
+                        $reasons[] = 'member_added:' . $addedId;
+                    }
+                }
+            }
+            if ($reasons !== [] && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $operationId = bin2hex(random_bytes(12));
+                $projectIds = $this->projectPublicIdsForTeam($organizationId, $publicId);
+                foreach ($projectIds as $projectPublicId) {
+                    \Api\System\Library\Module\ModuleEventJournal::record(
+                        $pdo,
+                        'project',
+                        $projectPublicId,
+                        $organizationId,
+                        'update',
+                        'team:' . $operationId,
+                        [
+                            'actor_id' => (int)($actor['id'] ?? 0),
+                            'changed_fields' => $reasons,
+                            'origin' => 'team_service',
+                        ]
+                    );
+                }
+            }
+            if ($ownTransaction) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
         }
 
-        $afterMemberIds = $this->memberIds($updated['member_user_ids'] ?? null);
-        $addedMemberIds = array_values(array_diff($afterMemberIds, $beforeMemberIds));
         if ($addedMemberIds !== []) {
             $this->notifications?->notifyTeamMembersAdded($updated, $addedMemberIds, $actor);
         }
-        $afterManagerId = (int)($updated['manager_user_id'] ?? 0);
-        $reasons = [];
-        if ($beforeManagerId !== $afterManagerId || $this->memberSetsDiffer($beforeMemberIds, $afterMemberIds)) {
-            $reasons[] = 'members';
-            foreach ($addedMemberIds as $addedId) {
-                if ($addedId > 0) {
-                    $reasons[] = 'member_added:' . $addedId;
-                }
-            }
-        }
-        if ($reasons !== [] && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            $operationId = bin2hex(random_bytes(12));
-            $projectIds = $this->projectPublicIdsForTeam($organizationId, $publicId);
-            foreach ($projectIds as $projectPublicId) {
-                \Api\System\Library\Module\ModuleEventJournal::record(
-                    $this->teams->pdo(),
-                    'project',
-                    $projectPublicId,
-                    $organizationId,
-                    'update',
-                    'team:' . $operationId,
-                    [
-                        'actor_id' => (int)($actor['id'] ?? 0),
-                        'changed_fields' => $reasons,
-                        'origin' => 'team_service',
-                    ]
-                );
-            }
-        }
-
         $this->chats?->ensureTeamChat($updated, $actor);
 
         return $this->decorateTeam($updated, $actor);
@@ -184,15 +202,18 @@ final class TeamService
         $organizationId = $this->organizationId($actor) ?? (int)($team['organization_id'] ?? 0);
         $projectIds = $organizationId > 0 ? $this->projectPublicIdsForTeam($organizationId, $publicId) : [];
 
-        $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor));
-        if ($deleted) {
-            // the team's system chat must not outlive the team
-            $this->chats?->archiveSystemChatFor((int)($team['id'] ?? 0), null);
-            if ($organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+        $pdo = $this->teams->pdo();
+        $ownTransaction = !$pdo->inTransaction();
+        if ($ownTransaction) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor));
+            if ($deleted && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
                 $operationId = bin2hex(random_bytes(12));
                 foreach ($projectIds as $projectPublicId) {
                     \Api\System\Library\Module\ModuleEventJournal::record(
-                        $this->teams->pdo(),
+                        $pdo,
                         'project',
                         $projectPublicId,
                         $organizationId,
@@ -206,6 +227,18 @@ final class TeamService
                     );
                 }
             }
+            if ($ownTransaction) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
+        }
+        if ($deleted) {
+            // the team's system chat must not outlive the team
+            $this->chats?->archiveSystemChatFor((int)($team['id'] ?? 0), null);
         }
 
         return $deleted;

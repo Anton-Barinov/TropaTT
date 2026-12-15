@@ -372,71 +372,89 @@ final class TaskService
             'row_version' => 1,
         ];
 
-        // A taken `task_key` can only be detected by the unique index, because the key
-        // is assigned before the row exists. That is exactly the "Controller
-        // invocation failed" a project without a prefix used to answer with, and a
-        // bare 500 is the wrong answer for a key counter that simply needed to move
-        // on: the counter has already advanced, so assigning the next key is enough.
-        // Retry a couple of times, then let a genuinely broken table surface as is.
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                $this->tasks->create($createPayload, $organizationId);
-                break;
-            } catch (PDOException $e) {
-                if (!$this->isDuplicateTaskKey($e) || $attempt >= 10) {
-                    throw $e;
+        // The task row, its subtask relation and the module journal fact must
+        // commit or roll back together. A journal failure for an active
+        // module aborts the whole mutation instead of losing the fact.
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            // A taken `task_key` can only be detected by the unique index, because the key
+            // is assigned before the row exists. That is exactly the "Controller
+            // invocation failed" a project without a prefix used to answer with, and a
+            // bare 500 is the wrong answer for a key counter that simply needed to move
+            // on: the counter has already advanced, so assigning the next key is enough.
+            // Retry a couple of times, then let a genuinely broken table surface as is.
+            for ($attempt = 1; ; $attempt++) {
+                try {
+                    $this->tasks->create($createPayload, $organizationId);
+                    break;
+                } catch (PDOException $e) {
+                    if (!$this->isDuplicateTaskKey($e) || $attempt >= 10) {
+                        throw $e;
+                    }
+
+                    AppLog::warning('[TaskService::create] task key already taken, assigning the next one: ' . (string)$taskKey);
+                    $taskKeyData = $this->generateTaskKey($projectId, $input);
+                    $taskKey = $taskKeyData['task_key'] ?? null;
+                    $createPayload['task_key'] = $taskKey;
+                    $createPayload['task_key_prefix'] = $taskKeyData['task_key_prefix'] ?? null;
+                    $createPayload['task_sequence_number'] = $taskKeyData['task_sequence_number'] ?? null;
                 }
-
-                AppLog::warning('[TaskService::create] task key already taken, assigning the next one: ' . (string)$taskKey);
-                $taskKeyData = $this->generateTaskKey($projectId, $input);
-                $taskKey = $taskKeyData['task_key'] ?? null;
-                $createPayload['task_key'] = $taskKey;
-                $createPayload['task_key_prefix'] = $taskKeyData['task_key_prefix'] ?? null;
-                $createPayload['task_sequence_number'] = $taskKeyData['task_sequence_number'] ?? null;
             }
+
+            if ($parentTask) {
+                $createdTaskId = $this->tasks->taskIdByPublicId($publicId, $organizationId);
+                if ($createdTaskId !== null) {
+                    $sortOrder = isset($input['sort_order'])
+                        ? max(0, (int)$input['sort_order'])
+                        : $this->tasks->nextSortOrderForParentTaskId((int)$parentTask['id']);
+
+                    $this->tasks->createRelation([
+                        'public_id' => Ulid::generate('trl'),
+                        'parent_task_id' => (int)$parentTask['id'],
+                        'child_task_id' => $createdTaskId,
+                        'relation_type' => 'subtask',
+                        'sort_order' => $sortOrder,
+                        'legacy_subtask_public_id' => null,
+                        'created_at' => $createdAt,
+                        'updated_at' => $updatedAt,
+                    ], $organizationId);
+                }
+            }
+
+            $createdTask = $this->tasks->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+            if (is_array($createdTask) && !$historical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    'task',
+                    $publicId,
+                    (int)$organizationId,
+                    'create',
+                    'create:' . $publicId,
+                    [
+                        'old_assignee_id' => null,
+                        'new_assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
+                        'assignment_version' => (int)($createdTask['row_version'] ?? 1),
+                        'actor_id' => $creatorUserId,
+                        'author_id' => $creatorUserId,
+                        'changed_fields' => [],
+                        'origin' => 'task_service',
+                    ]
+                );
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
-        if ($parentTask) {
-            $createdTaskId = $this->tasks->taskIdByPublicId($publicId, $organizationId);
-            if ($createdTaskId !== null) {
-                $sortOrder = isset($input['sort_order'])
-                    ? max(0, (int)$input['sort_order'])
-                    : $this->tasks->nextSortOrderForParentTaskId((int)$parentTask['id']);
-
-                $this->tasks->createRelation([
-                    'public_id' => Ulid::generate('trl'),
-                    'parent_task_id' => (int)$parentTask['id'],
-                    'child_task_id' => $createdTaskId,
-                    'relation_type' => 'subtask',
-                    'sort_order' => $sortOrder,
-                    'legacy_subtask_public_id' => null,
-                    'created_at' => $createdAt,
-                    'updated_at' => $updatedAt,
-                ], $organizationId);
-            }
-        }
-
-        $createdTask = $this->tasks->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
         if (is_array($createdTask)) {
-            if (!$historical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'task',
-                $publicId,
-                (int)$organizationId,
-                'create',
-                'create:' . $publicId,
-                [
-                    'old_assignee_id' => null,
-                    'new_assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
-                    'assignment_version' => (int)($createdTask['row_version'] ?? 1),
-                    'actor_id' => $creatorUserId,
-                    'author_id' => $creatorUserId,
-                    'changed_fields' => [],
-                    'origin' => 'task_service',
-                ]
-            );
-            }
             $this->notifications?->notifyTaskCreated($createdTask, $actor);
             $this->activity?->recordTaskCreated($createdTask, $actor, ['source_type' => $input['source_type'] ?? 'web']);
         }

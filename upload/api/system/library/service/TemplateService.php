@@ -195,25 +195,39 @@ final class TemplateService
             }
         }
 
-        $this->templates->insertEntity($kind, $insert);
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->templates->insertEntity($kind, $insert);
 
-        if ($this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                $kind === 'project' ? 'project' : 'task',
-                $publicId,
-                (int)($organizationId ?? 0),
-                'create',
-                'create:' . $publicId,
-                [
-                    'new_assignee_id' => $kind === 'task' ? (int)($insert['assignee_user_id'] ?? 0) : null,
-                    'assignment_version' => 1,
-                    'actor_id' => $userId,
-                    'author_id' => $userId,
-                    'changed_fields' => [],
-                    'origin' => 'template',
-                ]
-            );
+            if ($this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    $kind === 'project' ? 'project' : 'task',
+                    $publicId,
+                    (int)($organizationId ?? 0),
+                    'create',
+                    'create:' . $publicId,
+                    [
+                        'new_assignee_id' => $kind === 'task' ? (int)($insert['assignee_user_id'] ?? 0) : null,
+                        'assignment_version' => 1,
+                        'actor_id' => $userId,
+                        'author_id' => $userId,
+                        'changed_fields' => [],
+                        'origin' => 'template',
+                    ]
+                );
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
         return ['public_id' => $publicId, 'kind' => $kind];
