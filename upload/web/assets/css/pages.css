@@ -17304,6 +17304,79 @@ body[data-page="admin-settings"] [data-settings-group] {
   overflow: visible;
 }
 
+/* Admin knowledge lists (templates, review queue, outdated pages) */
+.crm-admin-knowledge-page .crm-knowledge-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 58px;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--crm-border);
+  color: var(--crm-text);
+  text-decoration: none;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item:last-child {
+  border-bottom: 0;
+}
+
+.crm-admin-knowledge-page a.crm-knowledge-list-item:hover {
+  background: var(--crm-surface-2);
+  color: var(--crm-text);
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item strong {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item small {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--crm-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item > .crm-badge {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-list-item > i {
+  flex: 0 0 auto;
+  color: var(--crm-text-muted);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 575.98px) {
+  .crm-admin-knowledge-page .crm-knowledge-list-item {
+    padding: 0.7rem 0.85rem;
+    align-items: flex-start;
+  }
+}
+
 .crm-knowledge-spaces-panel {
   overflow: visible !important;
 }
