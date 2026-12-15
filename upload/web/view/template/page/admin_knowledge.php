@@ -400,8 +400,11 @@
   var adminSpaceList = [];
   var adminTrashed = {};
   var adminTrashedList = [];
-  var adminSpaceCanManage = !window.CRM || !window.CRM.api || typeof window.CRM.api.hasPermission !== 'function' || window.CRM.api.hasPermission('knowledge.manage');
+  var adminSpaceCanManage = true;
   async function load() {
+    // Permissions are populated after the page boot sequence; evaluate this
+    // when data is loaded instead of once at DOMContentLoaded.
+    adminSpaceCanManage = !window.CRM || !window.CRM.api || typeof window.CRM.api.hasPermission !== 'function' || window.CRM.api.hasPermission('knowledge.manage');
     var overview = await request('api/v1/knowledge/overview', { method: 'GET', query: { include_archived: 1 } });
     var data = overview.data || {};
     var totals = data.totals || {};
