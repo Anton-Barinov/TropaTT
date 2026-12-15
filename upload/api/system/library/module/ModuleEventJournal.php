@@ -91,7 +91,7 @@ final class ModuleEventJournal
 
         try {
             $changed = array_values(array_unique(array_filter(array_map(
-                static fn(mixed $field): string => substr(trim((string)$field), 0, 32),
+                static fn(mixed $field): string => substr(trim((string)$field), 0, 64),
                 (array)($data['changed_fields'] ?? [])
             ))));
             $now = gmdate('Y-m-d H:i:s');

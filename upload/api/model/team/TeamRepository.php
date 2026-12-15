@@ -13,6 +13,11 @@ final class TeamRepository
     {
     }
 
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     public function list(array $filters, ?int $actorUserId = null, bool $actorIsRoot = false, ?int $organizationId = null): array
     {
         $page = max(1, (int)($filters['page'] ?? 1));

@@ -85,6 +85,8 @@ final class TeamService
         }
 
         $beforeMemberIds = $this->memberIds($team['member_user_ids'] ?? null);
+        $beforeManagerId = (int)($team['manager_user_id'] ?? 0);
+        $organizationId = $this->organizationId($actor) ?? (int)($team['organization_id'] ?? 0);
 
         $set = [];
         if (array_key_exists('title', $input)) {
@@ -138,6 +140,35 @@ final class TeamService
         if ($addedMemberIds !== []) {
             $this->notifications?->notifyTeamMembersAdded($updated, $addedMemberIds, $actor);
         }
+        $afterManagerId = (int)($updated['manager_user_id'] ?? 0);
+        $reasons = [];
+        if ($beforeManagerId !== $afterManagerId || $this->memberSetsDiffer($beforeMemberIds, $afterMemberIds)) {
+            $reasons[] = 'members';
+            foreach ($addedMemberIds as $addedId) {
+                if ($addedId > 0) {
+                    $reasons[] = 'member_added:' . $addedId;
+                }
+            }
+        }
+        if ($reasons !== [] && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            $operationId = bin2hex(random_bytes(12));
+            $projectIds = $this->projectPublicIdsForTeam($organizationId, $publicId);
+            foreach ($projectIds as $projectPublicId) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->teams->pdo(),
+                    'project',
+                    $projectPublicId,
+                    $organizationId,
+                    'update',
+                    'team:' . $operationId,
+                    [
+                        'actor_id' => (int)($actor['id'] ?? 0),
+                        'changed_fields' => $reasons,
+                        'origin' => 'team_service',
+                    ]
+                );
+            }
+        }
 
         $this->chats?->ensureTeamChat($updated, $actor);
 
@@ -150,14 +181,57 @@ final class TeamService
         if (!$team || !$this->canManage($team, $actor)) {
             return false;
         }
+        $organizationId = $this->organizationId($actor) ?? (int)($team['organization_id'] ?? 0);
+        $projectIds = $organizationId > 0 ? $this->projectPublicIdsForTeam($organizationId, $publicId) : [];
 
         $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor));
         if ($deleted) {
             // the team's system chat must not outlive the team
             $this->chats?->archiveSystemChatFor((int)($team['id'] ?? 0), null);
+            if ($organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $operationId = bin2hex(random_bytes(12));
+                foreach ($projectIds as $projectPublicId) {
+                    \Api\System\Library\Module\ModuleEventJournal::record(
+                        $this->teams->pdo(),
+                        'project',
+                        $projectPublicId,
+                        $organizationId,
+                        'update',
+                        'team:' . $operationId,
+                        [
+                            'actor_id' => (int)($actor['id'] ?? 0),
+                            'changed_fields' => ['members'],
+                            'origin' => 'team_service',
+                        ]
+                    );
+                }
+            }
         }
 
         return $deleted;
+    }
+
+    /** @param int[] $before @param int[] $after */
+    private function memberSetsDiffer(array $before, array $after): bool
+    {
+        $a = array_values(array_unique(array_map('intval', $before)));
+        $b = array_values(array_unique(array_map('intval', $after)));
+        sort($a);
+        sort($b);
+        return $a !== $b;
+    }
+
+    /** @return array<int,string> */
+    private function projectPublicIdsForTeam(int $organizationId, string $teamPublicId): array
+    {
+        try {
+            $stmt = $this->teams->pdo()->prepare('SELECT public_id FROM projects
+                WHERE organization_id = :org AND team_public_id = :team AND archived_at IS NULL ORDER BY id ASC LIMIT 200');
+            $stmt->execute(['org' => $organizationId, 'team' => $teamPublicId]);
+            return array_values(array_map('strval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function organizationId(array $actor): ?int
