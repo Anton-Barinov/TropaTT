@@ -17305,6 +17305,16 @@ body[data-page="admin-settings"] [data-settings-group] {
 }
 
 /* Admin knowledge lists (templates, review queue, outdated pages) */
+.crm-admin-knowledge-page .crm-knowledge-tabs > .nav-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.crm-admin-knowledge-page .crm-knowledge-tabs > .nav-tabs .nav-link {
+  white-space: nowrap;
+}
+
 .crm-admin-knowledge-page .crm-knowledge-list {
   display: flex;
   flex-direction: column;
