@@ -213,71 +213,86 @@ final class ProjectService
             return 'INVALID_PLANNED_DATES';
         }
 
-        for ($attempt = 0; $attempt < 3; $attempt++) {
-            try {
-                $this->projects->create(array_merge([
-                    'public_id' => $publicId,
-                    'title' => trim((string)$input['title']),
-                    'description' => trim((string)($input['description'] ?? '')),
-                    'status_code' => (string)($input['status'] ?? 'active'),
-                    'priority_code' => (string)($input['priority'] ?? 'normal'),
-                    'client_public_id' => (string)($input['client_public_id'] ?? ''),
-                    'task_key_prefix' => $taskKeyPrefix,
-                    'manager_user_id' => $managerUserId,
-                    'team_public_id' => $teamPublicId,
-                    'created_by_user_id' => $creatorUserId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                    'row_version' => 1,
-                ], $plannedDates), $organizationId);
-                break;
-            } catch (PDOException $e) {
-                AppLog::error('[ProjectService::create] task_key_prefix conflict: ' . $e->getMessage());
-                if (!$this->isTaskKeyPrefixDuplicate($e)) {
-                    throw $e;
-                }
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                try {
+                    $this->projects->create(array_merge([
+                        'public_id' => $publicId,
+                        'title' => trim((string)$input['title']),
+                        'description' => trim((string)($input['description'] ?? '')),
+                        'status_code' => (string)($input['status'] ?? 'active'),
+                        'priority_code' => (string)($input['priority'] ?? 'normal'),
+                        'client_public_id' => (string)($input['client_public_id'] ?? ''),
+                        'task_key_prefix' => $taskKeyPrefix,
+                        'manager_user_id' => $managerUserId,
+                        'team_public_id' => $teamPublicId,
+                        'created_by_user_id' => $creatorUserId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                        'row_version' => 1,
+                    ], $plannedDates), $organizationId);
+                    break;
+                } catch (PDOException $e) {
+                    AppLog::error('[ProjectService::create] task_key_prefix conflict: ' . $e->getMessage());
+                    if (!$this->isTaskKeyPrefixDuplicate($e)) {
+                        throw $e;
+                    }
 
-                if (!$prefixWasGenerated || $attempt === 2) {
-                    return 'PROJECT_TASK_PREFIX_ALREADY_EXISTS';
-                }
+                    if (!$prefixWasGenerated || $attempt === 2) {
+                        if ($ownTransaction && $this->pdo->inTransaction()) {
+                            $this->pdo->rollBack();
+                        }
+                        return 'PROJECT_TASK_PREFIX_ALREADY_EXISTS';
+                    }
 
-                $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix ?? 'PRJ', null) ?? 'PRJ';
+                    $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix ?? 'PRJ', null) ?? 'PRJ';
+                }
             }
+
+            $project = $this->projects->findByPublicId($publicId, $organizationId);
+            if (is_array($project)) {
+                // Initialize task key counter for this project
+                if ($taskKeyPrefix !== null && $this->keyCounters !== null) {
+                    $this->keyCounters->ensureProjectCounter((int)$project['id'], $taskKeyPrefix);
+                }
+                if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                    \Api\System\Library\Module\ModuleEventJournal::record(
+                        $this->pdo,
+                        'project',
+                        $publicId,
+                        (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                        'create',
+                        'create:' . $publicId,
+                        [
+                            'actor_id' => $creatorUserId,
+                            'changed_fields' => [],
+                            'origin' => 'project_service',
+                        ]
+                    );
+                }
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
-        $project = $this->projects->findByPublicId($publicId, $organizationId);
-
         if (is_array($project)) {
-            // Initialize task key counter for this project
-            if ($taskKeyPrefix !== null && $this->keyCounters !== null) {
-                $this->keyCounters->ensureProjectCounter((int)$project['id'], $taskKeyPrefix);
-            }
-
             if ($managerUserId !== null && $managerUserId > 0) {
                 $this->notifications?->notifyProjectManagerAssigned($project, $managerUserId, $actor);
             }
-
             $memberIds = $this->extractTeamMemberIdsByPublicId($teamPublicId);
             if ($memberIds !== []) {
                 $this->notifications?->notifyProjectMembersAdded($project, $memberIds, $actor);
             }
-
-            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'project',
-                $publicId,
-                (int)($organizationId ?? ($project['organization_id'] ?? 0)),
-                'create',
-                'create:' . $publicId,
-                [
-                    'actor_id' => $creatorUserId,
-                    'changed_fields' => [],
-                    'origin' => 'project_service',
-                ]
-            );
-            }
-
             $this->chats?->ensureProjectChat($project, $actor);
         }
 
@@ -425,90 +440,109 @@ final class ProjectService
             $set['task_key_prefix'] = $resolved;
         }
 
-        $updated = $this->projects->updateByPublicId($publicId, $set, $expectedRowVersion, $organizationId);
-        if (!$updated && $expectedRowVersion !== null) {
-            return 'ROW_VERSION_CONFLICT';
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
         }
-        $this->semanticIndex?->removeEntityDocument('project', $publicId);
-
-        // Sync counter prefix when project prefix changes
-        if (array_key_exists('task_key_prefix', $set) && $this->keyCounters !== null) {
-            $projectId = (int)($project['id'] ?? 0);
-            if ($projectId > 0) {
-                $this->keyCounters->ensureProjectCounter($projectId, (string)$set['task_key_prefix']);
+        try {
+            $updated = $this->projects->updateByPublicId($publicId, $set, $expectedRowVersion, $organizationId);
+            if (!$updated && $expectedRowVersion !== null) {
+                if ($ownTransaction && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return 'ROW_VERSION_CONFLICT';
             }
+
+            // Sync counter prefix when project prefix changes
+            if (array_key_exists('task_key_prefix', $set) && $this->keyCounters !== null) {
+                $projectId = (int)($project['id'] ?? 0);
+                if ($projectId > 0) {
+                    $this->keyCounters->ensureProjectCounter($projectId, (string)$set['task_key_prefix']);
+                }
+            }
+
+            $updated = $this->projects->findByPublicId($publicId, $organizationId);
+            if (!$updated || !$this->canAccess($updated, $actor)) {
+                if ($ownTransaction && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return null;
+            }
+
+            $afterTeamPublicId = trim((string)($updated['team_public_id'] ?? ''));
+            $addedMembers = [];
+            if ($afterTeamPublicId !== '' && $afterTeamPublicId !== $beforeTeamPublicId) {
+                $beforeMembers = $this->extractTeamMemberIdsByPublicId($beforeTeamPublicId);
+                $afterMembers = $this->extractTeamMemberIdsByPublicId($afterTeamPublicId);
+                $addedMembers = array_values(array_diff($afterMembers, $beforeMembers));
+            }
+
+            $changedFields = [];
+            $fieldMap = [
+                'title' => 'title',
+                'description' => 'description',
+                'priority_code' => 'priority',
+                'client_public_id' => 'client',
+                'task_key_prefix' => 'prefix',
+                'planned_start_date' => 'dates',
+                'planned_end_date' => 'dates',
+                'manager_user_id' => 'manager',
+                'team_public_id' => 'team',
+                'status_code' => 'status',
+            ];
+            foreach ($fieldMap as $column => $reason) {
+                $beforeValue = $project[$column] ?? null;
+                $afterValue = $updated[$column] ?? null;
+                if ((string)$beforeValue !== (string)$afterValue && !in_array($reason, $changedFields, true)) {
+                    $changedFields[] = $reason;
+                }
+            }
+            if ($addedMembers !== []) {
+                try {
+                    $lookup = $this->pdo->prepare('SELECT id FROM users WHERE public_id = :public LIMIT 1');
+                    foreach ($addedMembers as $memberPublicId) {
+                        $lookup->execute(['public' => (string)$memberPublicId]);
+                        $memberId = (int)$lookup->fetchColumn();
+                        if ($memberId > 0) {
+                            $changedFields[] = 'member_added:' . $memberId;
+                        }
+                    }
+                } catch (\Throwable) {
+                }
+            }
+            if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    'project',
+                    $publicId,
+                    (int)($organizationId ?? ($updated['organization_id'] ?? 0)),
+                    'update',
+                    'v' . (int)($updated['row_version'] ?? 0),
+                    [
+                        'actor_id' => (int)($actor['id'] ?? 0),
+                        'changed_fields' => array_values(array_unique($changedFields)),
+                        'origin' => 'project_service',
+                    ]
+                );
+            }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
 
-        $updated = $this->projects->findByPublicId($publicId, $organizationId);
-        if (!$updated || !$this->canAccess($updated, $actor)) {
-            return null;
-        }
-
+        $this->semanticIndex?->removeEntityDocument('project', $publicId);
         $afterManagerUserId = (int)($updated['manager_user_id'] ?? 0);
         if ($afterManagerUserId > 0 && $afterManagerUserId !== $beforeManagerUserId) {
             $this->notifications?->notifyProjectManagerAssigned($updated, $afterManagerUserId, $actor);
         }
-
-        $afterTeamPublicId = trim((string)($updated['team_public_id'] ?? ''));
-        $addedMembers = [];
-        if ($afterTeamPublicId !== '' && $afterTeamPublicId !== $beforeTeamPublicId) {
-            $beforeMembers = $this->extractTeamMemberIdsByPublicId($beforeTeamPublicId);
-            $afterMembers = $this->extractTeamMemberIdsByPublicId($afterTeamPublicId);
-            $addedMembers = array_values(array_diff($afterMembers, $beforeMembers));
-            if ($addedMembers !== []) {
-                $this->notifications?->notifyProjectMembersAdded($updated, $addedMembers, $actor);
-            }
-        }
-
-        $changedFields = [];
-        $fieldMap = [
-            'title' => 'title',
-            'description' => 'description',
-            'priority_code' => 'priority',
-            'client_public_id' => 'client',
-            'task_key_prefix' => 'prefix',
-            'planned_start_date' => 'dates',
-            'planned_end_date' => 'dates',
-            'manager_user_id' => 'manager',
-            'team_public_id' => 'team',
-            'status_code' => 'status',
-        ];
-        foreach ($fieldMap as $column => $reason) {
-            $before = $project[$column] ?? null;
-            $after = $updated[$column] ?? null;
-            if ((string)$before !== (string)$after && !in_array($reason, $changedFields, true)) {
-                $changedFields[] = $reason;
-            }
-        }
         if ($addedMembers !== []) {
-            try {
-                $lookup = $this->pdo->prepare('SELECT id FROM users WHERE public_id = :public LIMIT 1');
-                foreach ($addedMembers as $memberPublicId) {
-                    $lookup->execute(['public' => (string)$memberPublicId]);
-                    $memberId = (int)$lookup->fetchColumn();
-                    if ($memberId > 0) {
-                        $changedFields[] = 'member_added:' . $memberId;
-                    }
-                }
-            } catch (\Throwable) {
-            }
+            $this->notifications?->notifyProjectMembersAdded($updated, $addedMembers, $actor);
         }
-        if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'project',
-                $publicId,
-                (int)($organizationId ?? ($updated['organization_id'] ?? 0)),
-                'update',
-                'v' . (int)($updated['row_version'] ?? 0),
-                [
-                    'actor_id' => (int)($actor['id'] ?? 0),
-                    'changed_fields' => array_values(array_unique($changedFields)),
-                    'origin' => 'project_service',
-                ]
-            );
-        }
-
         $this->chats?->ensureProjectChat($updated, $actor);
 
         return $updated;
@@ -535,23 +569,37 @@ final class ProjectService
             return true;
         }
 
-        $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
-        if ($archived) {
-            if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
-            \Api\System\Library\Module\ModuleEventJournal::record(
-                $this->pdo,
-                'project',
-                $publicId,
-                (int)($organizationId ?? ($project['organization_id'] ?? 0)),
-                'archive',
-                'archive:' . $publicId,
-                [
-                    'actor_id' => (int)($actor['id'] ?? 0),
-                    'changed_fields' => ['archive'],
-                    'origin' => 'project_service',
-                ]
-            );
+        $ownTransaction = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($ownTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
+            if ($archived && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                \Api\System\Library\Module\ModuleEventJournal::record(
+                    $this->pdo,
+                    'project',
+                    $publicId,
+                    (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                    'archive',
+                    'archive:' . $publicId,
+                    [
+                        'actor_id' => (int)($actor['id'] ?? 0),
+                        'changed_fields' => ['archive'],
+                        'origin' => 'project_service',
+                    ]
+                );
             }
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($ownTransaction && $this->pdo !== null && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+        if ($archived) {
             $this->semanticIndex?->removeEntityDocument('project', $publicId);
             // the project's system chat must not outlive the project
             $this->chats?->archiveSystemChatFor(null, (int)($project['id'] ?? 0));
