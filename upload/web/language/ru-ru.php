@@ -1238,6 +1238,7 @@ return array (
     'permissions_select_team' => 'Выберите команду...',
     'permissions_select_department' => 'Выберите отдел...',
     'analytics_title' => 'Аналитика',
+    'analytics_hint' => 'Сводные показатели объёма и состояния базы знаний.',
     'analytics_total_pages' => 'Всего страниц',
     'analytics_published' => 'Опубликовано',
     'analytics_drafts' => 'Черновиков',

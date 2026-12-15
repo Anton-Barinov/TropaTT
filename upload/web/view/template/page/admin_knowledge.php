@@ -85,19 +85,43 @@
     </div>
     <div class="tab-pane fade" id="kb-panel-analytics" role="tabpanel" aria-labelledby="kb-tab-analytics">
       <section class="crm-card crm-section-card" id="adminKnowledgeAnalyticsSection">
-        <div class="crm-section-head"><h2 class="h5 mb-0"><?= htmlspecialchars($t('admin_knowledge.analytics_title', 'Аналитика'), ENT_QUOTES, 'UTF-8') ?></h2></div>
-        <div id="adminKnowledgeAnalytics" class="row g-3 p-3">
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsTotalPages">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_total_pages', 'Всего страниц'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsPublished">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_published', 'Опубликовано'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsDrafts">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_drafts', 'Черновиков'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsReview">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_review', 'На проверке'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsArchived">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_archived', 'В архиве'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsSpaces">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_spaces', 'Активных разделов'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsComments">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_comments', 'Комментариев'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-    <div class="col-md-3 col-6"><div class="crm-analytics-card"><strong id="analyticsVersions">—</strong><span><?= htmlspecialchars($t('admin_knowledge.analytics_versions', 'Версий'), ENT_QUOTES, 'UTF-8') ?></span></div></div>
-  </div>
-</section>
-</div>
+        <div class="crm-section-head"><div><h2 class="h5 mb-0"><?= htmlspecialchars($t('admin_knowledge.analytics_title', 'Аналитика'), ENT_QUOTES, 'UTF-8') ?></h2><p class="text-muted mb-0 small"><?= htmlspecialchars($t('admin_knowledge.analytics_hint', 'Сводные показатели объёма и состояния базы знаний.'), ENT_QUOTES, 'UTF-8') ?></p></div></div>
+        <div id="adminKnowledgeAnalytics" class="crm-analytics-grid">
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_total_pages', 'Всего страниц'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsTotalPages">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_published', 'Опубликовано'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsPublished">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_drafts', 'Черновиков'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsDrafts">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-clock" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_review', 'На проверке'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsReview">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_archived', 'В архиве'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsArchived">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_spaces', 'Активных разделов'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsSpaces">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-comments" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_comments', 'Комментариев'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsComments">—</strong>
+          </div>
+          <div class="crm-analytics-card">
+            <span class="crm-analytics-card-label"><i class="fa-solid fa-code-branch" aria-hidden="true"></i><span><?= htmlspecialchars($t('admin_knowledge.analytics_versions', 'Версий'), ENT_QUOTES, 'UTF-8') ?></span></span>
+            <strong id="analyticsVersions">—</strong>
+          </div>
+        </div>
+      </section>
+    </div>
     <div class="tab-pane fade" id="kb-panel-ai" role="tabpanel" aria-labelledby="kb-tab-ai">
       <section class="crm-card crm-section-card">
         <div class="crm-section-head"><h2 class="h5 mb-0"><?= htmlspecialchars($t('admin_knowledge.ai_title', 'AI'), ENT_QUOTES, 'UTF-8') ?></h2></div>

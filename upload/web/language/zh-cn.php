@@ -1229,6 +1229,7 @@ return array (
     'permissions_select_team' => '选择团队...',
     'permissions_select_department' => '选择部门...',
     'analytics_title' => '分析',
+    'analytics_hint' => '知识库规模与状态汇总。',
     'analytics_total_pages' => '总页面数',
     'analytics_published' => '已发布',
     'analytics_drafts' => '草稿',

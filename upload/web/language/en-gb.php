@@ -1238,6 +1238,7 @@ return array (
     'permissions_select_team' => 'Select team...',
     'permissions_select_department' => 'Select department...',
     'analytics_title' => 'Analytics',
+    'analytics_hint' => 'Summary of knowledge base volume and state.',
     'analytics_total_pages' => 'Total pages',
     'analytics_published' => 'Published',
     'analytics_drafts' => 'Drafts',
