@@ -145,11 +145,18 @@ final class KnowledgeRepository
 
     public function overview(array $filters = [], ?array $actor = null): array
     {
+        $actorId = $this->actorUserId($actor);
+        $draftFilters = ['status' => 'draft', 'limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'];
+        if ($actorId > 0) {
+            // "My drafts" on the dashboard must contain the actor's own drafts;
+            // editors can still browse every accessible draft in the KB list.
+            $draftFilters['owner_user_id'] = $actorId;
+        }
         return [
             'spaces' => $this->spaces(['include_archived' => !empty($filters['include_archived'])], $actor),
             'recent' => $this->pages(['limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'], $actor),
             'popular' => $this->popular(8, $actor),
-            'drafts' => $this->pages(['status' => 'draft', 'limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'], $actor),
+            'drafts' => $this->pages($draftFilters, $actor),
             'review_queue' => $this->pages(['status' => 'review', 'limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'], $actor),
             'outdated' => $this->outdated(8, $actor),
             'totals' => $this->totals($actor),
@@ -2199,6 +2206,10 @@ final class KnowledgeRepository
         if (!empty($filters['page_type'])) {
             $where[] = 'p.page_type = :page_type';
             $params['page_type'] = (string)$filters['page_type'];
+        }
+        if (!empty($filters['owner_user_id'])) {
+            $where[] = 'p.owner_user_id = :owner_user_id';
+            $params['owner_user_id'] = (int)$filters['owner_user_id'];
         }
         if (!empty($filters['q'])) {
             $q = (string)$filters['q'];
