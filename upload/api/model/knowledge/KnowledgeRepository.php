@@ -146,7 +146,7 @@ final class KnowledgeRepository
     public function overview(array $filters = [], ?array $actor = null): array
     {
         return [
-            'spaces' => $this->spaces(['include_archived' => false], $actor),
+            'spaces' => $this->spaces(['include_archived' => !empty($filters['include_archived'])], $actor),
             'recent' => $this->pages(['limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'], $actor),
             'popular' => $this->popular(8, $actor),
             'drafts' => $this->pages(['status' => 'draft', 'limit' => 8, 'sort' => 'updated_at', 'order' => 'DESC'], $actor),
