@@ -203,19 +203,36 @@ final class TemplateService
             $this->templates->insertEntity($kind, $insert);
 
             if ($this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $snapshotOrgId = (int)($organizationId ?? 0);
+                $roleSnapshot = [];
+                if ($kind === 'project' && $snapshotOrgId > 0 && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class)) {
+                    \Api\System\Library\Module\ModuleRoleVersions::bumpProjectCreate($this->pdo, $snapshotOrgId, $publicId);
+                    $roleSnapshot = \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($this->pdo, $snapshotOrgId, $publicId);
+                }
+                $taskAssignmentVersion = 1;
+                if ($kind === 'task' && $snapshotOrgId > 0
+                    && class_exists(\Api\System\Library\Module\TaskAssignmentVersions::class)) {
+                    $taskAssignmentVersion = \Api\System\Library\Module\TaskAssignmentVersions::initialize(
+                        $this->pdo,
+                        $snapshotOrgId,
+                        $publicId,
+                        1
+                    );
+                }
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
                     $kind === 'project' ? 'project' : 'task',
                     $publicId,
-                    (int)($organizationId ?? 0),
+                    $snapshotOrgId,
                     'create',
                     'create:' . $publicId,
                     [
                         'new_assignee_id' => $kind === 'task' ? (int)($insert['assignee_user_id'] ?? 0) : null,
-                        'assignment_version' => 1,
+                        'assignment_version' => $taskAssignmentVersion,
                         'actor_id' => $userId,
                         'author_id' => $userId,
                         'changed_fields' => [],
+                        'role_snapshot' => $roleSnapshot,
                         'origin' => 'template',
                     ]
                 );

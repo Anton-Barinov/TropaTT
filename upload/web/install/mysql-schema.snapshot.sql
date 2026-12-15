@@ -2101,14 +2101,44 @@ CREATE TABLE IF NOT EXISTS `module_event_journal` (
   `author_id` int(11) DEFAULT NULL,
   `comment_public_id` varchar(64) DEFAULT NULL,
   `changed_fields` text DEFAULT NULL,
+  `role_snapshot` text DEFAULT NULL,
   `origin` varchar(32) NOT NULL DEFAULT 'web',
-  `occurred_at` datetime NOT NULL,
+  `occurred_at` datetime(6) NOT NULL,
   `state` varchar(16) NOT NULL DEFAULT 'pending',
   `transferred_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_module_event_fact` (`module_name`,`organization_id`,`entity_type`,`entity_public_id`,`kind`,`action_key`),
   KEY `idx_module_event_scan` (`module_name`,`organization_id`,`state`,`occurred_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `module_role_versions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `organization_id` int(11) NOT NULL,
+  `scope` varchar(16) NOT NULL,
+  `scope_key` varchar(64) NOT NULL,
+  `role` varchar(32) NOT NULL,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `version` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_module_role_version` (`organization_id`,`scope`,`scope_key`,`role`,`user_id`),
+  KEY `idx_module_role_version_scope` (`organization_id`,`scope`,`scope_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `task_assignment_versions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `organization_id` int(11) NOT NULL,
+  `task_public_id` varchar(64) NOT NULL,
+  `version` bigint(20) unsigned NOT NULL DEFAULT 1,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_task_assignment_version` (`organization_id`,`task_public_id`),
+  KEY `idx_task_assignment_versions_task` (`task_public_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3856,6 +3886,9 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20260821_000004_projects_deleted_at', 'Add deleted_at column to projects for soft-delete support', NOW()),
 ('20261213_000002_project_planned_dates', 'Add optional planned_start_date and planned_end_date to projects', NOW()),
 ('20261213_000001_module_event_journal', 'Create the transactional module event journal and quota ledger', NOW()),
+('20261215_000001_module_role_versions', 'Create module role versions table and add route snapshot column to the module event journal', NOW()),
+('20261215_000002_task_assignment_versions', 'Create task assignment versions table and backfill existing tasks', NOW()),
+('20261215_000003_module_event_journal_microseconds', 'Store module event occurrence time with microsecond precision', NOW()),
 ('20260821_000002_rate_cards', 'Rate cards: price lists with per-user/role/activity lines and counterparty/project assignments', NOW()),
 ('20260821_000003_worklog_rate_columns', 'Financial rate columns on work_logs, tasks, and users.payout_rate', NOW()),
 ('20260821_000004_worklog_rate_indexes', 'Indexes for financial rate columns on work_logs and tasks', NOW()),

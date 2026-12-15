@@ -71,6 +71,18 @@ final class TeamService
         if (!is_array($team)) {
             return ['public_id' => $publicId];
         }
+        $organizationId = $this->organizationId($actor);
+        if ($organizationId !== null && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class)) {
+            $teamManagerId = (int)($team['manager_user_id'] ?? 0);
+            if ($teamManagerId > 0) {
+                \Api\System\Library\Module\ModuleRoleVersions::bump($this->teams->pdo(), $organizationId, 'team', $publicId, 'manager', $teamManagerId);
+            }
+            foreach ($this->memberIds($team['member_user_ids'] ?? null) as $memberId) {
+                if ($memberId > 0) {
+                    \Api\System\Library\Module\ModuleRoleVersions::bump($this->teams->pdo(), $organizationId, 'team', $publicId, 'member', $memberId);
+                }
+            }
+        }
 
         $this->notifications?->notifyTeamMembersAdded($team, $memberUserIds, $actor);
         $this->chats?->ensureTeamChat($team, $actor);
@@ -157,9 +169,32 @@ final class TeamService
                 }
             }
             if ($reasons !== [] && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $versionsChanged = class_exists(\Api\System\Library\Module\ModuleRoleVersions::class);
+                if ($versionsChanged && $beforeManagerId !== $afterManagerId) {
+                    if ($beforeManagerId > 0) {
+                        \Api\System\Library\Module\ModuleRoleVersions::bump($pdo, $organizationId, 'team', $publicId, 'manager', $beforeManagerId);
+                    }
+                    if ($afterManagerId > 0) {
+                        \Api\System\Library\Module\ModuleRoleVersions::bump($pdo, $organizationId, 'team', $publicId, 'manager', $afterManagerId);
+                    }
+                }
+                if ($versionsChanged) {
+                    $changedMembers = array_values(array_unique(array_merge(
+                        array_diff($afterMemberIds, $beforeMemberIds),
+                        array_diff($beforeMemberIds, $afterMemberIds)
+                    )));
+                    foreach ($changedMembers as $changedMemberId) {
+                        if ((int)$changedMemberId > 0) {
+                            \Api\System\Library\Module\ModuleRoleVersions::bump($pdo, $organizationId, 'team', $publicId, 'member', (int)$changedMemberId);
+                        }
+                    }
+                }
                 $operationId = bin2hex(random_bytes(12));
                 $projectIds = $this->projectPublicIdsForTeam($organizationId, $publicId);
                 foreach ($projectIds as $projectPublicId) {
+                    $roleSnapshot = $versionsChanged
+                        ? \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($pdo, $organizationId, $projectPublicId)
+                        : [];
                     \Api\System\Library\Module\ModuleEventJournal::record(
                         $pdo,
                         'project',
@@ -170,6 +205,7 @@ final class TeamService
                         [
                             'actor_id' => (int)($actor['id'] ?? 0),
                             'changed_fields' => $reasons,
+                            'role_snapshot' => $roleSnapshot,
                             'origin' => 'team_service',
                         ]
                     );
@@ -210,8 +246,23 @@ final class TeamService
         try {
             $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor));
             if ($deleted && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $versionsChanged = class_exists(\Api\System\Library\Module\ModuleRoleVersions::class);
+                if ($versionsChanged) {
+                    $oldManagerId = (int)($team['manager_user_id'] ?? 0);
+                    if ($oldManagerId > 0) {
+                        \Api\System\Library\Module\ModuleRoleVersions::bump($pdo, $organizationId, 'team', $publicId, 'manager', $oldManagerId);
+                    }
+                    foreach ($this->memberIds($team['member_user_ids'] ?? null) as $oldMemberId) {
+                        if ((int)$oldMemberId > 0) {
+                            \Api\System\Library\Module\ModuleRoleVersions::bump($pdo, $organizationId, 'team', $publicId, 'member', (int)$oldMemberId);
+                        }
+                    }
+                }
                 $operationId = bin2hex(random_bytes(12));
                 foreach ($projectIds as $projectPublicId) {
+                    $roleSnapshot = $versionsChanged
+                        ? \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($pdo, $organizationId, $projectPublicId)
+                        : [];
                     \Api\System\Library\Module\ModuleEventJournal::record(
                         $pdo,
                         'project',
@@ -222,6 +273,7 @@ final class TeamService
                         [
                             'actor_id' => (int)($actor['id'] ?? 0),
                             'changed_fields' => ['members'],
+                            'role_snapshot' => $roleSnapshot,
                             'origin' => 'team_service',
                         ]
                     );
@@ -259,7 +311,7 @@ final class TeamService
     {
         try {
             $stmt = $this->teams->pdo()->prepare('SELECT public_id FROM projects
-                WHERE organization_id = :org AND team_public_id = :team AND archived_at IS NULL ORDER BY id ASC LIMIT 200');
+                WHERE organization_id = :org AND team_public_id = :team AND archived_at IS NULL ORDER BY id ASC');
             $stmt->execute(['org' => $organizationId, 'team' => $teamPublicId]);
             return array_values(array_map('strval', $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: []));
         } catch (\Throwable) {

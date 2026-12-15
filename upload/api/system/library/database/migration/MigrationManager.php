@@ -137,6 +137,9 @@ final class MigrationManager
             new KnowledgeSpaceOrganizationBackfillMigration(),
             new ProjectPlannedDatesMigration(),
             new ModuleEventJournalMigration(),
+            new ModuleRoleVersionsMigration(),
+            new TaskAssignmentVersionsMigration(),
+            new ModuleEventJournalMicrosecondsMigration(),
             new TaskEstimatesUpdatedAtIndexMigration(),
         ];
     }
