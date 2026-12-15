@@ -40,7 +40,6 @@
           <span class="kb-meta-value" id="knowledgeMetaSpace">—</span>
         </div>
       </div>
-      <div class="kb-meta-divider"></div>
       <div class="kb-meta-item">
         <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
         <div class="kb-meta-text">
@@ -48,7 +47,6 @@
           <span class="kb-meta-value" id="knowledgeMetaType">—</span>
         </div>
       </div>
-      <div class="kb-meta-divider"></div>
       <div class="kb-meta-item">
         <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
         <div class="kb-meta-text">
@@ -56,7 +54,6 @@
           <span class="kb-meta-value kb-meta-status"><span id="knowledgePageStatus" class="crm-badge">—</span></span>
         </div>
       </div>
-      <div class="kb-meta-divider"></div>
       <div class="kb-meta-item">
         <i class="fa-regular fa-calendar" aria-hidden="true"></i>
         <div class="kb-meta-text">
@@ -64,7 +61,6 @@
           <span class="kb-meta-value" id="knowledgeMetaUpdated">—</span>
         </div>
       </div>
-      <div class="kb-meta-divider"></div>
       <div class="kb-meta-item">
         <i class="fa-regular fa-user" aria-hidden="true"></i>
         <div class="kb-meta-text">
@@ -72,7 +68,6 @@
           <span class="kb-meta-value" id="knowledgeMetaAuthor">—</span>
         </div>
       </div>
-      <div class="kb-meta-divider"></div>
       <div class="kb-meta-item">
         <i class="fa-regular fa-eye" aria-hidden="true"></i>
         <div class="kb-meta-text">

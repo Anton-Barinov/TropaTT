@@ -426,6 +426,7 @@ final class ProjectService
         }
 
         $afterTeamPublicId = trim((string)($updated['team_public_id'] ?? ''));
+        $addedMembers = [];
         if ($afterTeamPublicId !== '' && $afterTeamPublicId !== $beforeTeamPublicId) {
             $beforeMembers = $this->extractTeamMemberIdsByPublicId($beforeTeamPublicId);
             $afterMembers = $this->extractTeamMemberIdsByPublicId($afterTeamPublicId);
@@ -453,6 +454,19 @@ final class ProjectService
             $after = $updated[$column] ?? null;
             if ((string)$before !== (string)$after && !in_array($reason, $changedFields, true)) {
                 $changedFields[] = $reason;
+            }
+        }
+        if ($addedMembers !== []) {
+            try {
+                $lookup = $this->pdo->prepare('SELECT id FROM users WHERE public_id = :public LIMIT 1');
+                foreach ($addedMembers as $memberPublicId) {
+                    $lookup->execute(['public' => (string)$memberPublicId]);
+                    $memberId = (int)$lookup->fetchColumn();
+                    if ($memberId > 0) {
+                        $changedFields[] = 'member_added:' . $memberId;
+                    }
+                }
+            } catch (\Throwable) {
             }
         }
         if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
