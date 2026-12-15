@@ -1870,13 +1870,22 @@ final class KnowledgeController extends BaseController
         ], $actorId);
     }
 
+    /** @var array<string,array{min:int,max:int}> */
+    private const KNOWLEDGE_SETTING_RANGES = [
+        'default_review_days' => ['min' => 1, 'max' => 365],
+        'trash_retention_days' => ['min' => 0, 'max' => 3650],
+    ];
+
     public function adminGetSettings(): JsonResponse
     {
         $settings = $this->container->get('service.setting');
         $items = $settings->list(['scope' => 'knowledge', 'limit' => 100]);
         $map = [];
         foreach (($items['items'] ?? []) as $item) {
-            $map[(string)$item['name']] = $item['value'] ?? null;
+            $name = (string)($item['name'] ?? '');
+            if (array_key_exists($name, self::KNOWLEDGE_SETTING_RANGES)) {
+                $map[$name] = $item['value'] ?? null;
+            }
         }
         return $this->success('KNOWLEDGE_SETTINGS', $this->t('knowledge/messages.settings_loaded', 'Settings loaded'), [
             'settings' => $map,
@@ -1885,10 +1894,33 @@ final class KnowledgeController extends BaseController
 
     public function adminUpdateSettings(): JsonResponse
     {
+        // allInput() includes the `route` query parameter. Only the two
+        // documented knowledge settings may be persisted, otherwise every save
+        // stored internal request metadata as a setting.
         $input = $this->request()->allInput();
+        $values = [];
+        foreach (self::KNOWLEDGE_SETTING_RANGES as $name => $range) {
+            if (!array_key_exists($name, $input)) {
+                continue;
+            }
+            $raw = $input[$name];
+            if (!is_numeric($raw) || (string)(int)$raw !== (string)trim((string)$raw)) {
+                return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error', 'Validation error'), 422, [
+                    $name => [$this->t('common/messages.invalid_value', 'Invalid value')],
+                ]);
+            }
+            $value = (int)$raw;
+            if ($value < $range['min'] || $value > $range['max']) {
+                return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error', 'Validation error'), 422, [
+                    $name => [$this->t('common/messages.invalid_value', 'Invalid value')],
+                ]);
+            }
+            $values[$name] = $value;
+        }
+
         $settings = $this->container->get('service.setting');
-        foreach ($input as $name => $value) {
-            $settings->set('knowledge', (string)$name, $value);
+        foreach ($values as $name => $value) {
+            $settings->set('knowledge', $name, $value);
         }
         return $this->success('KNOWLEDGE_SETTINGS_UPDATED', $this->t('knowledge/messages.settings_updated', 'Settings updated'));
     }
