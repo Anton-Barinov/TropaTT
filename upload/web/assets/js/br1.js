@@ -3180,11 +3180,7 @@ window.CRM.br1 = (function () {
           ? '<span class="badge text-bg-success">' + escapeHtml(window.CRM.i18n.t('page.yes', 'Да')) + '</span>'
           : '<span class="badge text-bg-secondary">' + escapeHtml(window.CRM.i18n.t('page.no', 'Нет')) + '</span>';
       } else {
-        if (/<[a-z][\s\S]*>/i.test(val)) {
-          displayHtml = window.CRM && window.CRM.sanitizeHtml ? window.CRM.sanitizeHtml(val) : val;
-        } else {
-          displayHtml = '<div class="crm-cf-value-text">' + escapeHtml(val).replace(/\n/g, '<br>') + '</div>';
-        }
+        displayHtml = '<div class="crm-cf-value-text">' + escapeHtml(val).replace(/\r\n|\r|\n/g, '<br>') + '</div>';
       }
 
       var inputHtml = '';
