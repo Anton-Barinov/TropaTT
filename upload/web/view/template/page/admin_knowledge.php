@@ -5,7 +5,7 @@
 <div class="crm-main-wrap"><header class="crm-topbar py-2"><div class="container-fluid"></div></header>
 <main class="crm-content crm-admin-knowledge-page"><?php crm_page_head([
   ['label' => $t('page.home', 'Главная'), 'href' => 'index.php?route=dashboard'],
-  ['label' => $t('admin.title', 'Админка'), 'href' => 'index.php?route=admin'],
+  ['label' => $t('admin.page_title', 'Админка'), 'href' => 'index.php?route=admin'],
   ['label' => $t('admin_knowledge.page_title', 'База знаний'), 'active' => true],
 ], $t('admin_knowledge.page_title', 'Настройки базы знаний'), $t('admin_knowledge.subtitle', 'Разделы, шаблоны и контроль качества корпоративной wiki.'), '<a class="btn crm-btn-secondary" href="index.php?route=knowledge">' . htmlspecialchars($t('knowledge.page_title', 'База знаний'), ENT_QUOTES, 'UTF-8') . '</a><button class="btn crm-btn-secondary" type="button" id="adminKnowledgeExportBtn">' . htmlspecialchars($t('admin_knowledge.btn_export', 'Экспорт'), ENT_QUOTES, 'UTF-8') . '</button><button class="btn crm-btn-secondary" type="button" id="adminKnowledgeImportBtn">' . htmlspecialchars($t('admin_knowledge.btn_import', 'Импорт'), ENT_QUOTES, 'UTF-8') . '</button>'); ?>
 
@@ -382,6 +382,40 @@
     });
   }
   function pageLink(item) { return 'index.php?route=knowledge-page&id=' + encodeURIComponent(item.public_id || ''); }
+  function visibilityLabel(value) {
+    var map = {
+      public: t('knowledge.visibility_public', 'Публичный'),
+      restricted: t('knowledge.visibility_restricted', 'Ограниченный'),
+      private: t('knowledge.visibility_private', 'Приватный')
+    };
+    return map[value] || value || '—';
+  }
+  function statusLabel(value) {
+    var map = {
+      published: t('knowledge.status_published', 'Опубликовано'),
+      draft: t('knowledge.status_draft', 'Черновик'),
+      review: t('knowledge.status_review', 'На проверке'),
+      archived: t('knowledge.status_archived', 'Архив'),
+      needs_update: t('knowledge.status_needs_update', 'Требует обновления')
+    };
+    return map[value] || value || '';
+  }
+  function pageTypeLabel(value) {
+    var map = {
+      article: t('knowledge.type_article', 'Статья'),
+      instruction: t('knowledge.type_instruction', 'Инструкция'),
+      regulation: t('knowledge.type_regulation', 'Регламент'),
+      faq: t('knowledge.type_faq', 'FAQ'),
+      checklist: t('knowledge.type_checklist', 'Чеклист'),
+      runbook: t('knowledge.type_runbook', 'Runbook'),
+      meeting_note: t('knowledge.type_meeting_note', 'Протокол встречи'),
+      decision: t('knowledge.type_decision', 'Решение'),
+      client_note: t('knowledge.type_client_note', 'Заметка клиента'),
+      project_note: t('knowledge.type_project_note', 'Заметка проекта'),
+      onboarding: t('knowledge.type_onboarding', 'Онбординг')
+    };
+    return map[value] || value || '';
+  }
   function list(target, items, empty) {
     if (!items || !items.length) {
       target.innerHTML = '<div class="text-muted p-3">' + esc(empty) + '</div>';
@@ -391,9 +425,9 @@
       var statusBadge = '';
       if (item.status) {
         var sm = { draft: 'crm-badge-secondary', review: 'crm-badge-warning', published: 'crm-badge-success', archived: 'crm-badge-light', needs_update: 'crm-badge-danger' };
-        statusBadge = '<span class="crm-badge ' + (sm[item.status] || 'crm-badge-secondary') + '" style="font-size:0.7rem;padding:0.15rem 0.4rem;margin-left:0.5rem">' + esc(item.status) + '</span>';
+        statusBadge = '<span class="crm-badge ' + (sm[item.status] || 'crm-badge-secondary') + '" style="font-size:0.7rem;padding:0.15rem 0.4rem;margin-left:0.5rem">' + esc(statusLabel(item.status)) + '</span>';
       }
-      return '<a class="crm-knowledge-list-item" href="' + esc(pageLink(item)) + '"><span><strong>' + esc(item.title) + statusBadge + '</strong><small>' + esc(item.space_title || item.page_type || '') + '</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>';
+      return '<a class="crm-knowledge-list-item" href="' + esc(pageLink(item)) + '"><span><strong>' + esc(item.title) + statusBadge + '</strong><small>' + esc(item.space_title || pageTypeLabel(item.page_type) || '') + '</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>';
     }).join('');
   }
   var adminSpaces = {};
@@ -424,7 +458,7 @@
           + '<button class="btn btn-sm crm-btn-danger-soft" data-space-trash="' + esc(space.public_id) + '" aria-label="' + esc(t('admin_knowledge.btn_trash_space', 'Удалить')) + '" title="' + esc(t('admin_knowledge.btn_trash_space', 'Удалить')) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>'
         : '';
       var archLabel = arch ? '<span class="crm-badge crm-badge-light">' + esc(t('admin_knowledge.archived', 'Архив')) + '</span>' : '';
-      return '<tr><td data-label="' + esc(t('knowledge.field_title', 'Название')) + '"><strong>' + esc(space.title) + ' ' + archLabel + '</strong><div class="text-muted small">' + esc(space.description || '') + '</div></td><td data-label="' + esc(t('knowledge.visibility', 'Видимость')) + '">' + esc(space.visibility || '') + '</td><td data-label="' + esc(t('knowledge.stat_pages', 'Страниц')) + '">' + esc(space.pages_count || 0) + '</td><td data-label="' + esc(t('admin_knowledge.th_permissions', 'Доступ')) + '"><button class="btn btn-sm crm-btn-secondary" data-space-permissions="' + esc(space.public_id) + '" data-space-title="' + esc(space.title) + '">' + esc(t('admin_knowledge.btn_permissions', 'Доступ')) + '</button></td><td data-label="' + esc(t('common.actions', 'Действия')) + '" class="crm-table-actions"><div class="d-flex gap-1 justify-content-end">' + manageBtn + actionBtn + '</div></td></tr>';
+      return '<tr><td data-label="' + esc(t('knowledge.field_title', 'Название')) + '"><strong>' + esc(space.title) + ' ' + archLabel + '</strong><div class="text-muted small">' + esc(space.description || '') + '</div></td><td data-label="' + esc(t('knowledge.visibility', 'Видимость')) + '">' + esc(visibilityLabel(space.visibility)) + '</td><td data-label="' + esc(t('knowledge.stat_pages', 'Страниц')) + '">' + esc(space.pages_count || 0) + '</td><td data-label="' + esc(t('admin_knowledge.th_permissions', 'Доступ')) + '"><button class="btn btn-sm crm-btn-secondary" data-space-permissions="' + esc(space.public_id) + '" data-space-title="' + esc(space.title) + '">' + esc(t('admin_knowledge.btn_permissions', 'Доступ')) + '</button></td><td data-label="' + esc(t('common.actions', 'Действия')) + '" class="crm-table-actions"><div class="d-flex gap-1 justify-content-end">' + manageBtn + actionBtn + '</div></td></tr>';
     }).join('') || '<tr><td colspan="5" class="text-muted">' + esc(t('knowledge.empty_spaces', 'Разделов пока нет.')) + '</td></tr>';
     await loadTrash();
     list(document.getElementById('adminKnowledgeReview'), data.review_queue || [], t('knowledge.empty_review', 'Нет страниц на проверке.'));
@@ -432,7 +466,7 @@
     try {
       var templates = await request('api/v1/knowledge/templates', { method: 'GET' });
       document.getElementById('adminKnowledgeTemplates').innerHTML = (templates.data && templates.data.items || []).map(function (tpl) {
-        return '<div class="crm-knowledge-list-item"><span><strong>' + esc(tpl.title) + '</strong><small>' + esc(tpl.description || tpl.page_type || '') + '</small></span><span class="crm-badge">' + esc(tpl.page_type || '') + '</span></div>';
+        return '<div class="crm-knowledge-list-item"><span><strong>' + esc(tpl.title) + '</strong><small>' + esc(tpl.description || pageTypeLabel(tpl.page_type) || '') + '</small></span><span class="crm-badge">' + esc(pageTypeLabel(tpl.page_type)) + '</span></div>';
       }).join('') || '<div class="text-muted p-3">' + esc(t('admin_knowledge.empty_templates', 'Шаблонов пока нет.')) + '</div>';
     } catch (e) {
       document.getElementById('adminKnowledgeTemplates').innerHTML = '<div class="text-muted p-3">' + esc(t('knowledge.load_error', 'Не удалось загрузить базу знаний.')) + '</div>';
