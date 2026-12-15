@@ -197,9 +197,20 @@ final class ProjectService
         $plannedDates = [];
         if (array_key_exists('planned_start_date', $input)) {
             $plannedDates['planned_start_date'] = $this->normalizePlannedDate($input['planned_start_date']);
+            if ($plannedDates['planned_start_date'] === null && $input['planned_start_date'] !== null && trim((string)$input['planned_start_date']) !== '') {
+                return 'INVALID_PLANNED_DATES';
+            }
         }
         if (array_key_exists('planned_end_date', $input)) {
             $plannedDates['planned_end_date'] = $this->normalizePlannedDate($input['planned_end_date']);
+            if ($plannedDates['planned_end_date'] === null && $input['planned_end_date'] !== null && trim((string)$input['planned_end_date']) !== '') {
+                return 'INVALID_PLANNED_DATES';
+            }
+        }
+        if (isset($plannedDates['planned_start_date'], $plannedDates['planned_end_date'])
+            && $plannedDates['planned_start_date'] !== null && $plannedDates['planned_end_date'] !== null
+            && $plannedDates['planned_start_date'] > $plannedDates['planned_end_date']) {
+            return 'INVALID_PLANNED_DATES';
         }
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
@@ -354,7 +365,7 @@ final class ProjectService
             $set['status_code'] = (string)$input['status'];
             // ТЗ 7.3: нельзя завершить проект, пока есть незакрытые задачи
             $oldStatus = (string)($project['status_code'] ?? '');
-            if ($set['status_code'] !== $oldStatus && TaskStatusSemantics::isCompleted($set['status_code'])) {
+            if ($set['status_code'] !== $oldStatus && TaskStatusSemantics::isSuccessfulCompletion($this->pdo, $set['status_code'])) {
                 $openTasks = $this->projects->countOpenTasksByProjectId((int)$project['id']);
                 if ($openTasks > 0) {
                     return ['error' => 'PROJECT_HAS_OPEN_TASKS', 'open_task_count' => $openTasks];
@@ -366,9 +377,22 @@ final class ProjectService
         }
         if (array_key_exists('planned_start_date', $input)) {
             $set['planned_start_date'] = $this->normalizePlannedDate($input['planned_start_date']);
+            if ($set['planned_start_date'] === null && $input['planned_start_date'] !== null && trim((string)$input['planned_start_date']) !== '') {
+                return 'INVALID_PLANNED_DATES';
+            }
         }
         if (array_key_exists('planned_end_date', $input)) {
             $set['planned_end_date'] = $this->normalizePlannedDate($input['planned_end_date']);
+            if ($set['planned_end_date'] === null && $input['planned_end_date'] !== null && trim((string)$input['planned_end_date']) !== '') {
+                return 'INVALID_PLANNED_DATES';
+            }
+        }
+        if (array_key_exists('planned_start_date', $set) || array_key_exists('planned_end_date', $set)) {
+            $finalStart = array_key_exists('planned_start_date', $set) ? $set['planned_start_date'] : ($project['planned_start_date'] ?? null);
+            $finalEnd = array_key_exists('planned_end_date', $set) ? $set['planned_end_date'] : ($project['planned_end_date'] ?? null);
+            if ($finalStart !== null && $finalEnd !== null && $finalStart !== '' && $finalEnd !== '' && (string)$finalStart > (string)$finalEnd) {
+                return 'INVALID_PLANNED_DATES';
+            }
         }
         if (array_key_exists('client_public_id', $input)) {
             $set['client_public_id'] = (string)$input['client_public_id'];
