@@ -11,7 +11,17 @@ use Api\Controller\Admin\CacheController;
 use Api\Controller\Admin\RoleMatrixController;
 use Api\Controller\Admin\OpsController;
 use Api\Controller\Activity\ActivityController;
+use Api\Controller\AI\AiProviderController;
 use Api\Controller\Chat\ChatController;
+use Api\Controller\Dashboard\InsightsController;
+use Api\Controller\External\ExternalUserController;
+use Api\Controller\Language\LanguageController;
+use Api\Controller\Logs\LogsController;
+use Api\Controller\Page\PageDataController;
+use Api\Controller\Rate\MyEarningsController;
+use Api\Controller\Rate\RateCardController;
+use Api\Controller\Rate\RateController;
+use Api\Controller\Task\TaskSidebarController;
 use Api\Controller\Dashboard\DashboardController;
 use Api\Controller\Auth\MenuController;
 use Api\Controller\Idea\IdeaController;
@@ -23,6 +33,8 @@ use Api\Controller\Knowledge\KnowledgePageVersionController;
 use Api\Controller\Project\ProjectController;
 use Api\Controller\Security\SessionController;
 use Api\Controller\Setting\RetentionController;
+use Api\Controller\Setting\SettingController;
+use Api\Controller\Webhook\WebhookController;
 use Api\System\Library\Module\ModuleEvents;
 use Api\System\Library\Module\ModuleRemoteInstaller;
 use Api\Controller\Tag\TagController;
@@ -3061,15 +3073,15 @@ MD;
                 'kind' => ['type' => 'string', 'enum' => ['task', 'project']],
                 'public_id' => ['type' => 'string'],
             ], ['kind', 'public_id']);
-            $tools[] = $this->tool('crm_list_files', 'List files linked to a visible task, project or knowledge page.', [
-                'entity_type' => ['type' => 'string', 'enum' => ['task', 'project', 'knowledge_page']],
+            $tools[] = $this->tool('crm_list_files', 'List files linked to a visible task, project, counterparty/client or knowledge page.', [
+                'entity_type' => ['type' => 'string', 'enum' => ['task', 'project', 'counterparty', 'client', 'knowledge_page']],
                 'entity_public_id' => ['type' => 'string'],
             ], ['entity_type', 'entity_public_id']);
             $tools[] = $this->tool('crm_get_file', 'Get file metadata by public id.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_upload_file_base64', 'Upload a small base64-encoded file to a visible task, project or knowledge page.', [
-                'entity_type' => ['type' => 'string', 'enum' => ['task', 'project', 'knowledge_page']],
+            $tools[] = $this->tool('crm_upload_file_base64', 'Upload a small base64-encoded file to a visible task, project, counterparty/client or knowledge page.', [
+                'entity_type' => ['type' => 'string', 'enum' => ['task', 'project', 'counterparty', 'client', 'knowledge_page']],
                 'entity_public_id' => ['type' => 'string'],
                 'name' => ['type' => 'string'],
                 'mime_type' => ['type' => 'string'],
@@ -3474,6 +3486,7 @@ $tools[] = $this->tool(
                     'list_sla_policies', 'create_sla_policy', 'assign_sla', 'get_sla_report',
                     'list_workflow_rules', 'create_workflow_rule',
                     'list_approvals', 'create_approval', 'approve', 'reject',
+                    'get_sidebar', 'save_sidebar',
                 ]],
                 'public_id' => ['type' => 'string', 'description' => 'Task/subtask/comment/checklist public_id (tsk_...). Required for get/update/delete on specific items.'],
                 'task_public_id' => ['type' => 'string', 'description' => 'Parent task public_id for subtasks, comments, checklists, tags, dependencies, relations, estimates.'],
@@ -3544,6 +3557,7 @@ $tools[] = $this->tool(
                     'additionalProperties' => false,
                     'description' => 'Optional authenticated agent lease context for a fenced task update. Actor and workspace are always taken from the authenticated session.',
                 ],
+                'active' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Ordered task detail sidebar block keys for save_sidebar.'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
             ],
             ['action']
@@ -3564,6 +3578,7 @@ $tools[] = $this->tool(
                     'list_modules', 'get_module', 'create_module', 'update_module', 'archive_module', 'delete_module',
                     'list_templates', 'get_template', 'create_template', 'apply_template', 'delete_template',
                     'list_cabinet_projects', 'get_cabinet_project', 'list_cabinet_tasks',
+                    'list_statuses', 'create_status', 'save_statuses', 'list_files', 'upload_file', 'delete_file',
                 ]],
                 'public_id' => ['type' => 'string', 'description' => 'Project/milestone/cycle/module/template public_id.'],
                 'title' => ['type' => 'string', 'description' => 'Project title. Required for create.'],
@@ -3587,7 +3602,18 @@ $tools[] = $this->tool(
                 'task_public_id' => ['type' => 'string', 'description' => 'Task public_id.'],
                 'unfinished_action' => ['type' => 'string', 'description' => 'What to do with unfinished tasks (move/keep).'],
                 'view_mode' => ['type' => 'string', 'description' => 'Value.'],
+                'color' => ['type' => 'string', 'description' => 'Status colour.'],
+                'sort_order' => ['type' => 'integer', 'description' => 'Order index.'],
+                'is_active' => ['type' => 'boolean', 'description' => 'Active flag for statuses.'],
+                'mode' => ['type' => 'string', 'enum' => ['default', 'custom'], 'description' => 'Project workflow mode.'],
+                'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Ordered project status items.'],
+                'entity_type' => ['type' => 'string', 'description' => 'File entity type (task/project/counterparty/client/knowledge_page).'],
+                'entity_public_id' => ['type' => 'string', 'description' => 'Linked entity public_id.'],
+                'name' => ['type' => 'string', 'description' => 'File name for upload_file.'],
+                'mime_type' => ['type' => 'string', 'description' => 'File MIME type for upload_file.'],
+                'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file.'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
+                'code' => ['type' => 'string', 'description' => 'Status code.'],
             ],
             ['action']
         );
@@ -3604,6 +3630,8 @@ $tools[] = $this->tool(
                     'list_departments', 'get_department', 'create_department', 'update_department', 'delete_department',
                     'list_roles', 'list_permissions', 'get_role_permissions', 'create_role', 'update_role', 'delete_role', 'set_role_permissions',
                     'list_invitations', 'create_invitation',
+                    'get_role_menu_template', 'save_role_menu_template', 'get_team_menu_template', 'save_team_menu_template',
+                    'get_user_menu_preferences', 'save_user_menu_preferences',
                     'start_impersonation', 'stop_impersonation', 'get_impersonation_status',
                 ]],
                 'public_id' => ['type' => 'string', 'description' => 'User/team/department/role public_id.'],
@@ -3635,6 +3663,7 @@ $tools[] = $this->tool(
                 'department_public_id' => ['type' => 'string', 'description' => 'Department public ID (dep_...) alias for public_id.'],
                 'title' => ['type' => 'string', 'description' => 'Display title.'],
                 'token' => ['type' => 'string', 'description' => 'Login token factor value.'],
+                'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Ordered menu items.'],
             ],
             ['action']
         );
@@ -3650,7 +3679,11 @@ $tools[] = $this->tool(
                     'list_companies', 'get_company', 'create_company', 'update_company', 'delete_company',
                     'list_contacts', 'get_contact', 'create_contact', 'update_contact', 'delete_contact',
                     'list_organizations', 'get_organization', 'create_organization', 'update_organization', 'delete_organization',
-                    'list_organization_members', 'add_organization_member', 'remove_organization_member',
+                    'list_organization_members', 'add_organization_member', 'update_organization_member_role', 'remove_organization_member',
+                    'list_organization_invitations', 'create_organization_invitation', 'resend_organization_invitation', 'revoke_organization_invitation',
+                    'list_external_users', 'invite_external_user', 'deactivate_external_user',
+                    'list_external_user_project_access', 'grant_external_user_project_access', 'revoke_external_user_project_access',
+                    'list_files', 'upload_file', 'delete_file',
                 ]],
                 'public_id' => ['type' => 'string', 'description' => 'Record public_id (cli_/cpg_/cpy_/cnt_/org_...).'],
                 'title' => ['type' => 'string', 'description' => 'Record title/name. Required for create.'],
@@ -3676,6 +3709,15 @@ $tools[] = $this->tool(
                 'address_legal' => ['type' => 'string', 'description' => 'Registered legal address.'],
                 'website' => ['type' => 'string', 'description' => 'Official website URL.'],
                 'is_primary' => ['type' => 'boolean', 'description' => 'Primary contact flag.'],
+                'invitation_public_id' => ['type' => 'string', 'description' => 'Organization invitation public_id.'],
+                'contact_id' => ['type' => 'string', 'description' => 'Contact public_id alias for invite_external_user.'],
+                'external_role' => ['type' => 'string', 'enum' => ['observer', 'executor'], 'description' => 'External portal role.'],
+                'entity_type' => ['type' => 'string', 'description' => 'File entity type (task/project/counterparty/client/knowledge_page).'],
+                'entity_public_id' => ['type' => 'string', 'description' => 'Linked entity public_id.'],
+                'mime_type' => ['type' => 'string', 'description' => 'File MIME type for upload_file.'],
+                'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file.'],
+                'role_public_id' => ['type' => 'string', 'description' => 'Role public_id for organization invitations.'],
+                'project_public_id' => ['type' => 'string', 'description' => 'Project public_id for external user grants.'],
             ],
             ['action']
         );
@@ -3693,6 +3735,11 @@ $tools[] = $this->tool(
                     'list_business_calendars', 'get_business_calendar', 'create_business_calendar', 'update_business_calendar', 'delete_business_calendar',
                     'list_holidays', 'get_holiday', 'create_holiday', 'update_holiday', 'delete_holiday',
                     'list_working_hours', 'get_working_hours', 'create_working_hours', 'update_working_hours', 'delete_working_hours',
+                    'list_rate_cards', 'get_rate_card', 'create_rate_card', 'update_rate_card', 'archive_rate_card',
+                    'list_rate_card_lines', 'create_rate_card_line', 'update_rate_card_line', 'delete_rate_card_line',
+                    'list_rate_card_assignments', 'create_rate_card_assignment', 'delete_rate_card_assignment',
+                    'preview_rate', 'recalculate_rates', 'lock_rates', 'unlock_rates', 'list_rate_locks',
+                    'get_my_earnings', 'get_my_earnings_available',
                 ]],
                 'activity_code' => ['type' => 'string', 'description' => 'Work type code for worklogs (dictionary `worklog_activity`, e.g. dev, design, analysis, consulting, support).'],
                 'public_id' => ['type' => 'string', 'description' => 'Worklog/event/calendar public_id.'],
@@ -3722,6 +3769,21 @@ $tools[] = $this->tool(
                 'timezone' => ['type' => 'string', 'description' => 'IANA timezone, e.g. Europe/Moscow.'],
                 'title' => ['type' => 'string', 'description' => 'Display title.'],
                 'user_public_id' => ['type' => 'string', 'description' => 'User public_id.'],
+                'rate_card_public_id' => ['type' => 'string', 'description' => 'Rate card public_id for assignment creation.'],
+                'scope_type' => ['type' => 'string', 'enum' => ['counterparty', 'project'], 'description' => 'Rate card assignment scope.'],
+                'scope_ref' => ['type' => 'string', 'description' => 'Counterparty or project public_id for assignment scope.'],
+                'priority' => ['type' => 'integer', 'description' => 'Rate assignment priority.'],
+                'user_id' => ['type' => 'integer', 'description' => 'Legacy numeric user ID for rate line.'],
+                'role_code' => ['type' => 'string', 'description' => 'Role code for rate line.'],
+                'cost_rate' => ['type' => 'number', 'description' => 'Cost rate value.'],
+                'bill_rate' => ['type' => 'number', 'description' => 'Bill rate value.'],
+                'payout_rate' => ['type' => 'number', 'description' => 'Payout rate value.'],
+                'currency_code' => ['type' => 'string', 'description' => 'Currency code.'],
+                'effective_from' => ['type' => 'string', 'description' => 'Effective start date (YYYY-MM-DD).'],
+                'effective_to' => ['type' => 'string', 'description' => 'Effective end date (YYYY-MM-DD).'],
+                'dry_run' => ['type' => 'boolean', 'description' => 'Preview without writing.'],
+                'is_default' => ['type' => 'boolean', 'description' => 'Default rate card flag.'],
+                'client_public_id' => ['type' => 'string', 'description' => 'Client/counterparty public_id for rate preview.'],
             ],
             ['action']
         );
@@ -3733,6 +3795,7 @@ $tools[] = $this->tool(
             [
                 'action' => ['type' => 'string', 'enum' => [
                     'overview', 'search', 'analytics', 'suggest', 'entity_pages',
+                    'team_pages', 'team_material_counts', 'list_client_pages', 'get_client_page',
                     'list_spaces', 'get_space', 'create_space', 'update_space', 'archive_space', 'restore_space', 'delete_space', 'restore_deleted_space', 'purge_space', 'list_trashed_spaces', 'purge_expired_trash',
                     'get_space_permissions', 'add_space_permission', 'remove_space_permission',
                     'list_pages', 'get_page', 'create_page', 'update_page', 'archive_page', 'restore_page',
@@ -3749,6 +3812,7 @@ $tools[] = $this->tool(
                     'export_page', 'export_space', 'export_all', 'import_pages',
                     'ai_summary', 'ai_explanation', 'ai_similar', 'ai_checklist', 'ai_faq', 'ai_suggest_for_task',
                     'ai_duplicates', 'ai_orphans', 'ai_structure',
+                    'admin_get_settings', 'admin_update_settings', 'purge_trash',
                     'reindex', 'rebuild_permissions', 'cleanup_drafts',
                 ]],
                 'public_id' => ['type' => 'string', 'description' => 'Space/page/version/comment public_id.'],
@@ -3801,6 +3865,9 @@ $tools[] = $this->tool(
                 'page_public_id' => ['type' => 'string', 'description' => 'Knowledge page public ID (alias for public_id).'],
                 'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file action.'],
                 'visibility' => ['type' => 'string', 'description' => 'Visibility scope.'],
+                'entity_public_ids' => ['type' => 'string', 'description' => 'Comma-separated entity public IDs for team_material_counts.'],
+                'project_public_id' => ['type' => 'string', 'description' => 'Project public_id for list_client_pages.'],
+                'settings' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Knowledge admin settings object (default_review_days, trash_retention_days).'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
             ],
             ['action']
@@ -3815,10 +3882,15 @@ $tools[] = $this->tool(
                     'execute_action', 'get_availability',
                     'list_suggestions', 'get_suggestion', 'confirm_suggestion', 'dismiss_suggestion', 'preview_suggestion',
                     'task_summary', 'task_next_action', 'task_decomposition', 'task_checklist', 'task_quality',
-                    'project_summary', 'project_risks',
+                    'task_comment_draft', 'task_priority',
+                    'project_summary', 'project_risks', 'project_client_report',
+                    'client_summary', 'client_meeting_prep', 'client_data_quality', 'client_safe_report',
+                    'calendar_agenda', 'admin_log_review', 'admin_webhook_health', 'admin_workflow_audit',
                     'dashboard_digest', 'day_plan', 'week_plan',
                     'kpi_explanation', 'risks_explanation', 'team_workload',
-                    'list_providers', 'get_provider', 'list_models',
+                    'list_providers', 'get_provider', 'create_provider', 'update_provider', 'delete_provider',
+                    'test_provider', 'set_provider_secret', 'delete_provider_secret', 'sync_models',
+                    'list_models', 'list_retention_policies', 'update_retention_policy',
                     'list_intents', 'update_intent',
                     'list_prompts', 'create_prompt', 'update_prompt',
                     'list_schemas', 'create_schema', 'update_schema',
@@ -3851,6 +3923,21 @@ $tools[] = $this->tool(
                 'schema_json' => ['type' => 'string', 'description' => 'JSON schema for the intent.'],
                 'task_public_id' => ['type' => 'string', 'description' => 'Task public_id.'],
                 'title' => ['type' => 'string', 'description' => 'Display title.'],
+                'client_public_id' => ['type' => 'string', 'description' => 'Client/counterparty public_id.'],
+                'event_public_id' => ['type' => 'string', 'description' => 'Calendar event public_id.'],
+                'policy_code' => ['type' => 'string', 'description' => 'AI retention policy code.'],
+                'days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 3650, 'description' => 'Retention window in days.'],
+                'secret' => ['type' => 'string', 'description' => 'Provider API key secret; never returned.'],
+                'provider_code' => ['type' => 'string', 'description' => 'AI provider adapter code.'],
+                'base_url' => ['type' => 'string', 'description' => 'AI provider base URL.'],
+                'api_path' => ['type' => 'string', 'description' => 'AI provider API path.'],
+                'default_model' => ['type' => 'string', 'description' => 'Default model identifier.'],
+                'timeout_ms' => ['type' => 'integer', 'minimum' => 1000, 'description' => 'Request timeout in milliseconds.'],
+                'max_tokens' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Max output tokens.'],
+                'temperature' => ['type' => 'string', 'description' => 'Sampling temperature.'],
+                'extra_headers' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Extra HTTP headers.'],
+                'provider_payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Provider-specific payload options.'],
+                'is_default' => ['type' => 'boolean', 'description' => 'Mark as default provider.'],
             ],
             ['action']
         );
@@ -3864,11 +3951,16 @@ $tools[] = $this->tool(
                     'list_settings', 'get_setting',
                     'get_cache_stats', 'clear_cache',
                     'list_modules', 'get_module', 'list_module_updates', 'update_module', 'install_module', 'activate_module', 'deactivate_module', 'uninstall_module', 'get_module_config', 'update_module_config', 'get_module_health',
+                    'get_module_migrations', 'get_module_errors', 'clear_module_errors', 'get_module_diagnostics', 'tick_module_queue', 'purge_module',
+                    'get_marketplace_catalog', 'get_marketplace_categories', 'get_marketplace_module', 'install_marketplace_module',
                     'get_core_version', 'get_core_update_status', 'check_core_update',
-                    'get_ops_system', 'get_ops_metrics',
+                    'get_ops_system', 'get_ops_metrics', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
+                    'list_server_errors', 'list_module_error_logs', 'list_all_error_logs',
+                    'list_languages', 'list_admin_languages', 'toggle_language', 'set_default_language', 'delete_language',
+                    'list_project_statuses', 'create_project_status', 'save_project_statuses', 'remap_delete_status',
                     'list_api_clients', 'get_api_client', 'create_api_client', 'update_api_client', 'delete_api_client',
                     'list_api_client_keys', 'issue_api_client_key', 'revoke_api_key', 'rotate_api_key', 'get_api_key_usage',
-                    'list_webhooks', 'create_webhook', 'update_webhook', 'delete_webhook', 'test_webhook',
+                    'list_webhooks', 'get_webhook', 'create_webhook', 'update_webhook', 'delete_webhook', 'test_webhook',
                     'list_audit_log', 'list_security_log', 'list_request_logs',
                     'list_custom_fields', 'get_custom_field', 'create_custom_field', 'update_custom_field', 'delete_custom_field',
                     'get_custom_field_values', 'set_custom_field_values',
@@ -3876,6 +3968,7 @@ $tools[] = $this->tool(
                     'list_priorities', 'create_priority', 'update_priority', 'delete_priority',
                     'list_tags_mgmt', 'create_tag', 'update_tag', 'delete_tag',
                     'list_intake', 'get_intake_item', 'create_intake_item', 'accept_intake_item', 'reject_intake_item',
+                    'get_public_settings', 'reset_branding_logo',
                     'list_import_jobs', 'create_import_job',
                     'list_export_jobs', 'create_export_job',
                     'list_recycle_bin', 'restore_recycle_bin_item',
@@ -3944,6 +4037,22 @@ $tools[] = $this->tool(
                 'values' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Key-value map of custom field public IDs or codes to values.'],
                 'weight' => ['type' => 'integer', 'description' => 'Numeric value (integer).'],
                 'endpoint' => ['type' => 'string', 'description' => 'Webhook endpoint URL.'],
+                'enabled' => ['type' => 'boolean', 'description' => 'Language toggle enabled flag.'],
+                'full_code' => ['type' => 'string', 'description' => 'Marketplace module code (e.g. crm.drawio).'],
+                'activate' => ['type' => 'boolean', 'description' => 'Activate a module after marketplace install.'],
+                'from' => ['type' => 'string', 'description' => 'Log range start.'],
+                'to' => ['type' => 'string', 'description' => 'Log range end.'],
+                'level' => ['type' => 'string', 'description' => 'Log level filter.'],
+                'search' => ['type' => 'string', 'description' => 'Log search query.'],
+                'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Pagination offset.'],
+                'task' => ['type' => 'string', 'description' => 'Cron task name filter.'],
+                'module' => ['type' => 'string', 'description' => 'Module name filter.'],
+                'module_name' => ['type' => 'string', 'description' => 'Module name filter for module error logs.'],
+                'max_seconds' => ['type' => 'number', 'minimum' => 0.5, 'maximum' => 20, 'description' => 'Module queue tick time budget.'],
+                'mode' => ['type' => 'string', 'enum' => ['default', 'custom'], 'description' => 'Project workflow mode.'],
+                'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Project workflow items.'],
+                'category' => ['type' => 'string', 'description' => 'Marketplace category filter.'],
+                'sort_order' => ['type' => 'integer', 'description' => 'Project status sort order.'],
             ],
             ['action']
         );
@@ -4130,7 +4239,13 @@ $tools[] = $this->tool(
             'crm_chat',
             'Unified communication hub for autonomous agents and teams. Use this tool for ALL chat operations: list channels, get channel details, create direct/project/team/group chats, send structured messages, list messages, and mark read. Supports compact density mode.',
             [
-                'action' => ['type' => 'string', 'enum' => ['list_chats', 'get_chat', 'create_chat', 'send_message', 'list_messages', 'mark_read']],
+                'action' => ['type' => 'string', 'enum' => [
+                    'list_chats', 'get_chat', 'create_chat', 'send_message', 'list_messages', 'mark_read',
+                    'get_participants', 'edit_message', 'delete_message', 'upload_attachment', 'download_attachment',
+                    'list_attachments', 'get_settings', 'update_settings', 'get_unread_count', 'archive_chat', 'restore_chat',
+                    'message_history', 'ai_run_status', 'ai_run_step',
+                    'ensure_client_chat', 'add_client_chat_participant', 'remove_client_chat_participant',
+                ]],
                 'chat_public_id' => ['type' => 'string', 'description' => 'Target chat public ID (chat_...).'],
                 'public_id' => ['type' => 'string', 'description' => 'Target chat public ID alias.'],
                 'text' => ['type' => 'string', 'description' => 'Message text content (Markdown, code blocks, or structured JSON).'],
@@ -4153,6 +4268,17 @@ $tools[] = $this->tool(
                 'before_id' => ['type' => 'integer', 'description' => 'Pagination message sequence ID cursor (before).'],
                 'after_id' => ['type' => 'integer', 'description' => 'Pagination message sequence ID cursor (after).'],
                 'limit' => ['type' => 'integer', 'default' => 30],
+                'message_public_id' => ['type' => 'string', 'description' => 'Message public ID for edit/delete/history actions.'],
+                'file_public_id' => ['type' => 'string', 'description' => 'Chat attachment file public_id.'],
+                'name' => ['type' => 'string', 'description' => 'Attachment file name.'],
+                'mime_type' => ['type' => 'string', 'description' => 'Attachment MIME type.'],
+                'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded attachment content.'],
+                'is_favorite' => ['type' => 'boolean', 'description' => 'Favorite chat setting.'],
+                'is_muted' => ['type' => 'boolean', 'description' => 'Muted chat setting.'],
+                'muted_until' => ['type' => 'string', 'description' => 'Muted until timestamp.'],
+                'run_public_id' => ['type' => 'string', 'description' => 'AI run public_id for ai_run_step.'],
+                'run_action' => ['type' => 'string', 'enum' => ['step', 'resume', 'cancel', 'confirm'], 'description' => 'Action for ai_run_step (step/resume/cancel/confirm).'],
+                'confirmation_token' => ['type' => 'string', 'description' => 'Confirmation token for AI run confirm.'],
                 'density' => [
                     'type' => 'string',
                     'enum' => ['rich', 'compact'],
@@ -4162,6 +4288,415 @@ $tools[] = $this->tool(
             ['action']
         );
 
+        return array_merge($tools, $this->extendedToolDefinitions());
+    }
+
+    /**
+     * Tools for features added after the original catalog: finance/rates,
+     * languages, AI provider administration, extended chat/knowledge/CRM
+     * flows, notifications-free settings and diagnostics.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function extendedToolDefinitions(): array
+    {
+        $pid = ['type' => 'string'];
+        $projectPid = ['type' => 'string', 'description' => 'Project public_id (prj_...).'];
+        $entityType = ['type' => 'string'];
+        $entityPid = ['type' => 'string'];
+        $itemsArg = ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]];
+        $dateFrom = ['type' => 'string', 'description' => 'Start date (YYYY-MM-DD).'];
+        $dateTo = ['type' => 'string', 'description' => 'End date (YYYY-MM-DD).'];
+        $tools = [];
+
+        // Profile, navigation and workspace helpers
+        $tools[] = $this->tool('crm_delete_profile_avatar', 'Remove the authenticated user avatar.', []);
+        $tools[] = $this->tool('crm_list_available_organizations', 'List workspaces available to the authenticated user.', []);
+        $tools[] = $this->tool('crm_get_public_settings', 'List whitelisted public settings for authenticated UI use.', []);
+
+        // Task detail sidebar layout
+        $tools[] = $this->tool('crm_get_task_sidebar', 'Get the current user task detail sidebar blocks and catalog.', []);
+        $tools[] = $this->tool('crm_save_task_sidebar', 'Save the current user task detail sidebar block order.', [
+            'active' => ['type' => 'array', 'items' => ['type' => 'string']],
+        ], ['active']);
+
+        // Project-scoped task statuses and status remap delete
+        $tools[] = $this->tool('crm_list_project_statuses', 'List status dictionary entries available for one project workflow.', [
+            'public_id' => $pid,
+            'project_public_id' => $projectPid,
+        ], [], [[['public_id'], ['project_public_id']]]);
+        $tools[] = $this->tool('crm_create_project_status', 'Create a custom task status for one project workflow.', [
+            'project_public_id' => $projectPid,
+            'title' => ['type' => 'string'],
+            'code' => ['type' => 'string'],
+            'color' => ['type' => 'string'],
+            'sort_order' => ['type' => 'integer'],
+            'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
+        ], ['project_public_id', 'title']);
+        $tools[] = $this->tool('crm_save_project_statuses', 'Save a project workflow status set (default or custom ordered items).', [
+            'project_public_id' => $projectPid,
+            'mode' => ['type' => 'string', 'enum' => ['default', 'custom']],
+            'items' => $itemsArg,
+        ], ['project_public_id', 'mode']);
+        $tools[] = $this->tool('crm_remap_delete_status', 'Delete a status after moving tasks to another status.', [
+            'public_id' => $pid,
+            'remap_to_public_id' => ['type' => 'string'],
+        ], ['public_id', 'remap_to_public_id']);
+
+        // Menu templates and admin user menu preferences
+        $tools[] = $this->tool('crm_get_role_menu_template', 'Get the menu template assigned to a role.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_save_role_menu_template', 'Save the menu template for a role.', [
+            'public_id' => $pid,
+            'items' => $itemsArg,
+        ], ['public_id', 'items']);
+        $tools[] = $this->tool('crm_get_team_menu_template', 'Get the menu template assigned to a team.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_save_team_menu_template', 'Save the menu template for a team.', [
+            'public_id' => $pid,
+            'items' => $itemsArg,
+        ], ['public_id', 'items']);
+        $tools[] = $this->tool('crm_get_user_menu_preferences', 'Admin: read one user menu preferences.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_save_user_menu_preferences', 'Admin: save one user menu preferences.', [
+            'public_id' => $pid,
+            'items' => $itemsArg,
+        ], ['public_id', 'items']);
+
+        // Dashboard insights and page data
+        $tools[] = $this->tool('crm_get_dashboard_insights', 'Get a dashboard insights widget payload.', [
+            'widget' => ['type' => 'string'],
+            'input' => ['type' => 'object', 'additionalProperties' => true],
+            'period' => ['type' => 'integer'],
+            'project_public_id' => $projectPid,
+        ], ['widget']);
+        $tools[] = $this->tool('crm_get_page_my_day', 'Get the My Day page payload (overdue, today tasks, calendar, AI suggestion).', [
+            'date' => ['type' => 'string', 'description' => 'Date YYYY-MM-DD; defaults to today.'],
+        ]);
+        $tools[] = $this->tool('crm_get_page_my_week', 'Get the My Week page payload.', [
+            'date' => ['type' => 'string', 'description' => 'Date YYYY-MM-DD; defaults to today.'],
+        ]);
+        $tools[] = $this->tool('crm_get_page_kanban', 'Get the first Kanban board page payload.', []);
+
+        // External client-portal users
+        $tools[] = $this->tool('crm_list_external_users', 'List external client-portal users visible to the current CRM user.', []);
+        $tools[] = $this->tool('crm_invite_external_user', 'Invite an external client-portal user from a contact.', [
+            'contact_public_id' => $pid,
+            'contact_id' => $pid,
+            'external_role' => ['type' => 'string', 'enum' => ['observer', 'executor']],
+            'role' => ['type' => 'string', 'enum' => ['observer', 'executor']],
+        ], ['contact_public_id']);
+        $tools[] = $this->tool('crm_deactivate_external_user', 'Deactivate an external client-portal user.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_list_external_user_project_access', 'List project grants of an external user.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_grant_external_user_project_access', 'Grant an external user access to a project.', [
+            'public_id' => $pid,
+            'project_public_id' => $projectPid,
+        ], ['public_id', 'project_public_id']);
+        $tools[] = $this->tool('crm_revoke_external_user_project_access', 'Revoke an external user project access grant.', [
+            'public_id' => $pid,
+            'project_public_id' => $projectPid,
+        ], ['public_id', 'project_public_id']);
+
+        // Organization invitations
+        $tools[] = $this->tool('crm_list_organization_invitations', 'List invitations for an organization.', [
+            'public_id' => $pid,
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            'page' => ['type' => 'integer', 'minimum' => 1],
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_create_organization_invitation', 'Invite a user to an organization.', [
+            'public_id' => $pid,
+            'email' => ['type' => 'string'],
+            'role' => ['type' => 'string'],
+            'role_public_id' => $pid,
+        ], ['public_id', 'email']);
+        $tools[] = $this->tool('crm_resend_organization_invitation', 'Resend an organization invitation.', [
+            'public_id' => $pid,
+            'invitation_public_id' => $pid,
+        ], ['public_id', 'invitation_public_id']);
+        $tools[] = $this->tool('crm_revoke_organization_invitation', 'Revoke an organization invitation.', [
+            'public_id' => $pid,
+            'invitation_public_id' => $pid,
+        ], ['public_id', 'invitation_public_id']);
+
+        // Webhook detail
+        $tools[] = $this->tool('crm_get_webhook', 'Get one webhook subscription without secrets.', [
+            'public_id' => $pid,
+        ], ['public_id']);
+
+        // Chat additions
+        $chatId = ['type' => 'string', 'description' => 'Chat public_id (chat_...).'];
+        $tools[] = $this->tool('crm_get_chat_ai_run', 'Read the current AI assistant run state for a chat.', [
+            'chat_public_id' => $chatId,
+            'public_id' => $pid,
+        ], ['chat_public_id'], [[['chat_public_id'], ['public_id']]]);
+        $tools[] = $this->tool('crm_step_chat_ai_run', 'Advance, resume, cancel or confirm an AI assistant run in a chat.', [
+            'chat_public_id' => $chatId,
+            'public_id' => $pid,
+            'run_public_id' => $pid,
+            'run_action' => ['type' => 'string', 'enum' => ['step', 'resume', 'cancel', 'confirm']],
+            'action' => ['type' => 'string', 'enum' => ['step', 'resume', 'cancel', 'confirm'], 'description' => 'Alias of run_action for fine-grained callers.'],
+            'confirmation_token' => ['type' => 'string'],
+        ], ['chat_public_id', 'run_public_id'], [[['chat_public_id'], ['public_id']], [['run_action'], ['action']]]);
+        $tools[] = $this->tool('crm_get_chat_message_history', 'Get edit history for a chat message.', [
+            'chat_public_id' => $chatId,
+            'public_id' => $pid,
+            'message_public_id' => $pid,
+        ], ['chat_public_id', 'message_public_id'], [[['chat_public_id'], ['public_id']]]);
+        $tools[] = $this->tool('crm_ensure_project_client_chat', 'Ensure and return the client chat for a project.', [
+            'project_public_id' => $projectPid,
+        ], ['project_public_id']);
+        $tools[] = $this->tool('crm_add_project_client_chat_participant', 'Add an external participant to a project client chat.', [
+            'project_public_id' => $projectPid,
+            'user_public_id' => ['type' => 'string'],
+        ], ['project_public_id', 'user_public_id']);
+        $tools[] = $this->tool('crm_remove_project_client_chat_participant', 'Remove a participant from a project client chat.', [
+            'project_public_id' => $projectPid,
+            'user_public_id' => ['type' => 'string'],
+        ], ['project_public_id', 'user_public_id']);
+
+        // Knowledge team/client pages and admin trash purge
+        $tools[] = $this->tool('crm_get_knowledge_team_pages', 'Get knowledge pages attached to the team(s) behind a CRM entity.', [
+            'entity_type' => $entityType,
+            'entity_public_id' => $entityPid,
+        ], ['entity_type', 'entity_public_id']);
+        $tools[] = $this->tool('crm_get_knowledge_team_material_counts', 'Get team material counts for a batch of CRM entities.', [
+            'entity_type' => $entityType,
+            'entity_public_ids' => ['type' => 'string', 'description' => 'Comma-separated entity public IDs.'],
+            'entity_public_id_list' => ['type' => 'array', 'items' => ['type' => 'string']],
+        ], ['entity_type', 'entity_public_ids']);
+        $tools[] = $this->tool('crm_list_knowledge_client_pages', 'List client-visible knowledge pages linked to a project (external portal).', [
+            'project_public_id' => $projectPid,
+        ], ['project_public_id']);
+        $tools[] = $this->tool('crm_get_knowledge_client_page', 'Get one client-visible knowledge page (external portal).', [
+            'public_id' => $pid,
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_purge_knowledge_trash', 'Run the knowledge recycle-bin purge sweep now.', []);
+
+        // AI provider administration
+        $providerFields = [
+            'provider_code' => ['type' => 'string'],
+            'title' => ['type' => 'string'],
+            'base_url' => ['type' => 'string'],
+            'api_path' => ['type' => 'string'],
+            'default_model' => ['type' => 'string'],
+            'timeout_ms' => ['type' => 'integer', 'minimum' => 1000],
+            'max_tokens' => ['type' => 'integer', 'minimum' => 1],
+            'temperature' => ['type' => 'string'],
+            'extra_headers' => ['type' => 'object', 'additionalProperties' => true],
+            'provider_payload' => ['type' => 'object', 'additionalProperties' => true],
+            'is_active' => ['type' => 'boolean'],
+            'is_default' => ['type' => 'boolean'],
+        ];
+        $tools[] = $this->tool('crm_create_ai_provider', 'Create an AI provider configuration.', $providerFields, ['provider_code', 'title', 'base_url']);
+        $tools[] = $this->tool('crm_update_ai_provider', 'Update an AI provider configuration.', ['public_id' => $pid] + $providerFields, ['public_id']);
+        $tools[] = $this->tool('crm_delete_ai_provider', 'Delete an AI provider configuration.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_test_ai_provider', 'Test connectivity of an AI provider.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_set_ai_provider_secret', 'Store or replace the encrypted API key of an AI provider.', [
+            'public_id' => $pid,
+            'secret' => ['type' => 'string'],
+        ], ['public_id', 'secret']);
+        $tools[] = $this->tool('crm_delete_ai_provider_secret', 'Remove the stored API key of an AI provider.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_sync_ai_models', 'Synchronize the model list of an AI provider.', [
+            'provider_public_id' => $pid,
+        ]);
+        $tools[] = $this->tool('crm_update_ai_retention_policy', 'Update one AI retention policy window in days.', [
+            'policy_code' => ['type' => 'string'],
+            'days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 3650],
+        ], ['policy_code', 'days']);
+
+        // New AI suggestion intents
+        $inputArg = ['type' => 'object', 'additionalProperties' => true];
+        $tools[] = $this->tool('crm_create_ai_task_comment_draft', 'Generate an AI draft comment for a task.', [
+            'task_public_id' => $pid,
+            'input' => $inputArg,
+        ], ['task_public_id']);
+        $tools[] = $this->tool('crm_create_ai_task_priority', 'Generate an AI priority ordering for a task list.', [
+            'input' => $inputArg,
+        ]);
+        $tools[] = $this->tool('crm_create_ai_project_client_report', 'Generate an AI client-facing report for a project.', [
+            'project_public_id' => $projectPid,
+            'input' => $inputArg,
+        ], ['project_public_id']);
+        $clientPid = ['type' => 'string', 'description' => 'Client/counterparty public_id.'];
+        foreach ([
+            'crm_create_ai_client_summary' => 'Generate an AI summary for a client.',
+            'crm_create_ai_client_meeting_prep' => 'Generate AI meeting preparation notes for a client.',
+            'crm_create_ai_client_data_quality' => 'Analyze client data quality with AI.',
+            'crm_create_ai_client_safe_report' => 'Generate an AI client-safe report.',
+        ] as $toolName => $description) {
+            $tools[] = $this->tool($toolName, $description, [
+                'client_public_id' => $clientPid,
+                'public_id' => $pid,
+                'input' => $inputArg,
+            ], ['client_public_id'], [[['client_public_id'], ['public_id']]]);
+        }
+        $tools[] = $this->tool('crm_create_ai_calendar_agenda', 'Generate an AI agenda for a calendar event.', [
+            'event_public_id' => $pid,
+            'public_id' => $pid,
+            'input' => $inputArg,
+        ], ['event_public_id'], [[['event_public_id'], ['public_id']]]);
+        foreach ([
+            'crm_create_ai_admin_log_review' => 'Generate an AI review of system logs.',
+            'crm_create_ai_admin_webhook_health' => 'Generate an AI webhook health review.',
+            'crm_create_ai_admin_workflow_audit' => 'Generate an AI workflow rule audit.',
+        ] as $toolName => $description) {
+            $tools[] = $this->tool($toolName, $description, ['input' => $inputArg]);
+        }
+
+        // Rate cards, rate resolution and earnings
+        $tools[] = $this->tool('crm_list_rate_cards', 'List rate cards.', []);
+        $tools[] = $this->tool('crm_get_rate_card', 'Get one rate card by public id.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_create_rate_card', 'Create a rate card.', [
+            'title' => ['type' => 'string'],
+            'description' => ['type' => 'string'],
+            'currency_code' => ['type' => 'string'],
+            'is_default' => ['type' => 'boolean'],
+        ], ['title']);
+        $tools[] = $this->tool('crm_update_rate_card', 'Update a rate card.', [
+            'public_id' => $pid,
+            'title' => ['type' => 'string'],
+            'description' => ['type' => 'string'],
+            'currency_code' => ['type' => 'string'],
+            'is_default' => ['type' => 'boolean'],
+        ], ['public_id']);
+        $tools[] = $this->tool('crm_archive_rate_card', 'Archive a rate card and its assignments.', ['public_id' => $pid], ['public_id']);
+
+        $rateLineFields = [
+            'user_public_id' => $pid,
+            'user_id' => ['type' => 'integer'],
+            'role_code' => ['type' => 'string'],
+            'activity_code' => ['type' => 'string'],
+            'cost_rate' => ['type' => 'number'],
+            'bill_rate' => ['type' => 'number'],
+            'payout_rate' => ['type' => 'number'],
+            'currency_code' => ['type' => 'string'],
+            'effective_from' => ['type' => 'string'],
+            'effective_to' => ['type' => 'string'],
+            'note' => ['type' => 'string'],
+        ];
+        $tools[] = $this->tool('crm_list_rate_card_lines', 'List lines of a rate card.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_create_rate_card_line', 'Add a line to a rate card.', ['public_id' => $pid] + $rateLineFields, ['public_id']);
+        $tools[] = $this->tool('crm_update_rate_card_line', 'Update a rate card line.', ['public_id' => $pid] + $rateLineFields, ['public_id']);
+        $tools[] = $this->tool('crm_delete_rate_card_line', 'Delete a rate card line.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_list_rate_card_assignments', 'List rate card assignments.', []);
+        $tools[] = $this->tool('crm_create_rate_card_assignment', 'Assign a rate card to a counterparty or project.', [
+            'rate_card_public_id' => $pid,
+            'scope_type' => ['type' => 'string', 'enum' => ['counterparty', 'project']],
+            'scope_ref' => ['type' => 'string'],
+            'priority' => ['type' => 'integer'],
+            'effective_from' => ['type' => 'string'],
+            'effective_to' => ['type' => 'string'],
+        ], ['rate_card_public_id', 'scope_type', 'scope_ref']);
+        $tools[] = $this->tool('crm_delete_rate_card_assignment', 'Delete a rate card assignment.', ['public_id' => $pid], ['public_id']);
+        $tools[] = $this->tool('crm_preview_rate', 'Preview resolved cost, bill and payout rates for a scope.', [
+            'user_public_id' => $pid,
+            'task_public_id' => $pid,
+            'project_public_id' => $projectPid,
+            'client_public_id' => $clientPid,
+            'date' => ['type' => 'string'],
+            'activity_code' => ['type' => 'string'],
+        ]);
+        $tools[] = $this->tool('crm_recalculate_rates', 'Recalculate worklog rate snapshots over a date range.', [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'dry_run' => ['type' => 'boolean'],
+            'user_public_id' => $pid,
+        ], ['date_from', 'date_to']);
+        $tools[] = $this->tool('crm_lock_rates', 'Lock rates for a date period.', [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ], ['date_from', 'date_to']);
+        $tools[] = $this->tool('crm_unlock_rates', 'Unlock rates for a date period.', [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ], ['date_from', 'date_to']);
+        $tools[] = $this->tool('crm_list_rate_locks', 'List locked rate periods and auto-close status.', []);
+        $tools[] = $this->tool('crm_get_my_earnings', 'Get the authenticated user own payout earnings.', [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ]);
+        $tools[] = $this->tool('crm_get_my_earnings_available', 'Check whether own payout data is available to the authenticated user.', []);
+
+        // Languages
+        $tools[] = $this->tool('crm_list_languages', 'List enabled languages and the default locale.', []);
+        $tools[] = $this->tool('crm_list_admin_languages', 'Admin: list all installed languages and their status.', []);
+        $tools[] = $this->tool('crm_toggle_language', 'Enable or disable a language.', [
+            'code' => ['type' => 'string'],
+            'is_enabled' => ['type' => 'boolean'],
+            'enabled' => ['type' => 'boolean'],
+        ], ['code']);
+        $tools[] = $this->tool('crm_set_default_language', 'Set the default CRM language.', [
+            'code' => ['type' => 'string'],
+        ], ['code']);
+        $tools[] = $this->tool('crm_delete_language', 'Delete an installed language pack.', [
+            'code' => ['type' => 'string'],
+        ], ['code']);
+
+        // Module diagnostics/queue/marketplace
+        $tools[] = $this->tool('crm_get_module_diagnostics', 'Get module subsystem diagnostics.', [
+            'organization_id' => ['type' => 'integer'],
+        ]);
+        $tools[] = $this->tool('crm_tick_module_queue', 'Run one bounded module job queue batch.', [
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 20],
+            'max_seconds' => ['type' => 'number', 'minimum' => 0.5, 'maximum' => 20],
+        ]);
+        $tools[] = $this->tool('crm_purge_module', 'Purge an uninstalled/removed module files (root only).', [
+            'name' => ['type' => 'string'],
+        ], ['name']);
+        $tools[] = $this->tool('crm_get_marketplace_catalog', 'List the official module marketplace catalog.', [
+            'q' => ['type' => 'string'],
+            'category' => ['type' => 'string'],
+            'page' => ['type' => 'integer', 'minimum' => 1],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+            'refresh' => ['type' => 'boolean'],
+        ]);
+        $tools[] = $this->tool('crm_get_marketplace_categories', 'List module marketplace categories.', []);
+        $tools[] = $this->tool('crm_get_marketplace_module', 'Get one module marketplace product detail.', [
+            'full_code' => ['type' => 'string'],
+        ], ['full_code']);
+        $tools[] = $this->tool('crm_install_marketplace_module', 'Install a module from the official marketplace.', [
+            'full_code' => ['type' => 'string'],
+            'code' => ['type' => 'string'],
+        ], ['full_code'], [[['full_code'], ['code']]]);
+
+        // Ops cron and extended error logs
+        $tools[] = $this->tool('crm_list_cron_tasks', 'List scheduled module cron tasks and heartbeat status (root only).', []);
+        $tools[] = $this->tool('crm_list_cron_executions', 'List module cron task execution history (root only).', [
+            'module' => ['type' => 'string'],
+            'task' => ['type' => 'string'],
+            'status' => ['type' => 'string'],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200],
+        ]);
+        $tools[] = $this->tool('crm_run_due_cron', 'Run all due module cron tasks now (root only).', []);
+        $tools[] = $this->tool('crm_list_server_errors', 'List server error log entries (root only).', [
+            'from' => ['type' => 'string'],
+            'to' => ['type' => 'string'],
+            'level' => ['type' => 'string'],
+            'search' => ['type' => 'string'],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 500],
+            'offset' => ['type' => 'integer', 'minimum' => 0],
+        ]);
+        $tools[] = $this->tool('crm_list_module_error_logs', 'List module error log entries (root only).', [
+            'module_name' => ['type' => 'string'],
+            'search' => ['type' => 'string'],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 500],
+            'offset' => ['type' => 'integer', 'minimum' => 0],
+        ]);
+        $tools[] = $this->tool('crm_list_all_error_logs', 'List aggregated error log entries (root only).', [
+            'source' => ['type' => 'string'],
+            'search' => ['type' => 'string'],
+            'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 500],
+            'offset' => ['type' => 'integer', 'minimum' => 0],
+        ]);
+        $tools[] = $this->tool('crm_reset_branding_logo', 'Remove the custom branding logo and restore the default mark.', []);
+
         return $tools;
     }
 
@@ -4169,6 +4704,8 @@ $tools[] = $this->tool(
         'crm_admin' => [
             'activate_module', 'clear_cache', 'get_admin_system_widget', 'get_cache_stats', 'get_ops_metrics', 'get_ops_system',
             'list_audit_log', 'list_request_logs', 'list_security_log',
+            'purge_module', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
+            'list_server_errors', 'list_module_error_logs', 'list_all_error_logs',
         ],
         'crm_ai' => ['list_audit'],
     ];
@@ -5000,9 +5537,11 @@ $tools[] = $this->tool(
             'crm_agent_journal' => $this->toolResult($this->crmAgentJournal($arguments)),
             'crm_agent_memory' => $this->toolResult($this->crmAgentMemory($arguments)),
             'crm_chat' => $this->withPermissionAny(['chat.use', 'task.manage', 'project.manage'], fn() => $this->handleMegaTool('crm_chat', $arguments)),
-            default => isset($this->ideaWorkflowTools()[$name])
-                ? $this->toolResult($this->callIdeaWorkflowTool($name, $arguments))
-                : $this->toolError('Unknown tool: ' . $name),
+            default => ($extended = $this->dispatchExtendedTool($name, $arguments)) !== null
+                ? $extended
+                : (isset($this->ideaWorkflowTools()[$name])
+                    ? $this->toolResult($this->callIdeaWorkflowTool($name, $arguments))
+                    : $this->toolError('Unknown tool: ' . $name)),
         };
         } catch (Throwable $e) {
             // An unexpected failure inside one tool must stay a tool-level error:
@@ -5479,6 +6018,8 @@ $tools[] = $this->tool(
             'create_approval' => $this->withPermission('approval.manage', fn() => $this->crmCreateApproval($args)),
             'approve' => $this->withPermission('approval.manage', fn() => $this->crmReviewApproval($args, 'approve')),
             'reject' => $this->withPermission('approval.manage', fn() => $this->crmReviewApproval($args, 'reject')),
+            'get_sidebar' => $this->crmGetTaskSidebar(),
+            'save_sidebar' => $this->crmSaveTaskSidebar($args),
             default => null,
         }, 'crm_task', $action);
     }
@@ -5524,11 +6065,18 @@ $tools[] = $this->tool(
             'list_templates' => $this->crmListTemplates($args),
             'get_template' => $this->crmGetTemplate($args),
             'create_template' => $this->crmCreateTemplate($args),
+            'update_template' => $this->crmUpdateTemplate($args),
             'apply_template' => $this->crmApplyTemplate($args),
             'delete_template' => $this->crmDeleteTemplate($args),
             'list_cabinet_projects' => $this->withPermission('client.manage', fn() => $this->crmListClientCabinetProjects($args)),
             'get_cabinet_project' => $this->withPermission('client.manage', fn() => $this->crmGetClientCabinetProject($args)),
             'list_cabinet_tasks' => $this->withPermission('client.manage', fn() => $this->crmListClientCabinetProjectTasks($args)),
+            'list_statuses' => $this->crmListProjectStatuses($args),
+            'create_status' => $this->crmCreateProjectStatus($args),
+            'save_statuses' => $this->crmSaveProjectStatuses($args),
+            'list_files' => $this->crmListFiles($args),
+            'upload_file' => $this->crmUploadFileBase64($args),
+            'delete_file' => $this->crmDeleteFile($args),
             default => null,
         }, 'crm_project', $action);
     }
@@ -5564,6 +6112,12 @@ $tools[] = $this->tool(
             'set_role_permissions' => $this->withPermission('role.manage', fn() => $this->crmSetRolePermissions($args)),
             'list_invitations' => $this->toolResult($this->crmListInvitations($args)),
             'create_invitation' => $this->toolResult($this->crmCreateInvitation($args)),
+            'get_role_menu_template' => $this->crmGetRoleMenuTemplate($args),
+            'save_role_menu_template' => $this->crmSaveRoleMenuTemplate($args),
+            'get_team_menu_template' => $this->crmGetTeamMenuTemplate($args),
+            'save_team_menu_template' => $this->crmSaveTeamMenuTemplate($args),
+            'get_user_menu_preferences' => $this->crmGetUserMenuPreferences($args),
+            'save_user_menu_preferences' => $this->crmSaveUserMenuPreferences($args),
             'start_impersonation' => $this->withPermission('admin.impersonate', fn() => $this->toolResult($this->crmStartImpersonation($args))),
             'stop_impersonation' => $this->toolResult($this->crmStopImpersonation($args)),
             'get_impersonation_status' => $this->toolResult($this->crmGetImpersonationStatus()),
@@ -5601,7 +6155,21 @@ $tools[] = $this->tool(
             'delete_organization' => $this->withPermission('organization.manage', fn() => $this->crmDeleteOrganization($args)),
             'list_organization_members' => $this->withPermission('organization.manage', fn() => $this->crmListOrganizationMembers($args)),
             'add_organization_member' => $this->withPermission('organization.manage', fn() => $this->crmAddOrganizationMember($args)),
+            'update_organization_member_role' => $this->withPermission('organization.manage', fn() => $this->crmUpdateOrganizationMemberRole($args)),
             'remove_organization_member' => $this->withPermission('organization.manage', fn() => $this->crmRemoveOrganizationMember($args)),
+            'list_organization_invitations' => $this->withPermission('organization.manage', fn() => $this->crmListOrganizationInvitations($args)),
+            'create_organization_invitation' => $this->withPermission('organization.manage', fn() => $this->crmCreateOrganizationInvitation($args)),
+            'resend_organization_invitation' => $this->withPermission('organization.manage', fn() => $this->crmResendOrganizationInvitation($args)),
+            'revoke_organization_invitation' => $this->withPermission('organization.manage', fn() => $this->crmRevokeOrganizationInvitation($args)),
+            'list_external_users' => $this->withPermission('contact.manage', fn() => $this->crmListExternalUsers()),
+            'invite_external_user' => $this->withPermission('contact.manage', fn() => $this->crmInviteExternalUser($args)),
+            'deactivate_external_user' => $this->withPermission('contact.manage', fn() => $this->crmDeactivateExternalUser($args)),
+            'list_external_user_project_access' => $this->withPermission('contact.manage', fn() => $this->crmListExternalUserProjectAccess($args)),
+            'grant_external_user_project_access' => $this->withPermission('project.manage', fn() => $this->crmGrantExternalUserProjectAccess($args)),
+            'revoke_external_user_project_access' => $this->withPermission('project.manage', fn() => $this->crmRevokeExternalUserProjectAccess($args)),
+            'list_files' => $this->withPermissionAny(['task.manage', 'project.manage', 'client.manage', 'counterparty.manage'], fn() => $this->crmListFiles($args)),
+            'upload_file' => $this->withPermissionAny(['task.manage', 'project.manage', 'client.manage', 'counterparty.manage'], fn() => $this->crmUploadFileBase64($args)),
+            'delete_file' => $this->withPermissionAny(['task.manage', 'project.manage', 'client.manage', 'counterparty.manage'], fn() => $this->crmDeleteFile($args)),
             default => null,
         }, 'crm_crm', $action);
     }
@@ -5641,6 +6209,25 @@ $tools[] = $this->tool(
             'create_working_hours' => $this->withPermission('settings.manage', fn() => $this->crmCreateWorkingHours($args)),
             'update_working_hours' => $this->withPermission('settings.manage', fn() => $this->crmUpdateWorkingHours($args)),
             'delete_working_hours' => $this->withPermission('settings.manage', fn() => $this->crmDeleteWorkingHours($args)),
+            'list_rate_cards' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmListRateCards()),
+            'get_rate_card' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmGetRateCard($args)),
+            'create_rate_card' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmCreateRateCard($args)),
+            'update_rate_card' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmUpdateRateCard($args)),
+            'archive_rate_card' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmArchiveRateCard($args)),
+            'list_rate_card_lines' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmListRateCardLines($args)),
+            'create_rate_card_line' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmCreateRateCardLine($args)),
+            'update_rate_card_line' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmUpdateRateCardLine($args)),
+            'delete_rate_card_line' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmDeleteRateCardLine($args)),
+            'list_rate_card_assignments' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmListRateCardAssignments()),
+            'create_rate_card_assignment' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmCreateRateCardAssignment($args)),
+            'delete_rate_card_assignment' => $this->withPermission('finance.ratecard.manage', fn() => $this->crmDeleteRateCardAssignment($args)),
+            'preview_rate' => $this->crmPreviewRate($args),
+            'recalculate_rates' => $this->withPermission('finance.rate.manage', fn() => $this->crmRecalculateRates($args)),
+            'lock_rates' => $this->withPermission('finance.rate.manage', fn() => $this->crmLockRates($args)),
+            'unlock_rates' => $this->withPermission('finance.rate.manage', fn() => $this->crmUnlockRates($args)),
+            'list_rate_locks' => $this->withPermission('finance.rate.manage', fn() => $this->crmListRateLocks()),
+            'get_my_earnings' => $this->crmGetMyEarnings($args),
+            'get_my_earnings_available' => $this->crmGetMyEarningsAvailable(),
             default => null,
         }, 'crm_time', $action);
     }
@@ -5653,6 +6240,10 @@ $tools[] = $this->tool(
             'analytics' => $this->crmGetKnowledgeAnalytics($args),
             'suggest' => $this->crmGetKnowledgeSuggest($args),
             'entity_pages' => $this->crmEntityKnowledgePages($args),
+            'team_pages' => $this->crmGetKnowledgeTeamPages($args),
+            'team_material_counts' => $this->crmGetKnowledgeTeamMaterialCounts($args),
+            'list_client_pages' => $this->crmListKnowledgeClientPages($args),
+            'get_client_page' => $this->crmGetKnowledgeClientPage($args),
             'list_spaces' => $this->crmListKnowledgeSpaces($args),
             'get_space' => $this->crmGetKnowledgeSpace($args),
             'create_space' => $this->crmCreateKnowledgeSpace($args),
@@ -5720,6 +6311,9 @@ $tools[] = $this->tool(
             'ai_duplicates' => $this->callKnowledgeAiTool('crm_find_knowledge_ai_duplicates', $args),
             'ai_orphans' => $this->callKnowledgeAiTool('crm_find_knowledge_ai_orphans', $args),
             'ai_structure' => $this->callKnowledgeAiTool('crm_suggest_knowledge_ai_structure', $args),
+            'admin_get_settings' => $this->crmGetAdminKnowledgeSettings(),
+            'admin_update_settings' => $this->crmUpdateAdminKnowledgeSettings($args),
+            'purge_trash' => $this->crmPurgeKnowledgeTrash(),
             'reindex' => $this->crmReindexKnowledge(),
             'rebuild_permissions' => $this->crmRebuildKnowledgePermissions(),
             'cleanup_drafts' => $this->crmCleanupKnowledgeDrafts(),
@@ -5742,8 +6336,19 @@ $tools[] = $this->tool(
             'task_decomposition' => $this->withPermission('task.manage', fn() => $this->crmCreateAiTaskDecomposition($args)),
             'task_checklist' => $this->withPermission('task.manage', fn() => $this->crmCreateAiTaskChecklist($args)),
             'task_quality' => $this->withPermission('task.manage', fn() => $this->crmCreateAiTaskQuality($args)),
+            'task_comment_draft' => $this->crmCreateAiTaskCommentDraft($args),
+            'task_priority' => $this->crmCreateAiTaskPriority($args),
             'project_summary' => $this->withPermission('project.manage', fn() => $this->crmCreateAiProjectSummary($args)),
             'project_risks' => $this->withPermission('project.manage', fn() => $this->crmCreateAiProjectRisks($args)),
+            'project_client_report' => $this->crmCreateAiProjectClientReport($args),
+            'client_summary' => $this->crmCreateAiClientSummary($args),
+            'client_meeting_prep' => $this->crmCreateAiClientMeetingPrep($args),
+            'client_data_quality' => $this->crmCreateAiClientDataQuality($args),
+            'client_safe_report' => $this->crmCreateAiClientSafeReport($args),
+            'calendar_agenda' => $this->crmCreateAiCalendarAgenda($args),
+            'admin_log_review' => $this->crmCreateAiAdminLogReview($args),
+            'admin_webhook_health' => $this->crmCreateAiAdminWebhookHealth($args),
+            'admin_workflow_audit' => $this->crmCreateAiAdminWorkflowAudit($args),
             'dashboard_digest' => $this->withPermission('ai.use', fn() => $this->crmCreateAiDashboardDigest($args)),
             'day_plan' => $this->withPermission('ai.use', fn() => $this->crmCreateAiMyDayPlan($args)),
             'week_plan' => $this->withPermission('ai.use', fn() => $this->crmCreateAiMyWeekPlan($args)),
@@ -5752,7 +6357,16 @@ $tools[] = $this->tool(
             'team_workload' => $this->withPermission('ai.use', fn() => $this->crmCreateAiAnalyticsTeamWorkloadSummary($args)),
             'list_providers' => $this->withPermission('settings.manage', fn() => $this->crmListAiProviders($args)),
             'get_provider' => $this->withPermission('settings.manage', fn() => $this->crmGetAiProvider($args)),
+            'create_provider' => $this->crmCreateAiProvider($args),
+            'update_provider' => $this->crmUpdateAiProvider($args),
+            'delete_provider' => $this->crmDeleteAiProvider($args),
+            'test_provider' => $this->crmTestAiProvider($args),
+            'set_provider_secret' => $this->crmSetAiProviderSecret($args),
+            'delete_provider_secret' => $this->crmDeleteAiProviderSecret($args),
+            'sync_models' => $this->crmSyncAiModels($args),
             'list_models' => $this->withPermission('settings.manage', fn() => $this->crmListAiModels($args)),
+            'list_retention_policies' => $this->crmListAiRetentionPolicies(),
+            'update_retention_policy' => $this->crmUpdateAiRetentionPolicy($args),
             'list_intents' => $this->withPermission('settings.manage', fn() => $this->crmListAiIntents($args)),
             'update_intent' => $this->withPermission('settings.manage', fn() => $this->crmUpdateAiIntent($args)),
             'list_prompts' => $this->withPermission('settings.manage', fn() => $this->crmListAiPrompts($args)),
@@ -5793,11 +6407,38 @@ $tools[] = $this->tool(
             'get_module_config' => $this->withPermission('settings.manage', fn() => $this->crmGetModuleConfig($args)),
             'update_module_config' => $this->withPermission('settings.manage', fn() => $this->crmUpdateModuleConfig($args)),
             'get_module_health' => $this->withPermission('settings.manage', fn() => $this->crmGetModuleHealth($args)),
+            'get_module_migrations' => $this->withPermission('settings.manage', fn() => $this->crmGetModuleMigrations($args)),
+            'get_module_errors' => $this->withPermission('settings.manage', fn() => $this->crmGetModuleErrors($args)),
+            'clear_module_errors' => $this->withPermission('settings.manage', fn() => $this->crmClearModuleErrors($args)),
+            'get_module_diagnostics' => $this->crmGetModuleDiagnostics($args),
+            'tick_module_queue' => $this->crmTickModuleQueue($args),
+            'purge_module' => $this->crmPurgeModule($args),
+            'get_marketplace_catalog' => $this->crmGetMarketplaceCatalog($args),
+            'get_marketplace_categories' => $this->crmGetMarketplaceCategories(),
+            'get_marketplace_module' => $this->crmGetMarketplaceModule($args),
+            'install_marketplace_module' => $this->crmInstallMarketplaceModule($args),
             'get_core_version' => $this->withPermission('settings.manage', fn() => $this->crmGetCoreVersion()),
             'get_core_update_status' => $this->withPermission('settings.manage', fn() => $this->crmGetCoreUpdateStatus()),
             'check_core_update' => $this->withPermission('settings.manage', fn() => $this->crmCheckCoreUpdate()),
             'get_ops_system' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsSystem()),
             'get_ops_metrics' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsMetrics()),
+            'list_cron_tasks' => $this->crmListCronTasks(),
+            'list_cron_executions' => $this->crmListCronExecutions($args),
+            'run_due_cron' => $this->crmRunDueCron(),
+            'list_server_errors' => $this->crmListServerErrors($args),
+            'list_module_error_logs' => $this->crmListModuleErrorLogs($args),
+            'list_all_error_logs' => $this->crmListAllErrorLogs($args),
+            'list_languages' => $this->crmListLanguages(),
+            'list_admin_languages' => $this->crmListAdminLanguages(),
+            'toggle_language' => $this->withPermission('settings.manage', fn() => $this->crmToggleLanguage($args)),
+            'set_default_language' => $this->withPermission('settings.manage', fn() => $this->crmSetDefaultLanguage($args)),
+            'delete_language' => $this->withPermission('settings.manage', fn() => $this->crmDeleteLanguage($args)),
+            'list_project_statuses' => $this->crmListProjectStatuses($args),
+            'create_project_status' => $this->withPermission('project.manage', fn() => $this->crmCreateProjectStatus($args)),
+            'save_project_statuses' => $this->withPermission('project.manage', fn() => $this->crmSaveProjectStatuses($args)),
+            'remap_delete_status' => $this->withPermission('task.manage', fn() => $this->crmRemapDeleteStatus($args)),
+            'get_public_settings' => $this->crmGetPublicSettings(),
+            'reset_branding_logo' => $this->withPermission('settings.manage', fn() => $this->crmResetBrandingLogo()),
             'list_api_clients' => $this->withPermissionAny(['api_client.view', 'api_client.manage'], fn() => $this->crmListApiClients($args)),
             'get_api_client' => $this->withPermissionAny(['api_client.view', 'api_client.manage'], fn() => $this->crmGetApiClient($args)),
             'create_api_client' => $this->withPermission('api_client.manage', fn() => $this->crmCreateApiClient($args)),
@@ -5809,6 +6450,7 @@ $tools[] = $this->tool(
             'rotate_api_key' => $this->withPermission('api_client.manage', fn() => $this->crmRotateApiKey($args)),
             'get_api_key_usage' => $this->withPermissionAny(['api_client.view', 'api_client.manage'], fn() => $this->crmGetApiKeyUsage($args)),
             'list_webhooks' => $this->withPermission('webhook.manage', fn() => $this->crmListWebhooks($args)),
+            'get_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmGetWebhook($args)),
             'create_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmCreateWebhook($args)),
             'update_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmUpdateWebhook($args)),
             'delete_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmDeleteWebhook($args)),
@@ -5868,6 +6510,23 @@ $tools[] = $this->tool(
             'send_message' => $this->crmSendChatMessage($args),
             'list_messages' => $this->crmListChatMessages($args),
             'mark_read' => $this->crmMarkChatRead($args),
+            'get_participants' => $this->crmGetChatParticipants($args),
+            'edit_message' => $this->crmEditChatMessage($args),
+            'delete_message' => $this->crmDeleteChatMessage($args),
+            'upload_attachment' => $this->crmUploadChatAttachment($args),
+            'download_attachment' => $this->crmDownloadChatAttachment($args),
+            'list_attachments' => $this->crmListChatAttachments($args),
+            'get_settings' => $this->crmGetChatSettings($args),
+            'update_settings' => $this->crmUpdateChatSettings($args),
+            'get_unread_count' => $this->crmGetChatUnreadCount(),
+            'archive_chat' => $this->crmArchiveChat($args),
+            'restore_chat' => $this->crmRestoreChat($args),
+            'message_history' => $this->crmGetChatMessageHistory($args),
+            'ai_run_status' => $this->crmGetChatAiRun($args),
+            'ai_run_step' => $this->crmStepChatAiRun($args),
+            'ensure_client_chat' => $this->crmEnsureProjectClientChat($args),
+            'add_client_chat_participant' => $this->crmAddProjectClientChatParticipant($args),
+            'remove_client_chat_participant' => $this->crmRemoveProjectClientChatParticipant($args),
             default => null,
         }, 'crm_chat', $action);
     }
@@ -12509,12 +13168,12 @@ $tools[] = $this->tool(
         if (!is_array($settings)) {
             return ['error' => 'settings must be an object.'];
         }
-        /** @var SettingService $service */
-        $service = $this->container->get('service.setting');
-        foreach ($settings as $name => $value) {
-            $service->set('knowledge', (string)$name, $value);
+        $allowed = ['default_review_days', 'trash_retention_days'];
+        $unknown = array_values(array_diff(array_map('strval', array_keys($settings)), $allowed));
+        if ($unknown !== []) {
+            return ['error' => 'Unknown knowledge setting(s): ' . implode(', ', $unknown) . '. Allowed: ' . implode(', ', $allowed) . '.'];
         }
-        return ['updated' => $this->publicData($settings)];
+        return $this->invokeControllerTool(KnowledgeController::class, 'adminUpdateSettings', $settings, 'PATCH');
     }
 
     private function crmReindexKnowledge(): array
@@ -12530,6 +13189,831 @@ $tools[] = $this->tool(
     private function crmCleanupKnowledgeDrafts(): array
     {
         return $this->payloadData((new KnowledgeController($this->container))->adminCleanupDrafts());
+    }
+
+    private function dispatchExtendedTool(string $name, array $arguments): ?array
+    {
+        $payload = match ($name) {
+            'crm_delete_profile_avatar' => $this->crmDeleteProfileAvatar(),
+            'crm_list_available_organizations' => $this->crmListAvailableOrganizations(),
+            'crm_get_public_settings' => $this->crmGetPublicSettings(),
+            'crm_get_task_sidebar' => $this->crmGetTaskSidebar(),
+            'crm_save_task_sidebar' => $this->crmSaveTaskSidebar($arguments),
+            'crm_list_project_statuses' => $this->crmListProjectStatuses($arguments),
+            'crm_create_project_status' => $this->crmCreateProjectStatus($arguments),
+            'crm_save_project_statuses' => $this->crmSaveProjectStatuses($arguments),
+            'crm_remap_delete_status' => $this->crmRemapDeleteStatus($arguments),
+            'crm_get_role_menu_template' => $this->crmGetRoleMenuTemplate($arguments),
+            'crm_save_role_menu_template' => $this->crmSaveRoleMenuTemplate($arguments),
+            'crm_get_team_menu_template' => $this->crmGetTeamMenuTemplate($arguments),
+            'crm_save_team_menu_template' => $this->crmSaveTeamMenuTemplate($arguments),
+            'crm_get_user_menu_preferences' => $this->crmGetUserMenuPreferences($arguments),
+            'crm_save_user_menu_preferences' => $this->crmSaveUserMenuPreferences($arguments),
+            'crm_get_dashboard_insights' => $this->crmGetDashboardInsights($arguments),
+            'crm_get_page_my_day' => $this->crmGetPageMyDay($arguments),
+            'crm_get_page_my_week' => $this->crmGetPageMyWeek($arguments),
+            'crm_get_page_kanban' => $this->crmGetPageKanban(),
+            'crm_list_external_users' => $this->crmListExternalUsers(),
+            'crm_invite_external_user' => $this->crmInviteExternalUser($arguments),
+            'crm_deactivate_external_user' => $this->crmDeactivateExternalUser($arguments),
+            'crm_list_external_user_project_access' => $this->crmListExternalUserProjectAccess($arguments),
+            'crm_grant_external_user_project_access' => $this->crmGrantExternalUserProjectAccess($arguments),
+            'crm_revoke_external_user_project_access' => $this->crmRevokeExternalUserProjectAccess($arguments),
+            'crm_list_organization_invitations' => $this->crmListOrganizationInvitations($arguments),
+            'crm_create_organization_invitation' => $this->crmCreateOrganizationInvitation($arguments),
+            'crm_resend_organization_invitation' => $this->crmResendOrganizationInvitation($arguments),
+            'crm_revoke_organization_invitation' => $this->crmRevokeOrganizationInvitation($arguments),
+            'crm_get_webhook' => $this->crmGetWebhook($arguments),
+            'crm_get_chat_ai_run' => $this->crmGetChatAiRun($arguments),
+            'crm_step_chat_ai_run' => $this->crmStepChatAiRun($arguments),
+            'crm_get_chat_message_history' => $this->crmGetChatMessageHistory($arguments),
+            'crm_ensure_project_client_chat' => $this->crmEnsureProjectClientChat($arguments),
+            'crm_add_project_client_chat_participant' => $this->crmAddProjectClientChatParticipant($arguments),
+            'crm_remove_project_client_chat_participant' => $this->crmRemoveProjectClientChatParticipant($arguments),
+            'crm_get_knowledge_team_pages' => $this->crmGetKnowledgeTeamPages($arguments),
+            'crm_get_knowledge_team_material_counts' => $this->crmGetKnowledgeTeamMaterialCounts($arguments),
+            'crm_list_knowledge_client_pages' => $this->crmListKnowledgeClientPages($arguments),
+            'crm_get_knowledge_client_page' => $this->crmGetKnowledgeClientPage($arguments),
+            'crm_purge_knowledge_trash' => $this->crmPurgeKnowledgeTrash(),
+            'crm_create_ai_provider' => $this->crmCreateAiProvider($arguments),
+            'crm_update_ai_provider' => $this->crmUpdateAiProvider($arguments),
+            'crm_delete_ai_provider' => $this->crmDeleteAiProvider($arguments),
+            'crm_test_ai_provider' => $this->crmTestAiProvider($arguments),
+            'crm_set_ai_provider_secret' => $this->crmSetAiProviderSecret($arguments),
+            'crm_delete_ai_provider_secret' => $this->crmDeleteAiProviderSecret($arguments),
+            'crm_sync_ai_models' => $this->crmSyncAiModels($arguments),
+            'crm_update_ai_retention_policy' => $this->crmUpdateAiRetentionPolicy($arguments),
+            'crm_create_ai_task_comment_draft' => $this->crmCreateAiTaskCommentDraft($arguments),
+            'crm_create_ai_task_priority' => $this->crmCreateAiTaskPriority($arguments),
+            'crm_create_ai_project_client_report' => $this->crmCreateAiProjectClientReport($arguments),
+            'crm_create_ai_client_summary' => $this->crmCreateAiClientSummary($arguments),
+            'crm_create_ai_client_meeting_prep' => $this->crmCreateAiClientMeetingPrep($arguments),
+            'crm_create_ai_client_data_quality' => $this->crmCreateAiClientDataQuality($arguments),
+            'crm_create_ai_client_safe_report' => $this->crmCreateAiClientSafeReport($arguments),
+            'crm_create_ai_calendar_agenda' => $this->crmCreateAiCalendarAgenda($arguments),
+            'crm_create_ai_admin_log_review' => $this->crmCreateAiAdminLogReview($arguments),
+            'crm_create_ai_admin_webhook_health' => $this->crmCreateAiAdminWebhookHealth($arguments),
+            'crm_create_ai_admin_workflow_audit' => $this->crmCreateAiAdminWorkflowAudit($arguments),
+            'crm_list_rate_cards' => $this->crmListRateCards(),
+            'crm_get_rate_card' => $this->crmGetRateCard($arguments),
+            'crm_create_rate_card' => $this->crmCreateRateCard($arguments),
+            'crm_update_rate_card' => $this->crmUpdateRateCard($arguments),
+            'crm_archive_rate_card' => $this->crmArchiveRateCard($arguments),
+            'crm_list_rate_card_lines' => $this->crmListRateCardLines($arguments),
+            'crm_create_rate_card_line' => $this->crmCreateRateCardLine($arguments),
+            'crm_update_rate_card_line' => $this->crmUpdateRateCardLine($arguments),
+            'crm_delete_rate_card_line' => $this->crmDeleteRateCardLine($arguments),
+            'crm_list_rate_card_assignments' => $this->crmListRateCardAssignments(),
+            'crm_create_rate_card_assignment' => $this->crmCreateRateCardAssignment($arguments),
+            'crm_delete_rate_card_assignment' => $this->crmDeleteRateCardAssignment($arguments),
+            'crm_preview_rate' => $this->crmPreviewRate($arguments),
+            'crm_recalculate_rates' => $this->crmRecalculateRates($arguments),
+            'crm_lock_rates' => $this->crmLockRates($arguments),
+            'crm_unlock_rates' => $this->crmUnlockRates($arguments),
+            'crm_list_rate_locks' => $this->crmListRateLocks(),
+            'crm_get_my_earnings' => $this->crmGetMyEarnings($arguments),
+            'crm_get_my_earnings_available' => $this->crmGetMyEarningsAvailable(),
+            'crm_list_languages' => $this->crmListLanguages(),
+            'crm_list_admin_languages' => $this->crmListAdminLanguages(),
+            'crm_toggle_language' => $this->crmToggleLanguage($arguments),
+            'crm_set_default_language' => $this->crmSetDefaultLanguage($arguments),
+            'crm_delete_language' => $this->crmDeleteLanguage($arguments),
+            'crm_get_module_diagnostics' => $this->crmGetModuleDiagnostics($arguments),
+            'crm_tick_module_queue' => $this->crmTickModuleQueue($arguments),
+            'crm_purge_module' => $this->crmPurgeModule($arguments),
+            'crm_get_marketplace_catalog' => $this->crmGetMarketplaceCatalog($arguments),
+            'crm_get_marketplace_categories' => $this->crmGetMarketplaceCategories(),
+            'crm_get_marketplace_module' => $this->crmGetMarketplaceModule($arguments),
+            'crm_install_marketplace_module' => $this->crmInstallMarketplaceModule($arguments),
+            'crm_list_cron_tasks' => $this->crmListCronTasks(),
+            'crm_list_cron_executions' => $this->crmListCronExecutions($arguments),
+            'crm_run_due_cron' => $this->crmRunDueCron(),
+            'crm_list_server_errors' => $this->crmListServerErrors($arguments),
+            'crm_list_module_error_logs' => $this->crmListModuleErrorLogs($arguments),
+            'crm_list_all_error_logs' => $this->crmListAllErrorLogs($arguments),
+            'crm_reset_branding_logo' => $this->crmResetBrandingLogo(),
+            default => null,
+        };
+        return $payload === null ? null : $this->toolResult($payload);
+    }
+
+    private function crmDeleteProfileAvatar(): array
+    {
+        /** @var UserProfileService $service */
+        $service = $this->container->get('service.user_profile');
+        $result = $service->clearAvatar($this->actor());
+        return (bool)($result['ok'] ?? false)
+            ? $this->publicData($result)
+            : ['error' => (string)($result['code'] ?? 'AVATAR_DELETE_FAILED')];
+    }
+
+    private function crmListAvailableOrganizations(): array
+    {
+        return $this->invokeControllerTool(OrganizationController::class, 'available', [], 'GET');
+    }
+
+    private function crmGetPublicSettings(): array
+    {
+        return $this->invokeControllerTool(SettingController::class, 'publicList', [], 'GET');
+    }
+
+    private function crmGetTaskSidebar(): array
+    {
+        return $this->invokeControllerTool(TaskSidebarController::class, 'get', [], 'GET');
+    }
+
+    private function crmSaveTaskSidebar(array $arguments): array
+    {
+        return $this->invokeControllerTool(TaskSidebarController::class, 'save', $arguments, 'PUT');
+    }
+
+    private function crmListProjectStatuses(array $arguments): array
+    {
+        $projectPid = $this->argumentPublicId($arguments, ['project_public_id', 'public_id']);
+        if ($projectPid === '') {
+            return ['error' => 'project_public_id is required.'];
+        }
+        return $this->invokeControllerTool(StatusController::class, 'projectList', [], 'GET', ['public_id' => $projectPid]);
+    }
+
+    private function crmCreateProjectStatus(array $arguments): array
+    {
+        $projectPid = $this->argumentPublicId($arguments, ['project_public_id', 'public_id']);
+        if ($projectPid === '') {
+            return ['error' => 'project_public_id is required.'];
+        }
+        $body = $this->pick($arguments, ['title', 'code', 'color', 'sort_order', 'is_active']);
+        return $this->invokeControllerTool(StatusController::class, 'projectCreate', $body, 'POST', ['public_id' => $projectPid]);
+    }
+
+    private function crmSaveProjectStatuses(array $arguments): array
+    {
+        $projectPid = $this->argumentPublicId($arguments, ['project_public_id', 'public_id']);
+        if ($projectPid === '') {
+            return ['error' => 'project_public_id is required.'];
+        }
+        $body = $this->pick($arguments, ['mode', 'items']);
+        return $this->invokeControllerTool(StatusController::class, 'projectSave', $body, 'PUT', ['public_id' => $projectPid]);
+    }
+
+    private function crmRemapDeleteStatus(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') {
+            return ['error' => 'public_id is required.'];
+        }
+        return $this->invokeControllerTool(StatusController::class, 'remapDelete', [
+            'remap_to_public_id' => (string)($arguments['remap_to_public_id'] ?? ''),
+        ], 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmGetRoleMenuTemplate(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'getRoleTemplate', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmSaveRoleMenuTemplate(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'saveRoleTemplate', ['items' => $arguments['items'] ?? []], 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmGetTeamMenuTemplate(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'getTeamTemplate', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmSaveTeamMenuTemplate(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'saveTeamTemplate', ['items' => $arguments['items'] ?? []], 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmGetUserMenuPreferences(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'adminGetUserPreferences', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmSaveUserMenuPreferences(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(MenuController::class, 'adminSaveUserPreferences', ['items' => $arguments['items'] ?? []], 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmGetDashboardInsights(array $arguments): array
+    {
+        $input = is_array($arguments['input'] ?? null) ? $arguments['input'] : [];
+        $body = array_merge($input, $this->pick($arguments, ['widget', 'period', 'project_public_id']));
+        if (trim((string)($body['widget'] ?? '')) === '') {
+            return ['error' => 'widget is required.'];
+        }
+        return $this->invokeControllerTool(InsightsController::class, 'show', $body, 'GET');
+    }
+
+    private function crmGetPageMyDay(array $arguments): array
+    {
+        return $this->invokeControllerTool(PageDataController::class, 'myDay', $this->pick($arguments, ['date']), 'GET');
+    }
+
+    private function crmGetPageMyWeek(array $arguments): array
+    {
+        return $this->invokeControllerTool(PageDataController::class, 'myWeek', $this->pick($arguments, ['date']), 'GET');
+    }
+
+    private function crmGetPageKanban(): array
+    {
+        return $this->invokeControllerTool(PageDataController::class, 'kanban', [], 'GET');
+    }
+
+    private function crmListExternalUsers(): array
+    {
+        return $this->invokeControllerTool(ExternalUserController::class, 'list', [], 'GET');
+    }
+
+    private function crmInviteExternalUser(array $arguments): array
+    {
+        return $this->invokeControllerTool(ExternalUserController::class, 'invite', $arguments, 'POST');
+    }
+
+    private function crmDeactivateExternalUser(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(ExternalUserController::class, 'deactivate', [], 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmListExternalUserProjectAccess(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(ExternalUserController::class, 'listProjectAccess', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmGrantExternalUserProjectAccess(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(ExternalUserController::class, 'grantProjectAccess', [
+            'project_public_id' => (string)($arguments['project_public_id'] ?? ''),
+        ], 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmRevokeExternalUserProjectAccess(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(ExternalUserController::class, 'revokeProjectAccess', [], 'DELETE', [
+            'public_id' => $publicId,
+            'project_public_id' => (string)($arguments['project_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmListOrganizationInvitations(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(OrganizationController::class, 'listInvitations', $this->pick($arguments, ['limit', 'page']), 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmCreateOrganizationInvitation(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(OrganizationController::class, 'createInvitation', $this->pick($arguments, ['email', 'role', 'role_public_id']), 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmResendOrganizationInvitation(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(OrganizationController::class, 'resendInvitation', [], 'POST', [
+            'public_id' => $publicId,
+            'invitation_public_id' => (string)($arguments['invitation_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmRevokeOrganizationInvitation(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(OrganizationController::class, 'revokeInvitation', [], 'DELETE', [
+            'public_id' => $publicId,
+            'invitation_public_id' => (string)($arguments['invitation_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmGetWebhook(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(WebhookController::class, 'get', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmGetChatAiRun(array $arguments): array
+    {
+        $chatPid = $this->argumentPublicId($arguments, ['public_id', 'chat_public_id']);
+        if ($chatPid === '') return ['error' => 'chat_public_id or public_id is required.'];
+        return $this->invokeControllerTool(ChatController::class, 'aiRunStatus', [], 'GET', ['public_id' => $chatPid]);
+    }
+
+    private function crmStepChatAiRun(array $arguments): array
+    {
+        $chatPid = $this->argumentPublicId($arguments, ['public_id', 'chat_public_id']);
+        if ($chatPid === '') return ['error' => 'chat_public_id or public_id is required.'];
+        $runAction = trim((string)($arguments['run_action'] ?? $arguments['step_action'] ?? $arguments['run_command'] ?? $arguments['action'] ?? ''));
+        if (in_array($runAction, ['step', 'resume', 'cancel', 'confirm'], true) === false) {
+            $runAction = 'step';
+        }
+        return $this->invokeControllerTool(ChatController::class, 'aiRunStep', [
+            'run_public_id' => (string)($arguments['run_public_id'] ?? ''),
+            'action' => $runAction,
+            'confirmation_token' => (string)($arguments['confirmation_token'] ?? ''),
+        ], 'POST', ['public_id' => $chatPid]);
+    }
+
+    private function crmGetChatMessageHistory(array $arguments): array
+    {
+        $chatPid = $this->argumentPublicId($arguments, ['public_id', 'chat_public_id']);
+        if ($chatPid === '') return ['error' => 'chat_public_id or public_id is required.'];
+        return $this->invokeControllerTool(ChatController::class, 'messageHistory', [], 'GET', [
+            'public_id' => $chatPid,
+            'message_public_id' => (string)($arguments['message_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmEnsureProjectClientChat(array $arguments): array
+    {
+        return $this->invokeControllerTool(ChatController::class, 'ensureClientChat', [], 'POST', [
+            'project_public_id' => (string)($arguments['project_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmAddProjectClientChatParticipant(array $arguments): array
+    {
+        return $this->invokeControllerTool(ChatController::class, 'addClientChatParticipant', [
+            'user_public_id' => (string)($arguments['user_public_id'] ?? ''),
+        ], 'POST', ['project_public_id' => (string)($arguments['project_public_id'] ?? '')]);
+    }
+
+    private function crmRemoveProjectClientChatParticipant(array $arguments): array
+    {
+        return $this->invokeControllerTool(ChatController::class, 'removeClientChatParticipant', [], 'DELETE', [
+            'project_public_id' => (string)($arguments['project_public_id'] ?? ''),
+            'user_public_id' => (string)($arguments['user_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmGetKnowledgeTeamPages(array $arguments): array
+    {
+        return $this->invokeControllerTool(KnowledgeController::class, 'teamPages', [], 'GET', [
+            'entity_type' => (string)($arguments['entity_type'] ?? ''),
+            'entity_public_id' => (string)($arguments['entity_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmGetKnowledgeTeamMaterialCounts(array $arguments): array
+    {
+        $entityType = trim((string)($arguments['entity_type'] ?? ''));
+        $ids = $arguments['entity_public_ids'] ?? '';
+        if (is_array($ids)) {
+            $ids = implode(',', array_map('strval', $ids));
+        }
+        if ($entityType === '' || trim((string)$ids) === '') {
+            return ['error' => 'entity_type and entity_public_ids are required.'];
+        }
+        return $this->invokeControllerTool(KnowledgeController::class, 'teamMaterialsCounts', [
+            'entity_type' => $entityType,
+            'entity_public_ids' => (string)$ids,
+        ], 'GET');
+    }
+
+    private function crmListKnowledgeClientPages(array $arguments): array
+    {
+        return $this->invokeControllerTool(KnowledgeController::class, 'clientProjectPages', [], 'GET', [
+            'project_public_id' => (string)($arguments['project_public_id'] ?? ''),
+        ]);
+    }
+
+    private function crmGetKnowledgeClientPage(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(KnowledgeController::class, 'getClientPage', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmPurgeKnowledgeTrash(): array
+    {
+        return $this->liveControllerPayload((new KnowledgeController($this->container))->adminPurgeTrash());
+    }
+
+    private function crmCreateAiProvider(array $arguments): array
+    {
+        return $this->invokeControllerTool(AiProviderController::class, 'create', $arguments, 'POST');
+    }
+
+    private function crmUpdateAiProvider(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'update', $arguments, 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmDeleteAiProvider(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'delete', [], 'DELETE', ['public_id' => $publicId]);
+    }
+
+    private function crmTestAiProvider(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'test', [], 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmSetAiProviderSecret(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'setSecret', [
+            'secret' => (string)($arguments['secret'] ?? ''),
+        ], 'PUT', ['public_id' => $publicId]);
+    }
+
+    private function crmDeleteAiProviderSecret(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'deleteSecret', [], 'DELETE', ['public_id' => $publicId]);
+    }
+
+    private function crmSyncAiModels(array $arguments): array
+    {
+        return $this->invokeControllerTool(AiProviderController::class, 'syncModels', $this->pick($arguments, ['provider_public_id']), 'POST');
+    }
+
+    private function crmUpdateAiRetentionPolicy(array $arguments): array
+    {
+        $policyCode = trim((string)($arguments['policy_code'] ?? ''));
+        if ($policyCode === '') return ['error' => 'policy_code is required.'];
+        return $this->invokeControllerTool(AiProviderController::class, 'retentionUpdate', [
+            'days' => (int)($arguments['days'] ?? 0),
+        ], 'PATCH', ['policy_code' => $policyCode]);
+    }
+
+    private function crmCreateAiTaskCommentDraft(array $arguments): array
+    {
+        $taskPid = trim((string)($arguments['task_public_id'] ?? ''));
+        if ($taskPid === '') return ['error' => 'task_public_id is required.'];
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createTaskCommentDraft($taskPid, (array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiTaskPriority(array $arguments): array
+    {
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createTaskListPriority((array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiProjectClientReport(array $arguments): array
+    {
+        $projectPid = trim((string)($arguments['project_public_id'] ?? ''));
+        if ($projectPid === '') return ['error' => 'project_public_id is required.'];
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createProjectClientReport($projectPid, (array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiClientSummary(array $arguments): array
+    {
+        return $this->createAiClientSuggestion($arguments, 'createClientSummary');
+    }
+
+    private function crmCreateAiClientMeetingPrep(array $arguments): array
+    {
+        return $this->createAiClientSuggestion($arguments, 'createClientMeetingPrep');
+    }
+
+    private function crmCreateAiClientDataQuality(array $arguments): array
+    {
+        return $this->createAiClientSuggestion($arguments, 'createClientDataQuality');
+    }
+
+    private function crmCreateAiClientSafeReport(array $arguments): array
+    {
+        return $this->createAiClientSuggestion($arguments, 'createClientSafeReport');
+    }
+
+    private function createAiClientSuggestion(array $arguments, string $method): array
+    {
+        $clientPid = $this->argumentPublicId($arguments, ['client_public_id', 'public_id']);
+        if ($clientPid === '') return ['error' => 'client_public_id is required.'];
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->$method($clientPid, (array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiCalendarAgenda(array $arguments): array
+    {
+        $eventPid = $this->argumentPublicId($arguments, ['event_public_id', 'public_id']);
+        if ($eventPid === '') return ['error' => 'event_public_id is required.'];
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createCalendarEventAgenda($eventPid, (array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiAdminLogReview(array $arguments): array
+    {
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createAdminLogReview((array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiAdminWebhookHealth(array $arguments): array
+    {
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createWebhookHealthReview((array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmCreateAiAdminWorkflowAudit(array $arguments): array
+    {
+        /** @var AiSuggestionService $service */
+        $service = $this->container->get('service.ai_suggestion');
+        return $this->publicData($service->createWorkflowRuleAudit((array)($arguments['input'] ?? []), $this->actor()));
+    }
+
+    private function crmListRateCards(): array
+    {
+        return $this->invokeControllerTool(RateCardController::class, 'list', [], 'GET');
+    }
+
+    private function crmGetRateCard(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'get', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmCreateRateCard(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateCardController::class, 'create', $this->pick($arguments, [
+            'title', 'description', 'currency_code', 'is_default',
+        ]), 'POST');
+    }
+
+    private function crmUpdateRateCard(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'update', $this->pick($arguments, [
+            'title', 'description', 'currency_code', 'is_default',
+        ]), 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmArchiveRateCard(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'archive', [], 'DELETE', ['public_id' => $publicId]);
+    }
+
+    private function crmListRateCardLines(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'listLines', [], 'GET', ['public_id' => $publicId]);
+    }
+
+    private function crmCreateRateCardLine(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'createLine', $this->pick($arguments, [
+            'user_public_id', 'user_id', 'role_code', 'activity_code', 'cost_rate', 'bill_rate', 'payout_rate',
+            'currency_code', 'effective_from', 'effective_to', 'note',
+        ]), 'POST', ['public_id' => $publicId]);
+    }
+
+    private function crmUpdateRateCardLine(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'updateLine', $this->pick($arguments, [
+            'user_public_id', 'user_id', 'role_code', 'activity_code', 'cost_rate', 'bill_rate', 'payout_rate',
+            'currency_code', 'effective_from', 'effective_to', 'note',
+        ]), 'PATCH', ['public_id' => $publicId]);
+    }
+
+    private function crmDeleteRateCardLine(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'deleteLine', [], 'DELETE', ['public_id' => $publicId]);
+    }
+
+    private function crmListRateCardAssignments(): array
+    {
+        return $this->invokeControllerTool(RateCardController::class, 'listAssignments', [], 'GET');
+    }
+
+    private function crmCreateRateCardAssignment(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateCardController::class, 'createAssignment', $this->pick($arguments, [
+            'rate_card_public_id', 'scope_type', 'scope_ref', 'priority', 'effective_from', 'effective_to',
+        ]), 'POST');
+    }
+
+    private function crmDeleteRateCardAssignment(array $arguments): array
+    {
+        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        if ($publicId === '') return ['error' => 'public_id is required.'];
+        return $this->invokeControllerTool(RateCardController::class, 'deleteAssignment', [], 'DELETE', ['public_id' => $publicId]);
+    }
+
+    private function crmPreviewRate(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateController::class, 'preview', $this->pick($arguments, [
+            'user_public_id', 'task_public_id', 'project_public_id', 'client_public_id', 'date', 'activity_code',
+        ]), 'GET');
+    }
+
+    private function crmRecalculateRates(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateController::class, 'recalculate', $this->pick($arguments, [
+            'date_from', 'date_to', 'dry_run', 'user_public_id',
+        ]), 'POST');
+    }
+
+    private function crmLockRates(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateController::class, 'lock', $this->pick($arguments, [
+            'date_from', 'date_to',
+        ]), 'POST');
+    }
+
+    private function crmUnlockRates(array $arguments): array
+    {
+        return $this->invokeControllerTool(RateController::class, 'unlock', $this->pick($arguments, [
+            'date_from', 'date_to',
+        ]), 'POST');
+    }
+
+    private function crmListRateLocks(): array
+    {
+        return $this->invokeControllerTool(RateController::class, 'listLocks', [], 'GET');
+    }
+
+    private function crmGetMyEarnings(array $arguments): array
+    {
+        return $this->invokeControllerTool(MyEarningsController::class, 'earnings', $this->pick($arguments, [
+            'date_from', 'date_to',
+        ]), 'GET');
+    }
+
+    private function crmGetMyEarningsAvailable(): array
+    {
+        return $this->invokeControllerTool(MyEarningsController::class, 'available', [], 'GET');
+    }
+
+    private function crmListLanguages(): array
+    {
+        return $this->invokeControllerTool(LanguageController::class, 'list', [], 'GET');
+    }
+
+    private function crmListAdminLanguages(): array
+    {
+        return $this->invokeControllerTool(LanguageController::class, 'adminList', [], 'GET');
+    }
+
+    private function crmToggleLanguage(array $arguments): array
+    {
+        return $this->invokeControllerTool(LanguageController::class, 'adminToggle', $this->pick($arguments, [
+            'code', 'is_enabled', 'enabled',
+        ]), 'POST');
+    }
+
+    private function crmSetDefaultLanguage(array $arguments): array
+    {
+        return $this->invokeControllerTool(LanguageController::class, 'adminSetDefault', $this->pick($arguments, [
+            'code',
+        ]), 'POST');
+    }
+
+    private function crmDeleteLanguage(array $arguments): array
+    {
+        $code = trim((string)($arguments['code'] ?? ''));
+        if ($code === '') return ['error' => 'code is required.'];
+        return $this->invokeControllerTool(LanguageController::class, 'adminDelete', [], 'DELETE', ['code' => $code]);
+    }
+
+    private function crmGetModuleDiagnostics(array $arguments): array
+    {
+        return $this->invokeControllerTool(ModuleController::class, 'diagnostics', $this->pick($arguments, [
+            'organization_id',
+        ]), 'GET');
+    }
+
+    private function crmTickModuleQueue(array $arguments): array
+    {
+        return $this->invokeControllerTool(ModuleController::class, 'queueTick', $this->pick($arguments, [
+            'limit', 'max_seconds',
+        ]), 'POST');
+    }
+
+    private function crmPurgeModule(array $arguments): array
+    {
+        $name = trim((string)($arguments['name'] ?? ''));
+        if ($name === '') return ['error' => 'name is required.'];
+        return $this->invokeControllerTool(ModuleController::class, 'purge', [], 'POST', ['name' => $name]);
+    }
+
+    private function crmGetMarketplaceCatalog(array $arguments): array
+    {
+        return $this->invokeControllerTool(ModuleMarketplaceController::class, 'catalog', $this->pick($arguments, [
+            'q', 'category', 'page', 'limit', 'refresh',
+        ]), 'GET');
+    }
+
+    private function crmGetMarketplaceCategories(): array
+    {
+        return $this->invokeControllerTool(ModuleMarketplaceController::class, 'categories', [], 'GET');
+    }
+
+    private function crmGetMarketplaceModule(array $arguments): array
+    {
+        $code = trim((string)($arguments['full_code'] ?? ''));
+        if ($code === '') return ['error' => 'full_code is required.'];
+        return $this->invokeControllerTool(ModuleMarketplaceController::class, 'module', [], 'GET', ['full_code' => $code]);
+    }
+
+    private function crmInstallMarketplaceModule(array $arguments): array
+    {
+        $body = $this->pick($arguments, ['full_code', 'code', 'activate']);
+        if (trim((string)($body['full_code'] ?? '')) === '' && !empty($body['code'])) {
+            $body['full_code'] = (string)$body['code'];
+        }
+        return $this->invokeControllerTool(ModuleMarketplaceController::class, 'install', $body, 'POST');
+    }
+
+    private function crmListCronTasks(): array
+    {
+        return $this->invokeControllerTool(OpsController::class, 'cronTasks', [], 'GET');
+    }
+
+    private function crmListCronExecutions(array $arguments): array
+    {
+        return $this->invokeControllerTool(OpsController::class, 'cronExecutions', $this->pick($arguments, [
+            'module', 'task', 'status', 'limit',
+        ]), 'GET');
+    }
+
+    private function crmRunDueCron(): array
+    {
+        return $this->invokeControllerTool(OpsController::class, 'cronRunDue', [], 'POST');
+    }
+
+    private function crmListServerErrors(array $arguments): array
+    {
+        return $this->invokeControllerTool(LogsController::class, 'serverErrors', $this->pick($arguments, [
+            'from', 'to', 'level', 'search', 'limit', 'offset',
+        ]), 'GET');
+    }
+
+    private function crmListModuleErrorLogs(array $arguments): array
+    {
+        return $this->invokeControllerTool(LogsController::class, 'moduleErrors', $this->pick($arguments, [
+            'module_name', 'search', 'limit', 'offset',
+        ]), 'GET');
+    }
+
+    private function crmListAllErrorLogs(array $arguments): array
+    {
+        return $this->invokeControllerTool(LogsController::class, 'allErrors', $this->pick($arguments, [
+            'source_type', 'search', 'limit', 'offset',
+        ]), 'GET');
+    }
+
+    private function crmResetBrandingLogo(): array
+    {
+        return $this->invokeControllerTool(SettingController::class, 'resetLogo', [], 'DELETE');
+    }
+
+    private function liveControllerPayload(JsonResponse $response): array
+    {
+        return $this->payloadData($response);
     }
 
     private function markdownToHtml(string $markdown): string
@@ -13373,9 +14857,10 @@ $tools[] = $this->tool(
     private function crmListFiles(array $arguments): array
     {
         $entityType = trim((string)($arguments['entity_type'] ?? ''));
+        $entityType = $entityType === 'client' ? 'counterparty' : $entityType;
         $entityPublicId = trim((string)($arguments['entity_public_id'] ?? ''));
         if (!$this->isAllowedFileEntityType($entityType) || $entityPublicId === '') {
-            return ['error' => 'entity_type must be task, project or knowledge_page and entity_public_id is required.'];
+            return ['error' => 'entity_type must be task, project, counterparty, client or knowledge_page and entity_public_id is required.'];
         }
 
         /** @var FileService $service */
@@ -13408,6 +14893,8 @@ $tools[] = $this->tool(
         if (!$this->isAllowedFileEntityType($entityType) || $entityPublicId === '' || $name === '' || $contentBase64 === '') {
             return ['error' => 'entity_type, entity_public_id, name and content_base64 are required.'];
         }
+        $entityType = $entityType === 'client' ? 'counterparty' : $entityType;
+        $arguments['entity_type'] = $entityType;
         if (strlen($contentBase64) > 7_000_000) {
             return ['error' => 'content_base64 is too large for MCP JSON upload. Use the REST multipart upload endpoint instead.'];
         }
@@ -13465,7 +14952,7 @@ $tools[] = $this->tool(
 
     private function isAllowedFileEntityType(string $entityType): bool
     {
-        return in_array($entityType, ['task', 'project', 'knowledge_page'], true);
+        return in_array($entityType, ['task', 'project', 'counterparty', 'client', 'knowledge_page'], true);
     }
 
     private function crmListStatuses(array $arguments): array
@@ -15070,10 +16557,22 @@ $tools[] = $this->tool(
             return ['error' => 'Request service unavailable.'];
         }
 
-        $routeParams = [];
-        foreach ($routeParamKeys as $key) {
-            if (array_key_exists($key, $arguments)) {
-                $routeParams[$key] = $arguments[$key];
+        // Existing callers pass a list of route-parameter keys already present
+        // in $arguments; newer tool handlers may also pass an associative map
+        // key => value, which is merged into the synthetic request body.
+        if (!array_is_list($routeParamKeys)) {
+            foreach ($routeParamKeys as $key => $value) {
+                $key = (string)$key;
+                $routeParams[$key] = $value;
+                if (!array_key_exists($key, $arguments)) {
+                    $arguments[$key] = $value;
+                }
+            }
+        } else {
+            foreach ($routeParamKeys as $key) {
+                if (array_key_exists($key, $arguments)) {
+                    $routeParams[$key] = $arguments[$key];
+                }
             }
         }
 

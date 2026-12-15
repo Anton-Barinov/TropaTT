@@ -26,17 +26,17 @@ The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consol
 
 | Mega-tool / Hub | Domain | Actions / Scope |
 |-----------------|--------|-----------------|
-| `crm_task` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, board, activity | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, + 20 sub-actions |
-| `crm_project` | Projects, milestones, cycles, modules, templates, client cabinet | list, get, create, update, delete, summary, risks, timeline, workload, + 25 sub-actions |
-| `crm_people` | Users, teams, departments, roles, invitations, impersonation | list_users, get_user, create_user, + 20 sub-actions |
-| `crm_crm` | Clients, counterparties, companies, contacts, organizations | list_clients, get_client, create_client, + 20 sub-actions |
-| `crm_time` | Worklogs, calendar, business calendars, holidays, working hours | list_worklogs, create_worklog, get_calendar_agenda, + 25 sub-actions |
-| `crm_knowledge` | Knowledge base: spaces, pages, versions, comments, tags, files, AI | search, list_pages, create_page, ai_summary, + 40 sub-actions |
-| `crm_ai` | AI actions, suggestions, providers, jobs, semantic search | execute_action, task_summary, project_risks, day_plan, + 25 sub-actions |
-| `crm_admin` | Settings, cache, modules, updates, API clients, webhooks, logs | list_settings, clear_cache, list_modules, + 37 sub-actions |
+| `crm_task` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, board, activity, sidebar layout | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, get_sidebar, save_sidebar, + 20 sub-actions |
+| `crm_project` | Projects, milestones, cycles, modules, templates, project statuses, files, client cabinet | list, get, create, update, delete, summary, risks, timeline, workload, list_statuses, create_status, save_statuses, list_files, upload_file, delete_file, + 25 sub-actions |
+| `crm_people` | Users, teams, departments, roles, menu templates, invitations, impersonation | list_users, get_user, create_user, get_role_menu_template, save_role_menu_template, get_team_menu_template, save_team_menu_template, get_user_menu_preferences, save_user_menu_preferences, + 20 sub-actions |
+| `crm_crm` | Clients, counterparties, companies, contacts, organizations, organization invitations, external portal users, files | list_clients, get_client, create_client, list_organization_invitations, list_external_users, list_files, upload_file, delete_file, + 20 sub-actions |
+| `crm_time` | Worklogs, calendar, business calendars, holidays, working hours, rate cards, rate locks, earnings | list_worklogs, create_worklog, get_calendar_agenda, list_rate_cards, create_rate_card, create_rate_card_line, preview_rate, recalculate_rates, lock_rates, unlock_rates, get_my_earnings, + 25 sub-actions |
+| `crm_knowledge` | Knowledge base: spaces, pages, team/client pages, versions, comments, tags, files, AI, admin settings, trash | search, list_pages, create_page, team_pages, team_material_counts, list_client_pages, get_client_page, admin_get_settings, admin_update_settings, purge_trash, ai_summary, + 40 sub-actions |
+| `crm_ai` | AI actions, suggestions (task/project/client/calendar/admin), provider administration, retention policies, jobs, semantic search | execute_action, task_summary, project_risks, project_client_report, client_summary, client_meeting_prep, client_data_quality, client_safe_report, calendar_agenda, admin_log_review, create_provider, update_provider, set_provider_secret, sync_models, update_retention_policy, day_plan, + 25 sub-actions |
+| `crm_admin` | Settings, cache, modules, marketplace, diagnostics, cron/ops, languages, project statuses, core updates, API clients, webhooks, logs | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 sub-actions |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Single-request task initialization | Sequential creation of task, DoD checklists, subtasks, knowledge links and optional QA relation; partial receipts; compact density |
 | `crm_agent_memory` | **AgentOS 2026 Core**: Persistent governed memory store | `get`, `set`, `list`, `delete`, `search` (cross-scope/metadata), `export_graph` with entity graph linking (`task`, `project`, `client`) |
-| `crm_chat` | **AgentOS 2026 Core**: Unified agent communication hub | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read` with structured JSON (`message_type: json/datapart`) and compact density |
+| `crm_chat` | **AgentOS 2026 Core**: Unified agent communication hub | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, participants, attachments, edit/delete/history, chat settings, archive/restore, AI run status/step, project client chat management with structured JSON (`message_type: json/datapart`) and compact density |
 
 Existing fine-grained CRUD tools (e.g. `crm_list_tasks`, `crm_create_task`) remain available via the `all` profile and are callable by name — backward compatible.
 
@@ -179,14 +179,14 @@ The catalog size affects every request: agent clients that register MCP tools in
 
 | Toolset | Tools | Schema size |
 |---------|------:|------------:|
-| `core` (default) | 27 | ~2.9K tokens |
-| `tasks` | 82 | ~8.0K tokens |
-| `projects` | 58 | ~5.2K tokens |
-| `kb` | 80 | ~6.3K tokens |
-| `people` | 60 | ~5.7K tokens |
-| `time` | 32 | ~2.6K tokens |
-| `admin` | 149 | ~12.2K tokens |
-| `all` | Varies by permissions and installed modules | Varies |
+| `core` (default) | 38 | ~4.2K tokens |
+| `tasks` | 90 | ~9.0K tokens |
+| `projects` | 66 | ~6.0K tokens |
+| `kb` | 85 | ~6.8K tokens |
+| `people` | 83 | ~7.2K tokens |
+| `time` | 53 | ~4.1K tokens |
+| `admin` | 195 | ~16.0K tokens |
+| `all` | 722 core tools + module tools (permission-filtered) | ~62K tokens |
 
 The full catalog is ~18× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 
@@ -1093,6 +1093,158 @@ After `crm_admin/update_module`, read the module again with `crm_get_module`: co
 | `crm_create_invitation` | Create invitation | user.manage | email |
 
 ---
+
+
+### Extended and recent tools
+
+This table lists every registered tool that is not already described above (including the 2026-12 extension: finance/rate cards, languages, AI provider administration, extended chat/knowledge/CRM workflows, module marketplace/diagnostics, cron/error logs). Live availability still depends on the caller's permissions and installed modules.
+
+| Tool | Purpose | Permission | Side effects |
+|------|-----------|------------|--------------|
+| `crm_add_project_client_chat_participant` | Add an external participant to a project client chat. | all: project.manage | data change |
+| `crm_agent_capabilities` | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. | all: task.manage | none |
+| `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
+| `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
+| `crm_clear_idea_ai_debug_log` | Delete the stored AI iteration log for an idea. | any: ai.admin | none |
+| `crm_clear_idea_ai_interview` | Delete every interview question, answer and AI iteration generated for an idea. | any: idea.manage | none |
+| `crm_create_ai_admin_log_review` | Generate an AI review of system logs. | all: ai.admin | data change |
+| `crm_create_ai_admin_webhook_health` | Generate an AI webhook health review. | all: ai.admin | data change |
+| `crm_create_ai_admin_workflow_audit` | Generate an AI workflow rule audit. | all: ai.admin | data change |
+| `crm_create_ai_calendar_agenda` | Generate an AI agenda for a calendar event. | all: ai.use | data change |
+| `crm_create_ai_client_data_quality` | Analyze client data quality with AI. | all: ai.use | data change |
+| `crm_create_ai_client_meeting_prep` | Generate AI meeting preparation notes for a client. | all: ai.use | data change |
+| `crm_create_ai_client_safe_report` | Generate an AI client-safe report. | all: ai.use | data change |
+| `crm_create_ai_client_summary` | Generate an AI summary for a client. | all: ai.use | data change |
+| `crm_create_ai_project_client_report` | Generate an AI client-facing report for a project. | all: ai.use | data change |
+| `crm_create_ai_provider` | Create an AI provider configuration. | all: ai.admin | data change |
+| `crm_create_ai_task_comment_draft` | Generate an AI draft comment for a task. | all: ai.use | data change |
+| `crm_create_ai_task_priority` | Generate an AI priority ordering for a task list. | all: ai.use | data change |
+| `crm_create_idea_ai_analysis` | Run the first AI analysis pass for an idea. | any: idea.manage | data change |
+| `crm_create_idea_ai_refine` | Refine idea analysis after answering questions. | any: idea.manage | data change |
+| `crm_create_idea_ai_tasks` | Create CRM tasks from a suggested idea task tree. | any: idea.manage | data change |
+| `crm_create_organization_invitation` | Invite a user to an organization. | all: organization.manage | data change |
+| `crm_create_project_from_idea_tasks` | Create a CRM project and hierarchical tasks from the suggested idea tasks. | any: idea.manage, project.manage | data change |
+| `crm_create_project_status` | Create a custom task status for one project workflow. | all: project.manage | data change |
+| `crm_create_rate_card` | Create a rate card. | all: finance.ratecard.manage | data change |
+| `crm_create_rate_card_assignment` | Assign a rate card to a counterparty or project. | all: finance.ratecard.manage | data change |
+| `crm_create_rate_card_line` | Add a line to a rate card. | all: finance.ratecard.manage | data change |
+| `crm_deactivate_external_user` | Deactivate an external client-portal user. | all: contact.manage | data change |
+| `crm_decompose_idea_tasks` | Generate task decomposition from the final idea analysis. | any: idea.manage | none |
+| `crm_delete_ai_provider` | Delete an AI provider configuration. | all: ai.admin | data change |
+| `crm_delete_ai_provider_secret` | Remove the stored API key of an AI provider. | all: ai.admin | data change |
+| `crm_delete_custom_field` | Delete a custom field definition by public id. | all: task.manage | data change |
+| `crm_delete_language` | Delete an installed language pack. | all: settings.manage | data change |
+| `crm_delete_profile_avatar` | Remove the authenticated user avatar. | self | data change |
+| `crm_delete_rate_card_assignment` | Delete a rate card assignment. | all: finance.ratecard.manage | data change |
+| `crm_delete_rate_card_line` | Delete a rate card line. | all: finance.ratecard.manage | data change |
+| `crm_ensure_project_client_chat` | Ensure and return the client chat for a project. | all: project.manage | none |
+| `crm_generate_idea_additional_questions` | Generate additional clarification questions for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_ai_interview` | Generate the next AI interview question batch for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_final_recommendation` | Generate the final recommendation block for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_gap_questions` | Generate gap-focused questions for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_implementation_plan` | Generate the implementation plan for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_pitfalls_report` | Generate the hidden pitfalls report for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_potential_score` | Generate the idea potential score block. | any: idea.manage | data change |
+| `crm_generate_idea_refined_card` | Generate the refined card for an idea after questions are answered. | any: idea.manage | data change |
+| `crm_generate_idea_risk_report` | Generate the idea risk report block. | any: idea.manage | data change |
+| `crm_generate_idea_suggested_tasks` | Generate the suggested task tree for an idea. | any: idea.manage | data change |
+| `crm_generate_idea_understanding_card` | Generate or rebuild the understanding card for an idea. | any: idea.manage | data change |
+| `crm_generate_next_idea_questions` | Generate the next cycle of questions for an idea. | any: idea.manage | data change |
+| `crm_get_chat_ai_run` | Read the current AI assistant run state for a chat. | any: chat.use, task.manage, project.manage | data change |
+| `crm_get_chat_message_history` | Get edit history for a chat message. | any: chat.use, task.manage, project.manage | none |
+| `crm_get_dashboard_insights` | Get a dashboard insights widget payload. | all: task.manage | none |
+| `crm_get_idea_additional_questions` | Load already generated additional clarification questions for an idea. | any: idea.manage | data change |
+| `crm_get_idea_ai_debug_log` | Load the debug snapshot for an idea AI workflow. | any: ai.admin | none |
+| `crm_get_idea_final_recommendation` | Load the final recommendation block for an idea. | any: idea.manage | none |
+| `crm_get_idea_gap_questions` | Load gap-focused questions for an idea. | any: idea.manage | none |
+| `crm_get_idea_implementation_plan` | Load the implementation plan for an idea. | any: idea.manage | none |
+| `crm_get_idea_pitfalls_report` | Load the hidden pitfalls report for an idea. | any: idea.manage | none |
+| `crm_get_idea_potential_score` | Load the current potential score block for an idea. | any: idea.manage | none |
+| `crm_get_idea_questions` | List all AI questions for an idea. | any: idea.view, idea.manage | none |
+| `crm_get_idea_refined_card` | Load the refined card for an idea. | any: idea.manage | none |
+| `crm_get_idea_risk_report` | Load the current risk report for an idea. | any: idea.manage | none |
+| `crm_get_idea_state` | Load the full AI state for an idea. | any: idea.view, idea.manage | none |
+| `crm_get_idea_suggested_tasks` | Load the suggested task tree for an idea. | any: idea.manage | none |
+| `crm_get_idea_task_drafts` | Load task drafts created by the idea workflow. | any: idea.view, idea.manage | none |
+| `crm_get_idea_understanding_card` | Load the current understanding card for an idea. | any: idea.manage | none |
+| `crm_get_knowledge_client_page` | Get one client-visible knowledge page (external portal). | self | none |
+| `crm_get_knowledge_team_material_counts` | Get team material counts for a batch of CRM entities. | all: knowledge.view | none |
+| `crm_get_knowledge_team_pages` | Get knowledge pages attached to the team(s) behind a CRM entity. | all: knowledge.view | none |
+| `crm_get_marketplace_catalog` | List the official module marketplace catalog. | any: settings.manage, module.install | none |
+| `crm_get_marketplace_categories` | List module marketplace categories. | any: settings.manage, module.install | none |
+| `crm_get_marketplace_module` | Get one module marketplace product detail. | any: settings.manage, module.install | none |
+| `crm_get_module_diagnostics` | Get module subsystem diagnostics. | all: settings.manage | none |
+| `crm_get_my_earnings` | Get the authenticated user own payout earnings. | all: task.manage | none |
+| `crm_get_my_earnings_available` | Check whether own payout data is available to the authenticated user. | all: task.manage | none |
+| `crm_get_page_kanban` | Get the first Kanban board page payload. | all: task.manage | none |
+| `crm_get_page_my_day` | Get the My Day page payload (overdue, today tasks, calendar, AI suggestion). | all: task.manage | none |
+| `crm_get_page_my_week` | Get the My Week page payload. | all: task.manage | none |
+| `crm_get_public_settings` | List whitelisted public settings for authenticated UI use. | self | data change |
+| `crm_get_rate_card` | Get one rate card by public id. | all: finance.ratecard.manage | none |
+| `crm_get_role_menu_template` | Get the menu template assigned to a role. | all: role.manage | none |
+| `crm_get_task_sidebar` | Get the current user task detail sidebar blocks and catalog. | all: task.manage | none |
+| `crm_get_team_menu_template` | Get the menu template assigned to a team. | all: team.manage | none |
+| `crm_get_user_menu_preferences` | Admin: read one user menu preferences. | all: user.manage | none |
+| `crm_get_webhook` | Get one webhook subscription without secrets. | all: webhook.manage | none |
+| `crm_grant_external_user_project_access` | Grant an external user access to a project. | all: project.manage | data change |
+| `crm_install_marketplace_module` | Install a module from the official marketplace. | all: module.install | data change |
+| `crm_invite_external_user` | Invite an external client-portal user from a contact. | all: contact.manage | data change |
+| `crm_list_admin_languages` | Admin: list all installed languages and their status. | all: settings.manage | none |
+| `crm_list_all_error_logs` | List aggregated error log entries (root only). | all: logs.view (root only) | none |
+| `crm_list_available_organizations` | List workspaces available to the authenticated user. | self | none |
+| `crm_list_cron_executions` | List module cron task execution history (root only). | all: logs.view (root only) | none |
+| `crm_list_cron_tasks` | List scheduled module cron tasks and heartbeat status (root only). | all: logs.view (root only) | none |
+| `crm_list_external_user_project_access` | List project grants of an external user. | all: contact.manage | none |
+| `crm_list_external_users` | List external client-portal users visible to the current CRM user. | all: contact.manage | none |
+| `crm_list_idea_ai_iterations` | List AI iterations saved for an idea. | any: idea.view, idea.manage | none |
+| `crm_list_knowledge_client_pages` | List client-visible knowledge pages linked to a project (external portal). | self | none |
+| `crm_list_languages` | List enabled languages and the default locale. | self | none |
+| `crm_list_module_error_logs` | List module error log entries (root only). | all: logs.view (root only) | none |
+| `crm_list_organization_invitations` | List invitations for an organization. | all: organization.manage | none |
+| `crm_list_project_statuses` | List status dictionary entries available for one project workflow. | any: project.manage, project.view | none |
+| `crm_list_rate_card_assignments` | List rate card assignments. | all: finance.ratecard.manage | data change |
+| `crm_list_rate_card_lines` | List lines of a rate card. | all: finance.ratecard.manage | none |
+| `crm_list_rate_cards` | List rate cards. | all: finance.ratecard.manage | none |
+| `crm_list_rate_locks` | List locked rate periods and auto-close status. | all: finance.rate.manage | data change |
+| `crm_list_server_errors` | List server error log entries (root only). | all: logs.view (root only) | none |
+| `crm_lock_rates` | Lock rates for a date period. | all: finance.rate.manage | data change |
+| `crm_preview_rate` | Preview resolved cost, bill and payout rates for a scope. | all: task.manage | none |
+| `crm_purge_knowledge_trash` | Run the knowledge recycle-bin purge sweep now. | all: knowledge.admin | data change |
+| `crm_purge_module` | Purge an uninstalled/removed module files (root only). | all: settings.manage (root only) | data change |
+| `crm_recalculate_rates` | Recalculate worklog rate snapshots over a date range. | all: finance.rate.manage | data change |
+| `crm_remap_delete_status` | Delete a status after moving tasks to another status. | all: task.manage | data change |
+| `crm_remove_project_client_chat_participant` | Remove a participant from a project client chat. | all: project.manage | data change |
+| `crm_resend_organization_invitation` | Resend an organization invitation. | all: organization.manage | data change |
+| `crm_reset_branding_logo` | Remove the custom branding logo and restore the default mark. | all: settings.manage | data change |
+| `crm_reset_idea_analysis` | Reset the whole idea analysis workflow and remove generated AI artifacts. | any: idea.manage | data change |
+| `crm_retry_idea_analysis` | Retry a failed idea analysis block. | any: idea.manage | none |
+| `crm_revoke_external_user_project_access` | Revoke an external user project access grant. | all: project.manage | data change |
+| `crm_revoke_organization_invitation` | Revoke an organization invitation. | all: organization.manage | data change |
+| `crm_run_due_cron` | Run all due module cron tasks now (root only). | all: logs.view (root only) | data change |
+| `crm_run_idea_analysis` | Run the full staged analysis pipeline for an idea. | any: idea.manage | data change |
+| `crm_run_idea_analysis_step` | Run one specific idea analysis step. | any: idea.manage | data change |
+| `crm_save_idea_answers` | Persist answers for an idea without forcing the full refinement flow. | any: idea.manage | data change |
+| `crm_save_idea_interview_answers` | Save interview answers for an idea and continue the workflow. | any: idea.manage | data change |
+| `crm_save_project_statuses` | Save a project workflow status set (default or custom ordered items). | all: project.manage | data change |
+| `crm_save_role_menu_template` | Save the menu template for a role. | all: role.manage | data change |
+| `crm_save_task_sidebar` | Save the current user task detail sidebar block order. | all: task.manage | data change |
+| `crm_save_team_menu_template` | Save the menu template for a team. | all: team.manage | data change |
+| `crm_save_user_menu_preferences` | Admin: save one user menu preferences. | all: user.manage | data change |
+| `crm_set_ai_provider_secret` | Store or replace the encrypted API key of an AI provider. | all: ai.admin | data change |
+| `crm_set_default_language` | Set the default CRM language. | all: settings.manage | data change |
+| `crm_step_chat_ai_run` | Advance, resume, cancel or confirm an AI assistant run in a chat. | any: chat.use, task.manage, project.manage | data change |
+| `crm_submit_idea_answers` | Submit answers to the idea workflow and continue refinement. | any: idea.manage | none |
+| `crm_sync_ai_models` | Synchronize the model list of an AI provider. | all: ai.admin | none |
+| `crm_test_ai_provider` | Test connectivity of an AI provider. | all: ai.admin | none |
+| `crm_tick_module_queue` | Run one bounded module job queue batch. | all: settings.manage | none |
+| `crm_toggle_language` | Enable or disable a language. | all: settings.manage | data change |
+| `crm_unlock_rates` | Unlock rates for a date period. | all: finance.rate.manage | data change |
+| `crm_update_ai_provider` | Update an AI provider configuration. | all: ai.admin | data change |
+| `crm_update_ai_retention_policy` | Update one AI retention policy window in days. | all: ai.admin | data change |
+| `crm_update_idea_task_draft` | Update one task draft produced by the idea workflow. | any: idea.manage | data change |
+| `crm_update_organization_member_role` | Change an organization member role. | all: organization.manage | data change |
+| `crm_update_rate_card` | Update a rate card. | all: finance.ratecard.manage | data change |
+| `crm_update_rate_card_line` | Update a rate card line. | all: finance.ratecard.manage | data change |
 
 ## MCP resources
 
