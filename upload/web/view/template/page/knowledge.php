@@ -276,7 +276,7 @@
 </div>
 
 <div class="modal fade" id="kbSpaceEditModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="kbSpaceEditForm">
+  <div class="modal-dialog modal-lg modal-dialog-centered"><form class="modal-content" id="kbSpaceEditForm">
     <div class="modal-header">
       <h5 class="modal-title"><?= htmlspecialchars($t('knowledge.edit_space_title', 'Редактировать раздел'), ENT_QUOTES, 'UTF-8') ?></h5>
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('knowledge.modal_close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>"></button>
