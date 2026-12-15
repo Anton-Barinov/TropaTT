@@ -231,6 +231,7 @@ final class ModuleController
             }
 
             $mc->initFromManifest($name, $manifest);
+            $this->invokeModuleLifecycle($name, 'onInstall');
 
             return JsonResponse::success('MODULE_INSTALLED', $this->t('module/messages.installed'), ['name' => $name, 'version' => $manifest->version]);
         } catch (\Throwable $e) {
@@ -286,6 +287,7 @@ final class ModuleController
             }
 
             $mc->setActive($name);
+            $this->invokeModuleLifecycle($name, 'onActivate');
 
             try {
                 $jobs = $this->container->get('module.job_dispatcher');
@@ -340,6 +342,7 @@ final class ModuleController
             }
 
             $mc->setInactive($name);
+            $this->invokeModuleLifecycle($name, 'onDeactivate');
 
             try {
                 if (str_starts_with($name, 'crm.language-pack-') && $this->container->has('service.language_registry')) {
@@ -388,6 +391,9 @@ final class ModuleController
         }
 
         $manifest = $pm->getManifest($name);
+        if ($manifest !== null) {
+            $this->invokeModuleLifecycle($name, 'onUninstall');
+        }
         if ($manifest !== null && $manifest->migrations !== null) {
             $migrationDir = $pm->getModulesDir() . '/' . $manifest->name . '/' . $manifest->migrations;
             $rollback = $mm->rollbackAll($name, $migrationDir);
@@ -1069,6 +1075,43 @@ final class ModuleController
             }
         }
         return $user;
+    }
+
+    /**
+     * Invoke a module lifecycle hook when the service provider implements
+     * ModuleLifecycleInterface. Failures are logged and never break the core
+     * module operation.
+     */
+    private function invokeModuleLifecycle(string $name, string $method): void
+    {
+        try {
+            $pm = $this->container->get('plugin.manager');
+            $manifest = $pm->getManifest($name);
+            if ($manifest === null || $manifest->serviceProvider === null || $manifest->serviceProvider === '') {
+                return;
+            }
+            $className = $manifest->serviceProvider;
+            if (!class_exists($className) && $this->container->has('module.autoloader')) {
+                $autoloader = $this->container->get('module.autoloader');
+                if (is_object($autoloader) && method_exists($autoloader, 'registerModule')) {
+                    $autoloader->registerModule($manifest->name, $manifest->vendor);
+                }
+            }
+            if (!class_exists($className)) {
+                return;
+            }
+            $provider = new $className();
+            if (!$provider instanceof \Api\System\Library\Module\ModuleLifecycleInterface) {
+                return;
+            }
+            if (in_array($method, ['onInstall', 'onActivate', 'onDeactivate', 'onUninstall'], true)) {
+                $provider->{$method}($this->container);
+            } elseif ($method === 'onUpdate') {
+                $provider->onUpdate($this->container, '', $manifest->version);
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[ModuleController] lifecycle ' . $method . ' failed for ' . $name . ': ' . $e->getMessage());
+        }
     }
 
     private function canInstallModules(): bool

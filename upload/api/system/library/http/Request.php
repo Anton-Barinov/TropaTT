@@ -277,6 +277,12 @@ final class Request
         if ($drawioRoute && in_array($method, ['POST', 'PATCH'], true)) {
             return self::DRAWIO_MAX_RAW_BODY_BYTES;
         }
+        // The inbound 1C-Connect webhook route is a single public route; apply
+        // its hard body cap to every HTTP method so a non-POST request cannot
+        // bypass the early limit before the handler answers 405.
+        if (preg_match('#^/(?:api/v1/)?_module/crm\.one-c-connect/webhook/[a-f0-9]{32}$#D', $normalizedPath) === 1) {
+            return self::ONE_C_CONNECT_WEBHOOK_MAX_RAW_BODY_BYTES;
+        }
         if ($method !== 'POST') {
             return null;
         }
@@ -306,10 +312,6 @@ final class Request
 
         if (preg_match('#^/(?:api/v1/)?_module/crm\.ecommerce-gateway/v1/(?:orders|quick-orders|callbacks|feedback|forms|stock)$#D', $normalizedPath) === 1) {
             return self::ECOMMERCE_INGEST_MAX_RAW_BODY_BYTES;
-        }
-
-        if (preg_match('#^/(?:api/v1/)?_module/crm\.one-c-connect/webhook/[a-f0-9]{32}$#D', $normalizedPath) === 1) {
-            return self::ONE_C_CONNECT_WEBHOOK_MAX_RAW_BODY_BYTES;
         }
 
         return null;

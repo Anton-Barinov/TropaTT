@@ -198,12 +198,19 @@ final class ConnectorCredentialStore implements ConnectorCredentialStoreInterfac
 
     private function deriveKey(string $moduleName): string
     {
-        $base = $this->masterKey ?? (string)getenv('APP_KEY');
+        $base = trim((string)($this->masterKey ?? ''));
         if ($base === '') {
-            $base = (string)getenv('WEBHOOK_SECRET_KEY');
+            $base = trim((string)getenv('APP_KEY'));
         }
         if ($base === '') {
-            $base = 'tropatt_default_connector_key_fallback_replace_in_prod';
+            $base = trim((string)getenv('WEBHOOK_SECRET_KEY'));
+        }
+        $lower = strtolower($base);
+        if ($base === ''
+            || strlen($base) < 32
+            || str_contains($lower, 'tropatt_default_connector_key_fallback')
+            || str_contains($lower, 'replace_in_prod')) {
+            throw new RuntimeException('CONNECTOR_MASTER_KEY_MISSING');
         }
 
         return hash_hkdf('sha256', $base, 32, 'connector_credentials_v1', $moduleName);
