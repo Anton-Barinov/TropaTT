@@ -324,9 +324,15 @@ final class UserProfileService
                 }
                 $expected = (int)($channel['revision'] ?? -1);
                 if ($expected !== $provider->revision($organizationId, $userId)) {
+                    if ($ownTransaction && $this->pdo?->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
                     return ['ok' => false, 'code' => 'REVISION_CONFLICT'];
                 }
                 if ($this->pdo === null) {
+                    if ($ownTransaction && $this->pdo?->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
                     return ['ok' => false, 'code' => 'PREFERENCES_SAVE_FAILED'];
                 }
                 $result = $provider->save($organizationId, $userId, $rows, $expected, $this->pdo);

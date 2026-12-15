@@ -122,6 +122,11 @@ final class ProjectController extends BaseController
                     'task_key_prefix' => [$message],
                 ]);
             }
+            if ($item === 'INVALID_PLANNED_DATES') {
+                return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
+                    'planned_end_date' => ['planned_end_date must not be before planned_start_date'],
+                ]);
+            }
 
             $this->dispatchModuleHook(ModuleEvents::PROJECT_CREATED, [
                 'project_id' => (int)($item['id'] ?? 0),
@@ -225,6 +230,11 @@ final class ProjectController extends BaseController
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
         if ($item === 'ROW_VERSION_CONFLICT') {
             return $this->error('ROW_VERSION_CONFLICT', $this->t('project/messages.row_version_conflict'), 409);
+        }
+        if ($item === 'INVALID_PLANNED_DATES') {
+            return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
+                'planned_end_date' => ['planned_end_date must not be before planned_start_date'],
+            ]);
         }
         if (is_array($item) && isset($item['error']) && $item['error'] === 'PROJECT_HAS_OPEN_TASKS') {
             $openCount = (int)($item['open_task_count'] ?? 0);
