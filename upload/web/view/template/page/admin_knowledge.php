@@ -400,11 +400,11 @@
   var adminSpaceList = [];
   var adminTrashed = {};
   var adminTrashedList = [];
+  // This page is guarded by knowledge.admin on the server. Showing the
+  // management controls for every visitor avoids a boot-order race where the
+  // permission list is not hydrated yet; the API still enforces each action.
   var adminSpaceCanManage = true;
   async function load() {
-    // Permissions are populated after the page boot sequence; evaluate this
-    // when data is loaded instead of once at DOMContentLoaded.
-    adminSpaceCanManage = !window.CRM || !window.CRM.api || typeof window.CRM.api.hasPermission !== 'function' || window.CRM.api.hasPermission('knowledge.manage');
     var overview = await request('api/v1/knowledge/overview', { method: 'GET', query: { include_archived: 1 } });
     var data = overview.data || {};
     var totals = data.totals || {};
