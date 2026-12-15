@@ -6,7 +6,7 @@ namespace Api\System\Library\Service;
 final class AiChatSafetyPolicy
 {
     private const ACTIONS = [
-        'crm_task' => ['list','get','get_by_key','board','list_subtasks','list_checklists','list_checklist_items','list_comments','list_dependencies','list_relations','list_tags','create','update','delete','create_subtask','update_subtask','create_checklist','create_checklist_item','update_checklist_item','add_comment'],
+        'crm_task' => ['list','get','get_by_key','board','list_subtasks','list_checklists','list_checklist_items','list_comments','list_dependencies','list_relations','list_tags','list_files','create','update','delete','create_subtask','update_subtask','create_checklist','create_checklist_item','update_checklist_item','add_comment','delete_file'],
         'crm_project' => ['list','get','summary','workload','timeline','list_milestones','list_cycles','create','update'],
         'crm_people' => ['list_users','get_user','list_teams','list_departments'],
         'crm_crm' => ['list_clients','get_client','list_contacts','get_contact','list_companies','get_company','list_counterparties','get_counterparty','create_client','update_client','create_contact','update_contact'],

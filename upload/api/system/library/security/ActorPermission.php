@@ -40,6 +40,9 @@ final class ActorPermission
         if (isset($actor['role']) && is_string($actor['role'])) {
             $roles[] = $actor['role'];
         }
+        if (isset($actor['role_code']) && is_string($actor['role_code'])) {
+            $roles[] = $actor['role_code'];
+        }
         $normalizedRoles = array_map('strtolower', array_map('strval', $roles));
         return array_intersect($normalizedRoles, ['admin', 'administrator', 'super_admin', 'superadmin', 'super_administrator', 'root']) !== [];
     }

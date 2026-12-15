@@ -471,6 +471,9 @@ return [
         'update_subtask' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'get_sidebar' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'save_sidebar' => ['mode' => 'all', 'permissions' => ['task.manage']],
+        'list_files' => ['mode' => 'all', 'permissions' => ['task.manage']],
+        'upload_file' => ['mode' => 'all', 'permissions' => ['task.manage']],
+        'delete_file' => ['mode' => 'all', 'permissions' => ['task.manage']],
     ],
     'crm_time' => [
         'create_business_calendar' => ['mode' => 'all', 'permissions' => ['settings.manage']],

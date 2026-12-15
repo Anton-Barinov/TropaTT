@@ -26,7 +26,7 @@ Core-профиль использует **mega-tools и оркестратор�
 
 | Mega-tool / Оркестратор | Домен | Действия / Назначение |
 |-------------------------|-------|-----------------------|
-| `crm_task` | Задачи, подзадачи, комментарии, теги, чек-листы, зависимости, связи, доска, активность, раскладка сайдбара | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, get_sidebar, save_sidebar, + 20 поддействий |
+| `crm_task` | Задачи, подзадачи, комментарии, теги, чек-листы, зависимости, связи, доска, активность, файлы, раскладка сайдбара | list, get, get_by_key, create, update, delete, move, bulk_update, board, activity, list_files, upload_file, delete_file, get_sidebar, save_sidebar, + 20 поддействий |
 | `crm_project` | Проекты, вехи, циклы, модули, шаблоны, статусы проектов, файлы, клиентский кабинет | list, get, create, update, delete, summary, risks, timeline, workload, list_statuses, create_status, save_statuses, list_files, upload_file, delete_file, + 25 поддействий |
 | `crm_people` | Пользователи, команды, департаменты, роли, шаблоны меню, приглашения, impersonation | list_users, get_user, create_user, get_role_menu_template, save_role_menu_template, get_team_menu_template, save_team_menu_template, get_user_menu_preferences, save_user_menu_preferences, + 20 поддействий |
 | `crm_crm` | Клиенты, контрагенты, компании, контакты, организации, приглашения организаций, внешние пользователи портала, файлы | list_clients, get_client, create_client, list_organization_invitations, list_external_users, list_files, upload_file, delete_file, + 20 поддействий |

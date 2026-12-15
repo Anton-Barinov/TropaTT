@@ -707,7 +707,7 @@ Available profiles: `core` (default), `tasks`, `projects`, `kb`, `people`, `time
 
 The `core` profile uses **mega-tools** — consolidated tools that cover an entire domain with an `action` parameter:
 
-- `crm_task` — ALL task operations (list, get, create, update, delete, move, comments, subtasks, tags, checklists, dependencies, relations, estimates, board, activity)
+- `crm_task` — ALL task operations (list, get, create, update, delete, move, comments, subtasks, tags, checklists, dependencies, relations, estimates, board, activity, files)
 - `crm_project` — ALL project operations (list, get, create, update, delete, summary, risks, timeline, milestones, cycles, modules, templates)
 - `crm_people` — users, teams, departments, roles, invitations, impersonation
 - `crm_crm` — clients, counterparties, companies, contacts, organizations
@@ -3467,11 +3467,12 @@ MD;
         // --- crm_task: tasks, subtasks, comments, tags, checklists, dependencies, relations, board, activity ---
 $tools[] = $this->tool(
             'crm_task',
-            'Unified task management. Use this tool for ALL task operations: list, get, create, update, delete, move, bulk update, board view, get by key, comments, subtasks, tags, checklists, dependencies, relations, estimates, saved views, recurring rules, reminders, SLA, workflow rules, approvals. When the user asks about tasks, always start here. Returns task data with public_id (tsk_...), title, status, priority, assignee, project.',
+            'Unified task management. Use this tool for ALL task operations: list, get, create, update, delete, move, bulk update, board view, get by key, comments, subtasks, tags, checklists, dependencies, relations, estimates, saved views, recurring rules, reminders, SLA, workflow rules, approvals, and task files. When the user asks about tasks, always start here. Returns task data with public_id (tsk_...), title, status, priority, assignee, project.',
             [
                 'action' => ['type' => 'string', 'enum' => [
                     'list', 'get', 'get_by_key', 'create', 'update', 'delete', 'move', 'bulk_update',
                     'board', 'activity',
+                    'list_files', 'upload_file', 'delete_file',
                     'list_comments', 'add_comment', 'update_comment', 'delete_comment',
                     'get_comment_draft', 'save_comment_draft', 'delete_comment_draft',
                     'list_subtasks', 'create_subtask', 'update_subtask', 'delete_subtask',
@@ -3530,6 +3531,10 @@ $tools[] = $this->tool(
                 'depends_on_task_public_id' => ['type' => 'string', 'description' => 'Public identifier.'],
                 'entity_public_id' => ['type' => 'string', 'description' => 'Linked entity public_id.'],
                 'entity_type' => ['type' => 'string', 'description' => 'Linked entity type (task/project/client/...).'],
+                'file_public_id' => ['type' => 'string', 'description' => 'File public_id (fil_...) for delete_file. Aliases public_id.'],
+                'name' => ['type' => 'string', 'description' => 'File name for upload_file.'],
+                'mime_type' => ['type' => 'string', 'description' => 'File MIME type for upload_file.'],
+                'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file.'],
                 'estimate_set_public_id' => ['type' => 'string', 'description' => 'Public identifier.'],
                 'is_done' => ['type' => 'boolean', 'description' => 'Boolean flag.'],
                 'is_completed' => ['type' => 'boolean', 'description' => 'Boolean flag (alias for is_done).'],
@@ -3612,6 +3617,7 @@ $tools[] = $this->tool(
                 'name' => ['type' => 'string', 'description' => 'File name for upload_file.'],
                 'mime_type' => ['type' => 'string', 'description' => 'File MIME type for upload_file.'],
                 'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file.'],
+                'file_public_id' => ['type' => 'string', 'description' => 'File public_id (fil_...) for delete_file.'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
                 'code' => ['type' => 'string', 'description' => 'Status code.'],
             ],
@@ -3716,6 +3722,7 @@ $tools[] = $this->tool(
                 'entity_public_id' => ['type' => 'string', 'description' => 'Linked entity public_id.'],
                 'mime_type' => ['type' => 'string', 'description' => 'File MIME type for upload_file.'],
                 'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded file content for upload_file.'],
+                'file_public_id' => ['type' => 'string', 'description' => 'File public_id (fil_...) for delete_file.'],
                 'role_public_id' => ['type' => 'string', 'description' => 'Role public_id for organization invitations.'],
                 'project_public_id' => ['type' => 'string', 'description' => 'Project public_id for external user grants.'],
             ],
@@ -5963,6 +5970,9 @@ $tools[] = $this->tool(
             'bulk_update' => $this->crmBulkUpdateTasks($args),
             'board' => $this->crmGetTaskBoard($args),
             'activity' => $this->crmListTaskActivity($args),
+            'list_files' => $this->crmListFiles($args),
+            'upload_file' => $this->crmUploadFileBase64($args),
+            'delete_file' => $this->crmDeleteFile($args),
             'list_comments' => $this->crmListTaskComments($args),
             'add_comment' => $this->crmAddTaskComment($args),
             'update_comment' => $this->crmUpdateComment($args),
@@ -14938,16 +14948,16 @@ $tools[] = $this->tool(
 
     private function crmDeleteFile(array $arguments): array
     {
-        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        $publicId = $this->argumentPublicId($arguments, ['file_public_id', 'public_id']);
         if ($publicId === '') {
-            return ['error' => 'public_id is required.'];
+            return ['error' => 'public_id or file_public_id is required.'];
         }
 
         /** @var FileService $service */
         $service = $this->container->get('service.file');
         return $service->delete($publicId, $this->actor())
             ? ['ok' => true, 'public_id' => $publicId]
-            : ['error' => 'File not found.'];
+            : ['error' => 'File not found or deletion is not allowed.'];
     }
 
     private function isAllowedFileEntityType(string $entityType): bool
