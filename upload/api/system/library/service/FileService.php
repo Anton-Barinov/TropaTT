@@ -591,15 +591,16 @@ final class FileService
             return false;
         }
 
+        // The external client portal is read-only for attachments: guests can
+        // upload to visible entities but never delete files, not even their own.
+        if (!empty((int)($actor['is_external'] ?? 0))) {
+            return false;
+        }
+
         $uploaderId = (int)($file['uploader_user_id'] ?? 0);
         // The author of an upload can always remove their own file.
         if ($uploaderId > 0 && $actorId === $uploaderId) {
             return true;
-        }
-
-        // External guests can never delete someone else's file.
-        if (!empty((int)($actor['is_external'] ?? 0))) {
-            return false;
         }
 
         $entityType = (string)($file['entity_type'] ?? '');
