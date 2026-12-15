@@ -2636,7 +2636,7 @@ MD;
                 'description' => ['type' => 'string'],
                 'icon' => ['type' => 'string'],
                 'color' => ['type' => 'string'],
-                'visibility' => ['type' => 'string', 'enum' => ['public', 'restricted', 'private'], 'default' => 'public'],
+                'visibility' => ['type' => 'string', 'enum' => ['public', 'restricted', 'private'], 'default' => 'private'],
                 'default_access_level' => ['type' => 'string', 'enum' => ['view', 'comment', 'edit'], 'default' => 'view'],
                 'parent_public_id' => ['type' => 'string'],
                 'sort_order' => ['type' => 'integer'],

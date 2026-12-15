@@ -895,6 +895,7 @@ return array (
     'visibility_private' => 'Private',
     'visibility_public' => 'Public',
     'visibility_restricted' => 'Restricted',
+    'space_visibility_hint' => 'A public section is visible to every employee with knowledge access. Restricted and private sections are visible only to the owner and explicitly granted users or groups.',
     'title' => 'TropaTT — Knowledge base',
     'page_title' => 'Knowledge base',
     'subtitle' => 'Policies, instructions, FAQ and project knowledge for the team.',

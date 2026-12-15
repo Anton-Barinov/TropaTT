@@ -261,7 +261,7 @@ final class KnowledgeRepository
                 'icon' => $this->nullableShort($payload['icon'] ?? 'book-open', 64),
                 'color' => $this->nullableShort($payload['color'] ?? '#0f8f72', 32),
                 'owner_user_id' => $actorId,
-                'visibility' => $this->choice((string)($payload['visibility'] ?? 'public'), ['public', 'restricted', 'private'], 'public'),
+                'visibility' => $this->choice((string)($payload['visibility'] ?? 'private'), ['public', 'restricted', 'private'], 'private'),
                 'default_access_level' => $this->choice((string)($payload['default_access_level'] ?? 'view'), ['view', 'comment', 'edit'], 'view'),
                 'parent_id' => $parentId,
                 'sort_order' => (int)($payload['sort_order'] ?? 100),
@@ -279,7 +279,7 @@ final class KnowledgeRepository
                 'icon' => $this->nullableShort($payload['icon'] ?? 'book-open', 64),
                 'color' => $this->nullableShort($payload['color'] ?? '#0f8f72', 32),
                 'owner_user_id' => $actorId,
-                'visibility' => $this->choice((string)($payload['visibility'] ?? 'public'), ['public', 'restricted', 'private'], 'public'),
+                'visibility' => $this->choice((string)($payload['visibility'] ?? 'private'), ['public', 'restricted', 'private'], 'private'),
                 'default_access_level' => $this->choice((string)($payload['default_access_level'] ?? 'view'), ['view', 'comment', 'edit'], 'view'),
                 'sort_order' => (int)($payload['sort_order'] ?? 100),
                 'created_at' => $now,
@@ -295,7 +295,7 @@ final class KnowledgeRepository
                 'icon' => $this->nullableShort($payload['icon'] ?? 'book-open', 64),
                 'color' => $this->nullableShort($payload['color'] ?? '#0f8f72', 32),
                 'owner_user_id' => $actorId,
-                'visibility' => $this->choice((string)($payload['visibility'] ?? 'public'), ['public', 'restricted', 'private'], 'public'),
+                'visibility' => $this->choice((string)($payload['visibility'] ?? 'private'), ['public', 'restricted', 'private'], 'private'),
                 'default_access_level' => $this->choice((string)($payload['default_access_level'] ?? 'view'), ['view', 'comment', 'edit'], 'view'),
                 'parent_id' => $parentId,
                 'sort_order' => (int)($payload['sort_order'] ?? 100),
@@ -312,7 +312,7 @@ final class KnowledgeRepository
                 'icon' => $this->nullableShort($payload['icon'] ?? 'book-open', 64),
                 'color' => $this->nullableShort($payload['color'] ?? '#0f8f72', 32),
                 'owner_user_id' => $actorId,
-                'visibility' => $this->choice((string)($payload['visibility'] ?? 'public'), ['public', 'restricted', 'private'], 'public'),
+                'visibility' => $this->choice((string)($payload['visibility'] ?? 'private'), ['public', 'restricted', 'private'], 'private'),
                 'default_access_level' => $this->choice((string)($payload['default_access_level'] ?? 'view'), ['view', 'comment', 'edit'], 'view'),
                 'sort_order' => (int)($payload['sort_order'] ?? 100),
                 'created_at' => $now,
@@ -2256,8 +2256,9 @@ final class KnowledgeRepository
         $organizationId = (int)($actor['organization_id'] ?? 0);
         $teamIds = $actorId > 0 ? $this->actorTeamIds($actorId, $organizationId > 0 ? $organizationId : null) : [];
         $departmentIds = $actorId > 0 ? $this->actorDepartmentIds($actorId, $organizationId > 0 ? $organizationId : null) : [];
+        $ownOnly = $this->actorHasOwnOnlyKnowledgeScope($actor);
+        $canReadUnpublished = $this->actorCanReadUnpublishedKnowledge($actor);
         $params = [
-            'acl_public_rank' => $rank,
             'acl_space_perm_rank' => $rank,
             'acl_page_perm_rank' => $rank,
             'acl_space_owner_user_id' => $actorId,
@@ -2265,6 +2266,12 @@ final class KnowledgeRepository
             'acl_space_perm_user_id' => $actorId,
             'acl_page_perm_user_id' => $actorId,
         ];
+        if (!$ownOnly) {
+            $params['acl_public_rank'] = $rank;
+        }
+        if (!$canReadUnpublished) {
+            $params['acl_page_status_owner_user_id'] = $actorId;
+        }
 
         $spaceRoleClause = '0=1';
         $pageRoleClause = '0=1';
@@ -2319,8 +2326,14 @@ final class KnowledgeRepository
 
         $rankSql = $this->accessRankSql('perm.access_level');
         $defaultRankSql = $this->accessRankSql($spaceAlias . '.default_access_level');
-        $sql = "({$stateSql}) AND (
-            ({$spaceAlias}.visibility = 'public' AND {$defaultRankSql} >= (0 + :acl_public_rank))
+        $publicSql = $ownOnly
+            ? '0=1'
+            : "({$spaceAlias}.visibility = 'public' AND {$defaultRankSql} >= (0 + :acl_public_rank))";
+        $publishedSql = $canReadUnpublished
+            ? ''
+            : "({$spaceAlias}.visibility <> 'public' OR {$pageAlias}.status = 'published' OR {$pageAlias}.owner_user_id = :acl_page_status_owner_user_id) AND ";
+        $sql = "({$stateSql}) AND " . $publishedSql . "(
+            {$publicSql}
             OR {$spaceAlias}.owner_user_id = :acl_space_owner_user_id
             OR {$pageAlias}.owner_user_id = :acl_page_owner_user_id
             OR EXISTS (
@@ -2364,12 +2377,15 @@ final class KnowledgeRepository
         $organizationId = (int)($actor['organization_id'] ?? 0);
         $teamIds = $actorId > 0 ? $this->actorTeamIds($actorId, $organizationId > 0 ? $organizationId : null) : [];
         $departmentIds = $actorId > 0 ? $this->actorDepartmentIds($actorId, $organizationId > 0 ? $organizationId : null) : [];
+        $ownOnly = $this->actorHasOwnOnlyKnowledgeScope($actor);
         $params = [
-            'acl_space_public_rank' => $rank,
             'acl_space_owner_user_id' => $actorId,
             'acl_space_perm_rank' => $rank,
             'acl_space_perm_user_id' => $actorId,
         ];
+        if (!$ownOnly) {
+            $params['acl_space_public_rank'] = $rank;
+        }
 
         $roleClause = '0=1';
         if ($roleIds !== []) {
@@ -2406,8 +2422,11 @@ final class KnowledgeRepository
 
         $rankSql = $this->accessRankSql('perm.access_level');
         $defaultRankSql = $this->accessRankSql($spaceAlias . '.default_access_level');
+        $publicSql = $ownOnly
+            ? '0=1'
+            : "({$spaceAlias}.visibility = 'public' AND {$defaultRankSql} >= (0 + :acl_space_public_rank))";
         $sql = "({$stateSql}) AND (
-            ({$spaceAlias}.visibility = 'public' AND {$defaultRankSql} >= (0 + :acl_space_public_rank))
+            {$publicSql}
             OR {$spaceAlias}.owner_user_id = :acl_space_owner_user_id
             OR EXISTS (
                 SELECT 1 FROM knowledge_space_permissions perm
@@ -2460,6 +2479,47 @@ final class KnowledgeRepository
         }
         $permissions = array_map('strval', (array)($actor['permission_codes'] ?? []));
         return in_array('*', $permissions, true) || in_array('knowledge.admin', $permissions, true);
+    }
+
+    /**
+     * knowledge.view opens every public space of the workspace. When a role
+     * carries knowledge.own_only, only owned and explicitly granted spaces and
+     * pages are visible; the public default branch is removed from both ACL
+     * queries. Root/knowledge.admin keep the existing bypass.
+     */
+    private function actorHasOwnOnlyKnowledgeScope(?array $actor): bool
+    {
+        if (!is_array($actor) || $actor === []) {
+            return false;
+        }
+        if (!class_exists(\Api\System\Library\Security\ActorPermission::class)) {
+            require_once dirname(__DIR__, 2) . '/system/library/security/ActorPermission.php';
+        }
+
+        return \Api\System\Library\Security\ActorPermission::hasKnowledgeOwnOnlyScope($actor);
+    }
+
+    /**
+     * Draft, review and archived pages are working material, not published
+     * knowledge. Only actors that can actually edit/review/manage pages may
+     * enumerate them; everybody else sees published pages plus their own
+     * pages (the owner needs to continue working on a draft created by them).
+     */
+    private function actorCanReadUnpublishedKnowledge(?array $actor): bool
+    {
+        if (!is_array($actor) || $actor === []) {
+            return false;
+        }
+        if ($this->actorBypassesKnowledgeAcl($actor)) {
+            return true;
+        }
+        $codes = array_map('strval', (array)($actor['permission_codes'] ?? []));
+        foreach (['knowledge.edit', 'knowledge.publish', 'knowledge.manage', 'knowledge.review'] as $code) {
+            if (in_array($code, $codes, true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function actorUserId(?array $actor): int
@@ -2697,7 +2757,7 @@ final class KnowledgeRepository
             'icon' => $this->nullableShort($payload['icon'] ?? 'book-open', 64),
             'color' => $this->nullableShort($payload['color'] ?? '#0f8f72', 32),
             'owner_user_id' => $actorId,
-            'visibility' => $this->choice((string)($payload['visibility'] ?? 'public'), ['public', 'restricted', 'private'], 'public'),
+            'visibility' => $this->choice((string)($payload['visibility'] ?? 'private'), ['public', 'restricted', 'private'], 'private'),
             'default_access_level' => $this->choice((string)($payload['default_access_level'] ?? 'view'), ['view', 'comment', 'edit'], 'view'),
             'sort_order' => (int)($payload['sort_order'] ?? 100),
             'source_type' => $this->nullableShort($payload['source_type'] ?? null, 64),
