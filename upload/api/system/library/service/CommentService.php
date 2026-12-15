@@ -119,16 +119,26 @@ final class CommentService
             $task = $this->tasks->findByPublicId($taskPublicId);
             $comment = $this->comments->findByPublicId($commentPublicId);
             if ($task && $comment && !$allowHistorical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $commentOrganizationId = (int)($task['organization_id'] ?? 0);
+                $assignmentVersion = (int)($task['row_version'] ?? 0);
+                if ($commentOrganizationId > 0 && class_exists(\Api\System\Library\Module\TaskAssignmentVersions::class)) {
+                    $assignmentVersion = \Api\System\Library\Module\TaskAssignmentVersions::current(
+                        $pdo,
+                        $commentOrganizationId,
+                        $taskPublicId,
+                        $assignmentVersion
+                    );
+                }
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $pdo,
                     'task',
                     $taskPublicId,
-                    (int)($task['organization_id'] ?? 0),
+                    $commentOrganizationId,
                     'comment',
                     'cmt:' . $commentPublicId,
                     [
                         'new_assignee_id' => (int)($task['assignee_user_id'] ?? 0),
-                        'assignment_version' => (int)($task['row_version'] ?? 0),
+                        'assignment_version' => $assignmentVersion,
                         'actor_id' => $effectiveAuthorId,
                         'author_id' => $effectiveAuthorId,
                         'comment_public_id' => $commentPublicId,

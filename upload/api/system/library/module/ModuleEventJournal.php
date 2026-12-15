@@ -19,6 +19,9 @@ final class ModuleEventJournal
     /** @var array<int,string>|null */
     private static ?array $activeModules = null;
 
+    /** @var \WeakMap<PDO,bool>|null */
+    private static ?\WeakMap $snapshotColumn = null;
+
     /** @return array<int,string> */
     public static function activeModules(PDO $pdo): array
     {
@@ -45,6 +48,22 @@ final class ModuleEventJournal
     public static function resetCache(): void
     {
         self::$activeModules = null;
+        self::$snapshotColumn = null;
+    }
+
+    private static function hasSnapshotColumn(PDO $pdo): bool
+    {
+        self::$snapshotColumn ??= new \WeakMap();
+        if (isset(self::$snapshotColumn[$pdo])) {
+            return (bool)self::$snapshotColumn[$pdo];
+        }
+        try {
+            $ok = $pdo->query('SELECT role_snapshot FROM module_event_journal LIMIT 0') !== false;
+        } catch (Throwable) {
+            $ok = false;
+        }
+        self::$snapshotColumn[$pdo] = $ok;
+        return $ok;
     }
 
     /**
@@ -56,6 +75,7 @@ final class ModuleEventJournal
      *   author_id?:int|null,
      *   comment_public_id?:string|null,
      *   changed_fields?:array<int,string>,
+     *   role_snapshot?:array<string,mixed>|null,
      *   origin?:string,
      *   occurred_at?:string
      * } $data
@@ -93,19 +113,30 @@ final class ModuleEventJournal
             (array)($data['changed_fields'] ?? [])
         ))));
         $now = gmdate('Y-m-d H:i:s');
+        $occurredAt = trim((string)($data['occurred_at'] ?? ''));
+        if ($occurredAt === '') {
+            $occurredAt = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.u');
+        }
         $operationId = bin2hex(random_bytes(16));
         $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         $verb = $driver === 'mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        $snapshot = $data['role_snapshot'] ?? null;
+        $snapshotJson = is_array($snapshot) && $snapshot !== []
+            ? json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            : null;
+        $storeSnapshot = $snapshotJson !== null && self::hasSnapshotColumn($pdo);
+        $snapshotColumn = $storeSnapshot ? ', role_snapshot' : '';
+        $snapshotValue = $storeSnapshot ? ', :role_snapshot' : '';
         $sql = "{$verb} INTO module_event_journal
             (module_name, organization_id, operation_id, entity_type, entity_public_id, kind, action_key,
              old_assignee_id, new_assignee_id, assignment_version, actor_id, author_id, comment_public_id,
-             changed_fields, origin, occurred_at, state, created_at)
+             changed_fields, origin, occurred_at, state, created_at{$snapshotColumn})
             VALUES (:module_name, :organization_id, :operation_id, :entity_type, :entity_public_id, :kind, :action_key,
              :old_assignee_id, :new_assignee_id, :assignment_version, :actor_id, :author_id, :comment_public_id,
-             :changed_fields, :origin, :occurred_at, 'pending', :created_at)";
+             :changed_fields, :origin, :occurred_at, 'pending', :created_at{$snapshotValue})";
         $stmt = $pdo->prepare($sql);
         foreach ($modules as $module) {
-            $stmt->execute([
+            $params = [
                 'module_name' => $module,
                 'organization_id' => $organizationId,
                 'operation_id' => $operationId,
@@ -123,9 +154,13 @@ final class ModuleEventJournal
                     : null,
                 'changed_fields' => $changed === [] ? null : json_encode($changed, JSON_UNESCAPED_UNICODE),
                 'origin' => substr(trim((string)($data['origin'] ?? 'web')), 0, 32),
-                'occurred_at' => (string)($data['occurred_at'] ?? $now),
+                'occurred_at' => $occurredAt,
                 'created_at' => $now,
-            ]);
+            ];
+            if ($storeSnapshot) {
+                $params['role_snapshot'] = $snapshotJson;
+            }
+            $stmt->execute($params);
         }
     }
 }

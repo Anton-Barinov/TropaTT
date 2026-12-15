@@ -425,6 +425,16 @@ final class TaskService
             }
 
             $createdTask = $this->tasks->findByPublicId($publicId, $organizationId) ?: ['public_id' => $publicId];
+            $assignmentVersion = 1;
+            if ($this->pdo !== null && $organizationId !== null && $organizationId > 0
+                && class_exists(\Api\System\Library\Module\TaskAssignmentVersions::class)) {
+                $assignmentVersion = \Api\System\Library\Module\TaskAssignmentVersions::initialize(
+                    $this->pdo,
+                    $organizationId,
+                    $publicId,
+                    1
+                );
+            }
             if (is_array($createdTask) && !$historical && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
@@ -436,7 +446,7 @@ final class TaskService
                     [
                         'old_assignee_id' => null,
                         'new_assignee_id' => (int)($createdTask['assignee_user_id'] ?? 0),
-                        'assignment_version' => (int)($createdTask['row_version'] ?? 1),
+                        'assignment_version' => $assignmentVersion,
                         'actor_id' => $creatorUserId,
                         'author_id' => $creatorUserId,
                         'changed_fields' => [],
@@ -850,6 +860,8 @@ final class TaskService
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
         $oldStatus = (string)$task['status_code'];
+        $assignmentChanged = array_key_exists('assignee_user_id', $set)
+            && (int)($task['assignee_user_id'] ?? 0) !== (int)($set['assignee_user_id'] ?? 0);
         $updated = $this->tasks->updateByPublicId($publicId, $set, $expectedRowVersion, $organizationId);
         if (!$updated && $expectedRowVersion !== null) {
             return 'ROW_VERSION_CONFLICT';
@@ -938,17 +950,35 @@ final class TaskService
             $changedFields[] = 'client';
         }
         if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+            $journalOrganizationId = (int)($updatedTask['organization_id'] ?? ($task['organization_id'] ?? ($actor['organization_id'] ?? 0)));
+            $assignmentVersion = (int)($updatedTask['row_version'] ?? 0);
+            if ($this->pdo !== null && $journalOrganizationId > 0
+                && class_exists(\Api\System\Library\Module\TaskAssignmentVersions::class)) {
+                $assignmentVersion = $assignmentChanged
+                    ? \Api\System\Library\Module\TaskAssignmentVersions::bump(
+                        $this->pdo,
+                        $journalOrganizationId,
+                        $publicId,
+                        (int)($task['row_version'] ?? 0)
+                    )
+                    : \Api\System\Library\Module\TaskAssignmentVersions::current(
+                        $this->pdo,
+                        $journalOrganizationId,
+                        $publicId,
+                        $assignmentVersion
+                    );
+            }
             \Api\System\Library\Module\ModuleEventJournal::record(
                 $this->pdo,
                 'task',
                 $publicId,
-                (int)($updatedTask['organization_id'] ?? ($task['organization_id'] ?? ($actor['organization_id'] ?? 0))),
+                $journalOrganizationId,
                 'update',
                 'v' . (int)($updatedTask['row_version'] ?? 0),
                 [
                     'old_assignee_id' => (int)($task['assignee_user_id'] ?? 0),
                     'new_assignee_id' => (int)($updatedTask['assignee_user_id'] ?? 0),
-                    'assignment_version' => (int)($updatedTask['row_version'] ?? 0),
+                    'assignment_version' => $assignmentVersion,
                     'actor_id' => $actorUserId,
                     'changed_fields' => array_values(array_unique($changedFields)),
                     'origin' => 'task_service',

@@ -260,16 +260,23 @@ final class ProjectService
                     $this->keyCounters->ensureProjectCounter((int)$project['id'], $taskKeyPrefix);
                 }
                 if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                    $snapshotOrgId = (int)($organizationId ?? ($project['organization_id'] ?? 0));
+                    $roleSnapshot = [];
+                    if ($snapshotOrgId > 0 && $this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class)) {
+                        \Api\System\Library\Module\ModuleRoleVersions::bumpProjectCreate($this->pdo, $snapshotOrgId, $publicId);
+                        $roleSnapshot = \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($this->pdo, $snapshotOrgId, $publicId);
+                    }
                     \Api\System\Library\Module\ModuleEventJournal::record(
                         $this->pdo,
                         'project',
                         $publicId,
-                        (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                        $snapshotOrgId,
                         'create',
                         'create:' . $publicId,
                         [
                             'actor_id' => $creatorUserId,
                             'changed_fields' => [],
+                            'role_snapshot' => $roleSnapshot,
                             'origin' => 'project_service',
                         ]
                     );
@@ -511,16 +518,29 @@ final class ProjectService
                 }
             }
             if ($changedFields !== [] && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $snapshotOrgId = (int)($organizationId ?? ($updated['organization_id'] ?? 0));
+                $roleSnapshot = [];
+                if ($snapshotOrgId > 0 && $this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class)) {
+                    \Api\System\Library\Module\ModuleRoleVersions::bumpProjectAssignmentChanges(
+                        $this->pdo,
+                        $snapshotOrgId,
+                        $publicId,
+                        (int)($project['manager_user_id'] ?? 0),
+                        trim((string)($project['team_public_id'] ?? ''))
+                    );
+                    $roleSnapshot = \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($this->pdo, $snapshotOrgId, $publicId);
+                }
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
                     'project',
                     $publicId,
-                    (int)($organizationId ?? ($updated['organization_id'] ?? 0)),
+                    $snapshotOrgId,
                     'update',
                     'v' . (int)($updated['row_version'] ?? 0),
                     [
                         'actor_id' => (int)($actor['id'] ?? 0),
                         'changed_fields' => array_values(array_unique($changedFields)),
+                        'role_snapshot' => $roleSnapshot,
                         'origin' => 'project_service',
                     ]
                 );
@@ -576,16 +596,21 @@ final class ProjectService
         try {
             $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
             if ($archived && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $snapshotOrgId = (int)($organizationId ?? ($project['organization_id'] ?? 0));
+                $roleSnapshot = ($snapshotOrgId > 0 && $this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class))
+                    ? \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($this->pdo, $snapshotOrgId, $publicId)
+                    : [];
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
                     'project',
                     $publicId,
-                    (int)($organizationId ?? ($project['organization_id'] ?? 0)),
+                    $snapshotOrgId,
                     'archive',
                     'archive:' . $publicId,
                     [
                         'actor_id' => (int)($actor['id'] ?? 0),
                         'changed_fields' => ['archive'],
+                        'role_snapshot' => $roleSnapshot,
                         'origin' => 'project_service',
                     ]
                 );

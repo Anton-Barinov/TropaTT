@@ -294,6 +294,15 @@ final class RecurringProcessorService
             ]);
 
             if ($this->pdo !== null && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $taskAssignmentVersion = 1;
+                if (class_exists(\Api\System\Library\Module\TaskAssignmentVersions::class)) {
+                    $taskAssignmentVersion = \Api\System\Library\Module\TaskAssignmentVersions::initialize(
+                        $this->pdo,
+                        $organizationId,
+                        $newPublicId,
+                        1
+                    );
+                }
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
                     'task',
@@ -303,7 +312,7 @@ final class RecurringProcessorService
                     'create:' . $newPublicId,
                     [
                         'new_assignee_id' => (int)($template['assignee_user_id'] ?? 0),
-                        'assignment_version' => 1,
+                        'assignment_version' => $taskAssignmentVersion,
                         'actor_id' => (int)($template['creator_user_id'] ?? 0),
                         'author_id' => (int)($template['creator_user_id'] ?? 0),
                         'changed_fields' => [],
@@ -356,6 +365,11 @@ final class RecurringProcessorService
             ]);
 
             if ($this->pdo !== null && $projectOrganizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
+                $roleSnapshot = [];
+                if (class_exists(\Api\System\Library\Module\ModuleRoleVersions::class)) {
+                    \Api\System\Library\Module\ModuleRoleVersions::bumpProjectCreate($this->pdo, $projectOrganizationId, $newPublicId);
+                    $roleSnapshot = \Api\System\Library\Module\ModuleRoleVersions::snapshotProject($this->pdo, $projectOrganizationId, $newPublicId);
+                }
                 \Api\System\Library\Module\ModuleEventJournal::record(
                     $this->pdo,
                     'project',
@@ -366,6 +380,7 @@ final class RecurringProcessorService
                     [
                         'actor_id' => (int)($template['created_by_user_id'] ?? 0),
                         'changed_fields' => [],
+                        'role_snapshot' => $roleSnapshot,
                         'origin' => 'recurring',
                     ]
                 );
