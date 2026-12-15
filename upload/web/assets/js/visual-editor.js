@@ -1941,6 +1941,21 @@ window.CRM.VisualEditor = (function () {
 
     textarea.parentNode.insertBefore(wrapper, textarea.nextSibling);
 
+    function syncToolbarHeight() {
+      var height = Math.round(toolbar.getBoundingClientRect().height || toolbar.offsetHeight || 0);
+      if (height > 0) {
+        wrapper.style.setProperty('--crm-ve-toolbar-height', height + 'px');
+      }
+    }
+    syncToolbarHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      this._toolbarResizeObserver = new ResizeObserver(syncToolbarHeight);
+      this._toolbarResizeObserver.observe(toolbar);
+    } else {
+      this._onToolbarResize = syncToolbarHeight;
+      window.addEventListener('resize', this._onToolbarResize, { passive: true });
+    }
+
     initImageResize(this);
   };
 
@@ -5843,6 +5858,14 @@ window.CRM.VisualEditor = (function () {
     if (this._onResizeOrScroll) {
       window.removeEventListener('resize', this._onResizeOrScroll);
       this._onResizeOrScroll = null;
+    }
+    if (this._toolbarResizeObserver) {
+      this._toolbarResizeObserver.disconnect();
+      this._toolbarResizeObserver = null;
+    }
+    if (this._onToolbarResize) {
+      window.removeEventListener('resize', this._onToolbarResize);
+      this._onToolbarResize = null;
     }
     if (this._formSubmitGuard && this._parentForm) {
       this._parentForm.removeEventListener('submit', this._formSubmitGuard, true);
