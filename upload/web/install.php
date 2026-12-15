@@ -2991,6 +2991,7 @@ function seedDictionaries(PDO $pdo): void
         'knowledge.export' => 'Knowledge: export',
         'knowledge.import' => 'Knowledge: import',
         'knowledge.manage' => 'Knowledge: manage spaces',
+        'knowledge.own_only' => 'Knowledge: scope to own and explicitly granted spaces',
         'knowledge.admin' => 'Knowledge: admin settings and tools',
         'finance.rate.view_own_payout' => 'Finance: view own payout',
         'finance.rate.view_own_cost' => 'Finance: view own cost',

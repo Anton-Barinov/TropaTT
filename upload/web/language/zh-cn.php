@@ -894,6 +894,7 @@ return array (
     'visibility_private' => '私有',
     'visibility_public' => '公开',
     'visibility_restricted' => '受限',
+    'space_visibility_hint' => '公开分区对所有拥有知识库访问权限的员工可见。受限和私有分区仅对所有者及明确授权的用户或组可见。',
     'desc_checklist' => 'Action item checklist.',
     'desc_client_note' => 'Client-specific notes.',
     'desc_decision' => 'Recorded decision log.',

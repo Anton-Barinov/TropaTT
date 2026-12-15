@@ -247,6 +247,25 @@
           <label for="kbSpaceDescInput" class="form-label fw-semibold"><?= htmlspecialchars($t('knowledge.modal_label_description', 'Описание'), ENT_QUOTES, 'UTF-8') ?></label>
           <textarea id="kbSpaceDescInput" class="form-control" rows="3"></textarea>
         </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="kbSpaceVisibilityInput" class="form-label fw-semibold"><?= htmlspecialchars($t('knowledge.visibility', 'Видимость'), ENT_QUOTES, 'UTF-8') ?></label>
+            <select id="kbSpaceVisibilityInput" class="form-select">
+              <option value="public"><?= htmlspecialchars($t('knowledge.visibility_public', 'Публичный'), ENT_QUOTES, 'UTF-8') ?></option>
+              <option value="restricted"><?= htmlspecialchars($t('knowledge.visibility_restricted', 'Ограниченный'), ENT_QUOTES, 'UTF-8') ?></option>
+              <option value="private" selected><?= htmlspecialchars($t('knowledge.visibility_private', 'Приватный'), ENT_QUOTES, 'UTF-8') ?></option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="kbSpaceAccessInput" class="form-label fw-semibold"><?= htmlspecialchars($t('knowledge.default_access_level', 'Доступ по умолчанию'), ENT_QUOTES, 'UTF-8') ?></label>
+            <select id="kbSpaceAccessInput" class="form-select">
+              <option value="view"><?= htmlspecialchars($t('knowledge.access_view', 'Просмотр'), ENT_QUOTES, 'UTF-8') ?></option>
+              <option value="comment"><?= htmlspecialchars($t('knowledge.access_comment', 'Комментирование'), ENT_QUOTES, 'UTF-8') ?></option>
+              <option value="edit"><?= htmlspecialchars($t('knowledge.access_edit', 'Редактирование'), ENT_QUOTES, 'UTF-8') ?></option>
+            </select>
+          </div>
+        </div>
+        <p class="text-muted small mb-0 mt-2"><?= htmlspecialchars($t('knowledge.space_visibility_hint', 'Публичный раздел видят все сотрудники с доступом к базе знаний. Ограниченный и приватный — только владелец и явно назначенные права.'), ENT_QUOTES, 'UTF-8') ?></p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn crm-btn-secondary" data-bs-dismiss="modal"><?= htmlspecialchars($t('knowledge.modal_cancel', 'Отмена'), ENT_QUOTES, 'UTF-8') ?></button>
@@ -868,7 +887,12 @@
     var title = document.getElementById('kbSpaceTitleInput').value.trim();
     if(!title){ alert(_t('knowledge.alert_title_required', 'Укажите название')); return; }
     try {
-      var body = {title: title, description: document.getElementById('kbSpaceDescInput').value};
+      var body = {
+        title: title,
+        description: document.getElementById('kbSpaceDescInput').value,
+        visibility: document.getElementById('kbSpaceVisibilityInput').value,
+        default_access_level: document.getElementById('kbSpaceAccessInput').value
+      };
       var parentId = document.getElementById('kbSpaceParent').value;
       if(parentId) body.parent_public_id = parentId;
       await req('api/v1/knowledge/spaces', {method:'POST', body: body});

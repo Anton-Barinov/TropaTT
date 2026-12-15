@@ -116,6 +116,29 @@ final class ActorPermission
     }
 
     /**
+     * True when the actor's knowledge scope is limited to knowledge they own
+     * or were explicitly granted.
+     *
+     * knowledge.view normally opens every public space of the workspace. A
+     * human role can add knowledge.own_only to keep the knowledge endpoints
+     * available while hiding public spaces and pages the actor neither owns nor
+     * was granted through a user, role, team or department permission. Root and
+     * platform administrators keep their existing full-access bypass.
+     */
+    public static function hasKnowledgeOwnOnlyScope(array $actor): bool
+    {
+        if (!empty((int)($actor['is_external'] ?? 0))) {
+            return false;
+        }
+        if (self::isPrivileged($actor)) {
+            return false;
+        }
+
+        $codes = $actor['permission_codes'] ?? [];
+        return is_array($codes) && in_array('knowledge.own_only', $codes, true);
+    }
+
+    /**
      * True when the row may be touched by an actor bound to an active
      * workspace. Root and platform superadmin/admin can access and edit anything.
      * Regular actors without a workspace context cannot access organization-scoped rows.
