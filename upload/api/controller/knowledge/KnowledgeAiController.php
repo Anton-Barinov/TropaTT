@@ -650,7 +650,7 @@ final class KnowledgeAiController extends BaseController
      * Find duplicate pages by title similarity.
      * POST /api/v1/knowledge/ai/admin/find-duplicates
      */
-    public function findDuplicates(array $params): JsonResponse
+    public function findDuplicates(array $params = []): JsonResponse
     {
         $disabled = $this->checkAiEnabled();
         if ($disabled !== null) {
@@ -768,7 +768,7 @@ final class KnowledgeAiController extends BaseController
      * Find pages without an owner.
      * GET /api/v1/knowledge/ai/admin/find-orphans
      */
-    public function findOrphans(array $params): JsonResponse
+    public function findOrphans(array $params = []): JsonResponse
     {
         $disabled = $this->checkAiEnabled();
         if ($disabled !== null) {
