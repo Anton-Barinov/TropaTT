@@ -144,7 +144,12 @@ final class KnowledgeController extends BaseController
         $actor = $this->actor();
         $cache = $this->cacheApi();
         if ($cache !== null) {
-            $cacheUser = (string)($actor['public_id'] ?? $this->cacheUserId()) . ':' . (string)($actor['organization_id'] ?? 'all');
+            $permissionCodes = array_map('strval', (array)($actor['permission_codes'] ?? []));
+            sort($permissionCodes);
+            $permissionFingerprint = substr(hash('sha256', json_encode($permissionCodes)), 0, 12);
+            $cacheUser = (string)($actor['public_id'] ?? $this->cacheUserId())
+                . ':' . (string)($actor['organization_id'] ?? 'all')
+                . ':' . $permissionFingerprint;
             $data = $cache->remember('knowledge', 'overview:' . $cacheUser, 60, fn(): array => $this->repo()->overview($this->request()->allInput(), $actor));
         } else {
             $data = $this->repo()->overview($this->request()->allInput(), $actor);
