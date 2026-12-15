@@ -150,7 +150,7 @@
             <div class="col-md-4">
               <div class="crm-card p-3">
                 <h6 class="fw-bold"><?= htmlspecialchars($t('admin_knowledge.btn_reindex', 'Перестроить поиск'), ENT_QUOTES, 'UTF-8') ?></h6>
-                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.indexation_hint', 'Перестроить FULLTEXT поисковый индекс по всем страницам.'), ENT_QUOTES, 'UTF-8') ?></p>
+                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.reindex_hint', 'Полностью перестроить FULLTEXT-индекс по всем доступным страницам.'), ENT_QUOTES, 'UTF-8') ?></p>
                 <button class="btn btn-sm crm-btn-secondary" type="button" id="adminReindexBtn"><?= htmlspecialchars($t('admin_knowledge.btn_reindex', 'Перестроить поиск'), ENT_QUOTES, 'UTF-8') ?></button>
                 <div id="adminReindexResult" class="mt-2 small"></div>
               </div>
@@ -158,7 +158,7 @@
             <div class="col-md-4">
               <div class="crm-card p-3">
                 <h6 class="fw-bold"><?= htmlspecialchars($t('admin_knowledge.btn_rebuild_permissions', 'Перестроить права'), ENT_QUOTES, 'UTF-8') ?></h6>
-                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.permissions_rebuilt', 'Обновить версию прав доступа для всех разделов.'), ENT_QUOTES, 'UTF-8') ?></p>
+                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.rebuild_permissions_hint', 'Обновить версию прав доступа для всех разделов.'), ENT_QUOTES, 'UTF-8') ?></p>
                 <button class="btn btn-sm crm-btn-secondary" type="button" id="adminRebuildPermsBtn"><?= htmlspecialchars($t('admin_knowledge.btn_rebuild_permissions', 'Перестроить права'), ENT_QUOTES, 'UTF-8') ?></button>
                 <div id="adminRebuildPermsResult" class="mt-2 small"></div>
               </div>
@@ -166,7 +166,7 @@
             <div class="col-md-4">
               <div class="crm-card p-3">
                 <h6 class="fw-bold"><?= htmlspecialchars($t('admin_knowledge.btn_cleanup_drafts', 'Очистить черновики'), ENT_QUOTES, 'UTF-8') ?></h6>
-                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.cleanup_done', 'Удалить черновики старше 90 дней.'), ENT_QUOTES, 'UTF-8') ?></p>
+                <p class="small text-muted"><?= htmlspecialchars($t('admin_knowledge.cleanup_drafts_hint', 'Удалить черновики старше 90 дней.'), ENT_QUOTES, 'UTF-8') ?></p>
                 <button class="btn btn-sm crm-btn-secondary" type="button" id="adminCleanupDraftsBtn"><?= htmlspecialchars($t('admin_knowledge.btn_cleanup_drafts', 'Очистить черновики'), ENT_QUOTES, 'UTF-8') ?></button>
                 <div id="adminCleanupDraftsResult" class="mt-2 small"></div>
               </div>
@@ -212,7 +212,7 @@
 </div>
 
 <div class="modal fade" id="knowledgePermissionsModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title"><span id="knowledgePermModalTitle"><?= htmlspecialchars($t('admin_knowledge.permissions_title', 'Права доступа'), ENT_QUOTES, 'UTF-8') ?></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('common.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>"></button></div>
     <div class="modal-body">
       <div id="knowledgePermList" class="mb-3"><div class="text-muted"><?= htmlspecialchars($t('knowledge.loading', 'Загрузка...'), ENT_QUOTES, 'UTF-8') ?></div></div>
@@ -242,6 +242,7 @@
           <button class="btn btn-sm crm-btn-primary w-100" type="button" id="knowledgePermAddBtn"><?= htmlspecialchars($t('common.add', 'Добавить'), ENT_QUOTES, 'UTF-8') ?></button>
         </div>
       </div>
+      <div id="knowledgePermResult" class="small mt-2" role="status" aria-live="polite"></div>
     </div>
     <div class="modal-footer"><button type="button" class="btn crm-btn-secondary" data-bs-dismiss="modal"><?= htmlspecialchars($t('common.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?></button></div>
   </div></div>
@@ -352,6 +353,7 @@
 </main></div></div>
 <script nonce="<?= $csp_nonce ?>">
 (function () {
+  function init() {
   var i18n = window.CRM && window.CRM.i18n;
   var t = function (key, fallback) { return i18n && i18n.t ? i18n.t(key, fallback) : fallback; };
   var statsEl = document.getElementById('adminKnowledgeStats');
@@ -398,9 +400,12 @@
   var adminSpaceList = [];
   var adminTrashed = {};
   var adminTrashedList = [];
-  var adminSpaceCanManage = !window.CRM || !window.CRM.api || typeof window.CRM.api.hasPermission !== 'function' || window.CRM.api.hasPermission('knowledge.manage');
+  // This page is guarded by knowledge.admin on the server. Showing the
+  // management controls for every visitor avoids a boot-order race where the
+  // permission list is not hydrated yet; the API still enforces each action.
+  var adminSpaceCanManage = true;
   async function load() {
-    var overview = await request('api/v1/knowledge/overview', { method: 'GET' });
+    var overview = await request('api/v1/knowledge/overview', { method: 'GET', query: { include_archived: 1 } });
     var data = overview.data || {};
     var totals = data.totals || {};
     [totals.spaces || 0, totals.pages || 0, totals.published || 0, totals.drafts || 0].forEach(function (value, index) {
@@ -469,14 +474,14 @@
       manage: { label: t('admin_knowledge.permissions_level_manage', 'Управление'), cls: 'crm-badge crm-badge-warning' },
       owner: { label: t('admin_knowledge.permissions_level_owner', 'Владелец'), cls: 'crm-badge crm-badge-danger' }
     };
-    listEl.innerHTML = '<table class="table crm-table mb-0"><thead><tr><th>' + esc(t('admin_knowledge.permissions_th_subject', 'Субъект')) + '</th><th>' + esc(t('admin_knowledge.permissions_th_level', 'Уровень')) + '</th><th>' + esc(t('admin_knowledge.permissions_th_created', 'Добавлено')) + '</th><th></th></tr></thead><tbody>' + items.map(function (p) {
+    listEl.innerHTML = '<div class="table-responsive"><table class="table crm-table mb-0"><thead><tr><th>' + esc(t('admin_knowledge.permissions_th_subject', 'Субъект')) + '</th><th>' + esc(t('admin_knowledge.permissions_th_level', 'Уровень')) + '</th><th>' + esc(t('admin_knowledge.permissions_th_created', 'Добавлено')) + '</th><th></th></tr></thead><tbody>' + items.map(function (p) {
       var label = p.user_name || p.role_title || p.team_title || p.department_title || p.user_public_id || p.role_public_id || p.team_public_id || p.department_public_id || p.subject_id;
       var typeLabel = esc(typeMap[p.subject_type] || p.subject_type || '') + ':';
       var permissionId = p.permission_key || p.permission_id || p.id || '';
       var lev = levelMap[p.access_level] || { label: esc(p.access_level), cls: 'crm-badge crm-badge-secondary' };
       var dateStr = p.created_at ? p.created_at.substring(0, 10) : '';
       return '<tr><td><strong>' + typeLabel + ' ' + esc(label) + '</strong></td><td><span class="' + lev.cls + '" style="font-size:0.75rem">' + lev.label + '</span></td><td class="small text-muted">' + esc(dateStr) + '</td><td><button class="btn btn-sm crm-btn-danger-soft" data-perm-delete="' + esc(permissionId) + '">' + esc(t('common.delete', 'Удалить')) + '</button></td></tr>';
-    }).join('') + '</tbody></table>';
+    }).join('') + '</tbody></table></div>';
   }
 
   async function loadPermModal(spaceId) {
@@ -540,8 +545,13 @@
     if (permBtn) {
       var spaceId = permBtn.getAttribute('data-space-permissions');
       var spaceTitle = permBtn.getAttribute('data-space-title');
-      document.getElementById('knowledgePermModalTitle').textContent = esc(t('admin_knowledge.permissions_title', 'Права доступа')) + ': ' + esc(spaceTitle);
-      loadPermModal(spaceId).then(function () {
+      var permResultEl = document.getElementById('knowledgePermResult');
+      if (permResultEl) { permResultEl.textContent = ''; permResultEl.className = 'small mt-2'; }
+      document.getElementById('knowledgePermModalTitle').textContent = t('admin_knowledge.permissions_title', 'Права доступа') + ': ' + spaceTitle;
+      Promise.all([
+        loadPermModal(spaceId),
+        loadSubjectOptions(document.getElementById('knowledgePermSubjectType').value)
+      ]).then(function () {
         var modal = window.bootstrap && bootstrap.Modal.getOrCreateInstance(document.getElementById('knowledgePermissionsModal'));
         modal && modal.show();
       });
@@ -553,6 +563,12 @@
       if (permId && currentPermSpaceId && confirm(t('admin_knowledge.permissions_delete_confirm', 'Удалить это право доступа?'))) {
         request('api/v1/knowledge/permissions/' + encodeURIComponent(permId), { method: 'DELETE', idempotent: true }).then(function () {
           loadPermModal(currentPermSpaceId);
+        }).catch(function () {
+          var resultEl = document.getElementById('knowledgePermResult');
+          if (resultEl) {
+            resultEl.className = 'small mt-2 text-danger';
+            resultEl.textContent = t('admin_knowledge.permissions_delete_error', 'Не удалось удалить право доступа.');
+          }
         });
       }
       return;
@@ -755,9 +771,17 @@
     var rawSubjectId = document.getElementById('knowledgePermSubjectId').value;
     var subjectId = parseInt(rawSubjectId, 10);
     var level = document.getElementById('knowledgePermAccessLevel').value;
-    if (!rawSubjectId) return;
+    var resultEl = document.getElementById('knowledgePermResult');
+    if (!rawSubjectId) {
+      if (resultEl) {
+        resultEl.className = 'small mt-2 text-danger';
+        resultEl.textContent = t('admin_knowledge.permissions_select_required', 'Выберите пользователя, роль, команду или отдел.');
+      }
+      return;
+    }
     var btn = this;
     btn.disabled = true;
+    if (resultEl) { resultEl.className = 'small mt-2'; resultEl.textContent = ''; }
     var body = { subject_type: type, access_level: level };
     if (/^\d+$/.test(rawSubjectId) && subjectId > 0) {
       body.subject_id = subjectId;
@@ -768,13 +792,18 @@
       await request('api/v1/knowledge/spaces/' + encodeURIComponent(currentPermSpaceId) + '/permissions', {
         method: 'POST', body: body, idempotent: true
       });
-      loadPermModal(currentPermSpaceId);
-    } catch (e) {}
+      if (resultEl) {
+        resultEl.className = 'small mt-2 text-success';
+        resultEl.textContent = t('admin_knowledge.permissions_added', 'Право доступа добавлено.');
+      }
+      await loadPermModal(currentPermSpaceId);
+    } catch (e) {
+      if (resultEl) {
+        resultEl.className = 'small mt-2 text-danger';
+        resultEl.textContent = t('admin_knowledge.permissions_add_error', 'Не удалось добавить право доступа.');
+      }
+    }
     btn.disabled = false;
-  });
-
-  document.getElementById('knowledgePermissionsModal').addEventListener('show.bs.modal', function () {
-    loadSubjectOptions(document.getElementById('knowledgePermSubjectType').value);
   });
   waitForApi(function () { load().catch(function () {
     document.getElementById('adminKnowledgeSpaces').innerHTML = '<tr><td colspan="5" class="text-muted">' + esc(t('knowledge.load_error', 'Не удалось загрузить базу знаний.')) + '</td></tr>';
@@ -788,13 +817,16 @@
   if (exportBtn && exportModal) {
     exportBtn.addEventListener('click', async function () {
       if (!exportSpace) return;
+      exportStart.disabled = true;
       try {
         var env = await request('api/v1/knowledge/spaces', { method: 'GET' });
         var spaces = env.data && env.data.items || [];
         exportSpace.innerHTML = '<option value="">' + esc(t('admin_knowledge.export_all_spaces', 'Все разделы')) + '</option>'
           + spaces.map(function (s) { return '<option value="' + esc(s.public_id) + '">' + esc(s.title) + '</option>'; }).join('');
-      } catch (e) { exportSpace.innerHTML = '<option value="">' + esc(t('knowledge.load_error', 'Ошибка')) + '</option>'; }
-      exportStart.disabled = true;
+        exportStart.disabled = false;
+      } catch (e) {
+        exportSpace.innerHTML = '<option value="">' + esc(t('knowledge.load_error', 'Ошибка')) + '</option>';
+      }
       var modal = window.bootstrap && bootstrap.Modal.getOrCreateInstance(exportModal);
       modal && modal.show();
     });
@@ -951,22 +983,22 @@
       adminAi.orphansBtn.disabled = false;
     });
   }
-  if (adminAi.structureSpace) {
-    // Load spaces for structure select
-    (async function loadStructureSpaces() {
-      try {
-        var env = await request('api/v1/knowledge/spaces', { method: 'GET' });
-        var spaces = (env.data || {}).items || [];
-        adminAi.structureSpace.innerHTML = '<option value="">' + esc(t('admin_knowledge.permissions_select_subject', 'Выберите раздел...')) + '</option>';
-        spaces.forEach(function (s) {
-          var opt = document.createElement('option');
-          opt.value = s.public_id;
-          opt.textContent = s.title;
-          adminAi.structureSpace.appendChild(opt);
-        });
-      } catch (e) {}
-    })();
+  async function loadStructureSpaces() {
+    if (!adminAi.structureSpace) return;
+    try {
+      var env = await request('api/v1/knowledge/spaces', { method: 'GET' });
+      var spaces = (env.data || {}).items || [];
+      adminAi.structureSpace.innerHTML = '<option value="">' + esc(t('admin_knowledge.permissions_select_subject', 'Выберите раздел...')) + '</option>';
+      spaces.forEach(function (s) {
+        var opt = document.createElement('option');
+        opt.value = s.public_id;
+        opt.textContent = s.title;
+        adminAi.structureSpace.appendChild(opt);
+      });
+    } catch (e) {}
   }
+  document.getElementById('kb-tab-ai').addEventListener('shown.bs.tab', loadStructureSpaces);
+  waitForApi(loadStructureSpaces);
   if (adminAi.structureBtn && adminAi.structureSpace) {
     adminAi.structureBtn.addEventListener('click', async function () {
       var spaceId = adminAi.structureSpace.value;
@@ -995,7 +1027,7 @@
 
   // ── Page types tab ──
   var pageTypes = [
-    { id: 'article', icon: 'fa-file-lines', title: t('knowledge.type_article', 'Article'), desc: t('admin_knowledge.page_types_hint', 'General informational article.') },
+    { id: 'article', icon: 'fa-file-lines', title: t('knowledge.type_article', 'Article'), desc: t('knowledge.desc_article', 'Общая информационная статья.') },
     { id: 'instruction', icon: 'fa-list-check', title: t('knowledge.type_instruction', 'Instruction'), desc: t('knowledge.desc_instruction', 'Step-by-step guide.') },
     { id: 'regulation', icon: 'fa-scale-balanced', title: t('knowledge.type_regulation', 'Regulation'), desc: t('knowledge.desc_regulation', 'Official policy or rule.') },
     { id: 'faq', icon: 'fa-circle-question', title: t('knowledge.type_faq', 'FAQ'), desc: t('knowledge.desc_faq', 'Frequently asked questions.') },
@@ -1084,8 +1116,8 @@
   // ── Settings tab ──
   var settingsForm = document.getElementById('adminKnowledgeSettingsForm');
   if (settingsForm) {
-    // Load current settings
-    (async function loadSettings() {
+    // Load current settings once the page API is available.
+    async function loadSettings() {
       try {
         var env = await request('api/v1/admin/knowledge/settings', { method: 'GET' });
         var settings = (env.data || {}).settings || {};
@@ -1098,7 +1130,8 @@
           trashDays.value = String(settings.trash_retention_days);
         }
       } catch (e) {}
-    })();
+    }
+    waitForApi(loadSettings);
     settingsForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       var saveBtn = document.getElementById('adminSettingsSaveBtn');
@@ -1123,6 +1156,13 @@
     });
   }
 
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
 </script>
 <div class="modal fade" id="adminKnowledgeImportModal" tabindex="-1" aria-hidden="true">

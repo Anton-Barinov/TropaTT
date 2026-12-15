@@ -35893,6 +35893,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     select.dataset.searchable = '1';
     select.style.display = 'none';
     var _t = window.CRM.i18n ? window.CRM.i18n.t.bind(window.CRM.i18n) : function (k, f) { return f; };
+    var modalRoot = select.closest('.modal');
 
     var isMultiple = select.multiple;
     var wrapper = document.createElement('div');
@@ -35931,8 +35932,50 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     } else {
       wrapper.appendChild(input);
     }
-    wrapper.appendChild(dropdown);
+    if (modalRoot) {
+      // A modal body is a scroll container with overflow-y:auto. An absolutely
+      // positioned dropdown inside it is clipped by the sticky footer, so the
+      // modal variant lives at document level and is positioned in viewport
+      // coordinates above the modal (z-index 1080 > Bootstrap modal 1055).
+      dropdown.classList.add('crm-searchable-dropdown-fixed');
+      document.body.appendChild(dropdown);
+    } else {
+      wrapper.appendChild(dropdown);
+    }
     select.parentNode.insertBefore(wrapper, select);
+
+    function positionModalDropdown() {
+      if (!modalRoot || dropdown.style.display === 'none') return;
+      var rect = input.getBoundingClientRect();
+      var gap = 4;
+      var viewportW = window.innerWidth;
+      var viewportH = window.innerHeight;
+      var width = Math.max(180, Math.min(rect.width, viewportW - 16));
+      var left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
+      var spaceBelow = viewportH - rect.bottom - 12;
+      var spaceAbove = rect.top - 12;
+      var maxHeight = Math.min(260, Math.max(140, Math.max(spaceBelow, spaceAbove)));
+      var openAbove = spaceBelow < 120 && spaceAbove > spaceBelow;
+      dropdown.style.position = 'fixed';
+      dropdown.style.left = left + 'px';
+      dropdown.style.right = 'auto';
+      dropdown.style.bottom = 'auto';
+      dropdown.style.width = width + 'px';
+      dropdown.style.minWidth = '0';
+      dropdown.style.maxWidth = 'calc(100vw - 16px)';
+      dropdown.style.maxHeight = maxHeight + 'px';
+      dropdown.style.zIndex = '1080';
+      dropdown.style.top = (openAbove ? Math.max(8, rect.top - maxHeight - gap) : rect.bottom + gap) + 'px';
+    }
+    function repositionModalDropdown() {
+      if (!modalRoot || dropdown.style.display === 'none') return;
+      window.requestAnimationFrame(positionModalDropdown);
+    }
+    if (modalRoot) {
+      window.addEventListener('resize', repositionModalDropdown);
+      document.addEventListener('scroll', repositionModalDropdown, true);
+      modalRoot.addEventListener('hidden.bs.modal', function () { dropdown.style.display = 'none'; });
+    }
 
     function renderChips() {
       if (!chipsRow) return;
@@ -36019,8 +36062,8 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       }
     }
 
-    input.addEventListener('focus', function () { renderOptions(input.value); dropdown.style.display = 'block'; });
-    input.addEventListener('input', function () { renderOptions(this.value); dropdown.style.display = 'block'; });
+    input.addEventListener('focus', function () { renderOptions(input.value); dropdown.style.display = 'block'; positionModalDropdown(); });
+    input.addEventListener('input', function () { renderOptions(this.value); dropdown.style.display = 'block'; positionModalDropdown(); });
     input.addEventListener('blur', function () { setTimeout(function () { dropdown.style.display = 'none'; }, 200); });
 
     renderOptions('');
