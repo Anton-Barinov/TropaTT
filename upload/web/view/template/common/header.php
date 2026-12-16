@@ -243,8 +243,16 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
   <?php
   $moduleAssetVersion = static function (string $relPath) use ($assetsVersion): string {
       $full = dirname(__DIR__, 4) . '/' . ltrim($relPath, '/');
-      $mtime = is_file($full) ? @filemtime($full) : false;
-      return $mtime !== false ? (string)$mtime : (string)$assetsVersion;
+      if (!is_file($full)) {
+          return (string)$assetsVersion;
+      }
+      $mtime = @filemtime($full);
+      $hash = @hash_file('sha256', $full);
+      $version = $mtime !== false ? (string)$mtime : (string)$assetsVersion;
+      if (is_string($hash) && $hash !== '') {
+          $version .= '-h' . substr($hash, 0, 12);
+      }
+      return $version;
   };
   ?>
   <?php foreach (($module_css_files ?? []) as $cssFile): ?>
