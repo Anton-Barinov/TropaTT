@@ -2739,7 +2739,7 @@ font-size: 0.72rem;
 .crm-comment,
 .crm-file-item,
 .table-responsive {
-  animation: crmFadeUp var(--motion-soft) ease both;
+  animation: crmFadeUp var(--motion-soft) ease backwards;
 }
 
 .crm-main-wrap .crm-card + .crm-card,
@@ -16454,6 +16454,11 @@ body[data-page="admin-settings"] [data-settings-group] {
     min-width: max-content;
     max-width: min(420px, 90vw);
     display: none;
+}
+
+.crm-searchable-dropdown-fixed {
+    position: fixed;
+    z-index: 1080;
 }
 
 .crm-searchable-item {

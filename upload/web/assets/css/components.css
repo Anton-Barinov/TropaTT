@@ -1848,12 +1848,12 @@
 }
 
 .team-participant-row.is-adding {
-  animation: teamRowSlideIn 0.15s ease forwards;
+  animation: teamRowSlideIn 0.15s ease;
 }
 
 @keyframes teamRowSlideIn {
   from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 
 .team-participant-avatar {
