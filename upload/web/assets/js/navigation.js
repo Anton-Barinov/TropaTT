@@ -1478,7 +1478,7 @@ window.CRM.navigation = (function () {
     if (lastRow) {
       lastRow.style.animation = 'none';
       lastRow.offsetHeight;
-      lastRow.style.animation = 'menuFadeIn 0.25s ease both';
+      lastRow.style.animation = 'menuFadeIn 0.25s ease backwards';
     }
   }
 

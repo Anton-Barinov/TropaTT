@@ -34790,13 +34790,67 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         input.placeholder = _t('dependency.modal_task_placeholder', '\u041F\u043E\u0438\u0441\u043A \u0437\u0430\u0434\u0430\u0447\u0438 \u043F\u043E \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044E...');
         input.autocomplete = 'off';
 
-        var dropdown = document.createElement('div');
-        dropdown.className = 'crm-searchable-dropdown';
-        dropdown.style.display = 'none';
-
         wrapper.appendChild(input);
-        wrapper.appendChild(dropdown);
         select.parentNode.insertBefore(wrapper, select);
+
+        var dropdown = document.createElement('div');
+        dropdown.className = 'crm-searchable-dropdown crm-searchable-dropdown-fixed';
+        dropdown.style.display = 'none';
+        (document.body || document.documentElement).appendChild(dropdown);
+
+        function positionDependencyDropdown() {
+          if (dropdown.style.display === 'none') return;
+          var rect = input.getBoundingClientRect();
+          var viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
+          var viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
+          if (viewportW <= 0 || viewportH <= 0) return;
+          if (rect.width <= 0 || rect.height <= 0 || rect.bottom < 0 || rect.top > viewportH || rect.right < 0 || rect.left > viewportW) {
+            dropdown.style.display = 'none';
+            return;
+          }
+          var gap = 4;
+          var maxViewportWidth = Math.max(160, viewportW - 16);
+          var width = Math.min(Math.max(rect.width, 220), 420, maxViewportWidth);
+          var left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
+          var spaceBelow = viewportH - rect.bottom - 12;
+          var spaceAbove = rect.top - 12;
+          var openAbove = spaceBelow < 140 && spaceAbove > spaceBelow;
+          var available = Math.max(80, openAbove ? spaceAbove : spaceBelow);
+          var maxHeight = Math.max(80, Math.min(260, available));
+          dropdown.style.position = 'fixed';
+          dropdown.style.left = Math.round(left) + 'px';
+          dropdown.style.right = 'auto';
+          dropdown.style.bottom = 'auto';
+          dropdown.style.width = Math.round(width) + 'px';
+          dropdown.style.minWidth = '0';
+          dropdown.style.maxWidth = Math.round(maxViewportWidth) + 'px';
+          dropdown.style.maxHeight = Math.round(maxHeight) + 'px';
+          dropdown.style.zIndex = '1080';
+          var contentHeight = Math.max(0, Math.min(maxHeight, dropdown.scrollHeight || 0));
+          var top = openAbove ? (rect.top - gap - contentHeight) : (rect.bottom + gap);
+          top = Math.max(8, Math.min(top, viewportH - contentHeight - 8));
+          dropdown.style.top = Math.round(top) + 'px';
+        }
+        var depRepositionFrame = 0;
+        function repositionDependencyDropdown() {
+          if (dropdown.style.display === 'none') return;
+          if (depRepositionFrame) return;
+          depRepositionFrame = window.requestAnimationFrame(function () {
+            depRepositionFrame = 0;
+            positionDependencyDropdown();
+          });
+        }
+        window.addEventListener('resize', repositionDependencyDropdown);
+        document.addEventListener('scroll', repositionDependencyDropdown, true);
+        var lastDepPointerDown = 0;
+        dropdown.addEventListener('mousedown', function () { lastDepPointerDown = Date.now(); });
+        dropdown.addEventListener('touchstart', function () { lastDepPointerDown = Date.now(); }, { passive: true });
+        document.addEventListener('mousedown', function (event) {
+          if (dropdown.style.display === 'none') return;
+          if (dropdown.contains(event.target) || wrapper.contains(event.target)) return;
+          dropdown.style.display = 'none';
+        });
+        modalEl.addEventListener('hidden.bs.modal', function () { dropdown.style.display = 'none'; });
 
         var debounceTimer;
         input.addEventListener('input', function () {
@@ -34808,6 +34862,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
           }
           dropdown.innerHTML = '<div class="crm-searchable-item text-muted"><small>' + _t('page.loading', '\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430...') + '</small></div>';
           dropdown.style.display = 'block';
+          positionDependencyDropdown();
           debounceTimer = setTimeout(function () {
             var searchParams = { q: q, limit: 20 };
             var curTaskProject = window.CRM.pageApiBindings && typeof window.CRM.pageApiBindings.getCurrentTaskProjectId === 'function'
@@ -34820,6 +34875,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
                 if (!results || !results.length) {
                   dropdown.innerHTML = '<div class="crm-searchable-empty">' + _t('page.select_empty', '\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E') + '</div>';
                   dropdown.style.display = 'block';
+                  positionDependencyDropdown();
                   return;
                 }
                 results.forEach(function (task) {
@@ -34830,6 +34886,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
                   var keyStr = task.task_key || pk;
                   if (keyStr) label += ' (' + keyStr + ')';
                   item.textContent = label;
+                  item.title = label;
                   item.dataset.value = pk;
                   item.addEventListener('click', function () {
                     select.value = this.dataset.value;
@@ -34837,24 +34894,33 @@ tableBody.innerHTML = counterparties.map(function (cp) {
                     input.dataset.value = this.dataset.value;
                     dropdown.style.display = 'none';
                     select.dispatchEvent(new Event('change', { bubbles: true }));
+                    input.blur();
                   });
                   dropdown.appendChild(item);
                 });
                 dropdown.style.display = 'block';
+                positionDependencyDropdown();
               })
               .catch(function (err) {
                 /* DependencySearch API error */
                 dropdown.innerHTML = '<div class="crm-searchable-empty">' + _t('dependency.load_error', '\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438') + '</div>';
                 dropdown.style.display = 'block';
+                positionDependencyDropdown();
               });
           }, 300);
         });
 
         input.addEventListener('blur', function () {
-          setTimeout(function () { dropdown.style.display = 'none'; }, 200);
+          setTimeout(function () {
+            if (Date.now() - lastDepPointerDown < 280) return;
+            dropdown.style.display = 'none';
+          }, 200);
         });
         input.addEventListener('focus', function () {
-          if (select.value && this.value) dropdown.style.display = 'block';
+          if (select.value && this.value) {
+            dropdown.style.display = 'block';
+            positionDependencyDropdown();
+          }
         });
       });
 
@@ -35894,6 +35960,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     select.style.display = 'none';
     var _t = window.CRM.i18n ? window.CRM.i18n.t.bind(window.CRM.i18n) : function (k, f) { return f; };
     var modalRoot = select.closest('.modal');
+    var offcanvasRoot = select.closest('.offcanvas');
 
     var isMultiple = select.multiple;
     var wrapper = document.createElement('div');
@@ -35918,13 +35985,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     input.className = 'form-control crm-searchable-input' + (isMultiple ? ' crm-searchable-input-multi' : '');
     input.placeholder = _t('page.select_placeholder', 'Выбрать');
     input.autocomplete = 'off';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
     var originalAria = select.getAttribute('aria-label') || '';
     if (originalAria) {
       input.setAttribute('aria-label', originalAria);
     }
 
     var dropdown = document.createElement('div');
-    dropdown.className = 'crm-searchable-dropdown';
+    dropdown.className = 'crm-searchable-dropdown crm-searchable-dropdown-fixed';
+    dropdown.setAttribute('role', 'listbox');
+    dropdown._crmSearchSelect = select;
 
     if (isMultiple) {
       chipsRow.appendChild(input);
@@ -35932,49 +36004,76 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     } else {
       wrapper.appendChild(input);
     }
-    if (modalRoot) {
-      // A modal body is a scroll container with overflow-y:auto. An absolutely
-      // positioned dropdown inside it is clipped by the sticky footer, so the
-      // modal variant lives at document level and is positioned in viewport
-      // coordinates above the modal (z-index 1080 > Bootstrap modal 1055).
-      dropdown.classList.add('crm-searchable-dropdown-fixed');
-      document.body.appendChild(dropdown);
-    } else {
-      wrapper.appendChild(dropdown);
-    }
     select.parentNode.insertBefore(wrapper, select);
 
-    function positionModalDropdown() {
-      if (!modalRoot || dropdown.style.display === 'none') return;
-      var rect = input.getBoundingClientRect();
+    // The dropdown lives at document level and is positioned in viewport
+    // coordinates. Filter cards, modals and cards may create their own
+    // stacking contexts (animation, transform, backdrop-filter) or scroll
+    // overflow, which would otherwise clip the list or let later sticky
+    // headers paint over it.
+    (document.body || document.documentElement).appendChild(dropdown);
+
+    function positionSearchableDropdown() {
+      if (dropdown.style.display === 'none') return;
+      if (!document.body || !document.body.contains(select)) return;
+      var anchorEl = (isMultiple && chipsRow) ? chipsRow : input;
+      var rect = anchorEl.getBoundingClientRect();
+      var viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
+      var viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
+      if (viewportW <= 0 || viewportH <= 0) return;
+      if (rect.width <= 0 || rect.height <= 0 || rect.bottom < 0 || rect.top > viewportH || rect.right < 0 || rect.left > viewportW) {
+        dropdown.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+        return;
+      }
       var gap = 4;
-      var viewportW = window.innerWidth;
-      var viewportH = window.innerHeight;
-      var width = Math.max(180, Math.min(rect.width, viewportW - 16));
+      var maxViewportWidth = Math.max(160, viewportW - 16);
+      var width = Math.min(Math.max(rect.width, 220), 420, maxViewportWidth);
       var left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
       var spaceBelow = viewportH - rect.bottom - 12;
       var spaceAbove = rect.top - 12;
-      var maxHeight = Math.min(260, Math.max(140, Math.max(spaceBelow, spaceAbove)));
-      var openAbove = spaceBelow < 120 && spaceAbove > spaceBelow;
+      var openAbove = spaceBelow < 140 && spaceAbove > spaceBelow;
+      var available = Math.max(80, openAbove ? spaceAbove : spaceBelow);
+      var maxHeight = Math.max(80, Math.min(260, available));
       dropdown.style.position = 'fixed';
-      dropdown.style.left = left + 'px';
+      dropdown.style.left = Math.round(left) + 'px';
       dropdown.style.right = 'auto';
       dropdown.style.bottom = 'auto';
-      dropdown.style.width = width + 'px';
+      dropdown.style.width = Math.round(width) + 'px';
       dropdown.style.minWidth = '0';
-      dropdown.style.maxWidth = 'calc(100vw - 16px)';
-      dropdown.style.maxHeight = maxHeight + 'px';
+      dropdown.style.maxWidth = Math.round(maxViewportWidth) + 'px';
+      dropdown.style.maxHeight = Math.round(maxHeight) + 'px';
       dropdown.style.zIndex = '1080';
-      dropdown.style.top = (openAbove ? Math.max(8, rect.top - maxHeight - gap) : rect.bottom + gap) + 'px';
+      var contentHeight = Math.max(0, Math.min(maxHeight, dropdown.scrollHeight || 0));
+      var top = openAbove ? (rect.top - gap - contentHeight) : (rect.bottom + gap);
+      top = Math.max(8, Math.min(top, viewportH - contentHeight - 8));
+      dropdown.style.top = Math.round(top) + 'px';
     }
-    function repositionModalDropdown() {
-      if (!modalRoot || dropdown.style.display === 'none') return;
-      window.requestAnimationFrame(positionModalDropdown);
+    var repositionFrame = 0;
+    function repositionSearchableDropdown() {
+      if (dropdown.style.display === 'none') return;
+      if (repositionFrame) return;
+      repositionFrame = window.requestAnimationFrame(function () {
+        repositionFrame = 0;
+        positionSearchableDropdown();
+      });
     }
+    window.addEventListener('resize', repositionSearchableDropdown);
+    document.addEventListener('scroll', repositionSearchableDropdown, true);
+    var lastDropdownPointerDown = 0;
+    dropdown.addEventListener('mousedown', function () { lastDropdownPointerDown = Date.now(); });
+    dropdown.addEventListener('touchstart', function () { lastDropdownPointerDown = Date.now(); }, { passive: true });
     if (modalRoot) {
-      window.addEventListener('resize', repositionModalDropdown);
-      document.addEventListener('scroll', repositionModalDropdown, true);
-      modalRoot.addEventListener('hidden.bs.modal', function () { dropdown.style.display = 'none'; });
+      modalRoot.addEventListener('hidden.bs.modal', function () {
+        dropdown.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+      });
+    }
+    if (offcanvasRoot) {
+      offcanvasRoot.addEventListener('hidden.bs.offcanvas', function () {
+        dropdown.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+      });
     }
 
     function renderChips() {
@@ -36024,21 +36123,26 @@ tableBody.innerHTML = counterparties.map(function (cp) {
 
         var item = document.createElement('div');
         item.className = 'crm-searchable-item';
+        item.setAttribute('role', 'option');
         item.textContent = text;
+        item.title = text;
         item.dataset.value = val;
 
         if (isMultiple) {
           if (opt.selected) item.classList.add('is-selected');
           item.addEventListener('click', function () {
             var v = this.dataset.value;
-            var o = select.querySelector('option[value="' + v.replace(/"/g, '&quot;') + '"]');
-            if (o) {
-              o.selected = !o.selected;
-              this.classList.toggle('is-selected');
+            for (var oi = 0; oi < select.options.length; oi++) {
+              if (select.options[oi].value === v) {
+                select.options[oi].selected = !select.options[oi].selected;
+                break;
+              }
             }
+            this.classList.toggle('is-selected');
             renderChips();
             select.dispatchEvent(new Event('change', { bubbles: true }));
             renderOptions(input.value);
+            if (document.activeElement !== input) input.focus();
           });
         } else {
           if (val === select.value) item.classList.add('is-selected');
@@ -36047,7 +36151,9 @@ tableBody.innerHTML = counterparties.map(function (cp) {
             input.value = this.textContent;
             if (clearBtn) clearBtn.style.display = 'block';
             dropdown.style.display = 'none';
+            input.setAttribute('aria-expanded', 'false');
             select.dispatchEvent(new Event('change', { bubbles: true }));
+            input.blur();
           });
         }
 
@@ -36060,11 +36166,58 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         empty.textContent = _t('page.select_empty', 'Ничего не найдено');
         dropdown.appendChild(empty);
       }
+      if (dropdown.style.display !== 'none') {
+        positionSearchableDropdown();
+      }
     }
 
-    input.addEventListener('focus', function () { renderOptions(input.value); dropdown.style.display = 'block'; positionModalDropdown(); });
-    input.addEventListener('input', function () { renderOptions(this.value); dropdown.style.display = 'block'; positionModalDropdown(); });
-    input.addEventListener('blur', function () { setTimeout(function () { dropdown.style.display = 'none'; }, 200); });
+    var blurTimer = 0;
+    function openSearchableDropdown() {
+      if (blurTimer) {
+        window.clearTimeout(blurTimer);
+        blurTimer = 0;
+      }
+      renderOptions(input.value);
+      dropdown.style.display = 'block';
+      input.setAttribute('aria-expanded', 'true');
+      positionSearchableDropdown();
+    }
+    function hideSearchableDropdown() {
+      if (blurTimer) {
+        window.clearTimeout(blurTimer);
+        blurTimer = 0;
+      }
+      dropdown.style.display = 'none';
+      input.setAttribute('aria-expanded', 'false');
+    }
+
+    input.addEventListener('focus', openSearchableDropdown);
+    input.addEventListener('click', function () {
+      if (dropdown.style.display === 'none') openSearchableDropdown();
+    });
+    input.addEventListener('input', function () {
+      if (blurTimer) {
+        window.clearTimeout(blurTimer);
+        blurTimer = 0;
+      }
+      renderOptions(this.value);
+      dropdown.style.display = 'block';
+      input.setAttribute('aria-expanded', 'true');
+      positionSearchableDropdown();
+    });
+    input.addEventListener('blur', function () {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(function () {
+        blurTimer = 0;
+        if (Date.now() - lastDropdownPointerDown < 280) return;
+        hideSearchableDropdown();
+      }, 180);
+    });
+    document.addEventListener('mousedown', function (event) {
+      if (dropdown.style.display === 'none') return;
+      if (dropdown.contains(event.target) || wrapper.contains(event.target)) return;
+      hideSearchableDropdown();
+    });
 
     renderOptions('');
     if (isMultiple) renderChips();
@@ -36285,7 +36438,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       if (!input) return true;
       if (input.hasAttribute('data-date-no-min')) return true;
       if (input.name === 'logged_at' || input.closest('#worklogCreateForm') || input.closest('.crm-worklog-create-form') || input.closest('.crm-worklog-edit-form') || input.closest('#taskWorklogsList')) return true;
-      var isFilter = input.closest('[data-analytics-filters]') || input.closest('.crm-kanban-filters') || input.closest('.crm-toolbar-surface') || (input.id && (input.id.indexOf('timeAnalytics') >= 0 || input.id.indexOf('kanban') >= 0 || input.id.indexOf('filter') >= 0)) || input.closest('#timeAnalyticsLockForm');
+      var isFilter = input.closest('[data-analytics-filters]') || input.closest('.crm-filters-card') || input.closest('.crm-kanban-filters') || input.closest('.crm-toolbar-surface') || (input.id && (input.id.indexOf('timeAnalytics') >= 0 || input.id.indexOf('kanban') >= 0 || input.id.indexOf('filter') >= 0)) || input.closest('#timeAnalyticsLockForm');
       return !!isFilter;
     }
     // Apply to all date/datetime inputs not in filter areas or worklogs
@@ -36339,7 +36492,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       }
     });
   });
-  var searchableObserver = new MutationObserver(function () { applySearchableSelects(); });
+  function cleanupDetachedSearchableDropdowns() {
+    document.querySelectorAll('.crm-searchable-dropdown-fixed').forEach(function (dropdown) {
+      var select = dropdown._crmSearchSelect;
+      if (!select || !document.body.contains(select)) {
+        dropdown.remove();
+      }
+    });
+  }
+  var searchableObserver = new MutationObserver(function () {
+    cleanupDetachedSearchableDropdowns();
+    applySearchableSelects();
+  });
   searchableObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });
   var responsiveTableObserver = new MutationObserver(function () { applyResponsiveTableLabels(); });
   responsiveTableObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });

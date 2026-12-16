@@ -2299,7 +2299,7 @@ textarea.form-control:focus {
    Extra visual detail for dense CRM screens. Keep selectors presentation-only. */
 
 .crm-content > * {
-  animation: crmSurfaceIn 420ms ease both;
+  animation: crmSurfaceIn 420ms ease backwards;
 }
 
 /* Bootstrap appends the offcanvas backdrop inside the page surface; the
@@ -2320,7 +2320,7 @@ textarea.form-control:focus {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
