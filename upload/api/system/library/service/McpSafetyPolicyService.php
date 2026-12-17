@@ -347,7 +347,7 @@ final class McpSafetyPolicyService
             'public_id', 'task_public_id', 'project_public_id', 'client_public_id',
             'spec_public_id', 'spec_change_public_id', 'change_public_id',
             'user_public_id', 'role_public_id', 'webhook_public_id', 'key_public_id',
-            'module', 'module_name', 'code', 'slug',
+            'client_id', 'module', 'module_name', 'code', 'slug',
         ] as $key) {
             if (isset($clean[$key]) && is_scalar($clean[$key]) && !is_bool($clean[$key])) {
                 $target[$key] = mb_substr((string)$clean[$key], 0, 120);

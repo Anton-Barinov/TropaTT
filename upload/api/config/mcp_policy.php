@@ -96,6 +96,7 @@ return [
             'rollback_core_update',
             'revoke_api_key',
             'rotate_api_key',
+            'revoke_oauth_client',
             'revoke_user_token',
             'rotate_user_token',
         ],
