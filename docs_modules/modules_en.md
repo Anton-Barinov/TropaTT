@@ -455,6 +455,8 @@ final class PingTool implements ModuleMcpToolInterface
 - **Secret redaction**: Sensitive keys (tokens, passwords, API keys) in results are sanitized before returning to AI agents.
 - **Fail-Closed**: Disabling or uninstalling a module immediately removes its tools from discovery and blocks execution.
 
+- **Governance hints**: optional `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) or shorthand `read_only`, `destructive`, `idempotent`, `open_world` booleans; defaults are conservative (non-read-only, destructive, non-idempotent, open-world).
+- **Approval & idempotency**: mutating module tools support `Idempotency-Key` replay; set `requires_approval: true` to add `dry_run` previews and the shared single-use MCP approval workflow. The global `CRM_MCP_MODULES_ENABLED=0` kill switch disables all module tools.
 ---
 
 *Documentation updated for TropaTT CRM 2026 Core Release.*

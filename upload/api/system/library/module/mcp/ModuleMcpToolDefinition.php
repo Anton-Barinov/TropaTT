@@ -17,6 +17,11 @@ final class ModuleMcpToolDefinition
      * @param string $permissionMode 'all' | 'any' | 'none'
      * @param string $handler Class or Class::method allowlisted under module namespace
      * @param bool $workspaceRequired Whether tool execution requires an authoritative workspace
+     * @param bool $readOnly Declared read-only behavior hint
+     * @param bool $destructive Declared destructive behavior hint
+     * @param bool $idempotent Declared idempotent behavior hint
+     * @param bool $openWorld Declared open-world behavior hint
+     * @param bool $requiresApproval Require human approval + dry-run before execution
      */
     public function __construct(
         public readonly string $name,
@@ -27,6 +32,11 @@ final class ModuleMcpToolDefinition
         public readonly string $permissionMode = 'all',
         public readonly string $handler = '',
         public readonly bool $workspaceRequired = true,
+        public readonly bool $readOnly = false,
+        public readonly bool $destructive = true,
+        public readonly bool $idempotent = false,
+        public readonly bool $openWorld = true,
+        public readonly bool $requiresApproval = false,
     ) {
     }
 
@@ -37,11 +47,32 @@ final class ModuleMcpToolDefinition
      */
     public function toMcpTool(): array
     {
+        $schema = $this->inputSchema;
+        if ($this->requiresApproval && is_array($schema['properties'] ?? null)) {
+            if (!isset($schema['properties']['dry_run'])) {
+                $schema['properties']['dry_run'] = [
+                    'type' => 'boolean',
+                    'description' => 'Preview a destructive module action without executing it. No changes are written.',
+                ];
+            }
+            if (!isset($schema['properties']['approval_public_id'])) {
+                $schema['properties']['approval_public_id'] = [
+                    'type' => 'string',
+                    'description' => 'Single-use approval request public id (apr_...) matching this module action and exact arguments.',
+                ];
+            }
+        }
         return [
             'name' => $this->name,
             'description' => $this->description,
-            'inputSchema' => $this->inputSchema,
+            'inputSchema' => $schema,
             'module' => $this->moduleName,
+            'annotations' => [
+                'readOnlyHint' => $this->readOnly,
+                'destructiveHint' => $this->destructive,
+                'idempotentHint' => $this->idempotent,
+                'openWorldHint' => $this->openWorld,
+            ],
         ];
     }
 }
