@@ -22,7 +22,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 
 ## Mega-tools & AgentOS Hubs (consolidated intent-based)
 
-The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consolidated tools that cover an entire domain or workflow with an `action` parameter, replacing hundreds of fine-grained CRUD tools and saving context tokens.
+The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consolidated tools that cover an entire domain or workflow with an `action` parameter, replacing hundreds of fine-grained CRUD tools and saving context tokens. It also includes the native **spec-driven development workflow** (living specifications, change proposals, requirement deltas and tasks), so agents discover it by default.
 
 | Mega-tool / Hub | Domain | Actions / Scope |
 |-----------------|--------|-----------------|
@@ -150,8 +150,8 @@ The full MCP catalog is large and may vary by permissions and installed modules.
 
 | Profile | Scope |
 |---------|-------|
-| `core` (default) | Profile, search, dashboard, notifications, activity, 8 mega-tools + AgentOS orchestration (`crm_agent_bundle`, `crm_agent_memory`, `crm_chat`) |
-| `tasks` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, estimates, board, saved views, recurring rules, reminders, SLA, workflow rules, approvals |
+| `core` (default) | Profile, search, dashboard, notifications, activity, 8 mega-tools + AgentOS orchestration (`crm_agent_bundle`, `crm_agent_memory`, `crm_chat`), and the full spec-driven development workflow (specs, changes, targets, deltas, tasks, archive) |
+| `tasks` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, estimates, board, saved views, recurring rules, reminders, SLA, workflow rules, approvals, and spec-driven development workflow |
 | `projects` | Projects, milestones, cycles, project modules, Gantt, summary/risks, templates, client cabinet |
 | `kb` | Knowledge base: spaces, pages, versions, comments, tags, links, files, export/import, knowledge AI |
 | `people` | Users, teams, departments, roles, clients, counterparties, companies, contacts, organizations, invitations |
@@ -179,8 +179,8 @@ The catalog size affects every request: agent clients that register MCP tools in
 
 | Toolset | Tools | Schema size |
 |---------|------:|------------:|
-| `core` (default) | 38 | ~4.2K tokens |
-| `tasks` | 90 | ~9.0K tokens |
+| `core` (default) | 58 | ~7.5K tokens |
+| `tasks` | 110 | ~11.0K tokens |
 | `projects` | 66 | ~6.0K tokens |
 | `kb` | 85 | ~6.8K tokens |
 | `people` | 83 | ~7.2K tokens |
@@ -188,11 +188,11 @@ The catalog size affects every request: agent clients that register MCP tools in
 | `admin` | 195 | ~16.0K tokens |
 | `all` | 742 core tools + module tools (permission-filtered) | ~62K tokens |
 
-The full catalog is ~18× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
+The full catalog is ~8× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 
 Client loading modes and what they mean for cost:
 
-- **Global mode** (tools registered once at startup): schemas are sent with every request. With the `core` default this is ~4.9K tokens per request instead of ~52K — tolerable even without lazy loading. Append `?toolset=<domain>` to the server URL to cut it further.
+- **Global mode** (tools registered once at startup): schemas are sent with every request. With the `core` default this is ~8.2K tokens per request instead of ~52K — tolerable even without lazy loading. Append `?toolset=<domain>` to the server URL to cut it further.
 - **Preset + lazy mode** (tools loaded on demand via `mcp_load`/`mcp_call`): schemas arrive as a normal tool result, which is append-only and never invalidates the request-cache prefix; the tool list itself stays constant (a few control tools). With server-side toolsets the `mcp_load` result is compact too. Recommended when the CRM is used rarely but deliberately.
 - **Preset + dynamic mode** (tools registered when the server loads): the tool-definition block changes on every load, breaking the cache prefix and forcing a full re-evaluation of the prompt. Server-side toolsets shrink both the registered set and the loaded schemas, but lazy mode remains strictly better for short sessions.
 
