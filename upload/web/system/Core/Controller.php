@@ -71,6 +71,7 @@ abstract class Controller
         'organization',
         'organizations',
         'knowledge',
+        'specs',
         'docs',
         'recurring',
         'recycle_bin',

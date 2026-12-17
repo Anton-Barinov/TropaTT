@@ -1,5 +1,5 @@
 <?php declare(strict_types=1); ?>
-<?php $title = $t('specs.page_title', 'TropaTT — Спецификации'); ?>
+<?php $title = $t('specs.title', 'TropaTT — Спецификации'); ?>
 <body data-page="specs" data-protected="1" data-ajax="1">
 <div class="crm-app">
   <aside class="crm-sidebar">

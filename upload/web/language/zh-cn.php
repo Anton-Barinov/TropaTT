@@ -11113,6 +11113,7 @@ return array (
   ),
   'specs' => 
   array (
+    'title' => 'TropaTT — 规范',
     'page_title' => '规范',
     'subtitle' => '面向规范驱动开发的活跃规范、变更提案与受控归档。',
     'nav_toggle' => '打开菜单',
@@ -11290,6 +11291,7 @@ return array (
     'event_spec_updated' => '规范已更新',
     'event_spec_imported' => '规范已导入',
     'event_spec_updated_from_change' => '规范已根据变更更新',
+    'load_error_text' => '请检查网络连接后重试。',
   ),
 
 );

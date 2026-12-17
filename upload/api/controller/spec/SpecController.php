@@ -38,11 +38,33 @@ final class SpecController extends BaseController
         try {
             return $producer($this->actor());
         } catch (SpecException $e) {
-            return $this->error($e->errorCode, $e->getMessage(), $e->status, $e->errors);
+            return $this->error($e->errorCode, $this->specErrorMessage($e), $e->status, $e->errors);
         } catch (Throwable $e) {
             $this->logError('[SpecController] ' . $e->getMessage());
             return $this->error('SPEC_FAILED', $this->t('spec/messages.operation_failed', 'Specification operation failed.'), 500);
         }
+    }
+
+    private function specErrorMessage(SpecException $exception): string
+    {
+        return match ($exception->errorCode) {
+            'SPEC_VALIDATION_ERROR' => $this->t('spec/messages.error_validation', 'Validation error.'),
+            'SPEC_NOT_FOUND' => $this->t('spec/messages.error_spec_not_found', 'Specification not found.'),
+            'SPEC_CHANGE_NOT_FOUND' => $this->t('spec/messages.error_change_not_found', 'Change not found.'),
+            'SPEC_TARGET_NOT_FOUND' => $this->t('spec/messages.error_target_not_found', 'Change target not found.'),
+            'SPEC_DELTA_NOT_FOUND' => $this->t('spec/messages.error_delta_not_found', 'Requirement delta not found.'),
+            'SPEC_TASK_NOT_FOUND' => $this->t('spec/messages.error_task_not_found', 'Implementation task not found.'),
+            'SPEC_SLUG_TAKEN' => $this->t('spec/messages.error_slug_taken', 'This slug is already in use.'),
+            'SPEC_VERSION_CONFLICT' => $this->t('spec/messages.error_version_conflict', 'This record was changed by another user. Reload and try again.'),
+            'SPEC_CONFLICT' => $this->t('spec/messages.error_conflict', 'Specification conflict detected.'),
+            'SPEC_ALREADY_ARCHIVED' => $this->t('spec/messages.error_already_archived', 'Archived changes are read-only.'),
+            'SPEC_INVALID_TRANSITION' => $this->t('spec/messages.error_invalid_transition', 'Invalid status transition.'),
+            'SPEC_TASKS_INCOMPLETE' => $this->t('spec/messages.error_tasks_incomplete', 'Some implementation tasks are still open.'),
+            'SPEC_NO_DELTAS' => $this->t('spec/messages.error_no_deltas', 'Change has no specification deltas to archive.'),
+            'SPEC_WORKSPACE_REQUIRED' => $this->t('spec/messages.error_workspace_required', 'Select an active workspace before continuing.'),
+            'SPEC_REQUIREMENT_NOT_FOUND' => $this->t('spec/messages.error_requirement_not_found', 'Base requirement was not found in the target specification.'),
+            default => $exception->getMessage(),
+        };
     }
 
     private function audit(string $entityType, string $entityPublicId, string $action, array $details = []): void
