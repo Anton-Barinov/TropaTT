@@ -33042,28 +33042,85 @@ tableBody.innerHTML = counterparties.map(function (cp) {
 
   async function renderAdminCustomFieldsPage() {
     var _t = window.CRM.i18n ? window.CRM.i18n.t.bind(window.CRM.i18n) : function (k, f) { return f; };
+    var customFieldTypes = ['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'multiselect', 'url', 'email', 'phone'];
+    var customFieldScopes = ['task', 'project', 'client', 'company', 'contact', 'user'];
+    var customFields = [];
+
+    function customFieldFormFields(item) {
+      item = item && typeof item === 'object' ? item : {};
+      var rawOptions = Array.isArray(item.options) ? item.options : [];
+      var optionsText = rawOptions.map(function (opt) {
+        if (opt && typeof opt === 'object') {
+          if (opt.value !== undefined && opt.value !== null) return String(opt.value);
+          if (opt.code !== undefined && opt.code !== null) return String(opt.code);
+          if (opt.id !== undefined && opt.id !== null) return String(opt.id);
+          return String(opt.title || opt.label || '');
+        }
+        return String(opt);
+      }).filter(function (value) { return value.trim() !== ''; }).join(', ');
+      return [
+        { name: 'title', label: _t('custom_field.prompt_title', 'Название поля'), value: String(item.title || item.name || ''), required: true },
+        { name: 'code', label: _t('custom_field.prompt_code', 'Код поля (уникальный идентификатор, например department)'), value: String(item.code || ''), required: true },
+        { name: 'type', label: _t('custom_field.prompt_type', 'Тип поля'), value: String(item.type || 'text'), type: 'select', options: customFieldTypes.map(function (value) { return { value: value, label: value }; }) },
+        { name: 'scope', label: _t('custom_field.prompt_entity', 'Область применения'), value: String(item.scope || 'task'), type: 'select', options: customFieldScopes.map(function (value) { return { value: value, label: value }; }) },
+        { name: 'options', label: _t('custom_field.prompt_options', 'Варианты выбора через запятую (для select / multiselect)'), value: optionsText },
+        { name: 'is_required', label: _t('custom_field.prompt_required', 'Поле обязательное?'), type: 'checkbox', value: Boolean(item.is_required) }
+      ];
+    }
+
+    function customFieldPayload(values) {
+      values = values && typeof values === 'object' ? values : {};
+      var type = String(values.type || '').trim();
+      var options = String(values.options || '').split(',').map(function (value) { return value.trim(); }).filter(function (value) { return value !== ''; });
+      return {
+        title: String(values.title || '').trim(),
+        code: String(values.code || '').trim(),
+        type: type,
+        scope: String(values.scope || '').trim(),
+        options: (type === 'select' || type === 'multiselect') ? options : [],
+        is_required: values.is_required ? 1 : 0
+      };
+    }
+
+    function validateCustomFieldPayload(payload) {
+      if (!payload.title) {
+        notify(_t('custom_field.title_empty', 'Название поля не может быть пустым'), 'warning');
+        return false;
+      }
+      if (!payload.code) {
+        notify(_t('custom_field.code_empty', 'Код поля не может быть пустым'), 'warning');
+        return false;
+      }
+      if ((payload.type === 'select' || payload.type === 'multiselect') && !payload.options.length) {
+        notify(_t('custom_field.options_required', 'Добавьте хотя бы один вариант выбора'), 'warning');
+        return false;
+      }
+      return true;
+    }
+
     async function loadFields() {
       var body = document.getElementById('adminCustomFieldsBody');
       if (!body) return;
       try {
         var envelope = await request('api/v1/custom-fields', { query: { limit: 100 } });
         var items = mapItems(envelope);
+        customFields = items;
         if (!items.length) {
           body.innerHTML = '<tr><td colspan="5" class="text-muted">' + _t('custom_field.empty', 'Нет полей') + '</td></tr>';
           return;
         }
         body.innerHTML = items.map(function (item) {
           var id = item.public_id || '';
-          var typeLabel = String(item.field_type || item.type || '—');
+          var typeLabel = String(item.type || '—');
           var isRequired = String(item.is_required || item.required) === '1' || item.is_required === true;
           return '<tr data-field-id="' + safeText(id) + '">'
-            + '<td>' + safeText(item.title || item.name || item.label || id) + '</td>'
+            + '<td><strong>' + safeText(item.title || item.name || item.label || id) + '</strong><span class="d-block small text-muted">' + safeText(item.code || id) + '</span></td>'
             + '<td>' + safeText(typeLabel) + '</td>'
-            + '<td>' + safeText(item.entity_type || '—') + '</td>'
+            + '<td>' + safeText(item.scope || '—') + '</td>'
             + '<td>' + (isRequired ? '<span class="crm-badge crm-badge-active">' + _t('custom_field.badge_yes', 'Да') + '</span>' : '<span class="crm-badge crm-badge-archived">' + _t('custom_field.badge_no', 'Нет') + '</span>') + '</td>'
             + '<td>'
-            + '<a class="btn btn-sm crm-btn-subtle crm-btn-compact" href="index.php?route=admin-custom-fields&edit=' + encodeURIComponent(id) + '">' + _t('custom_field.btn_edit', 'Изменить') + '</a>'
-            + '<button class="btn btn-sm crm-btn-danger crm-btn-compact" data-field-delete="' + safeText(id) + '">' + _t('custom_field.btn_delete', 'Удалить') + '</button>'
+            + '<button type="button" class="btn btn-sm crm-btn-subtle crm-btn-compact" data-field-edit="' + safeText(id) + '">' + _t('custom_field.btn_edit', 'Изменить') + '</button>'
+            + '<button type="button" class="btn btn-sm crm-btn-danger crm-btn-compact" data-field-delete="' + safeText(id) + '">' + _t('custom_field.btn_delete', 'Удалить') + '</button>'
             + '</td>'
             + '</tr>';
         }).join('');
@@ -33084,27 +33141,14 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     if (createBtn && createBtn.dataset.bound !== '1') {
       createBtn.dataset.bound = '1';
       createBtn.addEventListener('click', async function () {
-        var values = await requestCrmForm(_t('custom_field.create_title', 'Создать пользовательское поле'), [
-          { name: 'title', label: _t('custom_field.prompt_title', 'Название поля'), required: true },
-          { name: 'field_type', label: _t('custom_field.prompt_type', 'Тип поля'), value: 'text', type: 'select', options: ['text', 'number', 'date', 'select', 'checkbox'].map(function (value) { return { value: value, label: value }; }) },
-          { name: 'entity_type', label: _t('custom_field.prompt_entity', 'Тип сущности'), value: 'task', type: 'select', options: ['task', 'project', 'client', 'contact'].map(function (value) { return { value: value, label: value }; }) },
-          { name: 'is_required', label: _t('custom_field.prompt_required', 'Поле обязательное?'), type: 'checkbox' }
-        ], _t('page.create', 'Создать'));
+        var values = await requestCrmForm(_t('custom_field.create_title', 'Создать пользовательское поле'), customFieldFormFields({}), _t('page.create', 'Создать'));
         if (!values) return;
-        var trimmedTitle = String(values.title || '').trim();
-        if (!trimmedTitle) {
-          notify(_t('custom_field.title_empty', 'Название поля не может быть пустым'), 'warning');
-          return;
-        }
+        var payload = customFieldPayload(values);
+        if (!validateCustomFieldPayload(payload)) return;
         try {
           await request('api/v1/custom-fields', {
             method: 'POST',
-            body: {
-              title: trimmedTitle,
-              field_type: String(values.field_type || '').trim(),
-              entity_type: String(values.entity_type || '').trim(),
-              is_required: Boolean(values.is_required)
-            }
+            body: payload
           });
           notify(_t('custom_field.created_notify', 'Поле создано'));
           await loadFields();
@@ -33119,6 +33163,26 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     if (fieldsBody && fieldsBody.dataset.bound !== '1') {
       fieldsBody.dataset.bound = '1';
       fieldsBody.addEventListener('click', async function (event) {
+        var editBtn = event.target.closest('[data-field-edit]');
+        if (editBtn) {
+          var editId = String(editBtn.getAttribute('data-field-edit') || '').trim();
+          if (!editId) return;
+          var existing = customFields.find(function (item) { return String(item.public_id || '') === editId; });
+          if (!existing) return;
+          var editValues = await requestCrmForm(_t('custom_field.edit_title', 'Изменить пользовательское поле'), customFieldFormFields(existing), _t('page.save', 'Сохранить'));
+          if (!editValues) return;
+          var editPayload = customFieldPayload(editValues);
+          if (!validateCustomFieldPayload(editPayload)) return;
+          try {
+            await request('api/v1/custom-fields/' + encodeURIComponent(editId), { method: 'PATCH', body: editPayload });
+            notify(_t('custom_field.updated_notify', 'Поле обновлено'));
+            await loadFields();
+          } catch (error) {
+            var editError = window.CRM.api.normalizeError(error, _t('custom_field.update_failed', 'Не удалось обновить поле'));
+            notify(window.CRM.api.formatErrorMessage(editError, { withRequestId: true }), 'error');
+          }
+          return;
+        }
         var deleteBtn = event.target.closest('[data-field-delete]');
         if (deleteBtn) {
           var fieldId = String(deleteBtn.getAttribute('data-field-delete') || '').trim();
