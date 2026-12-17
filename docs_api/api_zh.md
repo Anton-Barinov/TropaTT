@@ -48,6 +48,19 @@ Authorization: Bearer <token>
 
 `GET /api/v1/version`、`POST /api/v1/auth/login`、`POST /api/v1/security/password-reset`、`POST /api/v1/security/password-reset/confirm`、`POST /api/v1/security/invitations/accept` 以及安装器端点。
 
+### 面向 MCP 客户端的 OAuth 2.1
+
+| 方法 | 端点 | 用途 | 认证 |
+|------|------|------|------|
+| GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | 无 |
+| GET | `/.well-known/oauth-protected-resource/api/index.php` | 路径特定的 Protected Resource Metadata | 无 |
+| GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | 无 |
+| POST | `/api/index.php?route=oauth/register` | 公共客户端动态注册（PKCE，限流） | 无 |
+| POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 交换 / refresh 轮换 | Client ID + PKCE |
+| POST | `/api/index.php?route=oauth/revoke` | 撤销 access 或 refresh 令牌 | Client ID 可选 |
+
+授权同意页面：`GET/POST /web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话和 CSRF 令牌）。Scope 使用 `scopes_supported` 中的 CRM 权限码；OAuth 令牌受 scope 限制、永不为 root、仅在 `/api/v1/mcp` 接受并以哈希存储。静态 bearer 令牌与 `apk_` API 密钥继续受支持。
+
 ### RBAC 权限
 
 每个受保护端点都声明所需权限（例如 `task.manage`、`user.view`）。令牌有效但缺少所需权限返回 `403`；令牌无效或缺失返回 `401`。

@@ -124,9 +124,15 @@ For `Mcp-Name` values containing non-ASCII characters or leading/trailing whites
 
 - **Authorization: Bearer `<access_token>`**
 - The same token is used as for the REST API
-- User tokens and API client keys are supported
+- User tokens, API client keys and OAuth 2.1 access tokens (MCP endpoint only) are supported
 - A missing `Authorization` header and an invalid key are reported differently: the 401 error `data.auth_status` is `missing` when no credentials were sent and `invalid` when the provided token/key was not accepted
 - For legacy requests only, the `MCP-Protocol-Version` header may be omitted; the server then assumes `2025-06-18`. Modern requests require the header and matching `_meta` version.
+
+### OAuth 2.1 authorization
+
+The MCP endpoint is an OAuth 2.1 resource server. An unauthenticated MCP request returns `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`; the Protected Resource Metadata document lists the CRM origin as `authorization_servers`, `bearer_methods_supported: ["header"]` and all installed permission codes as `scopes_supported`. Authorization Server Metadata is published at `/.well-known/oauth-authorization-server`.
+
+Flow: public clients register via `POST /api/index.php?route=oauth/register` (RFC 7591 compatibility; `token_endpoint_auth_method: "none"`, redirect URIs must be HTTPS or loopback HTTP without fragments), the browser opens `/web/index.php?route=oauth-authorize` (requires an authenticated CRM session and shows a consent page listing client, redirect URI, resource and requested permission scopes), and after approval the client exchanges the single-use code at `POST /api/index.php?route=oauth/token` with PKCE `S256` `code_verifier`. Refresh uses `grant_type=refresh_token` with rotation; revocation is `POST /api/index.php?route=oauth/revoke`. Authorization codes expire after `CRM_OAUTH_CODE_TTL` (default 600s), access tokens after `CRM_OAUTH_ACCESS_TTL` (default 3600s) and refresh tokens after `CRM_OAUTH_REFRESH_TTL` (default 30 days). An optional `resource` parameter (RFC 8707) must be this server's origin/path; tokens are valided against the stored resource origin and accepted only on the MCP route. OAuth access tokens (`oat_...`) are always scope-restricted, never root, carry only the requested CRM permission codes, and are stored hashed (SHA-256); codes and refresh tokens are stored hashed as well. If `scope` is omitted the consent defaults to the user's read-only `*.view` permissions. Static bearer session tokens and `apk_` API keys remain supported.
 
 ### RBAC
 

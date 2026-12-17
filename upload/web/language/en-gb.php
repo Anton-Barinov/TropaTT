@@ -11292,4 +11292,19 @@ return array (
     'load_error_text' => 'Check your connection and try again.',
   ),
 
+  'oauth' =>
+  array (
+    'error_title' => 'Authorization request rejected',
+    'back_dashboard' => 'Back to CRM',
+    'authorize_title' => 'Allow CRM access',
+    'authorize_subtitle' => 'An application requests access to your account via OAuth. Review the permissions before approving.',
+    'label_client' => 'Application',
+    'label_user' => 'Account',
+    'label_redirect' => 'Return to',
+    'label_resource' => 'Resource',
+    'scopes_heading' => 'Requested permissions',
+    'token_notice' => 'Access is issued only for the MCP server and is limited to the selected permissions. The token can be revoked.',
+    'btn_approve' => 'Allow access',
+    'btn_deny' => 'Deny',
+  ),
 );

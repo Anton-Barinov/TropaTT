@@ -316,7 +316,7 @@ final class App
             }
 
             if (($matched['auth'] ?? true) === true) {
-                $auth = $this->authenticate();
+                $auth = $this->authenticate($routePath);
                 if (!$auth) {
                     /** @var LanguageManager $lang */
                     $lang = $this->container->get('lang');
@@ -342,6 +342,7 @@ final class App
                             'MCP-Protocol-Version' => in_array(trim((string)$request->header('MCP-Protocol-Version', '')), ['2026-07-28', '2025-11-25'], true)
                                 ? trim((string)$request->header('MCP-Protocol-Version'))
                                 : '2025-06-18',
+                            'WWW-Authenticate' => 'Bearer resource_metadata="' . \Api\System\Library\Service\OAuthService::baseUrl($request->server, $request->headers) . '/.well-known/oauth-protected-resource"',
                         ]);
                         $statusCode = 401;
                         $resultCode = 'MCP_UNAUTHORIZED';
@@ -1978,6 +1979,10 @@ final class App
             $c->get('repository.auth'),
             $c->get('repository.permission')
         ));
+        $this->container->factory('service.oauth', fn(Container $c) => new \Api\System\Library\Service\OAuthService(
+            $c->get('db.pdo'),
+            $c->get('logger')
+        ));
         $this->container->factory('service.webhook', fn(Container $c) => new WebhookService(
             $c->get('repository.webhook'),
             $c->get('logger'),
@@ -2810,7 +2815,7 @@ final class App
         return 'missing';
     }
 
-    private function authenticate(): ?array
+    private function authenticate(?string $routePath = null): ?array
     {
         /** @var Request $request */
         $request = $this->container->get('request');
@@ -2840,6 +2845,26 @@ final class App
             $me = $apiClientService->authenticateByKey($token);
             if ($me !== null) {
                 $transport = 'api_key';
+            }
+        }
+
+        // OAuth access tokens are audience-bound to the MCP resource server.
+        if (!$me && $routePath === '/api/v1/mcp' && str_starts_with($token, \Api\System\Library\Service\OAuthService::ACCESS_PREFIX)) {
+            try {
+                $oauthService = $this->container->has('service.oauth')
+                    ? $this->container->get('service.oauth')
+                    : new \Api\System\Library\Service\OAuthService($this->container->get('db.pdo'));
+                if ($oauthService instanceof \Api\System\Library\Service\OAuthService) {
+                    $me = $oauthService->authenticateAccessToken(
+                        $token,
+                        \Api\System\Library\Service\OAuthService::baseUrl($request->server, $request->headers)
+                    );
+                    if ($me !== null) {
+                        $transport = 'oauth';
+                    }
+                }
+            } catch (\Throwable) {
+                $me = null;
             }
         }
 

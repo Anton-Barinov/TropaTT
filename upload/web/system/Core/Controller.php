@@ -117,6 +117,7 @@ abstract class Controller
         'password_reset_request',
         'password_reset_confirm',
         'invitation_accept',
+        'oauth',
         'not_found',
     ];
 

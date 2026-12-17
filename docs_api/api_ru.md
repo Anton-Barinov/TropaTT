@@ -48,6 +48,19 @@ Authorization: Bearer <token>
 
 `GET /api/v1/version`, `POST /api/v1/auth/login`, `POST /api/v1/security/password-reset`, `POST /api/v1/security/password-reset/confirm`, `POST /api/v1/security/invitations/accept` и endpoint'ы установщика.
 
+### OAuth 2.1 для MCP-клиентов
+
+| Метод | Эндпоинт | Назначение | Авторизация |
+|------|----------|------------|-------------|
+| GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | Нет |
+| GET | `/.well-known/oauth-protected-resource/api/index.php` | Path-специфичные Protected Resource Metadata | Нет |
+| GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | Нет |
+| POST | `/api/index.php?route=oauth/register` | Динамическая регистрация публичных клиентов (PKCE, rate-limited) | Нет |
+| POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 / ротация refresh | Client ID + PKCE |
+| POST | `/api/index.php?route=oauth/revoke` | Отзыв access или refresh токена | Client ID опционально |
+
+Страница согласия: `GET/POST /web/index.php?route=oauth-authorize` (требуется авторизованная сессия CRM и CSRF-токен). Scope — это permission-коды CRM из `scopes_supported`; OAuth-токены ограничены scope, никогда не root, принимаются только на `/api/v1/mcp` и хранятся в виде хэшей. Статические bearer-токены и API-ключи `apk_` продолжают работать.
+
 ### RBAC (права доступа)
 
 Каждый защищённый endpoint объявляет требуемые permissions (например, `task.manage`, `user.view`). Валидный токен без нужного права возвращает `403`, невалидный или отсутствующий токен — `401`.

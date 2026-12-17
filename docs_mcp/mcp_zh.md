@@ -107,9 +107,15 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 - **Authorization: Bearer `<access_token>`**
 - 使用与 REST API 相同的令牌
-- 支持用户令牌和 API 客户端密钥
+- 支持用户令牌、API 客户端密钥以及 OAuth 2.1 访问令牌（仅 MCP 路由）
 - 缺少 `Authorization` 头与密钥无效会区分报告：401 错误的 `data.auth_status` 在未发送凭据时为 `missing`，在提供的令牌/密钥未被接受时为 `invalid`
 - `MCP-Protocol-Version` 头是可选的；省略时假定为 `2025-06-18`
+
+### OAuth 2.1 授权
+
+MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，带有 `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`；Protected Resource Metadata 将 CRM origin 列为 `authorization_servers`，声明 `bearer_methods_supported: ["header"]`，并将所有已安装权限码列为 `scopes_supported`。Authorization Server Metadata 发布在 `/.well-known/oauth-authorization-server`。
+
+流程：公共客户端通过 `POST /api/index.php?route=oauth/register` 注册（兼容 RFC 7591；`token_endpoint_auth_method: "none"`，redirect URI 仅允许 HTTPS 或无 fragment 的 loopback HTTP），浏览器打开 `/web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话；同意页面展示客户端、redirect URI、资源与请求的权限 scope），批准后客户端使用 PKCE `S256` `code_verifier` 在 `POST /api/index.php?route=oauth/token` 换取一次性授权码。刷新使用 `grant_type=refresh_token` 并轮换令牌；撤销使用 `POST /api/index.php?route=oauth/revoke`。授权码有效期 `CRM_OAUTH_CODE_TTL`（默认 600 秒），访问令牌 `CRM_OAUTH_ACCESS_TTL`（默认 3600 秒），刷新令牌 `CRM_OAUTH_REFRESH_TTL`（默认 30 天）。可选 `resource` 参数（RFC 8707）必须对应本服务器 origin/路径；令牌按保存的 resource 校验且仅在 MCP 路由接受。OAuth 访问令牌（`oat_...`）始终受 scope 限制、永不为 root、仅携带请求的 CRM 权限码，并以 SHA-256 哈希存储；授权码和刷新令牌同样哈希存储。省略 `scope` 时默认授予用户只读 `*.view` 权限。静态 bearer 会话令牌与 `apk_` API 密钥继续受支持。
 
 ### RBAC
 
