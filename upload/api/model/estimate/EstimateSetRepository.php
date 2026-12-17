@@ -37,7 +37,7 @@ final class EstimateSetRepository
         $params = [];
 
         if ($organizationId !== null && $organizationId > 0) {
-            $where[] = 'es.organization_id = :organization_id';
+            $where[] = '(es.organization_id = :organization_id OR es.organization_id IS NULL)';
             $params['organization_id'] = $organizationId;
         }
 
@@ -100,7 +100,7 @@ final class EstimateSetRepository
         $selectSql =            "SELECT es.id, es.public_id, es.scope_type, es.project_id, es.name, es.code, es.estimate_type,
                 es.unit_label, es.currency_code, es.description,
                 es.is_default, es.is_active, es.is_locked, es.active_key, es.sort_order,
-                es.created_by_user_id, es.row_version, es.created_at, es.updated_at,
+                es.created_by_user_id, es.organization_id, es.row_version, es.created_at, es.updated_at,
                 es.deleted_at, es.archived_at, es.updated_by_user_id, p.public_id AS project_public_id, p.title AS project_title
             {$fromClause}
             WHERE {$whereClause}
@@ -149,7 +149,7 @@ final class EstimateSetRepository
             WHERE es.public_id = :public_id";
         $params = ['public_id' => $publicId];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND es.organization_id = :organization_id";
+            $sql .= " AND (es.organization_id = :organization_id OR es.organization_id IS NULL)";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -224,7 +224,7 @@ final class EstimateSetRepository
         return $this->findByPublicId($publicId, $organizationId) ?? $payload;
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         if ($set === []) {
             return false;
@@ -244,7 +244,9 @@ final class EstimateSetRepository
         $params = $set;
         $params['public_id'] = $publicId;
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -252,7 +254,7 @@ final class EstimateSetRepository
         return $stmt->rowCount() > 0;
     }
 
-    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null): bool
+    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $sql = "UPDATE estimate_sets SET archived_at = :archived_at, active_key = NULL, updated_at = :updated_at WHERE public_id = :public_id AND archived_at IS NULL";
         $params = [
@@ -261,7 +263,9 @@ final class EstimateSetRepository
             'public_id' => $publicId,
         ];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -269,7 +273,7 @@ final class EstimateSetRepository
         return $stmt->rowCount() > 0;
     }
 
-    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null): bool
+    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $sql = "UPDATE estimate_sets SET deleted_at = :deleted_at, active_key = NULL, updated_at = :updated_at WHERE public_id = :public_id AND deleted_at IS NULL";
         $params = [
@@ -278,7 +282,9 @@ final class EstimateSetRepository
             'public_id' => $publicId,
         ];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);

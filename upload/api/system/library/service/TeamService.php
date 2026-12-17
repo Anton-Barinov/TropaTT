@@ -95,6 +95,10 @@ final class TeamService
         if (!$team || !$this->canManage($team, $actor)) {
             return null;
         }
+        $isRootActor = !empty($actor['is_root']);
+        if (($team['organization_id'] ?? null) === null && !$isRootActor) {
+            return null;
+        }
 
         $beforeMemberIds = $this->memberIds($team['member_user_ids'] ?? null);
         $beforeManagerId = (int)($team['manager_user_id'] ?? 0);
@@ -146,7 +150,7 @@ final class TeamService
             $pdo->beginTransaction();
         }
         try {
-            $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor));
+            $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor), $isRootActor);
 
             $updated = $this->teams->findByPublicId($publicId, $this->organizationId($actor));
             if (!$updated) {
@@ -235,6 +239,10 @@ final class TeamService
         if (!$team || !$this->canManage($team, $actor)) {
             return false;
         }
+        $isRootActor = !empty($actor['is_root']);
+        if (($team['organization_id'] ?? null) === null && !$isRootActor) {
+            return false;
+        }
         $organizationId = $this->organizationId($actor) ?? (int)($team['organization_id'] ?? 0);
         $projectIds = $organizationId > 0 ? $this->projectPublicIdsForTeam($organizationId, $publicId) : [];
 
@@ -244,7 +252,7 @@ final class TeamService
             $pdo->beginTransaction();
         }
         try {
-            $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor));
+            $deleted = $this->teams->deleteByPublicId($publicId, $this->organizationId($actor), $isRootActor);
             if ($deleted && $organizationId > 0 && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
                 $versionsChanged = class_exists(\Api\System\Library\Module\ModuleRoleVersions::class);
                 if ($versionsChanged) {

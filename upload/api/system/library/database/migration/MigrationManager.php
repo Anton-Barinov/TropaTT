@@ -154,6 +154,7 @@ final class MigrationManager
             new OAuthCimdClientsMigration(),
             new McpTaskProgressMigration(),
             new McpTaskCredentialPolicyMigration(),
+            new DefaultRolePermissionsMigration(),
         ];
     }
 

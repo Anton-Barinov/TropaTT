@@ -68,7 +68,7 @@ final class TeamRepository
             ->leftJoin('teams pt', 'pt.id', '=', 't.parent_id');
 
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('t.organization_id', '=', $organizationId);
+            $query->whereRaw('(t.organization_id = ? OR t.organization_id IS NULL)', [$organizationId]);
         }
 
         if (!empty($filters['search'])) {
@@ -106,7 +106,7 @@ final class TeamRepository
             ])
             ->where('t.public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('t.organization_id', '=', $organizationId);
+            $query->whereRaw('(t.organization_id = ? OR t.organization_id IS NULL)', [$organizationId]);
         }
         $row = $query->first();
 
@@ -142,7 +142,7 @@ final class TeamRepository
             ])
             ->where('t.id', '=', $id);
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('t.organization_id', '=', $organizationId);
+            $query->whereRaw('(t.organization_id = ? OR t.organization_id IS NULL)', [$organizationId]);
         }
         $row = $query->first();
 
@@ -159,7 +159,7 @@ final class TeamRepository
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         if ($set === []) {
             return false;
@@ -169,18 +169,26 @@ final class TeamRepository
             ->from('teams')
             ->where('public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('organization_id', '=', $organizationId);
+            if ($allowGlobal) {
+                $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            } else {
+                $query->where('organization_id', '=', $organizationId);
+            }
         }
         return $query->update($set) > 0;
     }
 
-    public function deleteByPublicId(string $publicId, ?int $organizationId = null): bool
+    public function deleteByPublicId(string $publicId, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $query = (new QueryBuilder($this->pdo))
             ->from('teams')
             ->where('public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('organization_id', '=', $organizationId);
+            if ($allowGlobal) {
+                $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            } else {
+                $query->where('organization_id', '=', $organizationId);
+            }
         }
         return $query->delete() > 0;
     }
@@ -224,7 +232,7 @@ final class TeamRepository
             ->select(['public_id', 'manager_user_id', 'member_user_ids'])
             ;
         if ($organizationId !== null && $organizationId > 0) {
-            $query->where('organization_id', '=', $organizationId);
+            $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
         }
         $rows = $query->get();
 

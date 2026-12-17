@@ -850,7 +850,6 @@ final class FileService
                 'SELECT id, public_id, organization_id
                  FROM counterparties
                  WHERE public_id = :public_id
-                   AND deleted_at IS NULL
                  LIMIT 1'
             );
             $stmt->execute([':public_id' => $counterpartyPublicId]);

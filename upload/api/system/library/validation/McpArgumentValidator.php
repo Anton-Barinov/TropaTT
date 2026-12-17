@@ -181,9 +181,10 @@ final class McpArgumentValidator
                     $itemPath = $path . '.' . (preg_match('/^[a-zA-Z0-9_]{1,96}$/D', (string)$key) === 1 ? $key : 'field');
                 } else {
                     $rule = $schema['additionalProperties'] ?? true;
-                    $itemPath = $path . '.field';
+                    $safeKey = preg_match('/^[a-zA-Z0-9_]{1,96}$/D', (string)$key) === 1 ? (string)$key : 'field';
+                    $itemPath = $path . '.' . $safeKey;
                     if ($rule === false) {
-                        return $path . ': an undeclared argument was supplied.';
+                        return $itemPath . ': an undeclared argument was supplied.';
                     }
                 }
                 if (($error = $this->check($item, $rule, $nativeArrays, $itemPath, $depth + 1)) !== null) {

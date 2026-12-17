@@ -7683,6 +7683,11 @@ window.CRM.pageApiBindings = (function () {
     var aiDigestHighlightsNode = document.getElementById('dashboardAiDigestHighlights');
     var aiDigestActionsNode = document.getElementById('dashboardAiDigestActions');
     var aiDigestRefreshBtn = document.getElementById('dashboardAiDigestRefreshBtn');
+    document.querySelectorAll('.js-dashboard-ai-refresh').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (aiDigestRefreshBtn) aiDigestRefreshBtn.click();
+      });
+    });
 
     function setDashboardAiState(stateCode, message) {
       setAiUiState(aiDigestCard, aiDigestMeta, stateCode, message);
@@ -11426,7 +11431,7 @@ window.CRM.pageApiBindings = (function () {
         }
       }
       clearFormErrors(form);
-      applyTypeVisibility(form, client && client.client_type);
+      applyTypeVisibility(form, client && (client.client_type || client.counterparty_type));
     }
 
     function collectFormPayload(form, mode) {
@@ -11556,7 +11561,7 @@ window.CRM.pageApiBindings = (function () {
           return '<tr>'
             + '<td><input class="form-check-input" type="checkbox" data-client-bulk-id="' + safeText(id) + '"></td>'
             + '<td><a class="fw-semibold text-decoration-none crm-client-name-link" href="index.php?route=client-detail&client_public_id=' + encodeURIComponent(id) + '">' + safeText(resolveClientTitle(client)) + '</a></td>'
-            + '<td><span class="crm-chip">' + safeText(typeLabel(client.client_type)) + '</span></td>'
+            + '<td><span class="crm-chip">' + safeText(typeLabel(client.client_type || client.counterparty_type)) + '</span></td>'
             + '<td>' + safeText(client.tax_inn || '—') + '</td>'
             + '<td>' + safeText(client.email || '—') + '</td>'
             + '<td>' + safeText(client.phone || client.phone_number || '—') + '</td>'

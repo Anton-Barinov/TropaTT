@@ -139,7 +139,7 @@ final class StatusRepository
             $query->where('scope', '=', (string)$filters['scope']);
         }
         if ((int)($filters['organization_id'] ?? 0) > 0) {
-            $query->where('organization_id', '=', (int)$filters['organization_id']);
+            $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [(int)$filters['organization_id']]);
         }
 
         if (isset($filters['is_active']) && $filters['is_active'] !== '') {
@@ -168,7 +168,10 @@ final class StatusRepository
         $query = (new QueryBuilder($this->pdo))
             ->from('statuses')
             ->where('public_id', '=', $publicId);
-        if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($organizationId !== null && $organizationId > 0) {
+            $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            $query->orderByRaw('organization_id IS NULL ASC');
+        }
         return $query->first();
     }
 
@@ -178,7 +181,10 @@ final class StatusRepository
             ->from('statuses')
             ->where('scope', '=', $scope)
             ->where('code', '=', $code);
-        if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($organizationId !== null && $organizationId > 0) {
+            $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            $query->orderByRaw('organization_id IS NULL ASC');
+        }
         if ($this->hasProjectStatusSchema()) {
             if ($projectId !== null && $projectId > 0) {
                 $query->whereRaw('(project_id IS NULL OR project_id = ?)', [$projectId]);
@@ -198,7 +204,7 @@ final class StatusRepository
         TaskStatusSemantics::resetCache($this->pdo);
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         if ($set === []) {
             return false;
@@ -207,7 +213,13 @@ final class StatusRepository
         $query = (new QueryBuilder($this->pdo))
             ->from('statuses')
             ->where('public_id', '=', $publicId);
-        if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($organizationId !== null && $organizationId > 0) {
+            if ($allowGlobal) {
+                $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            } else {
+                $query->where('organization_id', '=', $organizationId);
+            }
+        }
         $updated = $query->update($set) > 0;
 
         TaskStatusSemantics::resetCache($this->pdo);
@@ -215,12 +227,18 @@ final class StatusRepository
         return $updated;
     }
 
-    public function deleteByPublicId(string $publicId, ?int $organizationId = null): bool
+    public function deleteByPublicId(string $publicId, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $query = (new QueryBuilder($this->pdo))
             ->from('statuses')
             ->where('public_id', '=', $publicId);
-        if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($organizationId !== null && $organizationId > 0) {
+            if ($allowGlobal) {
+                $query->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
+            } else {
+                $query->where('organization_id', '=', $organizationId);
+            }
+        }
         $deleted = $query->delete() > 0;
 
         TaskStatusSemantics::resetCache($this->pdo);
@@ -376,7 +394,7 @@ final class StatusRepository
             ->select(['public_id', 'scope', 'code', 'title', 'color', 'sort_order', 'is_active', 'is_closed', 'progress_percent', 'project_id'])
             ->where('scope', '=', 'task');
         if ($organizationId !== null && $organizationId > 0) {
-            $availQuery->where('organization_id', '=', $organizationId);
+            $availQuery->whereRaw('(organization_id = ? OR organization_id IS NULL)', [$organizationId]);
         }
         if ($this->hasProjectStatusSchema()) {
             $availQuery->whereRaw('(project_id IS NULL OR project_id = ?)', [$projectId]);

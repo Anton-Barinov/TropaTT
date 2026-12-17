@@ -165,7 +165,7 @@ final class StatusController extends BaseController
 
         /** @var StatusService $service */
         $service = $this->container->get('service.status');
-        $item = $service->update((string)$params['public_id'], $input, !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null);
+        $item = $service->update((string)$params['public_id'], $input, !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null, !empty($actor['is_root']));
         if ($item === null) {
             return $this->error('STATUS_NOT_FOUND', $this->t('status/messages.not_found'), 404, [
                 'status' => [$this->t('status/messages.not_found')],
@@ -205,7 +205,7 @@ final class StatusController extends BaseController
 
         /** @var StatusService $service */
         $service = $this->container->get('service.status');
-        $result = $service->delete((string)$params['public_id'], $remapToPublicId, !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null);
+        $result = $service->delete((string)$params['public_id'], $remapToPublicId, !empty($actor['organization_id']) ? (int)$actor['organization_id'] : null, !empty($actor['is_root']));
         if (!(bool)($result['ok'] ?? false)) {
             $code = (string)($result['code'] ?? 'STATUS_NOT_FOUND');
             $status = match ($code) {
