@@ -11098,6 +11098,7 @@ return array (
   ),
   'specs' => 
   array (
+    'title' => 'TropaTT — Спецификации',
     'page_title' => 'Спецификации',
     'subtitle' => 'Живые спецификации, предложения изменений и контролируемое архивирование по принципам spec-driven development.',
     'nav_toggle' => 'Открыть меню',

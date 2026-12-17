@@ -11113,6 +11113,7 @@ return array (
   ),
   'specs' => 
   array (
+    'title' => 'TropaTT — 规范',
     'page_title' => '规范',
     'subtitle' => '面向规范驱动开发的活跃规范、变更提案与受控归档。',
     'nav_toggle' => '打开菜单',

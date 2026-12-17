@@ -11098,6 +11098,7 @@ return array (
   ),
   'specs' => 
   array (
+    'title' => 'TropaTT — Specifications',
     'page_title' => 'Specifications',
     'subtitle' => 'Living specifications, change proposals and controlled archiving for spec-driven development.',
     'nav_toggle' => 'Open menu',
