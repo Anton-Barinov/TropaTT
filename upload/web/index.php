@@ -1023,6 +1023,7 @@ $adminRoutePermissions = [
     'project-modules' => ['project.manage'],
     // Core features gated by permissions: shell 403s when the API would deny.
     'ideas' => ['idea.view'],
+    'specs' => ['spec.view'],
     'chat' => ['chat.use'],
     'module-ecommerce-gateway' => ['task.manage', 'project.manage'],
     'module-public-forms' => ['settings.view'],

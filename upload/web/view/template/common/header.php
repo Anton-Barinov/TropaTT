@@ -226,6 +226,9 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
   <link rel="stylesheet" href="assets/css/layout.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/components.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/pages.css?v=<?= urlencode($assetsVersion) ?>">
+<?php if (trim((string)($route ?? ($_GET['route'] ?? '')), '/') === 'specs'): ?>
+  <link rel="stylesheet" href="assets/css/specs.css?v=<?= urlencode($assetsVersion) ?>">
+<?php endif; ?>
   <link rel="stylesheet" href="assets/css/animations.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/responsive.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/ui.css?v=<?= urlencode($assetsVersion) ?>">

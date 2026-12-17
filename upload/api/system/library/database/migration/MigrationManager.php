@@ -141,6 +141,7 @@ final class MigrationManager
             new TaskAssignmentVersionsMigration(),
             new ModuleEventJournalMicrosecondsMigration(),
             new TaskEstimatesUpdatedAtIndexMigration(),
+            new SpecificationsMigration(),
         ];
     }
 

@@ -186,7 +186,7 @@ AI-действия логируются через AiJobService/AiAuditService;
 | `people` | 83 | ~7,2K токенов |
 | `time` | 53 | ~4,1K токенов |
 | `admin` | 195 | ~16,0K токенов |
-| `all` | 722 базовых инструмента + инструменты модулей (по правам) | ~62K токенов |
+| `all` | 742 базовых инструмента + инструменты модулей (по правам) | ~62K токенов |
 
 Полный каталог примерно в 18 раз дороже профиля `core` по умолчанию, поэтому для сессий, сфокусированных на одном домене, лучше узкий профиль.
 
@@ -1446,3 +1446,30 @@ Append returns `event` metadata including native `comment_public_id`, `payload_h
 The native comment and receipt commit or roll back together. Stale owners and reassigned tasks cannot append. Text is sanitized through the ordinary comment service; tokens and Bearer/API credentials must never appear in bodies. These routine internal journal entries intentionally do not send subscriber notifications or trigger comment-added automations. They remain visible and pageable in the task's normal internal discussion. External users cannot use this tool and cannot see its internal comments or pagination totals.
 
 MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 20), returns pagination metadata, and preserves external-user/workspace filtering. Read all pages to locate previous checkpoints. Equal comment timestamps are ordered by row id as a stable tie-breaker.
+
+## Спецификации (native SDD, OpenSpec-совместимый Markdown)
+
+Живые спецификации (`specifications`, требования, сценарии) и предложения изменений (proposal/design/delta/tasks) с атомарным архивированием, проверкой конфликтов по ревизиям требований, аудитом и экспортом/импортом Markdown. Инструменты доступны с правами `spec.view` (чтение/экспорт) и `spec.manage` (изменения/архивирование); рабочее пространство берётся из активного контекста или `organization_public_id`.
+
+| Инструмент | Назначение | Минимальное право |
+|---|---|---|
+| `crm_get_spec_overview` | Обзор рабочего пространства спецификаций и активность | spec.view |
+| `crm_list_specs` | Список живых спецификаций | spec.view |
+| `crm_get_spec` | Спецификация с требованиями и сценариями | spec.view |
+| `crm_create_spec` | Создать живую спецификацию | spec.manage |
+| `crm_update_spec` | Обновить метаданные или статус спецификации | spec.manage |
+| `crm_import_spec` | Импорт спецификации из Markdown | spec.manage |
+| `crm_export_spec` | Экспорт спецификации в Markdown | spec.view |
+| `crm_list_spec_changes` | Список предложений изменений для доски | spec.view |
+| `crm_get_spec_change` | Изменение с целями, дельтами, конфликтами, задачами и событиями | spec.view |
+| `crm_create_spec_change` | Создать предложение изменения | spec.manage |
+| `crm_update_spec_change` | Обновить предложение или статус workflow | spec.manage |
+| `crm_archive_spec_change` | Проверить конфликты и атомарно применить дельты в живые спецификации | spec.manage |
+| `crm_export_spec_change` | Экспорт предложения изменения в Markdown | spec.view |
+| `crm_save_spec_target` | Сохранить целевую спецификацию изменения | spec.manage |
+| `crm_delete_spec_target` | Удалить цель изменения и её дельты | spec.manage |
+| `crm_save_spec_delta` | Сохранить дельту требования ADDED/MODIFIED/REMOVED | spec.manage |
+| `crm_delete_spec_delta` | Удалить дельту требования | spec.manage |
+| `crm_add_spec_task` | Добавить задачу реализации в изменение | spec.manage |
+| `crm_update_spec_task` | Обновить или переключить задачу реализации | spec.manage |
+| `crm_delete_spec_task` | Удалить задачу реализации | spec.manage |

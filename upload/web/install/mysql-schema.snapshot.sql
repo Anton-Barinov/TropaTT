@@ -3929,7 +3929,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261211_000001_project_statuses', 'Create project_statuses table and add project_id column to statuses', NOW()),
 ('20261212_000001_notification_organization_backfill', 'Backfill notifications.organization_id from the related task or the recipient user workspace', NOW()),
 ('20261212_000002_knowledge_space_organization_backfill', 'Backfill knowledge_spaces.organization_id from the default workspace', NOW()),
-('20261213_000003_task_estimates_updated_at_index', 'Index task estimate update timestamps for delta task sync', NOW());
+('20261213_000003_task_estimates_updated_at_index', 'Index task estimate update timestamps for delta task sync', NOW()),
+('20261217_000001_specifications', 'Create specifications, requirements, changes, delta specs, tasks and events tables', NOW());
 
 
 -- Baseline core permissions
@@ -3989,6 +3990,8 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_role_manage', 'role.manage', 'Управление ролями', NOW()),
 ('prm_role_view', 'role.view', 'Просмотр ролей', NOW()),
 ('prm_settings_manage', 'settings.manage', 'Управление настройками', NOW()),
+('prm_spec_manage', 'spec.manage', 'Спецификации: управление и архивирование', NOW()),
+('prm_spec_view', 'spec.view', 'Спецификации: просмотр', NOW()),
 ('prm_system_update', 'system.update', 'System: manage core updates', NOW()),
 ('prm_task_manage', 'task.manage', 'Управление задачами', NOW()),
 ('prm_task_own_only', 'task.own_only', 'Задачи: ограничить видимость своими задачами', NOW()),
@@ -4077,4 +4080,163 @@ CREATE TABLE IF NOT EXISTS `agent_journal` (
   `created_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_agent_journal_event` (`organization_id`, `task_public_id`, `event_id`),
   KEY `idx_agent_journal_task` (`organization_id`, `task_public_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `specifications` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `project_id` BIGINT UNSIGNED NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `purpose_markdown` MEDIUMTEXT NULL,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'active',
+  `revision` INT UNSIGNED NOT NULL DEFAULT 1,
+  `requirement_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_by_user_id` BIGINT UNSIGNED NULL,
+  `updated_by_user_id` BIGINT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_specifications_public_id` (`public_id`),
+  UNIQUE KEY `uq_specifications_org_slug` (`organization_id`, `slug`),
+  KEY `idx_specifications_org_project` (`organization_id`, `project_id`, `status`, `updated_at`),
+  KEY `idx_specifications_org_updated` (`organization_id`, `updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_requirements` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `spec_id` BIGINT UNSIGNED NOT NULL,
+  `requirement_key` VARCHAR(96) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `strength` VARCHAR(16) NOT NULL DEFAULT 'must',
+  `statement_markdown` MEDIUMTEXT NOT NULL,
+  `scenarios_json` MEDIUMTEXT NULL,
+  `position` INT UNSIGNED NOT NULL DEFAULT 0,
+  `revision` INT UNSIGNED NOT NULL DEFAULT 1,
+  `source_change_id` BIGINT UNSIGNED NULL,
+  `created_by_user_id` BIGINT UNSIGNED NULL,
+  `updated_by_user_id` BIGINT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_requirements_public_id` (`public_id`),
+  UNIQUE KEY `uq_spec_requirements_key` (`spec_id`, `requirement_key`),
+  KEY `idx_spec_requirements_spec_pos` (`spec_id`, `position`),
+  KEY `idx_spec_requirements_org_spec` (`organization_id`, `spec_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_changes` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `project_id` BIGINT UNSIGNED NULL,
+  `slug` VARCHAR(120) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `summary` VARCHAR(500) NULL,
+  `intent` MEDIUMTEXT NULL,
+  `scope_in` MEDIUMTEXT NULL,
+  `scope_out` MEDIUMTEXT NULL,
+  `approach` MEDIUMTEXT NULL,
+  `design_markdown` MEDIUMTEXT NULL,
+  `labels_json` TEXT NULL,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'draft',
+  `created_by_user_id` BIGINT UNSIGNED NULL,
+  `updated_by_user_id` BIGINT UNSIGNED NULL,
+  `archived_by_user_id` BIGINT UNSIGNED NULL,
+  `archived_at` DATETIME NULL,
+  `archive_json` LONGTEXT NULL,
+  `archive_markdown` LONGTEXT NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_changes_public_id` (`public_id`),
+  UNIQUE KEY `uq_spec_changes_org_slug` (`organization_id`, `slug`),
+  KEY `idx_spec_changes_org_status` (`organization_id`, `status`, `updated_at`),
+  KEY `idx_spec_changes_org_project` (`organization_id`, `project_id`, `updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_change_targets` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `change_id` BIGINT UNSIGNED NOT NULL,
+  `spec_id` BIGINT UNSIGNED NULL,
+  `target_slug` VARCHAR(120) NOT NULL,
+  `title` VARCHAR(255) NULL,
+  `purpose_markdown` MEDIUMTEXT NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_change_targets_public_id` (`public_id`),
+  UNIQUE KEY `uq_spec_change_targets_slug` (`change_id`, `target_slug`),
+  KEY `idx_spec_change_targets_change` (`change_id`, `sort_order`),
+  KEY `idx_spec_change_targets_spec` (`spec_id`),
+  KEY `idx_spec_change_targets_org` (`organization_id`, `change_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_change_deltas` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `change_id` BIGINT UNSIGNED NOT NULL,
+  `target_id` BIGINT UNSIGNED NOT NULL,
+  `op` VARCHAR(16) NOT NULL,
+  `requirement_key` VARCHAR(96) NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `strength` VARCHAR(16) NOT NULL DEFAULT 'must',
+  `statement_markdown` MEDIUMTEXT NULL,
+  `scenarios_json` MEDIUMTEXT NULL,
+  `base_requirement_id` BIGINT UNSIGNED NULL,
+  `base_requirement_revision` INT UNSIGNED NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_change_deltas_public_id` (`public_id`),
+  UNIQUE KEY `uq_spec_change_deltas_target_key` (`target_id`, `requirement_key`),
+  KEY `idx_spec_change_deltas_change` (`change_id`, `target_id`, `sort_order`),
+  KEY `idx_spec_change_deltas_org` (`organization_id`, `change_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_change_tasks` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `change_id` BIGINT UNSIGNED NOT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `details` TEXT NULL,
+  `is_done` TINYINT(1) NOT NULL DEFAULT 0,
+  `linked_task_id` BIGINT UNSIGNED NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_by_user_id` BIGINT UNSIGNED NULL,
+  `updated_by_user_id` BIGINT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_change_tasks_public_id` (`public_id`),
+  KEY `idx_spec_change_tasks_change` (`change_id`, `sort_order`, `id`),
+  KEY `idx_spec_change_tasks_org` (`organization_id`, `change_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `spec_change_events` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `change_id` BIGINT UNSIGNED NULL,
+  `spec_id` BIGINT UNSIGNED NULL,
+  `actor_user_id` BIGINT UNSIGNED NULL,
+  `event_type` VARCHAR(64) NOT NULL,
+  `payload_json` MEDIUMTEXT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_spec_change_events_public_id` (`public_id`),
+  KEY `idx_spec_change_events_change` (`change_id`, `id`),
+  KEY `idx_spec_change_events_spec` (`spec_id`, `id`),
+  KEY `idx_spec_change_events_org` (`organization_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

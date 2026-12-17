@@ -45,6 +45,7 @@ $skipAiClient = in_array($currentRoute, [
   'notifications',
   'profile',
   'recurring',
+  'specs',
   'teams',
 ], true);
 $needsAiClient = !$skipAiClient;
@@ -106,6 +107,9 @@ $needsIntake = in_array($currentRoute, [
   'intake',
   'intake-detail',
 ], true);
+$needsSpecs = in_array($currentRoute, [
+  'specs',
+], true);
 $needsProjectModules = in_array($currentRoute, [
   'project-modules',
   'project-detail',
@@ -123,6 +127,7 @@ $needsPageApiBindings = !in_array($currentRoute, [
   'admin-module-detail',
   'admin-modules-install',
   'module-wip-limit',
+  'specs',
 ], true);
 // WEB-TM-001: modals.js injects the global #createTaskModal, #createProjectModal,
 // and #calendarEventModal on every route, and navigation.js renders the header
@@ -221,6 +226,9 @@ $needsPublicAuthForms = in_array($currentRoute, [
 <?php endif; ?>
 <?php if ($needsIntake): ?>
 <script defer src="assets/js/intake.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php endif; ?>
+<?php if ($needsSpecs): ?>
+<script defer src="assets/js/specs.js?v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <?php if ($needsProjectModules): ?>
 <script defer src="assets/js/project-modules.js?v=<?= urlencode($assetsVersion) ?>"></script>

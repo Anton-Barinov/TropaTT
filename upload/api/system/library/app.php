@@ -1927,6 +1927,10 @@ final class App
             $c->get('request')->requestId
         ));
 
+        $this->container->factory('service.spec', fn(Container $c) => new \Api\System\Library\Service\SpecService(
+            $c->get('db.pdo')
+        ));
+
         $this->container->factory('service.knowledge_page_version', fn(Container $c) => new KnowledgePageVersionService(
             new \Api\Model\Knowledge\KnowledgePageVersionRepository($c->get('db.pdo')),
             $c->get('service.project'),

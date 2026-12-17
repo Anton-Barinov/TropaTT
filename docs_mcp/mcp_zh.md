@@ -14,7 +14,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 722 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（38 个工具：8 个 mega-tools + 5 个 AgentOS/扩展工具 + 25 个常规工具） |
+| MCP 工具 | 完整目录 742 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（38 个工具：8 个 mega-tools + 5 个 AgentOS/扩展工具 + 25 个常规工具） |
 | MCP 资源 | 7 |
 | MCP Prompts | 0 |
 
@@ -129,7 +129,7 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（722 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（38 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools，以及 3 个 AgentOS 核心编排工具）。按领域提供配置文件：
+完整的 MCP 目录很大（742 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（38 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools，以及 3 个 AgentOS 核心编排工具）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -142,7 +142,7 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 | `admin` | 设置、缓存、模块、核心更新、运维、API 客户端、Webhook、日志、自定义字段、Intake、导入/导出、回收站、AI 配置与任务 |
 | `modules` | 所有当前已启用的扩展模块所提供的工具 |
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
-| `all` | 完整的权限可见目录：722 个核心工具 + 所有已启用模块工具（可选） |
+| `all` | 完整的权限可见目录：742 个核心工具 + 所有已启用模块工具（可选） |
 
 通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。
 
@@ -169,7 +169,7 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |
 | `admin` | 195 | 约 16.0K tokens |
-| `all` | 722 | 约 62K tokens |
+| `all` | 742 | 约 62K tokens |
 
 完整目录比默认 `core` 配置文件贵约 18 倍，因此当会话聚焦于单一领域时，应优先使用窄配置文件。
 
@@ -1408,3 +1408,30 @@ Append returns `event` metadata including native `comment_public_id`, `payload_h
 The native comment and receipt commit or roll back together. Stale owners and reassigned tasks cannot append. Text is sanitized through the ordinary comment service; tokens and Bearer/API credentials must never appear in bodies. These routine internal journal entries intentionally do not send subscriber notifications or trigger comment-added automations. They remain visible and pageable in the task's normal internal discussion. External users cannot use this tool and cannot see its internal comments or pagination totals.
 
 MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 20), returns pagination metadata, and preserves external-user/workspace filtering. Read all pages to locate previous checkpoints. Equal comment timestamps are ordered by row id as a stable tie-breaker.
+
+## 规范驱动开发（原生 SDD，兼容 OpenSpec Markdown）
+
+活跃规范（需求、场景）与变更提案（目标、增量、任务）支持原子归档、基于需求版本的冲突检测、审计事件和 Markdown 导入导出。读取/导出需要 `spec.view`，修改/归档需要 `spec.manage`；工作空间取自当前上下文或 `organization_public_id`。
+
+| 工具 | 用途 | 最低权限 |
+|---|---|---|
+| `crm_get_spec_overview` | 规范工作区概览与近期活动 | spec.view |
+| `crm_list_specs` | 列出活跃规范 | spec.view |
+| `crm_get_spec` | 获取规范及其需求与场景 | spec.view |
+| `crm_create_spec` | 创建活跃规范 | spec.manage |
+| `crm_update_spec` | 更新规范元数据或状态 | spec.manage |
+| `crm_import_spec` | 从 Markdown 导入规范 | spec.manage |
+| `crm_export_spec` | 将规范导出为 Markdown | spec.view |
+| `crm_list_spec_changes` | 列出变更提案（看板） | spec.view |
+| `crm_get_spec_change` | 获取变更详情（目标、增量、冲突、任务、事件） | spec.view |
+| `crm_create_spec_change` | 创建变更提案 | spec.manage |
+| `crm_update_spec_change` | 更新变更提案或工作流状态 | spec.manage |
+| `crm_archive_spec_change` | 原子校验并归档变更增量到活跃规范 | spec.manage |
+| `crm_export_spec_change` | 将变更提案导出为 Markdown | spec.view |
+| `crm_save_spec_target` | 保存变更的目标规范 | spec.manage |
+| `crm_delete_spec_target` | 删除变更目标及其增量 | spec.manage |
+| `crm_save_spec_delta` | 保存 ADDED/MODIFIED/REMOVED 需求增量 | spec.manage |
+| `crm_delete_spec_delta` | 删除需求增量 | spec.manage |
+| `crm_add_spec_task` | 为变更添加实施任务 | spec.manage |
+| `crm_update_spec_task` | 更新或切换实施任务 | spec.manage |
+| `crm_delete_spec_task` | 删除实施任务 | spec.manage |

@@ -186,7 +186,7 @@ The catalog size affects every request: agent clients that register MCP tools in
 | `people` | 83 | ~7.2K tokens |
 | `time` | 53 | ~4.1K tokens |
 | `admin` | 195 | ~16.0K tokens |
-| `all` | 722 core tools + module tools (permission-filtered) | ~62K tokens |
+| `all` | 742 core tools + module tools (permission-filtered) | ~62K tokens |
 
 The full catalog is ~18× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 
@@ -1425,3 +1425,30 @@ Append returns `event` metadata including native `comment_public_id`, `payload_h
 The native comment and receipt commit or roll back together. Stale owners and reassigned tasks cannot append. Text is sanitized through the ordinary comment service; tokens and Bearer/API credentials must never appear in bodies. These routine internal journal entries intentionally do not send subscriber notifications or trigger comment-added automations. They remain visible and pageable in the task's normal internal discussion. External users cannot use this tool and cannot see its internal comments or pagination totals.
 
 MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 20), returns pagination metadata, and preserves external-user/workspace filtering. Read all pages to locate previous checkpoints. Equal comment timestamps are ordered by row id as a stable tie-breaker.
+
+## Specifications (native SDD, OpenSpec-compatible Markdown)
+
+Living specifications (`specifications`, requirements, scenarios) and change proposals (proposal/design/delta/tasks) with atomic archive, requirement-revision conflict detection, audit events and Markdown import/export. Tools require `spec.view` (read/export) or `spec.manage` (mutations/archive); workspace comes from the active context or `organization_public_id`.
+
+| Tool | Purpose | Minimum permission |
+|---|---|---|
+| `crm_get_spec_overview` | Specification workspace overview and recent activity | spec.view |
+| `crm_list_specs` | List living specifications | spec.view |
+| `crm_get_spec` | Get specification with requirements and scenarios | spec.view |
+| `crm_create_spec` | Create living specification | spec.manage |
+| `crm_update_spec` | Update specification metadata or status | spec.manage |
+| `crm_import_spec` | Import specification from portable Markdown | spec.manage |
+| `crm_export_spec` | Export specification to portable Markdown | spec.view |
+| `crm_list_spec_changes` | List change proposals for the workflow board | spec.view |
+| `crm_get_spec_change` | Get change with targets, deltas, conflicts, tasks and events | spec.view |
+| `crm_create_spec_change` | Create change proposal | spec.manage |
+| `crm_update_spec_change` | Update change proposal or workflow status | spec.manage |
+| `crm_archive_spec_change` | Atomically validate and archive change deltas into living specifications | spec.manage |
+| `crm_export_spec_change` | Export change proposal as Markdown | spec.view |
+| `crm_save_spec_target` | Save target specification link on a change | spec.manage |
+| `crm_delete_spec_target` | Delete change target and deltas | spec.manage |
+| `crm_save_spec_delta` | Save ADDED/MODIFIED/REMOVED requirement delta | spec.manage |
+| `crm_delete_spec_delta` | Delete requirement delta | spec.manage |
+| `crm_add_spec_task` | Add implementation task to change | spec.manage |
+| `crm_update_spec_task` | Update or toggle implementation task | spec.manage |
+| `crm_delete_spec_task` | Delete implementation task | spec.manage |
