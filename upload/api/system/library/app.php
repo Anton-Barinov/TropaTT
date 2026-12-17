@@ -2736,6 +2736,13 @@ final class App
             return false;
         }
 
+        // MCP has its own layered limiters (per-user/tool, per API key and per
+        // workspace). Applying the generic per-user route window here as well
+        // throttled multi-agent swarms at 120 calls/min across all MCP tools.
+        if ($path === '/api/v1/mcp' || $path === 'api/v1/mcp') {
+            return false;
+        }
+
         if (
             $path === '/api/v1/security/password-reset'
             || $path === '/api/v1/security/password-reset/request'

@@ -20,15 +20,41 @@ use JsonException;
 final class McpIdempotencyService
 {
     private const STALE_CLAIM_SECONDS = 120;
-    private const RECORD_TTL_SECONDS = 604800;
+    private const MIN_RECORD_TTL_SECONDS = 60;
+    private const MAX_RECORD_TTL_SECONDS = 604800;
+    private const DEFAULT_RECORD_TTL_SECONDS = 3600;
+    private const MAX_STORED_RESPONSE_BYTES = 2097152;
     private const PURGE_PROBABILITY = 64;
     private const PURGE_BATCH = 100;
     private const MAX_KEY_LENGTH = 255;
 
+    private readonly int $recordTtlSeconds;
+    private readonly ?string $encryptionKey;
+
     public function __construct(
         private readonly IdempotencyRepository $repository,
-        private readonly JsonLogger $logger
+        private readonly JsonLogger $logger,
+        ?string $encryptionKey = null,
+        ?int $recordTtlSeconds = null
     ) {
+        if ($encryptionKey === null) {
+            $envKey = getenv('APP_KEY');
+            $encryptionKey = is_string($envKey) && trim($envKey) !== '' ? trim($envKey) : null;
+        }
+        $this->encryptionKey = $encryptionKey !== null && $encryptionKey !== ''
+            ? hash('sha256', $encryptionKey, true)
+            : null;
+
+        if ($recordTtlSeconds === null) {
+            $rawTtl = getenv('CRM_MCP_IDEMPOTENCY_TTL');
+            $recordTtlSeconds = is_string($rawTtl) && trim($rawTtl) !== ''
+                ? (int)trim($rawTtl)
+                : self::DEFAULT_RECORD_TTL_SECONDS;
+        }
+        $this->recordTtlSeconds = max(
+            self::MIN_RECORD_TTL_SECONDS,
+            min(self::MAX_RECORD_TTL_SECONDS, $recordTtlSeconds)
+        );
     }
 
     /**
@@ -125,7 +151,7 @@ final class McpIdempotencyService
             ];
         }
 
-        $decoded = json_decode((string)($row['response_payload'] ?? ''), true);
+        $decoded = $this->decodePayload((string)($row['response_payload'] ?? ''));
         if (!is_array($decoded) || !array_key_exists('content', $decoded)) {
             return [
                 'status' => 'conflict',
@@ -169,8 +195,24 @@ final class McpIdempotencyService
             return;
         }
         try {
-            $encoded = $this->canonicalJson($result);
+            $json = $this->canonicalJson($result);
         } catch (JsonException) {
+            return;
+        }
+        if (strlen($json) > self::MAX_STORED_RESPONSE_BYTES) {
+            $this->logger->warning('mcp_idempotency_payload_too_large', [
+                'claim_public_id' => $publicId,
+                'route' => (string)($claim['route'] ?? ''),
+                'bytes' => strlen($json),
+            ]);
+            return;
+        }
+        $encoded = $this->encodePayload($json);
+        if ($encoded === null) {
+            $this->logger->warning('mcp_idempotency_payload_unavailable', [
+                'claim_public_id' => $publicId,
+                'route' => (string)($claim['route'] ?? ''),
+            ]);
             return;
         }
 
@@ -213,10 +255,69 @@ final class McpIdempotencyService
             return;
         }
         $this->repository->purgeExpired(
-            gmdate('Y-m-d H:i:s', time() - self::RECORD_TTL_SECONDS),
+            gmdate('Y-m-d H:i:s', time() - $this->recordTtlSeconds),
             gmdate('Y-m-d H:i:s', time() - self::STALE_CLAIM_SECONDS * 5),
             self::PURGE_BATCH
         );
+    }
+
+    /**
+     * Stored replays may contain sensitive CRM data. Encrypt them with
+     * AES-256-GCM derived from APP_KEY when available; unencrypted JSON is
+     * still accepted for legacy rows and local installations without APP_KEY.
+     */
+    private function encodePayload(string $json): ?string
+    {
+        if ($this->encryptionKey === null) {
+            return $json;
+        }
+        if (!function_exists('openssl_encrypt')) {
+            return null;
+        }
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt(
+            $json,
+            'aes-256-gcm',
+            $this->encryptionKey,
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+            16
+        );
+        if (!is_string($ciphertext) || strlen($tag) !== 16) {
+            return null;
+        }
+        return 'enc:v1:' . base64_encode($iv . $tag . $ciphertext);
+    }
+
+    /** @return array<string,mixed>|null */
+    private function decodePayload(string $stored): ?array
+    {
+        if ($stored === '') {
+            return null;
+        }
+        if (str_starts_with($stored, 'enc:v1:')) {
+            if ($this->encryptionKey === null || !function_exists('openssl_decrypt')) {
+                return null;
+            }
+            $raw = base64_decode(substr($stored, 7), true);
+            if (!is_string($raw) || strlen($raw) < 29) {
+                return null;
+            }
+            $iv = substr($raw, 0, 12);
+            $tag = substr($raw, 12, 16);
+            $ciphertext = substr($raw, 28);
+            $plain = openssl_decrypt($ciphertext, 'aes-256-gcm', $this->encryptionKey, OPENSSL_RAW_DATA, $iv, $tag);
+            if (!is_string($plain)) {
+                return null;
+            }
+            $decoded = json_decode($plain, true);
+            return is_array($decoded) ? $decoded : null;
+        }
+        $decoded = json_decode($stored, true);
+        return is_array($decoded) ? $decoded : null;
     }
 
     /** @param mixed $value */

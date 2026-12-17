@@ -5382,13 +5382,21 @@ $tools[] = $this->tool(
                     'tool' => $name,
                 ]);
             }
-            $approvalCheck = $approvalService->validateActionApproval($approvalPublicId, $name, $argumentsHash, $this->actor());
+            $credentialHash = $this->mcpCredentialFingerprint();
+            $approvalCheck = $approvalService->validateActionApproval(
+                $approvalPublicId,
+                $name,
+                $argumentsHash,
+                $this->actor(),
+                $credentialHash !== '' ? $credentialHash : null
+            );
             if (!(bool)($approvalCheck['ok'] ?? false)) {
                 return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
             }
             $approvalPending = [
                 'public_id' => $approvalPublicId,
                 'hash' => $argumentsHash,
+                'credential_hash' => $credentialHash !== '' ? $credentialHash : null,
                 'service' => $approvalService,
             ];
         }
@@ -5424,7 +5432,8 @@ $tools[] = $this->tool(
                 (string)$approvalPending['public_id'],
                 $name,
                 (string)$approvalPending['hash'],
-                $this->actor()
+                $this->actor(),
+                $approvalPending['credential_hash'] ?? null
             );
             if (!(bool)($consumed['ok'] ?? false)) {
                 if ($idempotencyService !== null && $idempotencyClaim !== null) {
@@ -12242,6 +12251,133 @@ $tools[] = $this->tool(
         return !empty($result['ok']) ? ['approval' => $this->publicData($result['approval'] ?? [])] : ['error' => (string)($result['code'] ?? 'Approval was not created.')];
     }
 
+    /**
+     * Stable fingerprint of the credential used for this request (hashed,
+     * never logged). Binds destructive action approvals to the exact token or
+     * API key, not just the user account.
+     */
+    private function mcpCredentialFingerprint(): string
+    {
+        try {
+            if ($this->container->has('auth_user')) {
+                $auth = $this->container->get('auth_user');
+                if (is_array($auth)) {
+                    $token = trim((string)($auth['auth_token'] ?? ''));
+                    if ($token !== '') {
+                        return hash('sha256', 'credential:' . $token);
+                    }
+                }
+            }
+        } catch (\Throwable) {
+        }
+        $actor = $this->actor();
+        $keyId = trim((string)($actor['api_key_public_id'] ?? ''));
+        if ($keyId !== '') {
+            return hash('sha256', 'key:' . $keyId);
+        }
+        $publicId = trim((string)($actor['public_id'] ?? ''));
+        if ($publicId !== '') {
+            return hash('sha256', 'actor:' . $publicId);
+        }
+        return '';
+    }
+
+    /**
+     * Validate that the actor could actually execute the target destructive
+     * action (tool/action permissions + argument schema) before asking a human
+     * to approve it. Prevents blind/invalid approval requests.
+     *
+     * @param array<string,mixed> $targetArguments
+     * @return array<string,mixed>|null
+     */
+    private function validateActionApprovalTarget(string $tool, array $targetArguments): ?array
+    {
+        $permissions = require __DIR__ . '/../../config/mcp_permissions.php';
+        if (!isset($permissions[$tool])) {
+            return [
+                'error' => 'Tool is not eligible for action approval: ' . $tool,
+                'code' => 'UNKNOWN_TOOL',
+                'status' => 404,
+                'tool' => $tool,
+            ];
+        }
+        $entry = $permissions[$tool];
+        if (!empty($entry['root_only']) && !$this->isRootActor()) {
+            return ['error' => 'Root/platform access required for tool: ' . $tool, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+        }
+        $mode = (string)($entry['mode'] ?? 'all');
+        if ($mode === 'all' || $mode === 'any') {
+            $entryPermissions = array_values(array_filter(
+                array_map(static fn($perm): string => (string)$perm, (array)($entry['permissions'] ?? [])),
+                static fn(string $perm): bool => $perm !== ''
+            ));
+            if ($entryPermissions === []) {
+                return ['error' => 'Tool has empty permissions in registry.', 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+            $granted = $mode === 'any' ? $this->canAny($entryPermissions) : $this->hasAllPermissions($entryPermissions);
+            if (!$granted) {
+                return [
+                    'error' => 'Insufficient permissions for tool: ' . $tool,
+                    'code' => 'INSUFFICIENT_PERMISSION',
+                    'status' => 403,
+                    'tool' => $tool,
+                ];
+            }
+        }
+
+        if ($this->mcpPolicy()->isMegaTool($tool)) {
+            $action = is_string($targetArguments['action'] ?? null) ? trim((string)$targetArguments['action']) : '';
+            if ($action === '') {
+                return ['error' => 'action is required for ' . $tool . '.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
+            }
+            $action = self::normalizeMegaAction($tool, $action);
+            $registry = $this->megaActionPermissions();
+            $actionEntry = $registry[$tool][$action] ?? null;
+            if (!is_array($actionEntry)) {
+                return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+            $actionPermissions = array_values(array_filter(
+                array_map(static fn($perm): string => (string)$perm, (array)($actionEntry['permissions'] ?? [])),
+                static fn(string $perm): bool => $perm !== ''
+            ));
+            if ($actionPermissions === []) {
+                return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+            $actionMode = (string)($actionEntry['mode'] ?? 'all');
+            $actionGranted = $actionMode === 'any' ? $this->canAny($actionPermissions) : $this->hasAllPermissions($actionPermissions);
+            if (!$actionGranted) {
+                return ['error' => 'Insufficient permissions for ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+        }
+
+        $schema = null;
+        foreach ($this->toolDefinitions() as $definition) {
+            if (($definition['name'] ?? '') === $tool) {
+                $schema = $definition['inputSchema'] ?? null;
+                break;
+            }
+        }
+        if (!is_array($schema)) {
+            return ['error' => 'Tool input schema is unavailable.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
+        }
+        try {
+            $encoded = json_encode($targetArguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $raw = json_decode($encoded, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            return ['error' => 'Target arguments are not valid JSON.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
+        }
+        $argumentError = (new \Api\System\Library\Validation\McpArgumentValidator())->validate($raw, $schema, false);
+        if ($argumentError !== null) {
+            return [
+                'error' => 'Target arguments are invalid: ' . $argumentError,
+                'code' => 'INVALID_ARGUMENTS',
+                'status' => 422,
+                'tool' => $tool,
+            ];
+        }
+        return null;
+    }
+
     private function crmActionApproval(array $arguments): array
     {
         $action = trim((string)($arguments['action'] ?? ''));
@@ -12277,12 +12413,14 @@ $tools[] = $this->tool(
                 'tool' => $tool,
             ];
         }
-        $permissions = require __DIR__ . '/../../config/mcp_permissions.php';
-        if (!isset($permissions[$tool]) && !$this->getModuleMcpRegistry()->hasTool($tool)) {
-            return ['error' => 'Unknown tool: ' . $tool, 'code' => 'UNKNOWN_TOOL', 'status' => 404, 'tool' => $tool];
+        $targetError = $this->validateActionApprovalTarget($tool, $targetArguments);
+        if ($targetError !== null) {
+            return $targetError;
         }
         $tmpPolicy = $policy;
         $hash = $tmpPolicy->actionArgumentsHash($tool, $targetArguments);
+        $preview = $policy->approvalPreview($tool, $targetArguments);
+        $credentialHash = $this->mcpCredentialFingerprint();
         $result = $service->requestActionApproval(
             $tool,
             $hash,
@@ -12292,7 +12430,9 @@ $tools[] = $this->tool(
                 'comment' => (string)($arguments['comment'] ?? ''),
             ],
             $policy->approvalTtlSeconds(),
-            $this->actor()
+            $this->actor(),
+            $preview,
+            $credentialHash !== '' ? $credentialHash : null
         );
         if (empty($result['ok'])) {
             $code = (string)($result['code'] ?? 'ACTION_APPROVAL_FAILED');
@@ -13411,7 +13551,12 @@ $tools[] = $this->tool(
                 $page = $this->knowledge()->createPage($payload, $userId, $this->actor());
                 $imported[] = ['public_id' => $page['public_id'] ?? null, 'title' => $page['title'] ?? $payload['title']];
             } catch (Throwable $e) {
-                $errors[] = $e->getMessage();
+                $this->logError('mcp_knowledge_import_page_failed', [
+                    'index' => $index,
+                    'error' => $e->getMessage(),
+                    'request_id' => $this->request()->requestId,
+                ]);
+                $errors[] = 'Page import failed for item ' . ($index + 1) . '.';
             }
         }
         $this->invalidateCache('knowledge');
@@ -17361,12 +17506,20 @@ $tools[] = $this->tool(
             }
             return $this->toolPayloadFromResponse($response);
         } catch (Throwable $e) {
+            $requestId = $originalRequest->requestId;
             $this->logError('mcp_controller_invocation_failed', [
                 'controller' => $controllerClass,
                 'method' => $controllerMethod,
                 'error' => $e->getMessage(),
+                'request_id' => $requestId,
             ]);
-            return ['error' => 'Controller invocation failed: ' . $e->getMessage()];
+            return [
+                'error' => 'TOOL_EXECUTION_FAILED',
+                'message' => 'The requested operation failed. Check request_id in the server logs.',
+                'code' => 'TOOL_EXECUTION_FAILED',
+                'status' => 500,
+                'request_id' => $requestId,
+            ];
         } finally {
             $this->container->set('request', $originalRequest);
         }
@@ -19907,33 +20060,62 @@ $tools[] = $this->tool(
                 ];
             }
 
-            // Existing per-user per-tool quota.
-            $checks[] = [
-                'scope' => 'user_tool',
-                'limiter' => $this->container->get('security.mcp_tool_rate_limiter'),
-                'key' => 'mcp_tool:' . $userId . ':' . $toolName,
-            ];
+            // Existing per-user per-tool quota. Minimal test containers may
+            // omit all limiters; production always wires this one.
+            if ($this->container->has('security.mcp_tool_rate_limiter')) {
+                $checks[] = [
+                    'scope' => 'user_tool',
+                    'limiter' => $this->container->get('security.mcp_tool_rate_limiter'),
+                    'key' => 'mcp_tool:' . $userId . ':' . $toolName,
+                ];
+            }
+            if ($checks === []) {
+                return ['blocked' => false];
+            }
 
             foreach ($checks as $check) {
                 $limiter = $check['limiter'];
                 if (!is_object($limiter) || !method_exists($limiter, 'check') || !method_exists($limiter, 'hit')) {
                     continue;
                 }
-                $state = $limiter->check((string)$check['key']);
-                if (($state['blocked'] ?? false) === true) {
+                try {
+                    $state = $limiter->check((string)$check['key']);
+                    if (($state['blocked'] ?? false) === true) {
+                        return [
+                            'blocked' => true,
+                            'scope' => (string)$check['scope'],
+                            'retry_after' => max(1, (int)($state['retry_after'] ?? 1)),
+                        ];
+                    }
+                    $limiter->hit((string)$check['key']);
+                } catch (\Throwable $e) {
+                    $this->logError('mcp_rate_limiter_unavailable', [
+                        'scope' => (string)$check['scope'],
+                        'tool' => $toolName,
+                        'error' => $e->getMessage(),
+                    ]);
+                    // Fail closed on limiter outages: sensitive rate-limit
+                    // protection must not silently disappear.
                     return [
                         'blocked' => true,
-                        'scope' => (string)$check['scope'],
-                        'retry_after' => max(1, (int)($state['retry_after'] ?? 1)),
+                        'scope' => 'rate_limiter_unavailable',
+                        'retry_after' => 5,
                     ];
                 }
-                $limiter->hit((string)$check['key']);
             }
 
             return ['blocked' => false];
         } catch (\Throwable $e) {
-            // Fail open if rate limiter is unavailable
-            return ['blocked' => false];
+            $this->logError('mcp_rate_limiter_unavailable', [
+                'scope' => 'container',
+                'tool' => $toolName,
+                'error' => $e->getMessage(),
+            ]);
+            return [
+                'blocked' => true,
+                'scope' => 'rate_limiter_unavailable',
+                'retry_after' => 5,
+            ];
         }
     }
 
@@ -20004,7 +20186,7 @@ $tools[] = $this->tool(
         $code = (string)($check['code'] ?? 'APPROVAL_INVALID');
         $status = match ($code) {
             'APPROVAL_NOT_FOUND' => 404,
-            'APPROVAL_ACTOR_MISMATCH', 'APPROVAL_SELF_REVIEW_FORBIDDEN', 'APPROVAL_ACTION_MISMATCH' => 403,
+            'APPROVAL_ACTOR_MISMATCH', 'APPROVAL_SELF_REVIEW_FORBIDDEN', 'APPROVAL_ACTION_MISMATCH', 'APPROVAL_CREDENTIAL_MISMATCH' => 403,
             'APPROVAL_ARGUMENTS_MISMATCH', 'APPROVAL_NOT_APPROVED', 'APPROVAL_ALREADY_USED' => 409,
             'APPROVAL_EXPIRED' => 410,
             default => 400,
@@ -20014,6 +20196,7 @@ $tools[] = $this->tool(
             'APPROVAL_ACTOR_MISMATCH' => 'Approval request belongs to a different actor.',
             'APPROVAL_SELF_REVIEW_FORBIDDEN' => 'Destructive actions must be approved by another user.',
             'APPROVAL_ACTION_MISMATCH' => 'Approval request was issued for a different tool or action.',
+            'APPROVAL_CREDENTIAL_MISMATCH' => 'Approval request is bound to a different credential; request a new approval with this credential.',
             'APPROVAL_ARGUMENTS_MISMATCH' => 'Approval request does not match these exact arguments.',
             'APPROVAL_NOT_APPROVED' => 'Approval request has not been approved yet.',
             'APPROVAL_ALREADY_USED' => 'Approval request was already used by a previous call.',

@@ -164,10 +164,17 @@ final class ApprovalService
 
         $steps = $this->approvals->stepsByRequestId((int)$request['id']);
         $stats = $this->approvals->stepStatsByRequestId((int)$request['id']);
+        $approval = $this->normalizeRequest($request, $steps, $stats, $actor);
+        if ((string)($request['entity_type'] ?? '') === 'mcp_action') {
+            $actionRow = $this->approvals->findActionRequestByPublicId($publicId, $this->organizationId($actor));
+            if ($actionRow !== null) {
+                $approval = array_merge($approval, $this->actionApprovalFields($actionRow));
+            }
+        }
 
         return [
             'ok' => true,
-            'approval' => $this->normalizeRequest($request, $steps, $stats, $actor),
+            'approval' => $approval,
         ];
     }
 
@@ -259,7 +266,9 @@ final class ApprovalService
         string $argumentsHash,
         array $input,
         int $ttlSeconds,
-        array $actor
+        array $actor,
+        ?array $preview = null,
+        ?string $credentialHash = null
     ): array {
         $tool = trim($tool);
         $argumentsHash = trim($argumentsHash);
@@ -300,6 +309,21 @@ final class ApprovalService
         }
         $title = mb_substr($title, 0, 255);
         $comment = mb_substr(trim((string)($input['comment'] ?? '')), 0, 1000);
+        $previewJson = null;
+        if ($preview !== null && $preview !== []) {
+            try {
+                $previewJson = json_encode($preview, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return ['ok' => false, 'code' => 'ACTION_APPROVAL_PREVIEW_INVALID'];
+            }
+            if (strlen($previewJson) > 60000) {
+                return ['ok' => false, 'code' => 'ACTION_APPROVAL_PREVIEW_TOO_LARGE'];
+            }
+        }
+        $credentialHash = $credentialHash !== null ? trim($credentialHash) : '';
+        if ($credentialHash !== '' && !preg_match('/\A[a-f0-9]{64}\z/', $credentialHash)) {
+            $credentialHash = hash('sha256', $credentialHash);
+        }
 
         $requestId = $this->approvals->createRequest([
             'public_id' => $requestPublicId,
@@ -314,6 +338,8 @@ final class ApprovalService
             'organization_id' => $organizationId,
             'action_tool' => $tool,
             'action_hash' => $argumentsHash,
+            'action_preview_json' => $previewJson,
+            'action_credential_hash' => $credentialHash !== '' ? $credentialHash : null,
             'expires_at' => $expiresAt,
             'used_at' => null,
         ]);
@@ -359,8 +385,13 @@ final class ApprovalService
      * @param array<string,mixed> $actor
      * @return array{ok:bool,code?:string,request_id?:int,public_id?:string,expires_at?:string,approval_status?:string}
      */
-    public function validateActionApproval(string $publicId, string $tool, string $argumentsHash, array $actor): array
-    {
+    public function validateActionApproval(
+        string $publicId,
+        string $tool,
+        string $argumentsHash,
+        array $actor,
+        ?string $credentialHash = null
+    ): array {
         $publicId = trim($publicId);
         if ($publicId === '') {
             return ['ok' => false, 'code' => 'APPROVAL_REQUIRED'];
@@ -377,6 +408,13 @@ final class ApprovalService
         }
         if (!hash_equals((string)($row['action_hash'] ?? ''), $argumentsHash)) {
             return ['ok' => false, 'code' => 'APPROVAL_ARGUMENTS_MISMATCH'];
+        }
+        $storedCredential = trim((string)($row['action_credential_hash'] ?? ''));
+        if ($storedCredential !== '') {
+            $provided = $credentialHash !== null ? trim($credentialHash) : '';
+            if ($provided === '' || !hash_equals($storedCredential, $provided)) {
+                return ['ok' => false, 'code' => 'APPROVAL_CREDENTIAL_MISMATCH'];
+            }
         }
         $approvalStatus = (string)($row['status'] ?? '');
         if ($approvalStatus !== 'approved') {
@@ -426,9 +464,14 @@ final class ApprovalService
      * @param array<string,mixed> $actor
      * @return array{ok:bool,code?:string,public_id?:string}
      */
-    public function consumeActionApproval(string $publicId, string $tool, string $argumentsHash, array $actor): array
-    {
-        $check = $this->validateActionApproval($publicId, $tool, $argumentsHash, $actor);
+    public function consumeActionApproval(
+        string $publicId,
+        string $tool,
+        string $argumentsHash,
+        array $actor,
+        ?string $credentialHash = null
+    ): array {
+        $check = $this->validateActionApproval($publicId, $tool, $argumentsHash, $actor, $credentialHash);
         if (!(bool)($check['ok'] ?? false)) {
             return $check;
         }
@@ -472,13 +515,9 @@ final class ApprovalService
                 'public_id' => (string)($row['public_id'] ?? ''),
                 'entity_type' => (string)($row['entity_type'] ?? 'mcp_action'),
                 'entity_public_id' => (string)($row['entity_public_id'] ?? ''),
-                'action_tool' => (string)($row['action_tool'] ?? ''),
                 'title' => (string)($row['title'] ?? ''),
                 'comment' => (string)($row['comment'] ?? ''),
                 'status' => (string)($row['status'] ?? ''),
-                'expires_at' => $expiresAt,
-                'expires_in_seconds' => $expiresTs !== false ? max(0, $expiresTs - time()) : 0,
-                'used_at' => ($row['used_at'] ?? null) !== null ? (string)$row['used_at'] : null,
                 'requester' => [
                     'public_id' => (string)($row['requester_public_id'] ?? ''),
                     'login' => (string)($row['requester_login'] ?? ''),
@@ -489,7 +528,33 @@ final class ApprovalService
                     && ($expiresTs === false || $expiresTs >= time()),
                 'created_at' => (string)($row['created_at'] ?? ''),
                 'updated_at' => (string)($row['updated_at'] ?? ''),
-            ],
+            ] + $this->actionApprovalFields($row),
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private function actionApprovalFields(array $row): array
+    {
+        $preview = null;
+        if (!empty($row['action_preview_json']) && is_string($row['action_preview_json'])) {
+            $decoded = json_decode($row['action_preview_json'], true);
+            if (is_array($decoded)) {
+                $preview = $decoded;
+            }
+        }
+        $expiresAt = trim((string)($row['expires_at'] ?? ''));
+        $expiresTs = $expiresAt !== '' ? strtotime($expiresAt . ' UTC') : false;
+        $usedAt = $row['used_at'] ?? null;
+        return [
+            'action_tool' => (string)($row['action_tool'] ?? ''),
+            'action_preview' => $preview,
+            'action_arguments_sha256' => (string)($row['action_hash'] ?? ''),
+            'expires_at' => $expiresAt !== '' ? $expiresAt : null,
+            'expires_in_seconds' => $expiresTs !== false ? max(0, $expiresTs - time()) : 0,
+            'used_at' => $usedAt !== null && $usedAt !== '' ? (string)$usedAt : null,
         ];
     }
 

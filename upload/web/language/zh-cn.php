@@ -9688,6 +9688,11 @@ return array (
   array (
     'entity_task' => '任务',
     'entity_project' => '项目',
+    'entity_mcp_action' => 'MCP 操作',
+    'label_action_tool' => '操作工具',
+    'label_action_preview' => '操作参数',
+    'label_expires_at' => '有效期至',
+    'label_used_at' => '已使用于',
     'status_approved' => '已批准',
     'status_rejected' => '已拒绝',
     'status_pending' => '待处理',

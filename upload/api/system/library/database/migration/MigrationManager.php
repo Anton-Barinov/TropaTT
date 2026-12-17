@@ -146,6 +146,7 @@ final class MigrationManager
             new ReadViewPermissionsMigration(),
             new McpActionApprovalMigration(),
             new AgentMemoryTtlMigration(),
+            new McpActionApprovalPreviewMigration(),
         ];
     }
 

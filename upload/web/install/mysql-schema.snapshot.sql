@@ -330,6 +330,8 @@ CREATE TABLE IF NOT EXISTS `approval_requests` (
   `organization_id` int(11) DEFAULT NULL,
   `action_tool` varchar(128) DEFAULT NULL,
   `action_hash` varchar(64) DEFAULT NULL,
+  `action_preview_json` text DEFAULT NULL,
+  `action_credential_hash` varchar(64) DEFAULT NULL,
   `expires_at` datetime DEFAULT NULL,
   `used_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -3943,7 +3945,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000002_agent_memory_scope', 'Scope agent_memory by organization and owner; replace global scope/key uniqueness', NOW()),
 ('20261217_000003_read_view_permissions', 'Seed read-only *.view permissions for tasks, projects, clients, counterparties, companies and contacts', NOW()),
 ('20261217_000004_mcp_action_approval', 'Add action tool/hash, expiry and single-use marker columns to approval_requests for MCP destructive action approvals', NOW()),
-('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW());
+('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW()),
+('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW());
 
 
 -- Baseline core permissions
