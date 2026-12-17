@@ -248,6 +248,7 @@ return [
     'crm_get_core_version' => ['mode' => 'any', 'permissions' => ['settings.manage']],
     'crm_get_counterparty' => ['mode' => 'all', 'permissions' => ['counterparty.manage']],
     'crm_get_current_user' => ['mode' => 'self', 'permissions' => []],
+    'crm_get_agent_updates' => ['mode' => 'self', 'permissions' => []],
     'crm_get_custom_field' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_get_custom_field_values' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_get_cycle' => ['mode' => 'all', 'permissions' => ['task.manage']],

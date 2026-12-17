@@ -14,7 +14,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 742 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（38 个工具：8 个 mega-tools + 5 个 AgentOS/扩展工具 + 25 个常规工具） |
+| MCP 工具 | 完整目录 743 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（38 个工具：8 个 mega-tools + 5 个 AgentOS/扩展工具 + 25 个常规工具） |
 | MCP 资源 | 7 |
 | MCP Prompts | 0 |
 
@@ -129,7 +129,7 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（742 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（58 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（743 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（59 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -142,14 +142,14 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 | `admin` | 设置、缓存、模块、核心更新、运维、API 客户端、Webhook、日志、自定义字段、Intake、导入/导出、回收站、AI 配置与任务 |
 | `modules` | 所有当前已启用的扩展模块所提供的工具 |
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
-| `all` | 完整的权限可见目录：742 个核心工具 + 所有已启用模块工具（可选） |
+| `all` | 完整的权限可见目录：743 个核心工具 + 所有已启用模块工具（可选） |
 
 通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 
 活跃模块可通过 `manifest.json` 中的 `mcp_tools` 声明面向 AI Agent 的专属 MCP 工具：
-- **`core` 配置文件隔离**: 模块工具默认排除在 58 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
+- **`core` 配置文件隔离**: 模块工具默认排除在 59 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
 - **发现与调用**: 可通过请求 `all`、`modules` 或明确指定 `module:<模块名>` 配置文件进行发现与调用。
 - **严格架构校验**: 参数架构严格执行 `additionalProperties: false` 校验。
 - **工作区上下文安全**: 声明 `workspace_required: true` 的工具在执行时强制绑定当前组织的合法 `ModuleExecutionContext`。
@@ -162,20 +162,20 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 
 | 配置文件 | 工具数 | 模式大小 |
 |---------|-------:|----------:|
-| `core`（默认） | 58 | 约 7.5K tokens |
+| `core`（默认） | 59 | 约 7.6K tokens |
 | `tasks` | 110 | 约 11.0K tokens |
 | `projects` | 66 | 约 6.0K tokens |
 | `kb` | 85 | 约 6.8K tokens |
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |
 | `admin` | 195 | 约 16.0K tokens |
-| `all` | 742 | 约 62K tokens |
+| `all` | 743 | 约 62K tokens |
 
 完整目录比默认 `core` 配置文件贵约 8 倍，因此当会话聚焦于单一领域时，应优先使用窄配置文件。
 
 客户端的加载模式及其对成本的影响：
 
-- **全局模式**（启动时注册一次工具）：每个请求都会携带模式。使用默认 `core` 后，每次请求约 8.2K tokens，而不是约 52K——即使不做懒加载也可接受。在服务器 URL 上追加 `?toolset=<域>` 可进一步降低。
+- **全局模式**（启动时注册一次工具）：每个请求都会携带模式。使用默认 `core` 后，每次请求约 8.3K tokens，而不是约 52K——即使不做懒加载也可接受。在服务器 URL 上追加 `?toolset=<域>` 可进一步降低。
 - **预设 + lazy 模式**（通过 `mcp_load`/`mcp_call` 按需加载工具）：模式作为普通工具调用结果返回，属于 append-only，不会使请求缓存前缀失效；工具列表本身保持不变（少数控制工具）。配合服务端工具集，`mcp_load` 的结果也很紧凑。适用于 CRM 使用频率低但目标明确的场景。
 - **预设 + dynamic 模式**（服务器加载时注册工具）：每次加载都会改变工具定义块，破坏缓存前缀并强制重新评估整个提示词。服务端工具集可同时缩小注册集和加载的模式，但在短会话中 lazy 模式仍然严格更优。
 
@@ -1435,3 +1435,5 @@ MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 2
 | `crm_add_spec_task` | 为变更添加实施任务 | spec.manage |
 | `crm_update_spec_task` | 更新或切换实施任务 | spec.manage |
 | `crm_delete_spec_task` | 删除实施任务 | spec.manage |
+
+Agent updates: call `crm_get_agent_updates` (default `core` toolset) or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates for new capabilities, required workflows and permission availability.

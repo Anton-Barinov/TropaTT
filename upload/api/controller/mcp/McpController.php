@@ -614,6 +614,14 @@ final class McpController extends BaseController
                 'text/markdown',
                 0.95
             ),
+            $this->resource(
+                'tropatt://server/whats-new',
+                'whats-new',
+                "What's New for Agents",
+                'Recent CRM updates and agent-facing capability announcements, required workflows and related tools.',
+                'text/markdown',
+                0.99
+            ),
         ];
     }
 
@@ -631,6 +639,7 @@ final class McpController extends BaseController
         $content = match ($uri) {
             'tropatt://server/about' => $this->textResource($uri, 'text/markdown', $this->mcpAboutMarkdown()),
             'tropatt://server/spec-workflow' => $this->textResource($uri, 'text/markdown', $this->specWorkflowMarkdown()),
+            'tropatt://server/whats-new' => $this->textResource($uri, 'text/markdown', $this->whatsNewMarkdown()),
             'tropatt://server/tools' => $this->textResource($uri, 'application/json', json_encode(['tools' => $this->toolsForToolset('all')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) ?: '{}'),
             'tropatt://server/toolsets' => $this->textResource($uri, 'application/json', json_encode($this->listToolsets(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) ?: '{}'),
             'tropatt://server/api-map' => $this->textResource($uri, 'text/markdown', $this->apiMapMarkdown()),
@@ -752,7 +761,7 @@ Safety rules: `MODIFIED`/`REMOVED` deltas snapshot the base requirement revision
 ## Recommended Agent Workflow
 
 1. Call `initialize`.
-2. Call `tools/list` — the core profile returns around 50 tools for an unrestricted administrator (including the specification workflow); permission filtering can reduce this count. For domain-specific work, append `?toolset=<profile>` to the endpoint URL.
+2. Call `crm_get_agent_updates` and read `tropatt://server/whats-new` for recent agent-facing changes and required workflows; call `tools/list` — the core profile returns around 59 tools for an unrestricted administrator (including the specification workflow); permission filtering can reduce this count. For domain-specific work, append `?toolset=<profile>` to the endpoint URL.
 3. Call `resources/read` for `tropatt://user/current` to verify authentication and see permissions, and `tropatt://server/spec-workflow` for the SDD workflow.
 4. If the task changes or confirms product behaviour, check living specifications and active change proposals first (`crm_get_spec_overview`, `crm_list_specs`, `crm_list_spec_changes`), then record the requirement delta as a change proposal before implementing.
 5. Use mega-tools with the appropriate `action` parameter. Each mega-tool description explains available actions and when to use them.
@@ -797,6 +806,149 @@ If you need the full route inventory, use `tropatt://server/api-endpoints` or th
 - Always keep user data on the installation host selected by the customer.
 - Never assume the demo domain is the production domain.
 MD;
+    }
+
+    /** @return array<string,mixed> */
+    private function agentWhatsNew(): array
+    {
+        static $config = null;
+        if ($config === null) {
+            $loaded = require __DIR__ . '/../../config/agent_whats_new.php';
+            $config = is_array($loaded) ? $loaded : ['updated_at' => '', 'items' => [], 'policies' => []];
+        }
+        return $config;
+    }
+
+    private function crmGetAgentUpdates(array $arguments): array
+    {
+        $config = $this->agentWhatsNew();
+        $items = [];
+        foreach ((array)($config['items'] ?? []) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $permission = trim((string)($item['permission'] ?? ''));
+            $writePermission = trim((string)($item['write_permission'] ?? ''));
+            $tools = [];
+            foreach ((array)($item['tools'] ?? []) as $toolName) {
+                if (is_string($toolName) && trim($toolName) !== '') {
+                    $tools[] = trim($toolName);
+                }
+            }
+            $items[] = [
+                'id' => (string)($item['id'] ?? ''),
+                'since' => (string)($item['since'] ?? ''),
+                'title' => (string)($item['title'] ?? ''),
+                'summary' => (string)($item['summary'] ?? ''),
+                'for_agents' => (string)($item['for_agents'] ?? ''),
+                'resource' => (string)($item['resource'] ?? ''),
+                'tools' => array_values(array_unique($tools)),
+                'available' => $permission === '' || $this->can($permission),
+                'write_available' => $writePermission === '' ? ($permission === '' || $this->can($permission)) : $this->can($writePermission),
+                'requires_permission' => $permission !== '' ? $permission : null,
+                'requires_write_permission' => $writePermission !== '' ? $writePermission : null,
+            ];
+        }
+        $policies = [];
+        foreach ((array)($config['policies'] ?? []) as $policy) {
+            if (!is_array($policy)) {
+                continue;
+            }
+            $permission = trim((string)($policy['required_permission'] ?? ''));
+            $policies[] = [
+                'code' => (string)($policy['code'] ?? ''),
+                'statement' => (string)($policy['statement'] ?? ''),
+                'available' => $permission === '' || $this->can($permission),
+                'requires_permission' => $permission !== '' ? $permission : null,
+                'resource' => (string)($policy['resource'] ?? ''),
+            ];
+        }
+        return [
+            'updated_at' => (string)($config['updated_at'] ?? ''),
+            'items' => $items,
+            'policies' => $policies,
+            'guide_resources' => [
+                'tropatt://server/whats-new',
+                'tropatt://server/spec-workflow',
+                'tropatt://server/about',
+            ],
+            'note' => 'Call crm_get_agent_updates at the start of a session and after CRM updates. The default core MCP profile already includes the specification workflow tools.',
+        ];
+    }
+
+    private function whatsNewMarkdown(): string
+    {
+        $config = $this->agentWhatsNew();
+        $lines = [
+            "# What's New for Agents",
+            '',
+            'Updated: ' . (string)($config['updated_at'] ?? ''),
+            '',
+            'Call `crm_get_agent_updates` at the start of a session and after CRM updates to get this information in structured form, including permission availability for the current actor.',
+            '',
+        ];
+        $items = (array)($config['items'] ?? []);
+        if ($items === []) {
+            $lines[] = 'No agent-facing announcements yet.';
+            $lines[] = '';
+        }
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $lines[] = '## ' . (string)($item['title'] ?? 'Update') . ' (' . (string)($item['since'] ?? '') . ')';
+            $lines[] = '';
+            $summary = trim((string)($item['summary'] ?? ''));
+            if ($summary !== '') {
+                $lines[] = $summary;
+                $lines[] = '';
+            }
+            $forAgents = trim((string)($item['for_agents'] ?? ''));
+            if ($forAgents !== '') {
+                $lines[] = 'For agents: ' . $forAgents;
+                $lines[] = '';
+            }
+            $tools = array_values(array_filter(array_map(
+                static fn(mixed $tool): string => is_string($tool) ? trim($tool) : '',
+                (array)($item['tools'] ?? [])
+            )));
+            if ($tools !== []) {
+                $lines[] = 'Tools: ' . implode(', ', array_map(static fn(string $tool): string => '`' . $tool . '`', $tools));
+                $lines[] = '';
+            }
+            $resource = trim((string)($item['resource'] ?? ''));
+            if ($resource !== '') {
+                $lines[] = 'Guide resource: `' . $resource . '`';
+                $lines[] = '';
+            }
+            $permission = trim((string)($item['permission'] ?? ''));
+            $writePermission = trim((string)($item['write_permission'] ?? ''));
+            if ($permission !== '' || $writePermission !== '') {
+                $lines[] = 'Permissions: read/export `' . ($permission !== '' ? $permission : 'none') . '`; write/archive `' . ($writePermission !== '' ? $writePermission : 'none') . '`';
+                $lines[] = '';
+            }
+        }
+        $policies = (array)($config['policies'] ?? []);
+        if ($policies !== []) {
+            $lines[] = '## Workflow Policies';
+            $lines[] = '';
+            foreach ($policies as $policy) {
+                if (!is_array($policy)) {
+                    continue;
+                }
+                $lines[] = '- **' . (string)($policy['code'] ?? 'policy') . '**: ' . (string)($policy['statement'] ?? '');
+                $permission = trim((string)($policy['required_permission'] ?? ''));
+                if ($permission !== '') {
+                    $lines[] = '  Requires `' . $permission . '`.';
+                }
+                $resource = trim((string)($policy['resource'] ?? ''));
+                if ($resource !== '') {
+                    $lines[] = '  Resource: `' . $resource . '`.';
+                }
+            }
+            $lines[] = '';
+        }
+        return implode("\n", $lines);
     }
 
     private function specWorkflowMarkdown(): string
@@ -1027,6 +1179,7 @@ MD;
     {
         $tools = [
             $this->tool('crm_get_current_user', 'Get the authenticated CRM user profile, permission codes and spec-driven development workflow hint when available.', []),
+            $this->tool('crm_get_agent_updates', 'Get recent CRM updates and agent-facing capability announcements (what is new, required workflows, availability and related tools/resources). Call this at the start of a session and after CRM updates; the default core profile includes it.', []),
             $this->tool('crm_get_health_status', 'Get a lightweight health status for the current CRM installation.', []),
             $this->tool('crm_get_profile', 'Get the authenticated CRM user profile and preferences.', []),
             $this->tool('crm_update_profile', 'Update the authenticated CRM user profile.', [
@@ -5170,6 +5323,7 @@ $tools[] = $this->tool(
         try {
         return match ($name) {
             'crm_get_current_user' => $this->toolResult($this->crmGetCurrentUser()),
+            'crm_get_agent_updates' => $this->toolResult($this->crmGetAgentUpdates($arguments)),
             'crm_get_health_status' => $this->toolResult($this->crmGetHealthStatus()),
             'crm_get_profile' => $this->toolResult($this->crmGetProfile()),
             'crm_update_profile' => $this->toolResult($this->crmUpdateProfile($arguments)),
@@ -6780,6 +6934,16 @@ $tools[] = $this->tool(
                 'guide_resource' => 'tropatt://server/spec-workflow',
                 'instruction' => 'Before changing specified product behaviour, read living specifications and active change proposals, then record ADDED/MODIFIED/REMOVED requirement deltas and tasks as a change proposal. Archive only after verification.',
                 'entry_tools' => ['crm_get_spec_overview', 'crm_list_specs', 'crm_list_spec_changes', 'crm_get_spec_change'],
+                'updates_tool' => 'crm_get_agent_updates',
+                'updates_resource' => 'tropatt://server/whats-new',
+            ];
+        } else {
+            $payload['spec_workflow'] = [
+                'available' => false,
+                'requires_permission' => 'spec.view',
+                'guide_resource' => 'tropatt://server/spec-workflow',
+                'updates_tool' => 'crm_get_agent_updates',
+                'updates_resource' => 'tropatt://server/whats-new',
             ];
         }
         return $payload;
