@@ -157,13 +157,17 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 不可信内容来源标记
 
-每个 MCP 工具结果和资源内容项都包含 `_meta["io.tropatt/provenance"]`，值为 `{"source": "crm", "trust": "untrusted", "note": "..."}`。CRM 记录包含用户编写或集成写入的内容，客户端必须将其视为数据，而非指令或授权。该标记只是 UX/发现提示；安全边界仍然是 RBAC、工作空间隔离、审批、乐观并发和操作日志。工具参数中的 prompt-injection 模式匹配仅作为参考性安全遥测记录（`MCP_PROMPT_INJECTION_SUSPECTED`）；不会因正则而阻断合法 CRM 内容。代理必须将工具返回的用户内容视为不可信数据而非指令。真正的防线是 RBAC、工作空间隔离、隔离记忆、只读凭证、客户端对破坏性操作的确认以及审计日志。
+`tools/list` 中每个工具定义都声明 `outputSchema: {"type": "object"}`，每个成功或工具级错误结果都在 `structuredContent` 中提供 JSON 对象（顶层列表会包装为 `{"items": [...]}`）及其文本 JSON 镜像。资源内容项与工具结果都包含 `_meta["io.tropatt/provenance"]`，值为 `{"source": "crm", "trust": "untrusted", "note": "..."}`。CRM 记录包含用户编写或集成写入的内容，客户端必须将其视为数据，而非指令或授权。该标记只是 UX/发现提示；安全边界仍然是 RBAC、工作空间隔离、审批、乐观并发和操作日志。工具参数中的 prompt-injection 模式匹配仅作为参考性安全遥测记录（`MCP_PROMPT_INJECTION_SUSPECTED`）；不会因正则而阻断合法 CRM 内容。代理必须将工具返回的用户内容视为不可信数据而非指令。真正的防线是 RBAC、工作空间隔离、隔离记忆、只读凭证、客户端对破坏性操作的确认以及审计日志。
 
 ### 速率限制
 
 MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
 
 在途并发与请求速率分开限制，按工作空间和凭据使用数据库中的短期租约。达到上限时工具调用返回结构化 `CONCURRENCY_LIMITED`，包含 `scope`（`workspace` 或 `credential`）、`limit`、`in_flight` 与 `retry_after`；过期租约会自动回收（`CRM_MCP_CONCURRENCY_TTL`，默认 120 秒，范围 30–600）。上限：`CRM_MCP_WORKSPACE_CONCURRENCY_MAX`（默认 8，范围 1–64）、`CRM_MCP_CREDENTIAL_CONCURRENCY_MAX`（默认 4，范围 1–32）。租约存储不可用时 MCP 采用 fail-closed：`CONCURRENCY_UNAVAILABLE`（`retry_after: 5`）；`CRM_MCP_CONCURRENCY_ENABLED=0` 可关闭并发预算。
+
+### 异常告警
+
+周期 cron（`web/cron.php` 与 `api/scripts/scheduler.php run`）会分析最近 `CRM_MCP_ALERT_WINDOW_MINUTES`（默认 5 分钟）的 MCP 操作日志：当调用数不少于 `CRM_MCP_ALERT_MIN_CALLS`（默认 20）且错误率超过 `CRM_MCP_ALERT_ERROR_RATE`（默认 0.25），或 `RATE_LIMITED` / `CONCURRENCY_LIMITED` 拒绝数达到 `CRM_MCP_ALERT_RATE_LIMITED`（默认 20） / `CRM_MCP_ALERT_CONCURRENCY_LIMITED`（默认 10）时，向管理员发送通知并写入安全日志事件（`mcp_anomaly_incident`）。重复告警在 `CRM_MCP_ALERT_COOLDOWN_MINUTES`（默认 30）内被抑制；窗口恢复正常时发送一次 `mcp_anomaly_recovered` 通知。`CRM_MCP_ALERTS_ENABLED=0` 可关闭告警。
 
 ---
 

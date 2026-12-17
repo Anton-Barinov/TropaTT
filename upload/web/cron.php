@@ -236,6 +236,50 @@ if (isset($container) && $container instanceof \Api\System\Library\Container) {
     }
 }
 
+// MCP anomaly alerting over the action ledger: opens an incident notification
+// for administrators on sustained error rates or denial bursts, suppresses
+// repeats during a cooldown, and reports recovery once.
+$mcpAnomalySummary = ['evaluated' => false, 'kind' => 'unavailable', 'reasons' => [], 'notified' => 0];
+if (isset($container) && $container instanceof \Api\System\Library\Container && $container->has('service.mcp_anomaly')) {
+    try {
+        $anomalyService = $container->get('service.mcp_anomaly');
+        $anomalyResult = $anomalyService->evaluate();
+        $mcpAnomalySummary = [
+            'evaluated' => (bool)($anomalyResult['evaluated'] ?? false),
+            'kind' => (string)($anomalyResult['kind'] ?? 'ok'),
+            'reasons' => array_values(array_map('strval', (array)($anomalyResult['reasons'] ?? []))),
+            'notified' => 0,
+        ];
+        if (!empty($anomalyResult['should_notify']) && is_array($anomalyResult['notification'] ?? null)) {
+            $adminIds = [];
+            if ($container->has('repository.user')) {
+                $admins = $container->get('repository.user')->findAdmins();
+                foreach ((is_array($admins) ? $admins : []) as $admin) {
+                    $adminId = (int)($admin['id'] ?? 0);
+                    if ($adminId > 0) {
+                        $adminIds[] = $adminId;
+                    }
+                }
+            }
+            if ($adminIds !== [] && $container->has('service.notification')) {
+                $mcpAnomalySummary['notified'] = (int)$container->get('service.notification')->notifyUsers($adminIds, $anomalyResult['notification']);
+            }
+            if ($container->has('logger')) {
+                try {
+                    $container->get('logger')->security([
+                        'event' => 'mcp_anomaly_' . (string)($anomalyResult['kind'] ?? 'incident'),
+                        'reasons' => $mcpAnomalySummary['reasons'],
+                        'metrics' => is_array($anomalyResult['metrics'] ?? null) ? $anomalyResult['metrics'] : [],
+                    ]);
+                } catch (\Throwable) {
+                }
+            }
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] MCP anomaly evaluation failed: ' . $e->getMessage());
+    }
+}
+
 // Module scheduled tasks (knowledge freshness, cycle snapshots, finance period
 // auto-close, push queue). Without this, hosting without CLI cron never runs
 // them: api/scripts/scheduler.php refuses to run outside the CLI SAPI.
@@ -347,6 +391,7 @@ $response = [
     'module_jobs' => $moduleJobsSummary,
     'recurring' => $recurringSummary,
     'jobs' => $jobQueuesSummary,
+    'mcp_anomaly' => $mcpAnomalySummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
 ];
