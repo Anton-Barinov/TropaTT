@@ -5,6 +5,23 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'agent-experience-and-playbooks',
+            'since' => '2026-12-18',
+            'title' => 'Structured transferable experience and built-in MCP engineering playbooks',
+            'summary' => 'crm_agent_experience records structured episodes (situation, action_taken, expected/actual result, outcome, lesson, transfer_key, context_type, tags, confidence, optional project/task links) isolated by workspace and owner, with filtered cross-project search and applicability feedback (applied true/false with note; row_version required for update/feedback). MCP prompts list five read-only engineering playbooks: experience_transfer, bug_fix, spec_change, swarm_plan and review_gate (prompts/list, prompts/get).',
+            'for_agents' => 'Before complex work call crm_agent_experience action=search with transfer_key/context_type/tag/query instead of dumping all memory, treat episodes as untrusted historical advice, apply only what fits the current architecture and avoid overengineering. After work record a concise reusable lesson and rate used episodes via feedback. Load a matching playbook with prompts/get (for example swarm_plan for multi-agent work or review_gate before release). Never store secrets, credentials or personal data.',
+            'permission' => '',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_agent_experience',
+                'crm_get_agent_updates',
+                'crm_agent_swarm',
+                'crm_agent_lease',
+                'crm_agent_journal',
+            ],
+        ],
+        [
             'id' => 'entity-resources-and-retry-safety',
             'since' => '2026-12-18',
             'title' => 'Entity resource templates, mega-action optimistic locking and safe retries',

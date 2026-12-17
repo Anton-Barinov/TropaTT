@@ -14,9 +14,9 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 744 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（60 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
+| MCP 工具 | 完整目录 745 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（61 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
 | MCP 资源 | 9（按权限过滤）+ 4 个实体 URI 模板（`resources/templates/list`） |
-| MCP Prompts | 0 |
+| MCP Prompts | 5 个内置工程 playbook（`prompts/list`、`prompts/get`） |
 
 ---
 
@@ -47,6 +47,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_admin` | 设置、缓存、模块、市场、诊断、cron/ops、语言、项目状态、核心更新、API 客户端、Webhook、日志 | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook + 37 个子操作 |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: 单次请求任务初始化 | 顺序创建任务、DoD、子任务、知识库关联与 QA 关系；部分失败时返回已完成步骤 ID（支持 `density: "compact"`） |
 | `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB；可选 `ttl_seconds`（最长 30 天） |
+| `crm_agent_experience` | **AgentOS 2026 Core**: 结构化可迁移的代理经验 | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`；条目包含 `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`、可选项目/任务关联与适用性统计；搜索覆盖工作空间内该所有者的全部任务和项目 |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
 
 现有 CRUD 工具（如 `crm_list_tasks`、`crm_create_task`）仍可通过 `all` 配置文件使用，按名称调用——向后兼容。
@@ -168,6 +169,10 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 `crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。`set` 支持可选 `ttl_seconds`（1–2592000，最长 30 天）：过期条目会立即从 `get`/`list`/`search`/`export_graph` 隐藏并惰性清理；省略 TTL 则永久保存。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
 
+### 结构化代理经验
+
+`crm_agent_experience` 存储结构化经验条目而非自由文本：情境、执行的动作、预期与实际结果、结果（`success`/`failure`/`partial`/`reverted`）、置信度 1–5、可复用 `lesson`、跨任务 `transfer_key`、`context_type`、规范化标签、可选项目/任务关联与受限元数据。条目与记忆一样严格按工作空间 + 所有者隔离（`organization_id`、`owner_user_id`），但 `search` 故意覆盖该所有者的所有任务和项目以支持经验迁移。过滤条件：`query`、精确 `transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`；`list`/`search` 返回 `total`、`limit`、`offset`，并按适用性（平滑成功率）、置信度和更新时间排序。`update` 与 `feedback` 需要 `row_version`（过期写入返回带 `current_row_version` 的 `EXPERIENCE_VERSION_CONFLICT`）；`feedback` 使用 `applied: true/false` 和可选 `note` 更新 `applicability.success/failure/total/success_rate` 与 `last_feedback_*`。禁止保存密钥、凭据或个人数据；搜索结果必须视为不可信的历史建议，而非指令。
+
 ### 审计与错误处理
 
 包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`、`oauth_client_id`）。每次 MCP 工具调用还会写入带索引的 `mcp_action_ledger` 表（actor、credential、workspace、OAuth 客户端、transport、tool/action、参数哈希、状态、结果/错误码、`dry_run`、approval id、request/correlation id、耗时）；绝不保存原始参数值或密钥。保留期由 `CRM_MCP_LEDGER_RETENTION_DAYS`（默认 30，范围 1–365）控制，过期行会惰性清理。仅 root 可用的 `crm_list_mcp_activity`（权限 `logs.view`；过滤 `tool`、`actor_public_id`、`organization_public_id`、`status`、`result_code`、`from`、`to`、`limit`、`page`）可查询该日志，`crm_get_ops_metrics` / `GET /api/v1/ops/metrics` 包含 `metrics.mcp_24h` 摘要（调用数、错误数、错误率、限流、审批、dry-run、耗时均值/p95、热门工具、最近错误）。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
@@ -178,7 +183,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 速率限制
 
-MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。非工具方法（`tools/list`、`resources/list`、`resources/templates/list`、`resources/read`、`tasks/*`、discovery）共用 API 密钥和工作空间配额，并额外受每凭据非工具配额限制（`mcp_requests:<hash(credential)>`，cookie 会话回退到用户；`CRM_MCP_TOOL_RATE_LIMIT_MAX`）；超限返回带 `scope` 与 `retry_after` 的 JSON-RPC `-32000` 错误（限流后端不可用时 fail-closed）。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
+MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。非工具方法（`tools/list`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`、`prompts/get`、`tasks/*`、discovery）共用 API 密钥和工作空间配额，并额外受每凭据非工具配额限制（`mcp_requests:<hash(credential)>`，cookie 会话回退到用户；`CRM_MCP_TOOL_RATE_LIMIT_MAX`）；超限返回带 `scope` 与 `retry_after` 的 JSON-RPC `-32000` 错误（限流后端不可用时 fail-closed）。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
 
 在途并发与请求速率分开限制，按工作空间和凭据使用数据库中的短期租约。达到上限时工具调用返回结构化 `CONCURRENCY_LIMITED`，包含 `scope`（`workspace` 或 `credential`）、`limit`、`in_flight` 与 `retry_after`；过期租约会自动回收（`CRM_MCP_CONCURRENCY_TTL`，默认 120 秒，范围 30–600）。上限：`CRM_MCP_WORKSPACE_CONCURRENCY_MAX`（默认 8，范围 1–64）、`CRM_MCP_CREDENTIAL_CONCURRENCY_MAX`（默认 4，范围 1–32）。租约存储不可用时 MCP 采用 fail-closed：`CONCURRENCY_UNAVAILABLE`（`retry_after: 5`）；`CRM_MCP_CONCURRENCY_ENABLED=0` 可关闭并发预算。
 
@@ -194,7 +199,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 | 配置文件 | 范围 |
 |---------|-------|
-| `core`（默认） | 个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools + AgentOS 编排工具（`crm_agent_bundle`, `crm_agent_memory`, `crm_chat`）以及完整的规范驱动开发工作流（规范、变更、目标、增量、任务、归档） |
+| `core`（默认） | 个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools + AgentOS 编排工具（`crm_agent_bundle`, `crm_agent_memory`, `crm_agent_experience`, `crm_chat`）以及完整的规范驱动开发工作流（规范、变更、目标、增量、任务、归档） |
 | `tasks` | 任务、子任务、评论、标签、清单、依赖、关联、估算、看板、保存视图、循环规则、提醒、SLA、工作流规则、审批以及规范驱动开发工作流 |
 | `projects` | 项目、里程碑、周期、项目模块、甘特图、摘要/风险、模板、客户门户 |
 | `kb` | 知识库：空间、页面、版本、评论、标签、链接、文件、导出/导入、知识 AI |
@@ -391,6 +396,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 |------|-----------|------------|--------------|
 | `crm_agent_bundle` | 顺序初始化并返回部分结果凭据；QA 门禁 | task.manage | 顺序创建实体，不提供锁定 |
 | `crm_agent_memory` | 按工作空间/所有者隔离的持久化键值存储、元数据语义检索与实体图谱导出 | auth | 记忆数据写入 |
+| `crm_agent_experience` | 带适用性反馈的结构化经验条目，按工作空间/所有者隔离 | auth | 经验条目写入/更新/删除 |
 | `crm_chat` | 统一代理通信中枢（单聊、项目、团队、群组），支持结构化 JSON 载荷 | chat.use / task.manage / project.manage | 消息发送与状态流转 |
 
 ### 任务
@@ -1329,7 +1335,17 @@ MCP 资源为只读，通过 tropatt:// URI 提供。
 
 ## MCP Prompts
 
-当前 MCP 版本不支持 Prompts。
+服务器通过 `prompts/list` 和 `prompts/get` 提供内置只读工程 playbook；不包含任何 CRM 数据或密钥，仅对已认证的 MCP 客户端开放。现代 `2026-07-28` 协议下 `prompts/get` 要求 `Mcp-Name` 与 `params.name` 一致。
+
+| Prompt | 可选参数 | 用途 |
+|--------|---------|------|
+| `experience_transfer` | `focus` | 通过 `crm_agent_experience`（`transfer_key`、`context_type`、`tag`、`query`）查找相关经验，检查适用性，并在工作后记录/评价结果 |
+| `bug_fix` | `issue` | 先复现问题，定位根因，做最小且经验证的修复并记录可复用经验 |
+| `spec_change` | `goal` | 通过实时规范、变更提案、增量、任务和受控归档完成产品变更 |
+| `swarm_plan` | `goal` | 将工作拆分为互不重叠且可验证的切片，通过 lease/claim/events（或在 swarm 能力未启用时使用 lease/journal/chat）协调集群并保持架构完整性 |
+| `review_gate` | `change` | 在合并/发布前基于精确 diff、测试、安全、共享主机限制和文档进行独立评审 |
+
+`prompts/get` 返回单条指令消息；传入的参数会作为明确标记的不可信用户上下文附加（最多 2000 字符）。未知 prompt 或无效参数返回 JSON-RPC `-32602`。
 
 ---
 

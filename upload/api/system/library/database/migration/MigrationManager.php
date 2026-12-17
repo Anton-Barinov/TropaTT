@@ -155,6 +155,7 @@ final class MigrationManager
             new McpTaskProgressMigration(),
             new McpTaskCredentialPolicyMigration(),
             new DefaultRolePermissionsMigration(),
+            new AgentExperienceMigration(),
         ];
     }
 

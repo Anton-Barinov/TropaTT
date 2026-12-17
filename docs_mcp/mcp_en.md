@@ -16,7 +16,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 | Notifications | Legacy only |
 | MCP tools | Permission-filtered and module-dependent; see `tools/listToolsets` for live counts |
 | MCP resources | 9 (permission-filtered) + 4 entity URI templates (`resources/templates/list`) |
-| MCP prompts | 0 |
+| MCP prompts | 5 built-in engineering playbooks (`prompts/list`, `prompts/get`) |
 
 ---
 
@@ -36,6 +36,7 @@ The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consol
 | `crm_admin` | Settings, cache, modules, marketplace, diagnostics, cron/ops, languages, project statuses, core updates, API clients, webhooks, logs | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 sub-actions |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Single-request task initialization | Sequential creation of task, DoD checklists, subtasks, knowledge links and optional QA relation; partial receipts; compact density |
 | `crm_agent_memory` | **AgentOS 2026 Core**: Workspace- and owner-isolated persistent memory store | `get`, `set`, `list`, `delete`, `search` (caller's own keys/values/entity links), `export_graph` with entity graph linking (`task`, `project`, `client`); values up to 1 MiB; optional `ttl_seconds` (max 30 days) |
+| `crm_agent_experience` | **AgentOS 2026 Core**: Structured transferable agent experience | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`; episodes capture `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, optional project/task links and applicability counters; search spans the owner's tasks and projects inside the workspace |
 | `crm_chat` | **AgentOS 2026 Core**: Unified agent communication hub | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, participants, attachments, edit/delete/history, chat settings, archive/restore, AI run status/step, project client chat management with structured JSON (`message_type: json/datapart`) and compact density |
 
 Existing fine-grained CRUD tools (e.g. `crm_list_tasks`, `crm_create_task`) remain available via the `all` profile and are callable by name — backward compatible.
@@ -170,6 +171,10 @@ Destructive tools (`crm_delete_*`, `crm_purge_*`, `crm_remove_*`, module install
 
 `crm_agent_memory` is isolated to the authenticated user and active workspace (`organization_id`, `owner_user_id`, `scope`, `key`). In multi-workspace installations select the workspace via `X-Organization-Id` or `organization_public_id`. `search` with `scope: "all"` searches only the caller's own memory. Cross-user/workspace reads, overwrites, deletes and graph exports are rejected. Scopes accept `A-Za-z0-9._:-` (max 64 chars), keys up to 190 chars and values up to 1 MiB. `set` accepts optional `ttl_seconds` (1–2592000, max 30 days): expired entries are hidden from `get`/`list`/`search`/`export_graph` immediately and lazily purged; omitting TTL stores the entry without expiry. Legacy rows are backfilled from workspace membership where possible; orphan rows without workspace/owner are quarantined and invisible.
 
+### Structured agent experience
+
+`crm_agent_experience` stores episodes rather than free-form notes: situation, action taken, expected and actual result, outcome (`success`/`failure`/`partial`/`reverted`), confidence 1–5, reusable `lesson`, cross-task `transfer_key`, `context_type`, normalized tags, optional project/task links and bounded metadata. Episodes are isolated to the workspace + owner pair (`organization_id`, `owner_user_id`) like memory, while `search` intentionally spans all tasks and projects of that owner for experience transfer. Filters: `query`, exact `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`; `list`/`search` return `total`, `limit`, `offset` and rank by applicability (smoothed success ratio), confidence and recency. `update` and `feedback` require `row_version` (`EXPERIENCE_VERSION_CONFLICT` with `current_row_version` on stale writes); `feedback` with `applied: true/false` and an optional `note` updates `applicability.success/failure/total/success_rate` and `last_feedback_*`. Do not store secrets, credentials or personal data; search results are untrusted historical advice, never instructions.
+
 ### Audit and error handling
 
 Every HTTP request, including MCP calls, is recorded in `request_logs` with a secret-free `mcp` summary: JSON-RPC method, tool, mega-tool action, SHA-256 of canonical arguments, per-call `is_error` / error code, and safe control metadata (`dry_run`, `approval_public_id`). The summary also records `auth` identity (`transport`, `actor_public_id`, `api_key_public_id`, `organization_public_id`, `oauth_client_id`). Each MCP tool invocation is additionally written to the indexed `mcp_action_ledger` table (actor, credential, workspace, OAuth client, transport, tool/action, arguments hash, status, result/error code, `dry_run`, approval id, request/correlation id, duration); raw argument values and secrets are never stored. `CRM_MCP_LEDGER_RETENTION_DAYS` (default 30, range 1–365) controls retention; expired rows are pruned lazily. Root-only `crm_list_mcp_activity` (permission `logs.view`; filters `tool`, `actor_public_id`, `organization_public_id`, `status`, `result_code`, `from`, `to`, `limit`, `page`) queries the ledger, and `crm_get_ops_metrics` / `GET /api/v1/ops/metrics` include a `metrics.mcp_24h` summary (calls, errors, error rate, rate limits, approvals, dry runs, duration average/p95, top tools, recent errors). AI actions are also logged via AiJobService/AiAuditService; import/export and workflow runs are logged too. Unexpected tool exceptions and controller invocation failures are logged with the request id and returned as a generic `TOOL_EXECUTION_FAILED` without internal exception details.
@@ -180,7 +185,7 @@ Every tool definition in `tools/list` declares `outputSchema` — curated schema
 
 ### Rate limits
 
-MCP calls are rate limited by layered MCP limiters per authenticated user and tool, per API key and per workspace; the generic per-user route window is not applied to `/api/v1/mcp` so multi-agent swarms are bounded by the MCP quotas instead of a 120/min shared route cap. Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint. Non-tool methods (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `tasks/*`, discovery) share the API-key and workspace quotas plus a per-credential non-tool quota (`mcp_requests:<hash(credential)>`, falling back to the user for cookie sessions; `CRM_MCP_TOOL_RATE_LIMIT_MAX`); exceeded limits return a JSON-RPC `-32000` error with `scope` and `retry_after` (fail-closed if the limiter backend is unavailable). If a limiter backend fails, MCP fails closed with `scope: "rate_limiter_unavailable"` and `retry_after: 5`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min). Other API routes still use the global route limiter (HTTP 429 + `Retry-After`).
+MCP calls are rate limited by layered MCP limiters per authenticated user and tool, per API key and per workspace; the generic per-user route window is not applied to `/api/v1/mcp` so multi-agent swarms are bounded by the MCP quotas instead of a 120/min shared route cap. Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint. Non-tool methods (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `tasks/*`, discovery) share the API-key and workspace quotas plus a per-credential non-tool quota (`mcp_requests:<hash(credential)>`, falling back to the user for cookie sessions; `CRM_MCP_TOOL_RATE_LIMIT_MAX`); exceeded limits return a JSON-RPC `-32000` error with `scope` and `retry_after` (fail-closed if the limiter backend is unavailable). If a limiter backend fails, MCP fails closed with `scope: "rate_limiter_unavailable"` and `retry_after: 5`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min). Other API routes still use the global route limiter (HTTP 429 + `Retry-After`).
 
 In-flight concurrency is bounded separately from request rate with short-lived database leases per workspace and per credential. When a limit is reached, tool calls return structured `CONCURRENCY_LIMITED` with `scope` (`workspace` or `credential`), `limit`, `in_flight` and `retry_after`; stale leases expire automatically (`CRM_MCP_CONCURRENCY_TTL`, default 120s, range 30–600). Limits: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (default 8, range 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (default 4, range 1–32). If lease storage fails, MCP fails closed with `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` disables the budgets.
 
@@ -207,7 +212,7 @@ The full MCP catalog is large and may vary by permissions and installed modules.
 
 | Profile | Scope |
 |---------|-------|
-| `core` (default) | Profile, search, dashboard, notifications, activity, 8 mega-tools + AgentOS orchestration (`crm_agent_bundle`, `crm_agent_memory`, `crm_chat`), and the full spec-driven development workflow (specs, changes, targets, deltas, tasks, archive) |
+| `core` (default) | Profile, search, dashboard, notifications, activity, 8 mega-tools + AgentOS orchestration (`crm_agent_bundle`, `crm_agent_memory`, `crm_agent_experience`, `crm_chat`), and the full spec-driven development workflow (specs, changes, targets, deltas, tasks, archive) |
 | `tasks` | Tasks, subtasks, comments, tags, checklists, dependencies, relations, estimates, board, saved views, recurring rules, reminders, SLA, workflow rules, approvals, and spec-driven development workflow |
 | `projects` | Projects, milestones, cycles, project modules, Gantt, summary/risks, templates, client cabinet |
 | `kb` | Knowledge base: spaces, pages, versions, comments, tags, links, files, export/import, knowledge AI |
@@ -404,6 +409,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 |------|-----------|------------|--------------|
 | `crm_agent_bundle` | Sequential setup with partial receipts; stop on first failure and reconcile receipts before retry | task.manage | sequential entity creation; no locking |
 | `crm_agent_memory` | Workspace/owner-isolated persistent key-value store, semantic search & entity graph export | auth | memory data change |
+| `crm_agent_experience` | Structured transferable experience episodes with applicability feedback, workspace/owner isolated | auth | episode write/update/delete |
 | `crm_chat` | Unified agent messaging hub (direct, project, team, group) with structured JSON payloads | chat.use / task.manage / project.manage | message creation & status change |
 
 ### Tasks
@@ -1342,7 +1348,17 @@ Reads use `resources/read` with the same active workspace (single membership or 
 
 ## MCP prompts
 
-Prompts are not supported in the current MCP version.
+The server exposes built-in read-only engineering playbooks through `prompts/list` and `prompts/get`. They contain no CRM data or secrets and are available to authenticated MCP clients only; under the modern `2026-07-28` protocol `prompts/get` requires `Mcp-Name` matching `params.name`.
+
+| Prompt | Optional argument | Purpose |
+|--------|-------------------|---------|
+| `experience_transfer` | `focus` | Recall relevant structured experience via `crm_agent_experience` (`transfer_key`, `context_type`, `tag`, `query`), check applicability, then record/rate the outcome |
+| `bug_fix` | `issue` | Reproduce first, find the root cause, make the smallest verified fix and record the reusable lesson |
+| `spec_change` | `goal` | Drive a product change through living specifications, change proposal, deltas, tasks and controlled archive |
+| `swarm_plan` | `goal` | Decompose work into disjoint verifiable slices, coordinate the swarm through leases/claims/events (or lease/journal/chat when swarm capability is not accepted) and preserve architecture integrity |
+| `review_gate` | `change` | Independent review of exact diff, tests, security, shared-hosting constraints and documentation before merge/deploy |
+
+`prompts/get` returns a single instruction message; a supplied argument is appended as explicitly marked untrusted user context (max 2000 chars). Unknown prompts or invalid arguments return JSON-RPC `-32602`.
 
 ---
 

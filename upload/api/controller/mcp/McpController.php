@@ -447,6 +447,8 @@ final class McpController extends BaseController
                 'resources/list' => ['resources' => $this->resources()],
                 'resources/templates/list' => ['resourceTemplates' => $this->resourceTemplates()],
                 'resources/read' => $this->readResource($params),
+                'prompts/list' => ['prompts' => $this->listPrompts()],
+                'prompts/get' => $this->getPrompt($params),
                 'tools/list' => $this->listTools($params),
                 'tools/listToolsets' => $this->listToolsets(),
                 'tools/call' => $this->callToolRequest($params, $rawParams->arguments ?? new \stdClass()),
@@ -523,6 +525,9 @@ final class McpController extends BaseController
                 'resources' => [
                     'listChanged' => false,
                 ],
+                'prompts' => [
+                    'listChanged' => false,
+                ],
                 'tools' => [
                     'listChanged' => false,
                 ],
@@ -548,6 +553,7 @@ final class McpController extends BaseController
             'capabilities' => [
                 'tools' => (object)[],
                 'resources' => (object)[],
+                'prompts' => (object)[],
                 'extensions' => [
                     self::TASKS_EXTENSION => (object)[],
                 ],
@@ -782,6 +788,45 @@ final class McpController extends BaseController
         }
 
         return ['contents' => [$content]];
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function listPrompts(): array
+    {
+        return (new \Api\System\Library\Service\AgentPlaybookService())->list();
+    }
+
+    /** @param array<string,mixed> $params @return array<string,mixed> */
+    private function getPrompt(array $params): array
+    {
+        $name = $params['name'] ?? null;
+        if (!is_string($name) || trim($name) === '') {
+            return [
+                'jsonrpc_error' => true,
+                'code' => -32602,
+                'message' => 'Prompt name is required.',
+            ];
+        }
+        $arguments = $params['arguments'] ?? [];
+        if (!is_array($arguments) || ($arguments !== [] && array_is_list($arguments))) {
+            return [
+                'jsonrpc_error' => true,
+                'code' => -32602,
+                'message' => 'Prompt arguments must be an object.',
+            ];
+        }
+        try {
+            return (new \Api\System\Library\Service\AgentPlaybookService())->get(trim($name), $arguments);
+        } catch (\InvalidArgumentException $e) {
+            $code = $e->getMessage();
+            return [
+                'jsonrpc_error' => true,
+                'code' => -32602,
+                'message' => $code === 'UNKNOWN_PROMPT'
+                    ? 'Unknown prompt: ' . trim($name)
+                    : 'Invalid prompt arguments.',
+            ];
+        }
     }
 
     private function resource(string $uri, string $name, string $title, string $description, string $mimeType, float $priority): array
@@ -4878,6 +4923,37 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_agent_experience',
+            'Structured episodic experience store for AI agents, isolated to the authenticated user and active workspace. Record reusable engineering lessons with situation, action_taken, expected_result, actual_result, outcome (success|failure|partial|reverted), lesson, transfer_key, context_type, tags, confidence (1-5), optional project/task links and metadata. Search spans the caller\'s own tasks/projects for experience transfer with filters query, transfer_key, context_type, outcome, tag, project_public_id, task_public_id. update and feedback require row_version; feedback records applicability (applied true/false) with an optional note. Never store secrets or personal data.',
+            [
+                'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
+                'action' => ['type' => 'string', 'enum' => ['record', 'get', 'search', 'list', 'update', 'feedback', 'delete']],
+                'episode_public_id' => ['type' => 'string', 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Experience episode public id (exp_...).'],
+                'context_type' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Environment or domain type, e.g. backend, frontend, mysql, mcp, testing, security (default: general).'],
+                'transfer_key' => ['type' => 'string', 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry" or "mcp:approval:replay".'],
+                'outcome' => ['type' => 'string', 'enum' => ['success', 'failure', 'partial', 'reverted'], 'description' => 'Observed result of the attempted action.'],
+                'confidence' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5, 'description' => 'Confidence in the lesson (1-5, default 3).'],
+                'situation' => ['type' => 'string', 'maxLength' => 4000, 'description' => 'Initial state, symptom or task context.'],
+                'action_taken' => ['type' => 'string', 'maxLength' => 4000, 'description' => 'What was attempted.'],
+                'expected_result' => ['type' => ['string', 'null'], 'maxLength' => 2000, 'description' => 'Expected outcome.'],
+                'actual_result' => ['type' => ['string', 'null'], 'maxLength' => 2000, 'description' => 'Observed outcome.'],
+                'lesson' => ['type' => 'string', 'maxLength' => 4000, 'description' => 'Reusable takeaway or rule for future similar tasks.'],
+                'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48], 'description' => 'Normalized lowercase tags for filtering.'],
+                'project_public_id' => ['type' => ['string', 'null'], 'description' => 'Optional linked project public id (prj_...).'],
+                'task_public_id' => ['type' => ['string', 'null'], 'description' => 'Optional linked task public id (tsk_...).'],
+                'metadata' => ['type' => ['object', 'null'], 'additionalProperties' => true, 'description' => 'Optional structured metadata (bounded JSON).'],
+                'query' => ['type' => 'string', 'maxLength' => 500, 'description' => 'Substring search across situation, action, results, lesson, transfer_key, context_type and tags.'],
+                'tag' => ['type' => 'string', 'maxLength' => 48, 'description' => 'Exact tag filter.'],
+                'applied' => ['type' => 'boolean', 'description' => 'For feedback: whether the episode was applicable and helped.'],
+                'note' => ['type' => 'string', 'maxLength' => 500, 'description' => 'For feedback: short applicability note.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update and feedback actions.'],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20, 'description' => 'Page size for list/search.'],
+                'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1, 'description' => '1-based page for list/search.'],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
             'crm_chat',
             'Unified communication hub for autonomous agents and teams. Use this tool for ALL chat operations: list channels, get channel details, create direct/project/team/group chats, send structured messages, list messages, and mark read. Supports compact density mode.',
             [
@@ -6624,6 +6700,7 @@ $tools[] = $this->tool(
             'crm_agent_lease' => $this->toolResult($this->crmAgentLease($arguments)),
             'crm_agent_journal' => $this->toolResult($this->crmAgentJournal($arguments)),
             'crm_agent_memory' => $this->toolResult($this->crmAgentMemory($arguments)),
+            'crm_agent_experience' => $this->toolResult($this->crmAgentExperience($arguments)),
             'crm_chat' => $this->withPermissionAny(['chat.use', 'task.manage', 'project.manage'], fn() => $this->handleMegaTool('crm_chat', $arguments)),
             'crm_get_spec_overview' => $this->withPermission('spec.view', fn() => $this->toolResult($this->crmGetSpecOverview($arguments))),
             'crm_list_specs' => $this->withPermission('spec.view', fn() => $this->toolResult($this->crmListSpecs($arguments))),
@@ -9765,6 +9842,137 @@ $tools[] = $this->tool(
             })(),
             default => ['error' => 'Unknown action: ' . $action . '. Supported: get, set, list, delete, search, export_graph.'],
         };
+    }
+
+    private function crmAgentExperience(array $arguments): array
+    {
+        $contextError = $this->organizationContextError($arguments);
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $auth = $this->user();
+        $actor = $auth && is_array($auth['user'] ?? null) ? $auth['user'] : [];
+        $actor = $this->organizationScopedActorForArguments($actor, $arguments);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'EXPERIENCE_ACCESS_DENIED'];
+        }
+
+        $action = trim((string)($arguments['action'] ?? ''));
+        $limit = isset($arguments['limit']) ? max(1, min(100, (int)$arguments['limit'])) : 20;
+        $page = isset($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
+        $offset = ($page - 1) * $limit;
+
+        $service = $this->experienceService();
+        $entityCheck = function (string $type, mixed $value) : ?array {
+            if ($value === null || $value === '' || !is_string($value)) {
+                return null;
+            }
+            if (preg_match('/\A(?:tsk|prj)_[A-Za-z0-9]{1,60}\z/', $value) !== 1) {
+                return ['error' => 'EXPERIENCE_INVALID_ENTITY'];
+            }
+            if (!$this->checkEntityAccess($type, $value)) {
+                return ['error' => 'Entity not found or access denied.'];
+            }
+            return null;
+        };
+
+        $episodeId = trim((string)($arguments['episode_public_id'] ?? ''));
+        switch ($action) {
+            case 'record':
+                foreach (['project_public_id' => 'project', 'task_public_id' => 'task'] as $field => $type) {
+                    $denied = $entityCheck($type, $arguments[$field] ?? null);
+                    if ($denied !== null) {
+                        return $denied;
+                    }
+                }
+                $input = [];
+                foreach (['context_type', 'transfer_key', 'outcome', 'confidence', 'situation', 'action_taken',
+                    'expected_result', 'actual_result', 'lesson', 'tags', 'project_public_id', 'task_public_id', 'metadata'] as $field) {
+                    if (array_key_exists($field, $arguments)) {
+                        $input[$field] = $arguments[$field];
+                    }
+                }
+                return $service->record($organizationId, $actorId, $input);
+            case 'get':
+                if ($episodeId === '') {
+                    return ['error' => 'episode_public_id is required.'];
+                }
+                $episode = $service->get($organizationId, $actorId, $episodeId);
+                return $episode !== null ? ['episode' => $episode] : ['error' => 'EXPERIENCE_NOT_FOUND'];
+            case 'list':
+                return $service->list($organizationId, $actorId, $limit, $offset);
+            case 'search':
+                $filters = [];
+                foreach (['query', 'transfer_key', 'outcome', 'context_type', 'tag', 'project_public_id', 'task_public_id'] as $field) {
+                    if (array_key_exists($field, $arguments) && $arguments[$field] !== null && $arguments[$field] !== '') {
+                        $filters[$field] = $arguments[$field];
+                    }
+                }
+                return $service->search($organizationId, $actorId, $filters, $limit, $offset);
+            case 'update':
+                if ($episodeId === '') {
+                    return ['error' => 'episode_public_id is required.'];
+                }
+                $rowVersion = (int)($arguments['row_version'] ?? 0);
+                if ($rowVersion < 1) {
+                    return ['error' => 'row_version is required for update action.'];
+                }
+                foreach (['project_public_id' => 'project', 'task_public_id' => 'task'] as $field => $type) {
+                    if (array_key_exists($field, $arguments)) {
+                        $denied = $entityCheck($type, $arguments[$field]);
+                        if ($denied !== null) {
+                            return $denied;
+                        }
+                    }
+                }
+                $input = [];
+                foreach (['context_type', 'transfer_key', 'outcome', 'confidence', 'situation', 'action_taken',
+                    'expected_result', 'actual_result', 'lesson', 'tags', 'project_public_id', 'task_public_id', 'metadata'] as $field) {
+                    if (array_key_exists($field, $arguments)) {
+                        $input[$field] = $arguments[$field];
+                    }
+                }
+                return $service->update($organizationId, $actorId, $episodeId, $rowVersion, $input);
+            case 'feedback':
+                if ($episodeId === '') {
+                    return ['error' => 'episode_public_id is required.'];
+                }
+                $rowVersion = (int)($arguments['row_version'] ?? 0);
+                if ($rowVersion < 1) {
+                    return ['error' => 'row_version is required for feedback action.'];
+                }
+                if (!array_key_exists('applied', $arguments) || !is_bool($arguments['applied'])) {
+                    return ['error' => 'applied (boolean) is required for feedback action.'];
+                }
+                $note = array_key_exists('note', $arguments) && $arguments['note'] !== null
+                    ? (string)$arguments['note']
+                    : null;
+                return $service->feedback($organizationId, $actorId, $episodeId, $rowVersion, $arguments['applied'], $note);
+            case 'delete':
+                if ($episodeId === '') {
+                    return ['error' => 'episode_public_id is required.'];
+                }
+                return ['deleted' => $service->delete($organizationId, $actorId, $episodeId)];
+            default:
+                return ['error' => 'Unknown action: ' . $action . '. Supported: record, get, search, list, update, feedback, delete.'];
+        }
+    }
+
+    private function experienceService(): \Api\System\Library\Service\AgentExperienceService
+    {
+        if ($this->container->has('service.agent_experience')) {
+            $service = $this->container->get('service.agent_experience');
+            if ($service instanceof \Api\System\Library\Service\AgentExperienceService) {
+                return $service;
+            }
+        }
+        return new \Api\System\Library\Service\AgentExperienceService(
+            new \Api\Model\Agent\AgentExperienceRepository($this->pdo()),
+            new \Api\System\Library\Logger\JsonLogger([]),
+            'mcp'
+        );
     }
 
     private function crmAgentBundle(array $arguments): array
@@ -21412,7 +21620,7 @@ $tools[] = $this->tool(
                 'version' => $this->crmServerVersion(),
             ];
             $method = (string)$this->request()->header('Mcp-Method', '');
-            if (in_array($method, ['resources/list', 'resources/read', 'tools/list'], true)) {
+            if (in_array($method, ['resources/list', 'resources/read', 'tools/list', 'prompts/list'], true)) {
                 $payload['result']['ttlMs'] ??= 300000;
                 $payload['result']['cacheScope'] ??= 'private';
             }
