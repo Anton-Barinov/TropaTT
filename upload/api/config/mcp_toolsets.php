@@ -67,6 +67,7 @@ return [
             'crm_agent_swarm',
             'crm_agent_bundle',
             'crm_agent_memory',
+            'crm_action_approval',
             'crm_agent_lease',
             'crm_agent_journal',
             'crm_chat',

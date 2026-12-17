@@ -1388,6 +1388,26 @@ final class App
                 max(1, (int)($cfg['lock_seconds'] ?? 60))
             );
         });
+        $this->container->factory('security.mcp_api_key_rate_limiter', function (Container $c): DatabaseRateLimiter {
+            $cfg = (array)$this->config->get('security.rate_limit.mcp_api_key', []);
+
+            return new DatabaseRateLimiter(
+                $c->get('db.pdo'),
+                max(1, (int)($cfg['window_sec'] ?? 60)),
+                max(1, (int)($cfg['max'] ?? 300)),
+                max(1, (int)($cfg['lock_seconds'] ?? 60))
+            );
+        });
+        $this->container->factory('security.mcp_workspace_rate_limiter', function (Container $c): DatabaseRateLimiter {
+            $cfg = (array)$this->config->get('security.rate_limit.mcp_workspace', []);
+
+            return new DatabaseRateLimiter(
+                $c->get('db.pdo'),
+                max(1, (int)($cfg['window_sec'] ?? 60)),
+                max(1, (int)($cfg['max'] ?? 600)),
+                max(1, (int)($cfg['lock_seconds'] ?? 60))
+            );
+        });
         $this->container->factory('policy.hierarchy', fn(Container $c) => new \Api\System\Library\Policy\HierarchyPolicy($c->get('repository.user_management')));
 
         $this->container->factory('service.install', fn(Container $c) => new InstallService(
@@ -1608,6 +1628,7 @@ final class App
                 },
             ]
         ));
+        $this->container->factory('service.mcp_policy', fn() => new \Api\System\Library\Service\McpSafetyPolicyService());
         $this->container->factory('service.recycle_bin', fn(Container $c) => new RecycleBinService(
             $c->get('repository.recycle_bin'),
             $c->get('repository.file'),

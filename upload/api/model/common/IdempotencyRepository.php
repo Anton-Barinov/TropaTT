@@ -101,6 +101,19 @@ final class IdempotencyRepository
         return $stmt->rowCount() > 0;
     }
 
+    /** Release an in_flight claim when the call was refused before executing. */
+    public function releaseClaim(string $publicId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'DELETE FROM idempotency_keys WHERE public_id = :public_id AND status = :expected'
+        );
+        $stmt->execute([
+            'public_id' => $publicId,
+            'expected' => 'in_flight',
+        ]);
+        return $stmt->rowCount() > 0;
+    }
+
     /** Atomically take over a stale in_flight claim left behind by a crashed request. */
     public function takeOverStaleClaim(
         string $keyHash,

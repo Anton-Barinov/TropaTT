@@ -525,6 +525,9 @@ final class ApiClientService
             // Lets AuthzService treat an empty explicit list as a real deny
             // (never falling back to the DB role set of the bound user).
             'scope_restricted' => $restricted,
+            // Credential identity exposed to MCP quotas/audit (never the raw key).
+            'api_key_public_id' => (string)($key['public_id'] ?? ''),
+            'api_client_public_id' => (string)($key['client_public_id'] ?? ''),
         ];
 
         return [

@@ -150,6 +150,14 @@ Mcp-Method: server/discover
 
 Мутирующие core-инструменты принимают ключ идемпотентности через HTTP-заголовок `Idempotency-Key` / `X-Idempotency-Key` или `params._meta["io.tropatt/idempotencyKey"]`. Ключ привязан к actor + workspace + tool + каноническим аргументам. Завершённый вызов воспроизводится для того же ключа/аргументов; повтор ключа с другими аргументами возвращает `IDEMPOTENCY_PAYLOAD_MISMATCH`; параллельный дубль в полёте — `IDEMPOTENCY_IN_PROGRESS`; слишком длинный ключ — `INVALID_IDEMPOTENCY_KEY`. Завершённые записи хранятся для replay до 7 дней. Вызов, упавший с неожиданным исключением, не кэшируется, чтобы можно было сверить фактический результат.
 
+### Строгая оптимистическая блокировка
+
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+
+### Подтверждение деструктивных действий
+
+Деструктивные инструменты (`crm_delete_*`, `crm_purge_*`, `crm_remove_*`, установка/удаление/настройка модулей, отзыв токенов и ключей, а также деструктивные действия mega-tools: `delete`, `delete_*`, `remove_*`, `purge_*`) требуют подтверждения человеком через существующий workflow Approvals. Без подтверждения вызов возвращает `APPROVAL_REQUIRED` (428) с `arguments_sha256` и сроком действия. `dry_run: true` возвращает предпросмотр (`dry_run`, `executed: false`, `would_execute: true`, `target`, `argument_keys`, `arguments_sha256`) без изменения данных. Вызовите `crm_action_approval` с `action: "request"`, целевым `tool`, точными `arguments` и `reviewer_public_ids` (активные пользователи того же workspace; самоподтверждение запрещено). Ревьюер одобряет или отклоняет запрос в обычном интерфейсе/API Approvals (`crm_approve_request` / `crm_reject_request` / REST `/api/v1/approvals/{id}/approve`). Повторите деструктивный вызов с теми же аргументами и `approval_public_id` (или заголовком `X-Approval-Id` / `X-MCP-Approval-Id`). Подтверждение одноразовое, истекает через `CRM_MCP_APPROVAL_TTL` секунд (по умолчанию 900, диапазон 60–86400) и привязано к actor, workspace, tool и каноническому хэшу аргументов; при несовпадении возвращаются `APPROVAL_ACTOR_MISMATCH`, `APPROVAL_ACTION_MISMATCH`, `APPROVAL_ARGUMENTS_MISMATCH`, `APPROVAL_NOT_APPROVED`, `APPROVAL_ALREADY_USED` или `APPROVAL_EXPIRED`. Для проверки статуса используйте `crm_action_approval` с `action: "get"`. Политику можно отключить через `CRM_MCP_APPROVAL_REQUIRED=0`.
+
 ### Изоляция памяти агента
 
 `crm_agent_memory` изолирована текущим пользователем и активным рабочим пространством (`organization_id`, `owner_user_id`, `scope`, `key`). В установках с несколькими workspace выберите workspace через `X-Organization-Id` или `organization_public_id`. `search` со `scope: "all"` ищет только в памяти самого вызывающего. Чужое чтение, перезапись, удаление и экспорт графа отклоняются. Scope допускает `A-Za-z0-9._:-` (до 64 символов), ключ — до 190 символов, значение — до 1 МиБ. Старые записи по возможности привязываются к workspace по членству; «сироты» без workspace/владельца изолируются и становятся невидимыми.
@@ -164,7 +172,7 @@ Mcp-Method: server/discover
 
 ### Лимиты
 
-Вызовы инструментов ограничиваются по текущему пользователю и инструменту (плюс глобальный лимит маршрутов). Ошибка per-tool лимита возвращает структурированный код с подсказкой `retry_after`; глобальный route-лимит отвечает HTTP 429 с `Retry-After`. Лимит на инструмент настраивается через `CRM_MCP_TOOL_RATE_LIMIT_MAX`.
+Вызовы инструментов ограничиваются по текущему пользователю и инструменту, по API-ключу и по рабочему пространству (плюс глобальный лимит маршрутов). Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`; глобальный route-лимит отвечает HTTP 429 с `Retry-After`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин).
 
 ---
 
@@ -212,7 +220,7 @@ Mcp-Method: server/discover
 | `people` | 83 | ~7,2K токенов |
 | `time` | 53 | ~4,1K токенов |
 | `admin` | 195 | ~16,0K токенов |
-| `all` | 743 базовых инструмента + инструменты модулей (по правам) | ~62K токенов |
+| `all` | 744 базовых инструмента + инструменты модулей (по правам) | ~62K токенов |
 
 Полный каталог примерно в 8 раз дороже профиля `core` по умолчанию, поэтому для сессий, сфокусированных на одном домене, лучше узкий профиль.
 
@@ -545,6 +553,7 @@ Mcp-Method: server/discover
 | `crm_list_approvals` | Список согласований | approval.manage | нет |
 | `crm_get_approval` | Получить согласование | approval.manage | нет |
 | `crm_create_approval` | Создать согласование | approval.manage | создание |
+| `crm_action_approval` | Запросить или проверить одобрение деструктивного MCP-действия (свои запросы; привязка к actor/tool/хэшу аргументов/TTL) | auth | запрос согласования / нет |
 | `crm_approve_request` | Одобрить | approval.manage | изменение статуса |
 | `crm_reject_request` | Отклонить | approval.manage | изменение статуса |
 
