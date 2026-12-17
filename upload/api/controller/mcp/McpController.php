@@ -168,6 +168,7 @@ final class McpController extends BaseController
     private const MODERN_PROTOCOL_VERSION = Request::MCP_MODERN_PROTOCOL_VERSION;
     private const SERVER_INFO_META_KEY = 'io.modelcontextprotocol/serverInfo';
     private const PROVENANCE_META_KEY = 'io.tropatt/provenance';
+    private const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
     private const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
     // Base64 length for 20 MiB: 4 * ceil(bytes / 3).
     private const MAX_CHAT_ATTACHMENT_BASE64_CHARS = 27_962_028;
@@ -327,6 +328,14 @@ final class McpController extends BaseController
                 return $this->errorPayload($this->safeJsonRpcId($message->id ?? null), -32020, 'Header mismatch: Mcp-Name does not match request body.');
             }
         }
+        if (in_array($method, ['tasks/get', 'tasks/update', 'tasks/cancel'], true)) {
+            $bodyTaskId = $params instanceof \stdClass ? ($params->taskId ?? null) : null;
+            $nameHeader = $this->request()->header('Mcp-Name');
+            $decodedName = $nameHeader !== null ? $this->decodeMcpNameHeader($nameHeader) : null;
+            if (!is_string($bodyTaskId) || $bodyTaskId === '' || $nameHeader === null || $decodedName === null || $decodedName !== $bodyTaskId) {
+                return $this->errorPayload($this->safeJsonRpcId($message->id ?? null), -32020, 'Header mismatch: Mcp-Name does not match taskId.');
+            }
+        }
         return null;
     }
 
@@ -426,6 +435,9 @@ final class McpController extends BaseController
                 'tools/list' => $this->listTools($params),
                 'tools/listToolsets' => $this->listToolsets(),
                 'tools/call' => $this->callToolRequest($params, $rawParams->arguments ?? new \stdClass()),
+                'tasks/get' => $this->mcpTasksGet($params),
+                'tasks/update' => $this->mcpTasksUpdate($params),
+                'tasks/cancel' => $this->mcpTasksCancel($params),
                 'notifications/initialized' => null,
                 default => $this->methodNotFound($method),
             };
@@ -521,6 +533,9 @@ final class McpController extends BaseController
             'capabilities' => [
                 'tools' => (object)[],
                 'resources' => (object)[],
+                'extensions' => [
+                    self::TASKS_EXTENSION => (object)[],
+                ],
             ],
             '_meta' => [self::SERVER_INFO_META_KEY => [
                 'name' => 'TropaTT',
@@ -5264,6 +5279,155 @@ $tools[] = $this->tool(
         ];
     }
 
+    private function mcpTaskService(): ?\Api\System\Library\Service\McpTaskService
+    {
+        if (!$this->container->has('service.mcp_tasks')) {
+            return null;
+        }
+        try {
+            $service = $this->container->get('service.mcp_tasks');
+            return $service instanceof \Api\System\Library\Service\McpTaskService ? $service : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @param array<string,mixed> $params */
+    private function mcpTasksCapabilityDeclared(array $params): bool
+    {
+        $meta = $params['_meta'] ?? null;
+        if (!is_array($meta)) {
+            return false;
+        }
+        $capabilities = $meta['io.modelcontextprotocol/clientCapabilities'] ?? null;
+        if (!is_array($capabilities)) {
+            return false;
+        }
+        $extensions = $capabilities['extensions'] ?? null;
+        return is_array($extensions) && array_key_exists(self::TASKS_EXTENSION, $extensions);
+    }
+
+    /** @return array<string,mixed> */
+    private function mcpTasksMissingCapabilityError(): array
+    {
+        return [
+            'jsonrpc_error' => true,
+            'code' => -32021,
+            'message' => 'Missing required client capability',
+            'data' => [
+                'requiredCapabilities' => [
+                    'extensions' => [
+                        self::TASKS_EXTENSION => (object)[],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $arguments
+     * @param array<string,mixed> $params
+     * @return array<string,mixed>|null
+     */
+    private function maybeCreateMcpTask(string $name, array $arguments, array $params): ?array
+    {
+        if (!in_array($name, \Api\System\Library\Service\McpTaskService::SUPPORTED_TOOLS, true)) {
+            return null;
+        }
+        if (!$this->mcpTasksCapabilityDeclared($params)) {
+            return null;
+        }
+        if ($this->hasMcpIdempotencyKey($params)) {
+            return null;
+        }
+        if (filter_var($arguments['dry_run'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return null;
+        }
+        $service = $this->mcpTaskService();
+        if ($service === null || !$service->available()) {
+            return null;
+        }
+        return $service->create($name, $arguments, $this->actor());
+    }
+
+    /** @param array<string,mixed> $params */
+    private function mcpTasksGet(array $params): array
+    {
+        if (!$this->mcpTasksCapabilityDeclared($params)) {
+            return $this->mcpTasksMissingCapabilityError();
+        }
+        $taskId = is_string($params['taskId'] ?? null) ? trim((string)$params['taskId']) : '';
+        if ($taskId === '') {
+            return ['jsonrpc_error' => true, 'code' => -32602, 'message' => 'taskId is required.'];
+        }
+        $service = $this->mcpTaskService();
+        if ($service === null) {
+            return ['jsonrpc_error' => true, 'code' => -32603, 'message' => 'Task storage is unavailable.'];
+        }
+        $result = $service->getTask($taskId, $this->actor());
+        if (!($result['ok'] ?? false)) {
+            $error = is_array($result['error'] ?? null) ? $result['error'] : [];
+            return [
+                'jsonrpc_error' => true,
+                'code' => (int)($error['code'] ?? -32602),
+                'message' => (string)($error['message'] ?? 'Failed to retrieve task.'),
+            ];
+        }
+        return (array)($result['result'] ?? ['resultType' => 'complete']);
+    }
+
+    /** @param array<string,mixed> $params */
+    private function mcpTasksUpdate(array $params): array
+    {
+        if (!$this->mcpTasksCapabilityDeclared($params)) {
+            return $this->mcpTasksMissingCapabilityError();
+        }
+        $taskId = is_string($params['taskId'] ?? null) ? trim((string)$params['taskId']) : '';
+        if ($taskId === '' || !array_key_exists('inputResponses', $params) || !is_array($params['inputResponses'])) {
+            return ['jsonrpc_error' => true, 'code' => -32602, 'message' => 'taskId and inputResponses are required.'];
+        }
+        $service = $this->mcpTaskService();
+        if ($service === null) {
+            return ['jsonrpc_error' => true, 'code' => -32603, 'message' => 'Task storage is unavailable.'];
+        }
+        $result = $service->updateTask($taskId, $params['inputResponses'], $this->actor());
+        if (!($result['ok'] ?? false)) {
+            $error = is_array($result['error'] ?? null) ? $result['error'] : [];
+            return [
+                'jsonrpc_error' => true,
+                'code' => (int)($error['code'] ?? -32602),
+                'message' => (string)($error['message'] ?? 'Failed to update task.'),
+            ];
+        }
+        return ['resultType' => 'complete'];
+    }
+
+    /** @param array<string,mixed> $params */
+    private function mcpTasksCancel(array $params): array
+    {
+        if (!$this->mcpTasksCapabilityDeclared($params)) {
+            return $this->mcpTasksMissingCapabilityError();
+        }
+        $taskId = is_string($params['taskId'] ?? null) ? trim((string)$params['taskId']) : '';
+        if ($taskId === '') {
+            return ['jsonrpc_error' => true, 'code' => -32602, 'message' => 'taskId is required.'];
+        }
+        $service = $this->mcpTaskService();
+        if ($service === null) {
+            return ['jsonrpc_error' => true, 'code' => -32603, 'message' => 'Task storage is unavailable.'];
+        }
+        $result = $service->cancelTask($taskId, $this->actor());
+        if (!($result['ok'] ?? false)) {
+            $error = is_array($result['error'] ?? null) ? $result['error'] : [];
+            return [
+                'jsonrpc_error' => true,
+                'code' => (int)($error['code'] ?? -32602),
+                'message' => (string)($error['message'] ?? 'Failed to cancel task.'),
+            ];
+        }
+        return ['resultType' => 'complete'];
+    }
+
     private function mcpConcurrencyService(): ?\Api\System\Library\Service\McpConcurrencyService
     {
         if (!$this->container->has('service.mcp_concurrency')) {
@@ -5406,6 +5570,13 @@ $tools[] = $this->tool(
             return $rawArguments === null
                 ? $this->toolError($argumentError)
                 : ['jsonrpc_error' => true, 'code' => -32602, 'message' => $argumentError];
+        }
+
+        // Task-augmented execution for slow admin maintenance tools when the
+        // client negotiated the Tasks extension on this request.
+        $taskCreation = $this->maybeCreateMcpTask($name, $arguments, $params);
+        if ($taskCreation !== null) {
+            return $taskCreation;
         }
 
         $policy = $this->mcpPolicy();

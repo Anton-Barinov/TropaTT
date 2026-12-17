@@ -1,0 +1,230 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use Api\Controller\Mcp\McpController;
+use Api\System\Library\Container;
+use Api\System\Library\Http\Request;
+use Throwable;
+
+/**
+ * Cron worker for durable MCP Tasks. Reconstructs the submitting actor from
+ * the database (re-checking active status and current role permissions),
+ * executes the task-augmented tool in-process and stores the encrypted result.
+ */
+final class McpTaskRunner
+{
+    public function __construct(
+        private readonly McpTaskService $tasks
+    ) {
+    }
+
+    /**
+     * @return array{processed:int,completed:int,failed:int,cancelled:int,pruned:int}
+     */
+    public function runBatch(Container $container, int $limit = 2, float $maxSeconds = 12.0): array
+    {
+        $summary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
+        if (!$this->tasks->available()) {
+            return $summary;
+        }
+        $summary['pruned'] = $this->tasks->pruneExpired();
+        $limit = max(1, min(20, $limit));
+        $startedAt = microtime(true);
+
+        for ($i = 0; $i < $limit; $i++) {
+            if ((microtime(true) - $startedAt) >= $maxSeconds) {
+                break;
+            }
+            $row = $this->tasks->claimNextTask();
+            if ($row === null) {
+                break;
+            }
+            $summary['processed']++;
+            $taskId = (string)($row['task_id'] ?? '');
+            $id = (int)($row['id'] ?? 0);
+            $claimToken = (string)($row['claim_token'] ?? '');
+            $tool = (string)($row['tool'] ?? '');
+            $actorPublicId = (string)($row['actor_public_id'] ?? '');
+
+            if (!empty($row['cancel_requested'])) {
+                if ($this->tasks->markCancelled($id, $claimToken)) {
+                    $summary['cancelled']++;
+                    $this->audit($container, $taskId, $tool, $actorPublicId, 'cancelled');
+                }
+                continue;
+            }
+
+            try {
+                $arguments = $this->tasks->decodeArguments($row);
+                if ($arguments === null) {
+                    if ($this->tasks->failTask($id, $claimToken, ['code' => -32603, 'message' => 'Task arguments could not be decoded.'])) {
+                        $summary['failed']++;
+                        $this->audit($container, $taskId, $tool, $actorPublicId, 'failed');
+                    }
+                    continue;
+                }
+
+                $actor = $this->resolveActor($container, $row);
+                if ($actor === null) {
+                    if ($this->tasks->failTask($id, $claimToken, ['code' => -32000, 'message' => 'Task actor or workspace is no longer active.'])) {
+                        $summary['failed']++;
+                        $this->audit($container, $taskId, $tool, $actorPublicId, 'failed');
+                    }
+                    continue;
+                }
+
+                $result = $this->executeAsActor($container, $row, $actor, $arguments);
+                if (isset($result['jsonrpc_error'])) {
+                    $error = [
+                        'code' => (int)($result['code'] ?? -32603),
+                        'message' => (string)($result['message'] ?? 'Tool execution failed.'),
+                    ];
+                    if ($this->tasks->failTask($id, $claimToken, $error)) {
+                        $summary['failed']++;
+                        $this->audit($container, $taskId, $tool, $actorPublicId, 'failed');
+                    }
+                    continue;
+                }
+                if ($this->tasks->completeTask($id, $claimToken, $result)) {
+                    $summary['completed']++;
+                    $this->audit($container, $taskId, $tool, $actorPublicId, 'completed');
+                } else {
+                    $summary['failed']++;
+                }
+            } catch (Throwable $e) {
+                if ($this->tasks->failTask($id, $claimToken, ['code' => -32603, 'message' => 'Internal error'])) {
+                    $summary['failed']++;
+                    $this->audit($container, $taskId, $tool, $actorPublicId, 'failed');
+                }
+                $this->logError($container, 'mcp_task_execution_failed', [
+                    'task_id' => $taskId,
+                    'tool' => $tool,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+        return $summary;
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>|null
+     */
+    private function resolveActor(Container $container, array $row): ?array
+    {
+        $userId = (int)($row['actor_user_id'] ?? 0);
+        if ($userId <= 0 || !$container->has('repository.user')) {
+            return null;
+        }
+        $user = $container->get('repository.user')->findById($userId);
+        if (!is_array($user)
+            || (int)($user['is_active'] ?? 0) !== 1
+            || (int)($user['is_external'] ?? 0) === 1
+            || !empty($user['deleted_at'])
+            || (string)($user['public_id'] ?? '') !== (string)($row['actor_public_id'] ?? '')
+        ) {
+            return null;
+        }
+        unset(
+            $user['password_hash'],
+            $user['auth_token_hash'],
+            $user['external_invitation_expires_at'],
+            $user['cost_rate'],
+            $user['bill_rate'],
+            $user['payout_rate'],
+            $user['deleted_at']
+        );
+        $user['is_active'] = true;
+        $user['external_role'] = 'member';
+        $user['permission_codes'] = null;
+        unset($user['permission_codes']);
+        $user['scope_restricted'] = false;
+        $user['organization_id'] = (int)($row['organization_id'] ?? 0) > 0 ? (int)$row['organization_id'] : null;
+        $user['organization_public_id'] = (string)($row['organization_public_id'] ?? '');
+        return $user;
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @param array<string,mixed> $actor
+     * @param array<string,mixed> $arguments
+     * @return array<string,mixed>
+     */
+    private function executeAsActor(Container $container, array $row, array $actor, array $arguments): array
+    {
+        $taskId = (string)($row['task_id'] ?? '');
+        $hadRequest = $container->has('request');
+        $previousRequest = $hadRequest ? $container->get('request') : null;
+        $hadAuth = $container->has('auth_user');
+        $previousAuth = $hadAuth ? $container->get('auth_user') : null;
+        $headers = ['Host' => 'localhost'];
+        $organizationPublicId = (string)($row['organization_public_id'] ?? '');
+        if ($organizationPublicId !== '') {
+            $headers['X-Organization-Public-Id'] = $organizationPublicId;
+        }
+        $request = new Request(
+            method: 'POST',
+            uri: '/api/index.php',
+            path: '/api/index.php',
+            query: ['route' => 'api/v1/mcp'],
+            post: [],
+            cookies: [],
+            files: [],
+            server: ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost'],
+            headers: $headers,
+            rawBody: '{}',
+            requestId: 'mcp_task_' . $taskId,
+            correlationId: 'mcp_task_' . $taskId,
+            locale: (string)($actor['locale'] ?? 'en-gb') ?: 'en-gb',
+        );
+        $container->set('request', $request);
+        $container->set('auth_user', ['session_public_id' => null, 'user' => $actor]);
+        try {
+            $controller = new McpController($container);
+            $result = $controller->executeToolInProcess((string)($row['tool'] ?? ''), $arguments);
+        } finally {
+            if ($hadRequest) {
+                $container->set('request', $previousRequest);
+            } else {
+                $container->forget('request');
+            }
+            if ($hadAuth) {
+                $container->set('auth_user', $previousAuth);
+            } else {
+                $container->forget('auth_user');
+            }
+        }
+        return $result;
+    }
+
+    private function audit(Container $container, string $taskId, string $tool, string $actorPublicId, string $status): void
+    {
+        if (!$container->has('logger')) {
+            return;
+        }
+        try {
+            $container->get('logger')->audit([
+                'action' => 'mcp_task_' . $status,
+                'task_id' => $taskId,
+                'tool' => $tool,
+                'actor_public_id' => $actorPublicId,
+                'status' => $status,
+            ]);
+        } catch (Throwable) {
+        }
+    }
+
+    /** @param array<string,mixed> $context */
+    private function logError(Container $container, string $event, array $context): void
+    {
+        if (!$container->has('logger')) {
+            return;
+        }
+        try {
+            $container->get('logger')->error($event, $context);
+        } catch (Throwable) {
+        }
+    }
+}
