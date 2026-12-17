@@ -149,6 +149,7 @@ final class OAuthService
             'response_types_supported' => ['code'],
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
             'code_challenge_methods_supported' => ['S256'],
+            'authorization_response_iss_parameter_supported' => true,
             'token_endpoint_auth_methods_supported' => ['none'],
             'revocation_endpoint_auth_methods_supported' => ['none'],
             'scopes_supported' => $this->knownScopes(),
@@ -324,6 +325,7 @@ final class OAuthService
      */
     public function validateAuthorizationRequest(array $params, array $user, string $baseUrl): array
     {
+        $base = rtrim($baseUrl, '/');
         $clientId = trim((string)($params['client_id'] ?? ''));
         $client = $this->getClient($clientId);
         if ($client === null) {
@@ -338,43 +340,42 @@ final class OAuthService
         }
         $clientGrants = preg_split('/\s+/', trim((string)($client['grant_types'] ?? ''))) ?: [];
         if (!in_array('authorization_code', $clientGrants, true)) {
-            return $this->authError($redirectUri, '', 'unauthorized_client', 'OAuth client is not allowed to use the authorization_code grant.');
+            return $this->authError($redirectUri, '', 'unauthorized_client', 'OAuth client is not allowed to use the authorization_code grant.', $base);
         }
         $state = isset($params['state']) && is_scalar($params['state']) ? (string)$params['state'] : '';
         if (strlen($state) > 1000) {
-            return $this->authError($redirectUri, '', 'invalid_request', 'state is too long.');
+            return $this->authError($redirectUri, '', 'invalid_request', 'state is too long.', $base);
         }
         $responseType = trim((string)($params['response_type'] ?? ''));
         if ($responseType !== 'code') {
-            return $this->authError($redirectUri, $state, 'unsupported_response_type', 'Only response_type=code is supported.');
+            return $this->authError($redirectUri, $state, 'unsupported_response_type', 'Only response_type=code is supported.', $base);
         }
         $challenge = trim((string)($params['code_challenge'] ?? ''));
         $method = strtoupper(trim((string)($params['code_challenge_method'] ?? 'S256')));
         if ($method !== 'S256') {
-            return $this->authError($redirectUri, $state, 'invalid_request', 'code_challenge_method must be S256.');
+            return $this->authError($redirectUri, $state, 'invalid_request', 'code_challenge_method must be S256.', $base);
         }
         if (preg_match('/\A[A-Za-z0-9_-]{43,128}\z/', $challenge) !== 1) {
-            return $this->authError($redirectUri, $state, 'invalid_request', 'code_challenge must be a valid base64url SHA-256 verifier digest.');
+            return $this->authError($redirectUri, $state, 'invalid_request', 'code_challenge must be a valid base64url SHA-256 verifier digest.', $base);
         }
 
-        $base = rtrim($baseUrl, '/');
         $resource = trim((string)($params['resource'] ?? ''));
         if (strlen($resource) > 512) {
-            return $this->authError($redirectUri, $state, 'invalid_target', 'The requested resource indicator is too long.');
+            return $this->authError($redirectUri, $state, 'invalid_target', 'The requested resource indicator is too long.', $base);
         }
         if ($resource === '') {
             $resource = $base;
         } else {
             $resource = rtrim($resource, '/');
             if (!in_array($resource, $this->allowedResources($base), true)) {
-                return $this->authError($redirectUri, $state, 'invalid_target', 'The requested resource is not served by this OAuth server.');
+                return $this->authError($redirectUri, $state, 'invalid_target', 'The requested resource is not served by this OAuth server.', $base);
             }
         }
 
         $requestedScopes = $this->parseScopeString((string)($params['scope'] ?? ''));
         $scopeResult = $this->resolveGrantedScopes($requestedScopes, $client, $user);
         if (!$scopeResult['ok']) {
-            return $this->authError($redirectUri, $state, 'invalid_scope', (string)($scopeResult['description'] ?? 'Scope is not allowed.'));
+            return $this->authError($redirectUri, $state, 'invalid_scope', (string)($scopeResult['description'] ?? 'Scope is not allowed.'), $base);
         }
 
         return [
@@ -382,6 +383,7 @@ final class OAuthService
             'client' => $client,
             'client_id' => (string)$client['client_id'],
             'client_name' => (string)$client['client_name'],
+            'issuer' => $base,
             'redirect_uri' => $redirectUri,
             'state' => $state,
             'code_challenge' => $challenge,
@@ -426,6 +428,9 @@ final class OAuthService
             'scope' => (string)$validated['scope'],
         ]);
         $query = ['code' => $code];
+        if (($validated['issuer'] ?? '') !== '') {
+            $query['iss'] = (string)$validated['issuer'];
+        }
         if (($validated['state'] ?? '') !== '') {
             $query['state'] = $validated['state'];
         }
@@ -440,6 +445,9 @@ final class OAuthService
     public function denyAuthorization(array $validated, string $description = 'The user denied the authorization request.'): array
     {
         $query = ['error' => 'access_denied', 'error_description' => $description];
+        if (($validated['issuer'] ?? '') !== '') {
+            $query['iss'] = (string)$validated['issuer'];
+        }
         if (($validated['state'] ?? '') !== '') {
             $query['state'] = $validated['state'];
         }
@@ -865,9 +873,12 @@ final class OAuthService
     }
 
     /** @return array<string,mixed> */
-    private function authError(string $redirectUri, string $state, string $error, string $description): array
+    private function authError(string $redirectUri, string $state, string $error, string $description, ?string $issuer = null): array
     {
         $query = ['error' => $error, 'error_description' => $description];
+        if ($issuer !== null && $issuer !== '') {
+            $query['iss'] = $issuer;
+        }
         if ($state !== '') {
             $query['state'] = $state;
         }

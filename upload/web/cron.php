@@ -7,8 +7,10 @@ declare(strict_types=1);
  * Runs every piece of periodic work over plain HTTP GET, so installations on
  * shared hosting without CLI cron stay fully functional:
  *   - the web-push dispatch queue;
+ *   - background import/export and webhook delivery queues (bounded batch);
  *   - upcoming calendar reminders;
- *   - module scheduled tasks (knowledge, cycles, finance, push).
+ *   - module scheduled tasks (knowledge, cycles, finance, push), module jobs
+ *     and recurring templates.
  *
  * Configure the hosting panel's cron — or an external scheduler such as
  * cron-job.org or EasyCron — to call it once a minute:
@@ -102,6 +104,26 @@ if (is_file($rateLimitFile)) {
     @unlink($rateLimitFile);
 }
 
+// Non-blocking overlap guard: a slow tick must not run the same queues twice
+// when the hosting scheduler overlaps calls. The lock is released on exit.
+$cronLockHandle = null;
+$cronLockPath = $apiRoot . '/storage/cron_web.lock';
+if (is_dir(dirname($cronLockPath))) {
+    $lockHandle = @fopen($cronLockPath, 'c');
+    if (is_resource($lockHandle)) {
+        if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
+            fclose($lockHandle);
+            echo json_encode([
+                'ok' => true,
+                'skipped' => 'already_running',
+                'generated_at' => gmdate('c'),
+            ], JSON_UNESCAPED_SLASHES);
+            exit(0);
+        }
+        $cronLockHandle = $lockHandle;
+    }
+}
+
 // Module cron handlers live in Module\Vendor\Name\... and are resolved by the
 // module autoloader that the web application registers in app.php on a normal
 // request. This HTTP entrypoint runs standalone (shared hosting without CLI
@@ -173,6 +195,46 @@ $push = new Api\System\Library\Service\NotificationPushService($subscriptions, $
 
 $limit = max(1, min(50, (int)($_GET['limit'] ?? 10)));
 $result = $push->runQueued($limit);
+
+// Background job queues (import, export, webhook). Shared hosting usually
+// calls only this HTTP endpoint, so without this block queued webhook
+// deliveries and import/export jobs would never be processed automatically.
+// Queue claims are atomic, so a parallel CLI worker stays safe; batch sizes
+// are intentionally small to fit shared-hosting request timeouts.
+$queueLimit = max(1, min(5, (int)($_GET['jobs_limit'] ?? 3)));
+$webhookLimit = max(1, min(3, (int)($_GET['webhook_limit'] ?? 2)));
+$jobQueuesSummary = ['import' => null, 'export' => null, 'webhook' => null];
+if (isset($container) && $container instanceof \Api\System\Library\Container) {
+    foreach ([
+        'import' => ['service.import', $queueLimit],
+        'export' => ['service.export', $queueLimit],
+        'webhook' => ['service.webhook', $webhookLimit],
+    ] as $queueName => $queueSpec) {
+        [$serviceKey, $queueBatchLimit] = $queueSpec;
+        if (!$container->has($serviceKey)) {
+            $jobQueuesSummary[$queueName] = ['error' => true];
+            continue;
+        }
+        try {
+            $queueService = $container->get($serviceKey);
+            if (!is_object($queueService) || !method_exists($queueService, 'runQueued')) {
+                $jobQueuesSummary[$queueName] = ['error' => true];
+                continue;
+            }
+            $queueResult = $queueService->runQueued((int)$queueBatchLimit);
+            $jobQueuesSummary[$queueName] = [
+                'processed' => (int)($queueResult['processed'] ?? 0),
+                'completed' => (int)($queueResult['completed'] ?? 0),
+                'retried' => (int)($queueResult['retried'] ?? 0),
+                'dead_lettered' => (int)($queueResult['dead_lettered'] ?? 0),
+                'failed' => (int)($queueResult['failed'] ?? 0),
+            ];
+        } catch (\Throwable $e) {
+            $jobQueuesSummary[$queueName] = ['error' => true, 'processed' => 0, 'completed' => 0];
+            \Api\System\Library\Support\AppLog::error('[Cron] Queue ' . $queueName . ' failed: ' . $e->getMessage());
+        }
+    }
+}
 
 // Module scheduled tasks (knowledge freshness, cycle snapshots, finance period
 // auto-close, push queue). Without this, hosting without CLI cron never runs
@@ -284,8 +346,14 @@ $response = [
     'scheduler' => $schedulerSummary,
     'module_jobs' => $moduleJobsSummary,
     'recurring' => $recurringSummary,
+    'jobs' => $jobQueuesSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
 ];
+
+if (is_resource($cronLockHandle)) {
+    flock($cronLockHandle, LOCK_UN);
+    fclose($cronLockHandle);
+}
 
 echo json_encode($response, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

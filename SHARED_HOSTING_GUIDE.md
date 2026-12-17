@@ -295,8 +295,10 @@ location @opencart {
 
 - **File upload size:** To allow larger file uploads, ask your host to increase `upload_max_filesize` and `post_max_size`.
 
-- **Cron jobs / Background tasks:** TropaTT uses a `web/cron.php` endpoint for periodic
-  tasks, so no shell access is required. Set up a cron job (in your hosting panel's
+- **Cron jobs / Background tasks:** `web/cron.php` also processes bounded import/export and
+  webhook delivery queues (with an overlap lock), so shared hosting needs no separate CLI
+  worker. TropaTT uses a `web/cron.php` endpoint for periodic tasks, so no shell access is
+  required. Set up a cron job (in your hosting panel's
   "Cron Jobs" section) to call it every minute:
   ```bash
   curl -s "https://yourdomain.com/web/cron.php?key=YOUR_CRON_SECRET_KEY" >/dev/null 2>&1
