@@ -202,9 +202,36 @@ window.CRM.specs = (function () {
 
   function strengthLabel(strength) {
     var value = String(strength || 'must').toLowerCase();
-    if (value === 'should') return 'SHOULD';
-    if (value === 'may') return 'MAY';
-    return 'MUST';
+    var fallbacks = { must: 'Обязательно', should: 'Рекомендуется', may: 'Допустимо' };
+    if (value !== 'must' && value !== 'should' && value !== 'may') value = 'must';
+    return specT('strength_' + value, fallbacks[value]);
+  }
+
+  function opLabel(op) {
+    var value = String(op || '').toUpperCase();
+    var fallbacks = { ADDED: 'Добавление', MODIFIED: 'Изменение', REMOVED: 'Удаление' };
+    var key = value === 'MODIFIED' ? 'modified' : (value === 'REMOVED' ? 'removed' : 'added');
+    return specT('op_' + key, fallbacks[value] || String(op || ''));
+  }
+
+  function fieldLabel(field) {
+    var name = String(field || '').trim();
+    var fallbacks = {
+      title: 'Название',
+      summary: 'Краткое описание',
+      intent: 'Зачем это нужно',
+      scope_in: 'Входит в объём',
+      scope_out: 'Не входит в объём',
+      approach: 'Подход',
+      design_markdown: 'Дизайн',
+      labels: 'Метки',
+      project: 'Проект',
+      status: 'Статус'
+    };
+    if (Object.prototype.hasOwnProperty.call(fallbacks, name)) {
+      return specT('field_' + name, fallbacks[name]);
+    }
+    return name;
   }
 
   function conflictLabel(reason) {
@@ -246,10 +273,10 @@ window.CRM.specs = (function () {
       case 'status_changed':
         return statusLabel(payload.from || '') + ' → ' + statusLabel(payload.to || '');
       case 'delta_saved':
-        return [payload.op || '', payload.requirement_key || '', payload.target_slug ? '(' + payload.target_slug + ')' : '']
+        return [opLabel(payload.op || ''), payload.requirement_key || '', payload.target_slug ? '(' + payload.target_slug + ')' : '']
           .filter(Boolean).join(' ');
       case 'delta_removed':
-        return [payload.op || '', payload.requirement_key || ''].filter(Boolean).join(' ');
+        return [opLabel(payload.op || ''), payload.requirement_key || ''].filter(Boolean).join(' ');
       case 'target_saved':
         return String(payload.target_slug || '');
       case 'target_removed':
@@ -262,9 +289,11 @@ window.CRM.specs = (function () {
       case 'task_removed':
         return String(payload.title || '');
       case 'change_updated':
-        return Array.isArray(payload.fields) ? payload.fields.join(', ') : '';
+        return Array.isArray(payload.fields) ? payload.fields.map(fieldLabel).join(', ') : '';
       case 'change_archived':
-        return Array.isArray(payload.applied) ? ('targets: ' + payload.applied.length) : '';
+        return Array.isArray(payload.applied)
+          ? specT('applied_targets_count', 'Целей применено: {count}', { count: payload.applied.length })
+          : '';
       case 'spec_updated_from_change':
         return (payload.target_slug || '') + (payload.revision ? ' v' + payload.revision : '');
       default:
@@ -287,10 +316,10 @@ window.CRM.specs = (function () {
   function scenarioHtml(scenario) {
     var name = String(scenario && scenario.name || '').trim();
     var items = [];
-    if (scenario && scenario.given) items.push('<li><span>GIVEN</span>' + esc(scenario.given) + '</li>');
-    if (scenario && scenario.when) items.push('<li><span>WHEN</span>' + esc(scenario.when) + '</li>');
-    if (scenario && scenario.then) items.push('<li><span>THEN</span>' + esc(scenario.then) + '</li>');
-    return '<div class="crm-specs-scenario"><strong>' + esc(name || 'Scenario') + '</strong>'
+    if (scenario && scenario.given) items.push('<li><span>' + esc(specT('scenario_short_given', 'Дано')) + '</span>' + esc(scenario.given) + '</li>');
+    if (scenario && scenario.when) items.push('<li><span>' + esc(specT('scenario_short_when', 'Когда')) + '</span>' + esc(scenario.when) + '</li>');
+    if (scenario && scenario.then) items.push('<li><span>' + esc(specT('scenario_short_then', 'Тогда')) + '</span>' + esc(scenario.then) + '</li>');
+    return '<div class="crm-specs-scenario"><strong>' + esc(name || specT('scenario_fallback', 'Сценарий')) + '</strong>'
       + (items.length ? '<ol>' + items.join('') + '</ol>' : '') + '</div>';
   }
 
@@ -488,7 +517,7 @@ window.CRM.specs = (function () {
       + '<dt>' + esc(specT('created_by', 'Автор')) + '</dt><dd>' + esc(spec.created_by_user_name || '—') + '</dd>'
       + '<dt>' + esc(specT('updated_by', 'Обновил')) + '</dt><dd>' + esc(spec.updated_by_user_name || '—') + '</dd>'
       + '<dt>' + esc(specT('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(spec.updated_at)) + '</dd>'
-      + '<dt>row_version</dt><dd>' + (Number(spec.row_version) || 1) + '</dd>'
+      + '<dt>' + esc(specT('row_version_label', 'Версия записи')) + '</dt><dd>' + (Number(spec.row_version) || 1) + '</dd>'
       + '</dl></section>'
       + '</div></div></div>';
   }
@@ -507,7 +536,7 @@ window.CRM.specs = (function () {
     }
     return '<article class="crm-specs-delta' + (conflict ? ' is-conflict' : '') + '" data-op="' + esc(delta.op) + '">'
       + '<div class="crm-specs-delta-head">'
-      + '<span class="crm-specs-op" data-op="' + esc(delta.op) + '">' + esc(delta.op) + '</span>'
+      + '<span class="crm-specs-op" data-op="' + esc(delta.op) + '">' + esc(opLabel(delta.op)) + '</span>'
       + '<span class="crm-specs-req-key">' + esc(delta.requirement_key) + '</span>'
       + '<span class="crm-specs-delta-title">' + esc(delta.title) + '</span>'
       + '<span class="crm-specs-strength" data-strength="' + esc(delta.strength) + '">' + esc(strengthLabel(delta.strength)) + '</span>'
@@ -720,7 +749,7 @@ window.CRM.specs = (function () {
       + '<dt>' + esc(specT('created_by', 'Автор')) + '</dt><dd>' + esc(change.created_by_user_name || '—') + '</dd>'
       + '<dt>' + esc(specT('updated_by', 'Обновил')) + '</dt><dd>' + esc(change.updated_by_user_name || '—') + '</dd>'
       + '<dt>' + esc(specT('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(change.updated_at)) + '</dd>'
-      + '<dt>row_version</dt><dd>' + (Number(change.row_version) || 1) + '</dd>'
+      + '<dt>' + esc(specT('row_version_label', 'Версия записи')) + '</dt><dd>' + (Number(change.row_version) || 1) + '</dd>'
       + '</dl></section>'
       + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('activity_section', 'Активность')) + '</h3></div>'
       + renderActivityHtml(events) + '</section>'
