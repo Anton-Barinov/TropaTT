@@ -60,7 +60,7 @@ window.CRM.specs = (function () {
     });
   }
 
-  function t(key, fallback, replacements) {
+  function specT(key, fallback, replacements) {
     var fullKey = 'specs.' + key;
     var value;
     if (window.CRM && window.CRM.i18n && typeof window.CRM.i18n.t === 'function') {
@@ -83,7 +83,7 @@ window.CRM.specs = (function () {
   function request(route, options) {
     var api = getApi();
     if (!api) {
-      return Promise.reject(new Error(t('error_generic', 'Операция не выполнена')));
+      return Promise.reject(new Error(specT('error_generic', 'Операция не выполнена')));
     }
     return api.request(route, options || {});
   }
@@ -114,7 +114,7 @@ window.CRM.specs = (function () {
         return window.CRM.api.formatErrorMessage(normalized, { withRequestId: false });
       } catch (e) {}
     }
-    return normalized.message || fallback || t('error_generic', 'Операция не выполнена');
+    return normalized.message || fallback || specT('error_generic', 'Операция не выполнена');
   }
 
   function notify(message, type) {
@@ -195,9 +195,9 @@ window.CRM.specs = (function () {
       cancelled: 'Отменено',
       archived: 'Архив'
     };
-    if (status === 'active') return t('spec_status_active', 'Активна');
-    if (status === 'deprecated') return t('spec_status_deprecated', 'Устарела');
-    return t('column_' + status, fallbacks[status] || status);
+    if (status === 'active') return specT('spec_status_active', 'Активна');
+    if (status === 'deprecated') return specT('spec_status_deprecated', 'Устарела');
+    return specT('column_' + status, fallbacks[status] || status);
   }
 
   function strengthLabel(strength) {
@@ -215,7 +215,7 @@ window.CRM.specs = (function () {
       spec_missing: 'Целевая спецификация не найдена.',
       invalid_delta: 'Дельта содержит неполные данные.'
     };
-    return t('conflict_' + reason, fallbacks[reason] || String(reason || ''));
+    return specT('conflict_' + reason, fallbacks[reason] || String(reason || ''));
   }
 
   function eventLabel(type) {
@@ -237,7 +237,7 @@ window.CRM.specs = (function () {
       spec_imported: 'Спецификация импортирована',
       spec_updated_from_change: 'Спецификация обновлена из изменения'
     };
-    return t('event_' + type, fallbacks[type] || String(type || ''));
+    return specT('event_' + type, fallbacks[type] || String(type || ''));
   }
 
   function eventSummary(event) {
@@ -299,7 +299,7 @@ window.CRM.specs = (function () {
     var safeDone = Math.min(safeTotal, Math.max(0, Number(done) || 0));
     return '<div class="crm-specs-card-progress">'
       + '<progress class="crm-specs-progress" max="' + (safeTotal || 1) + '" value="' + safeDone + '"></progress>'
-      + '<span class="crm-specs-progress-label">' + esc(t('task_progress', 'Выполнено {done} из {total}', { done: safeDone, total: safeTotal })) + '</span>'
+      + '<span class="crm-specs-progress-label">' + esc(specT('task_progress', 'Выполнено {done} из {total}', { done: safeDone, total: safeTotal })) + '</span>'
       + '</div>';
   }
 
@@ -319,13 +319,13 @@ window.CRM.specs = (function () {
       + (chips ? '<span class="crm-specs-chips">' + chips + '</span>' : '')
       + '<span class="crm-specs-card-meta">'
       + (item.project_title ? '<span class="crm-specs-chip crm-specs-chip--accent">' + esc(item.project_title) + '</span>' : '')
-      + '<span class="crm-specs-chip">' + esc(t('badge_deltas', 'Дельты')) + ': ' + (Number(item.delta_total) || 0) + '</span>'
-      + '<span class="crm-specs-chip">' + esc(t('badge_tasks', 'Задачи')) + ': ' + (Number(item.task_done) || 0) + '/' + (Number(item.task_total) || 0) + '</span>'
-      + (conflicts > 0 ? '<span class="crm-specs-chip crm-specs-chip--danger">' + esc(t('badge_conflict', 'Конфликт')) + ' · ' + conflicts + '</span>' : '')
+      + '<span class="crm-specs-chip">' + esc(specT('badge_deltas', 'Дельты')) + ': ' + (Number(item.delta_total) || 0) + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('badge_tasks', 'Задачи')) + ': ' + (Number(item.task_done) || 0) + '/' + (Number(item.task_total) || 0) + '</span>'
+      + (conflicts > 0 ? '<span class="crm-specs-chip crm-specs-chip--danger">' + esc(specT('badge_conflict', 'Конфликт')) + ' · ' + conflicts + '</span>' : '')
       + '</span>'
       + (Number(item.task_total) > 0 ? progressHtml(item.task_done, item.task_total) : '')
       + '<span class="crm-specs-card-meta">'
-      + '<span>' + esc(t('updated_at', 'Обновлено')) + ': ' + esc(formatDate(item.updated_at)) + '</span>'
+      + '<span>' + esc(specT('updated_at', 'Обновлено')) + ': ' + esc(formatDate(item.updated_at)) + '</span>'
       + (item.updated_by_user_name ? '<span>· ' + esc(item.updated_by_user_name) + '</span>' : '')
       + '</span>'
       + '</button>';
@@ -334,9 +334,9 @@ window.CRM.specs = (function () {
   function renderBoard(items) {
     if (!items.length) {
       dom.view.innerHTML = emptyStateHtml(
-        t('empty_board_title', 'Нет активных изменений'),
-        t('empty_board_text', 'Создайте первое предложение изменения, чтобы описать требования и задачи до реализации.'),
-        state.canManage ? { label: t('btn_new_change', 'Новое изменение'), action: 'new-change', primary: true } : null
+        specT('empty_board_title', 'Нет активных изменений'),
+        specT('empty_board_text', 'Создайте первое предложение изменения, чтобы описать требования и задачи до реализации.'),
+        state.canManage ? { label: specT('btn_new_change', 'Новое изменение'), action: 'new-change', primary: true } : null
       );
       return;
     }
@@ -350,7 +350,7 @@ window.CRM.specs = (function () {
         + '<span class="crm-specs-column-count">' + column.length + '</span>'
         + '</div>';
       if (!column.length) {
-        html += '<div class="crm-specs-column-empty">' + esc(t('column_empty', 'Нет изменений')) + '</div>';
+        html += '<div class="crm-specs-column-empty">' + esc(specT('column_empty', 'Нет изменений')) + '</div>';
       } else {
         column.forEach(function (item) { html += changeCardHtml(item); });
       }
@@ -371,11 +371,11 @@ window.CRM.specs = (function () {
       + (purpose ? '<p>' + esc(purpose) + '</p>' : '')
       + '<span class="crm-specs-meta-row">'
       + (spec.project_title ? '<span class="crm-specs-chip crm-specs-chip--accent">' + esc(spec.project_title) + '</span>' : '')
-      + '<span class="crm-specs-chip">' + esc(t('spec_revision', 'Ревизия')) + ' v' + (Number(spec.revision) || 1) + '</span>'
-      + '<span class="crm-specs-chip">' + esc(t('stat_requirements', 'Требований')) + ': ' + (Number(spec.requirement_count) || 0) + '</span>'
-      + '<span class="crm-specs-chip">' + esc(t('stat_active_changes', 'Активных изменений')) + ': ' + (Number(spec.open_changes_count) || 0) + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('spec_revision', 'Ревизия')) + ' v' + (Number(spec.revision) || 1) + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('stat_requirements', 'Требований')) + ': ' + (Number(spec.requirement_count) || 0) + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('stat_active_changes', 'Активных изменений')) + ': ' + (Number(spec.open_changes_count) || 0) + '</span>'
       + '</span>'
-      + '<span class="crm-specs-meta-row"><span>' + esc(t('updated_at', 'Обновлено')) + ': ' + esc(formatDate(spec.updated_at)) + '</span>'
+      + '<span class="crm-specs-meta-row"><span>' + esc(specT('updated_at', 'Обновлено')) + ': ' + esc(formatDate(spec.updated_at)) + '</span>'
       + (spec.updated_by_user_name ? '<span>· ' + esc(spec.updated_by_user_name) + '</span>' : '') + '</span>'
       + '</button>';
   }
@@ -383,9 +383,9 @@ window.CRM.specs = (function () {
   function renderSpecsList(items) {
     if (!items.length) {
       dom.view.innerHTML = emptyStateHtml(
-        t('empty_specs_title', 'Спецификаций пока нет'),
-        t('empty_specs_text', 'Создайте живую спецификацию или импортируйте Markdown.'),
-        state.canManage ? { label: t('btn_new_spec', 'Новая спецификация'), action: 'new-spec', primary: true } : null
+        specT('empty_specs_title', 'Спецификаций пока нет'),
+        specT('empty_specs_text', 'Создайте живую спецификацию или импортируйте Markdown.'),
+        state.canManage ? { label: specT('btn_new_spec', 'Новая спецификация'), action: 'new-spec', primary: true } : null
       );
       return;
     }
@@ -395,8 +395,8 @@ window.CRM.specs = (function () {
   function renderArchive(items) {
     if (!items.length) {
       dom.view.innerHTML = emptyStateHtml(
-        t('empty_archive_title', 'Архив пуст'),
-        t('empty_archive_text', 'Архивированные изменения появятся здесь.'),
+        specT('empty_archive_title', 'Архив пуст'),
+        specT('empty_archive_text', 'Архивированные изменения появятся здесь.'),
         null
       );
       return;
@@ -406,16 +406,16 @@ window.CRM.specs = (function () {
       var labels = Array.isArray(item.labels) ? item.labels : [];
       html += '<button type="button" class="crm-specs-list-card" data-specs-action="open-change" data-id="' + esc(item.public_id) + '">'
         + '<span class="crm-specs-list-head"><h3>' + esc(item.title) + '</h3>'
-        + '<span class="crm-specs-status-badge" data-status="archived">' + esc(t('badge_archived', 'Архив')) + '</span></span>'
+        + '<span class="crm-specs-status-badge" data-status="archived">' + esc(specT('badge_archived', 'Архив')) + '</span></span>'
         + '<span class="crm-specs-slug">' + esc(item.slug) + '</span>'
         + (item.summary ? '<p>' + esc(truncate(item.summary, 220)) + '</p>' : '')
         + (labels.length ? '<span class="crm-specs-chips">' + labels.slice(0, 5).map(function (label) {
           return '<span class="crm-specs-chip">' + esc(label) + '</span>';
         }).join('') + '</span>' : '')
         + '<span class="crm-specs-meta-row">'
-        + '<span class="crm-specs-chip">' + esc(t('badge_deltas', 'Дельты')) + ': ' + (Number(item.delta_total) || 0) + '</span>'
-        + '<span class="crm-specs-chip">' + esc(t('badge_tasks', 'Задачи')) + ': ' + (Number(item.task_done) || 0) + '/' + (Number(item.task_total) || 0) + '</span>'
-        + (item.archived_at ? '<span>' + esc(t('badge_archived', 'Архив')) + ': ' + esc(formatDate(item.archived_at)) + '</span>' : '')
+        + '<span class="crm-specs-chip">' + esc(specT('badge_deltas', 'Дельты')) + ': ' + (Number(item.delta_total) || 0) + '</span>'
+        + '<span class="crm-specs-chip">' + esc(specT('badge_tasks', 'Задачи')) + ': ' + (Number(item.task_done) || 0) + '/' + (Number(item.task_total) || 0) + '</span>'
+        + (item.archived_at ? '<span>' + esc(specT('badge_archived', 'Архив')) + ': ' + esc(formatDate(item.archived_at)) + '</span>' : '')
         + (item.archived_by_user_name ? '<span>· ' + esc(item.archived_by_user_name) + '</span>' : '')
         + '</span></button>';
     });
@@ -436,7 +436,7 @@ window.CRM.specs = (function () {
       + (scenarios.length ? '<div class="crm-specs-scenarios">' + scenarios.map(scenarioHtml).join('') + '</div>' : '')
       + (requirement.source_change_public_id
         ? '<div class="crm-specs-meta-row mt-2"><button type="button" class="crm-specs-link" data-specs-action="open-change" data-id="' + esc(requirement.source_change_public_id) + '">'
-          + esc(t('requirement_source', 'Источник')) + ': ' + esc(requirement.source_change_public_id) + '</button></div>'
+          + esc(specT('requirement_source', 'Источник')) + ': ' + esc(requirement.source_change_public_id) + '</button></div>'
         : '')
       + '</article>';
   }
@@ -447,7 +447,7 @@ window.CRM.specs = (function () {
     var changes = detail && Array.isArray(detail.changes) ? detail.changes : [];
     var reqHtml = requirements.length
       ? '<div class="crm-specs-requirements">' + requirements.map(requirementHtml).join('') + '</div>'
-      : '<div class="crm-specs-column-empty">' + esc(t('spec_no_requirements', 'Требований пока нет.')) + '</div>';
+      : '<div class="crm-specs-column-empty">' + esc(specT('spec_no_requirements', 'Требований пока нет.')) + '</div>';
     var changesHtml = changes.length
       ? '<div class="crm-specs-items">' + changes.map(function (change) {
         return '<button type="button" class="crm-specs-card" data-specs-action="open-change" data-id="' + esc(change.public_id) + '">'
@@ -456,38 +456,38 @@ window.CRM.specs = (function () {
           + '<span class="crm-specs-req-key">' + esc(change.target_slug) + '</span>'
           + '<span>' + esc(formatDate(change.updated_at)) + '</span></span></button>';
       }).join('') + '</div>'
-      : '<div class="crm-specs-column-empty">' + esc(t('spec_no_changes', 'Нет активных изменений, ссылающихся на спецификацию.')) + '</div>';
+      : '<div class="crm-specs-column-empty">' + esc(specT('spec_no_changes', 'Нет активных изменений, ссылающихся на спецификацию.')) + '</div>';
 
     dom.view.innerHTML = '<div class="crm-specs-detail">'
       + '<div class="crm-specs-detail-head">'
       + '<div class="crm-specs-detail-heading">'
-      + '<button type="button" class="crm-specs-link" data-specs-action="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' + esc(t('back', 'Назад')) + '</button>'
+      + '<button type="button" class="crm-specs-link" data-specs-action="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' + esc(specT('back', 'Назад')) + '</button>'
       + '<h2>' + esc(spec.title) + '</h2>'
       + '<div class="crm-specs-meta-row">'
       + '<span class="crm-specs-status-badge" data-status="' + esc(spec.status) + '">' + esc(statusLabel(spec.status)) + '</span>'
       + '<span class="crm-specs-req-key">' + esc(spec.slug) + '</span>'
-      + '<span class="crm-specs-chip">' + esc(t('spec_revision', 'Ревизия')) + ' v' + (Number(spec.revision) || 1) + '</span>'
-      + '<span class="crm-specs-chip">' + esc(t('stat_requirements', 'Требований')) + ': ' + requirements.length + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('spec_revision', 'Ревизия')) + ' v' + (Number(spec.revision) || 1) + '</span>'
+      + '<span class="crm-specs-chip">' + esc(specT('stat_requirements', 'Требований')) + ': ' + requirements.length + '</span>'
       + (spec.project_title ? '<span class="crm-specs-chip crm-specs-chip--accent">' + esc(spec.project_title) + '</span>' : '')
       + '</div></div>'
       + '<div class="crm-specs-detail-actions">'
-      + '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="export-spec" data-id="' + esc(spec.public_id) + '"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> ' + esc(t('export_md', 'Экспорт Markdown')) + '</button>'
-      + (state.canManage ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="edit-spec"><i class="fa-solid fa-pen" aria-hidden="true"></i> ' + esc(t('edit', 'Редактировать')) + '</button>' : '')
+      + '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="export-spec" data-id="' + esc(spec.public_id) + '"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> ' + esc(specT('export_md', 'Экспорт Markdown')) + '</button>'
+      + (state.canManage ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="edit-spec"><i class="fa-solid fa-pen" aria-hidden="true"></i> ' + esc(specT('edit', 'Редактировать')) + '</button>' : '')
       + '</div></div>'
       + '<div class="crm-specs-detail-grid">'
       + '<div class="crm-specs-detail-main">'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('spec_purpose_label', 'Назначение (Markdown)')) + '</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('spec_purpose_label', 'Назначение (Markdown)')) + '</h3></div>'
       + markdownBlock(spec.purpose_markdown) + '</section>'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('stat_requirements', 'Требований')) + ' (' + requirements.length + ')</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('stat_requirements', 'Требований')) + ' (' + requirements.length + ')</h3></div>'
       + reqHtml + '</section>'
       + '</div>'
       + '<div class="crm-specs-detail-side">'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('spec_open_changes', 'Активные изменения')) + '</h3></div>' + changesHtml + '</section>'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('info_title', 'Сведения')) + '</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('spec_open_changes', 'Активные изменения')) + '</h3></div>' + changesHtml + '</section>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('info_title', 'Сведения')) + '</h3></div>'
       + '<dl class="crm-specs-definition">'
-      + '<dt>' + esc(t('created_by', 'Автор')) + '</dt><dd>' + esc(spec.created_by_user_name || '—') + '</dd>'
-      + '<dt>' + esc(t('updated_by', 'Обновил')) + '</dt><dd>' + esc(spec.updated_by_user_name || '—') + '</dd>'
-      + '<dt>' + esc(t('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(spec.updated_at)) + '</dd>'
+      + '<dt>' + esc(specT('created_by', 'Автор')) + '</dt><dd>' + esc(spec.created_by_user_name || '—') + '</dd>'
+      + '<dt>' + esc(specT('updated_by', 'Обновил')) + '</dt><dd>' + esc(spec.updated_by_user_name || '—') + '</dd>'
+      + '<dt>' + esc(specT('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(spec.updated_at)) + '</dd>'
       + '<dt>row_version</dt><dd>' + (Number(spec.row_version) || 1) + '</dd>'
       + '</dl></section>'
       + '</div></div></div>';
@@ -501,8 +501,8 @@ window.CRM.specs = (function () {
     var actions = '';
     if (canEdit) {
       actions = '<span class="crm-specs-delta-actions">'
-        + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="edit-delta" data-id="' + esc(delta.public_id) + '" title="' + esc(t('edit', 'Редактировать')) + '" aria-label="' + esc(t('edit', 'Редактировать')) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
-        + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="delete-delta" data-id="' + esc(delta.public_id) + '" title="' + esc(t('delete', 'Удалить')) + '" aria-label="' + esc(t('delete', 'Удалить')) + '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
+        + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="edit-delta" data-id="' + esc(delta.public_id) + '" title="' + esc(specT('edit', 'Редактировать')) + '" aria-label="' + esc(specT('edit', 'Редактировать')) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
+        + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="delete-delta" data-id="' + esc(delta.public_id) + '" title="' + esc(specT('delete', 'Удалить')) + '" aria-label="' + esc(specT('delete', 'Удалить')) + '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
         + '</span>';
     }
     return '<article class="crm-specs-delta' + (conflict ? ' is-conflict' : '') + '" data-op="' + esc(delta.op) + '">'
@@ -515,10 +515,10 @@ window.CRM.specs = (function () {
       + statement
       + (scenarios.length ? '<div class="crm-specs-scenarios">' + scenarios.map(scenarioHtml).join('') + '</div>' : '')
       + (delta.base_requirement_revision != null
-        ? '<div class="crm-specs-meta-row mt-2">' + esc(t('delta_base_revision', 'Базовая ревизия требования')) + ': ' + (Number(delta.base_requirement_revision) || 0) + '</div>'
+        ? '<div class="crm-specs-meta-row mt-2">' + esc(specT('delta_base_revision', 'Базовая ревизия требования')) + ': ' + (Number(delta.base_requirement_revision) || 0) + '</div>'
         : '')
-      + (conflict ? '<div class="crm-specs-conflict-note">' + esc(t('badge_conflict', 'Конфликт')) + ': ' + esc(conflictLabel(conflict))
-        + '<div class="mt-1">' + esc(t('archive_conflict_hint', 'Требования изменились после сохранения дельты. Откройте дельту и сохраните её заново, чтобы перебазировать на актуальную ревизию.')) + '</div></div>' : '')
+      + (conflict ? '<div class="crm-specs-conflict-note">' + esc(specT('badge_conflict', 'Конфликт')) + ': ' + esc(conflictLabel(conflict))
+        + '<div class="mt-1">' + esc(specT('archive_conflict_hint', 'Требования изменились после сохранения дельты. Откройте дельту и сохраните её заново, чтобы перебазировать на актуальную ревизию.')) + '</div></div>' : '')
       + '</article>';
   }
 
@@ -529,23 +529,23 @@ window.CRM.specs = (function () {
       ? '<button type="button" class="crm-specs-link" data-specs-action="open-spec" data-id="' + esc(target.spec_public_id) + '">'
         + esc(target.spec_title || target.spec_slug || target.target_slug) + '</button>'
         + (target.spec_revision ? ' <span class="crm-specs-chip">v' + (Number(target.spec_revision) || 1) + '</span>' : '')
-      : '<span class="crm-specs-chip crm-specs-chip--warning">' + esc(t('target_new_badge', 'Новая')) + '</span>';
+      : '<span class="crm-specs-chip crm-specs-chip--warning">' + esc(specT('target_new_badge', 'Новая')) + '</span>';
     var deltasHtml = deltas.length
       ? deltas.map(function (delta) { return renderDeltaHtml(target, delta); }).join('')
-      : '<div class="crm-specs-column-empty">' + esc(t('no_deltas', 'Нет изменений требований.')) + '</div>';
+      : '<div class="crm-specs-column-empty">' + esc(specT('no_deltas', 'Нет изменений требований.')) + '</div>';
     return '<div class="crm-specs-target" data-target-id="' + esc(target.public_id) + '">'
       + '<div class="crm-specs-target-head">'
       + '<div><h4 class="crm-specs-target-title">' + esc(target.title || target.target_slug) + '</h4>'
       + '<div class="crm-specs-meta-row">'
-      + (target.spec_public_id ? '<span class="crm-specs-chip crm-specs-chip--success">' + esc(t('target_linked', 'Существующая')) + '</span>' : '<span class="crm-specs-chip crm-specs-chip--warning">' + esc(t('target_new_badge', 'Новая')) + '</span>')
+      + (target.spec_public_id ? '<span class="crm-specs-chip crm-specs-chip--success">' + esc(specT('target_linked', 'Существующая')) + '</span>' : '<span class="crm-specs-chip crm-specs-chip--warning">' + esc(specT('target_new_badge', 'Новая')) + '</span>')
       + '<span class="crm-specs-req-key">' + esc(target.target_slug) + '</span>'
-      + '<span>' + esc(t('target_title', 'Целевая спецификация')) + ': ' + linked + '</span>'
+      + '<span>' + esc(specT('target_title', 'Целевая спецификация')) + ': ' + linked + '</span>'
       + '</div></div>'
       + (active
         ? '<div class="crm-specs-target-actions">'
-          + '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-delta" data-target-id="' + esc(target.public_id) + '"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(t('add_delta', 'Добавить дельту')) + '</button>'
-          + '<button type="button" class="btn crm-btn-ghost btn-sm" data-specs-action="edit-target" data-id="' + esc(target.public_id) + '">' + esc(t('edit', 'Редактировать')) + '</button>'
-          + '<button type="button" class="btn crm-btn-ghost btn-sm" data-specs-action="delete-target" data-id="' + esc(target.public_id) + '">' + esc(t('delete_target', 'Удалить цель')) + '</button>'
+          + '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-delta" data-target-id="' + esc(target.public_id) + '"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(specT('add_delta', 'Добавить дельту')) + '</button>'
+          + '<button type="button" class="btn crm-btn-ghost btn-sm" data-specs-action="edit-target" data-id="' + esc(target.public_id) + '">' + esc(specT('edit', 'Редактировать')) + '</button>'
+          + '<button type="button" class="btn crm-btn-ghost btn-sm" data-specs-action="delete-target" data-id="' + esc(target.public_id) + '">' + esc(specT('delete_target', 'Удалить цель')) + '</button>'
           + '</div>'
         : '')
       + '</div>'
@@ -565,8 +565,8 @@ window.CRM.specs = (function () {
       + '</div>'
       + (active
         ? '<div class="crm-specs-task-actions">'
-          + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="edit-task" data-id="' + esc(task.public_id) + '" title="' + esc(t('edit', 'Редактировать')) + '" aria-label="' + esc(t('edit', 'Редактировать')) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
-          + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="delete-task" data-id="' + esc(task.public_id) + '" title="' + esc(t('delete', 'Удалить')) + '" aria-label="' + esc(t('delete', 'Удалить')) + '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
+          + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="edit-task" data-id="' + esc(task.public_id) + '" title="' + esc(specT('edit', 'Редактировать')) + '" aria-label="' + esc(specT('edit', 'Редактировать')) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
+          + '<button type="button" class="btn crm-btn-ghost crm-btn-icon btn-sm" data-specs-action="delete-task" data-id="' + esc(task.public_id) + '" title="' + esc(specT('delete', 'Удалить')) + '" aria-label="' + esc(specT('delete', 'Удалить')) + '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
           + '</div>'
         : '')
       + '</div>';
@@ -584,17 +584,17 @@ window.CRM.specs = (function () {
     var html = '';
     fields.forEach(function (entry) {
       if (!entry[2]) return;
-      html += '<div><span class="crm-specs-field-label">' + esc(t(entry[0], entry[1])) + '</span>' + markdownBlock(entry[2]) + '</div>';
+      html += '<div><span class="crm-specs-field-label">' + esc(specT(entry[0], entry[1])) + '</span>' + markdownBlock(entry[2]) + '</div>';
     });
     if (!html) {
-      html = '<div class="crm-specs-column-empty">' + esc(t('no_proposal', 'Текст предложения не заполнен.')) + '</div>';
+      html = '<div class="crm-specs-column-empty">' + esc(specT('no_proposal', 'Текст предложения не заполнен.')) + '</div>';
     }
     return '<div class="crm-specs-fields">' + html + '</div>';
   }
 
   function renderActivityHtml(events) {
     if (!events || !events.length) {
-      return '<div class="crm-specs-column-empty">' + esc(t('no_activity', 'Активности пока нет.')) + '</div>';
+      return '<div class="crm-specs-column-empty">' + esc(specT('no_activity', 'Активности пока нет.')) + '</div>';
     }
     return '<ul class="crm-specs-activity">' + events.map(function (event) {
       var summary = eventSummary(event);
@@ -610,13 +610,13 @@ window.CRM.specs = (function () {
     if (change.status !== 'archived') return '';
     var archive = change.archive && typeof change.archive === 'object' ? change.archive : null;
     var applied = archive && Array.isArray(archive.applied) ? archive.applied : [];
-    var html = '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('badge_archived', 'Архив')) + '</h3></div>';
+    var html = '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('badge_archived', 'Архив')) + '</h3></div>';
     html += '<dl class="crm-specs-definition">';
-    html += '<dt>' + esc(t('archived_by', 'Архивировал')) + '</dt><dd>' + esc(change.archived_by_user_name || '—') + '</dd>';
-    html += '<dt>' + esc(t('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(change.archived_at)) + '</dd>';
+    html += '<dt>' + esc(specT('archived_by', 'Архивировал')) + '</dt><dd>' + esc(change.archived_by_user_name || '—') + '</dd>';
+    html += '<dt>' + esc(specT('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(change.archived_at)) + '</dd>';
     html += '</dl>';
     if (applied.length) {
-      html += '<div class="crm-specs-field-label mt-3">' + esc(t('archive_applied_title', 'Применено к спецификациям')) + '</div>';
+      html += '<div class="crm-specs-field-label mt-3">' + esc(specT('archive_applied_title', 'Применено к спецификациям')) + '</div>';
       html += '<div class="crm-specs-items">' + applied.map(function (item) {
         return '<button type="button" class="crm-specs-card" data-specs-action="open-spec" data-id="' + esc(item.spec_public_id) + '">'
           + '<span class="crm-specs-card-title">' + esc(item.spec_title || item.target_slug) + '</span>'
@@ -649,7 +649,7 @@ window.CRM.specs = (function () {
 
     var heading = '<div class="crm-specs-detail-head">'
       + '<div class="crm-specs-detail-heading">'
-      + '<button type="button" class="crm-specs-link" data-specs-action="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' + esc(t('back', 'Назад')) + '</button>'
+      + '<button type="button" class="crm-specs-link" data-specs-action="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' + esc(specT('back', 'Назад')) + '</button>'
       + '<h2>' + esc(change.title) + '</h2>'
       + '<div class="crm-specs-meta-row">'
       + '<span class="crm-specs-status-badge" data-status="' + esc(change.status) + '">' + esc(statusLabel(change.status)) + '</span>'
@@ -663,66 +663,66 @@ window.CRM.specs = (function () {
     if (!archived && state.canManage) {
       var transitions = TRANSITIONS[change.status] || [];
       var options = [change.status].concat(transitions.filter(function (status) { return status !== change.status; }));
-      actions += '<label class="visually-hidden" for="changeStatusSelect">' + esc(t('change_status_label', 'Статус')) + '</label>'
-        + '<select id="changeStatusSelect" class="form-select form-select-sm crm-specs-status-select" aria-label="' + esc(t('change_status_label', 'Статус')) + '">'
+      actions += '<label class="visually-hidden" for="changeStatusSelect">' + esc(specT('change_status_label', 'Статус')) + '</label>'
+        + '<select id="changeStatusSelect" class="form-select form-select-sm crm-specs-status-select" aria-label="' + esc(specT('change_status_label', 'Статус')) + '">'
         + options.map(function (status) {
           return '<option value="' + esc(status) + '"' + (status === change.status ? ' selected' : '') + '>' + esc(statusLabel(status)) + '</option>';
         }).join('') + '</select>';
-      actions += '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="edit-change"><i class="fa-solid fa-pen" aria-hidden="true"></i> ' + esc(t('edit', 'Редактировать')) + '</button>';
+      actions += '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="edit-change"><i class="fa-solid fa-pen" aria-hidden="true"></i> ' + esc(specT('edit', 'Редактировать')) + '</button>';
     }
-    actions += '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="export-change" data-id="' + esc(change.public_id) + '"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> ' + esc(t('export_md', 'Экспорт Markdown')) + '</button>';
+    actions += '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="export-change" data-id="' + esc(change.public_id) + '"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> ' + esc(specT('export_md', 'Экспорт Markdown')) + '</button>';
     if (!archived && state.canManage) {
-      actions += '<button type="button" class="btn crm-btn-primary btn-sm" data-specs-action="archive">' + esc(t('archive_action', 'Архивировать')) + '</button>';
+      actions += '<button type="button" class="btn crm-btn-primary btn-sm" data-specs-action="archive">' + esc(specT('archive_action', 'Архивировать')) + '</button>';
     }
     actions += '</div></div>';
 
     var conflictBanner = '';
     if (conflicts.length) {
       conflictBanner = '<section class="crm-specs-panel crm-specs-conflict-banner">'
-        + '<div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('archive_conflict_title', 'Обнаружены конфликты')) + ' (' + conflicts.length + ')</h3></div>'
-        + '<p class="crm-specs-panel-subtitle">' + esc(t('archive_conflict_hint', 'Требования изменились после сохранения дельты. Откройте дельту и сохраните её заново, чтобы перебазировать на актуальную ревизию.')) + '</p>'
+        + '<div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('archive_conflict_title', 'Обнаружены конфликты')) + ' (' + conflicts.length + ')</h3></div>'
+        + '<p class="crm-specs-panel-subtitle">' + esc(specT('archive_conflict_hint', 'Требования изменились после сохранения дельты. Откройте дельту и сохраните её заново, чтобы перебазировать на актуальную ревизию.')) + '</p>'
         + '<ul class="crm-specs-conflict-list">' + conflicts.map(function (item) {
           return '<li><strong>' + esc(item.target.target_slug) + '</strong> · ' + esc(item.delta.requirement_key) + ': ' + esc(conflictLabel(item.delta.conflict)) + '</li>';
         }).join('') + '</ul></section>';
     }
 
     var addTargetBtn = !archived && state.canManage
-      ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-target"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(t('add_target', 'Добавить цель')) + '</button>'
+      ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-target"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(specT('add_target', 'Добавить цель')) + '</button>'
       : '';
     var targetsHtml = targets.length
       ? targets.map(renderTargetHtml).join('')
-      : '<div class="crm-specs-column-empty">' + esc(t('no_targets', 'Цели изменения не добавлены.')) + '</div>';
+      : '<div class="crm-specs-column-empty">' + esc(specT('no_targets', 'Цели изменения не добавлены.')) + '</div>';
 
     var active = state.canManage && !archived;
     var progress = progressHtml(change.task_done, change.task_total);
     var tasksHtml = tasks.length
       ? '<div class="crm-specs-tasks">' + tasks.map(renderTaskHtml).join('') + '</div>'
-      : '<div class="crm-specs-column-empty">' + esc(t('no_tasks', 'Задач пока нет.')) + '</div>';
+      : '<div class="crm-specs-column-empty">' + esc(specT('no_tasks', 'Задач пока нет.')) + '</div>';
 
     dom.view.innerHTML = heading
       + '<div class="crm-specs-detail-grid">'
       + '<div class="crm-specs-detail-main">'
       + conflictBanner
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('proposal_section', 'Предложение и дизайн')) + '</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('proposal_section', 'Предложение и дизайн')) + '</h3></div>'
       + renderIntentBlock(change) + '</section>'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('deltas_section', 'Изменения требований')) + ' (' + (Number(change.delta_total) || 0) + ')</h3>' + addTargetBtn + '</div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('deltas_section', 'Изменения требований')) + ' (' + (Number(change.delta_total) || 0) + ')</h3>' + addTargetBtn + '</div>'
       + targetsHtml + '</section>'
       + '</div>'
       + '<div class="crm-specs-detail-side">'
       + renderArchiveSummary(change)
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('tasks_section', 'Задачи реализации')) + '</h3>'
-      + (active ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-task"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(t('task_add', 'Добавить задачу')) + '</button>' : '')
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('tasks_section', 'Задачи реализации')) + '</h3>'
+      + (active ? '<button type="button" class="btn crm-btn-secondary btn-sm" data-specs-action="add-task"><i class="fa-solid fa-plus" aria-hidden="true"></i> ' + esc(specT('task_add', 'Добавить задачу')) + '</button>' : '')
       + '</div><div class="crm-specs-progress-block">' + progress + '</div>' + tasksHtml + '</section>'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('info_title', 'Сведения')) + '</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('info_title', 'Сведения')) + '</h3></div>'
       + '<dl class="crm-specs-definition">'
-      + '<dt>' + esc(t('change_status_label', 'Статус')) + '</dt><dd><span class="crm-specs-status-badge" data-status="' + esc(change.status) + '">' + esc(statusLabel(change.status)) + '</span></dd>'
-      + '<dt>' + esc(t('change_project_label', 'Проект')) + '</dt><dd>' + esc(change.project_title || '—') + '</dd>'
-      + '<dt>' + esc(t('created_by', 'Автор')) + '</dt><dd>' + esc(change.created_by_user_name || '—') + '</dd>'
-      + '<dt>' + esc(t('updated_by', 'Обновил')) + '</dt><dd>' + esc(change.updated_by_user_name || '—') + '</dd>'
-      + '<dt>' + esc(t('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(change.updated_at)) + '</dd>'
+      + '<dt>' + esc(specT('change_status_label', 'Статус')) + '</dt><dd><span class="crm-specs-status-badge" data-status="' + esc(change.status) + '">' + esc(statusLabel(change.status)) + '</span></dd>'
+      + '<dt>' + esc(specT('change_project_label', 'Проект')) + '</dt><dd>' + esc(change.project_title || '—') + '</dd>'
+      + '<dt>' + esc(specT('created_by', 'Автор')) + '</dt><dd>' + esc(change.created_by_user_name || '—') + '</dd>'
+      + '<dt>' + esc(specT('updated_by', 'Обновил')) + '</dt><dd>' + esc(change.updated_by_user_name || '—') + '</dd>'
+      + '<dt>' + esc(specT('updated_at', 'Обновлено')) + '</dt><dd>' + esc(formatDate(change.updated_at)) + '</dd>'
       + '<dt>row_version</dt><dd>' + (Number(change.row_version) || 1) + '</dd>'
       + '</dl></section>'
-      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(t('activity_section', 'Активность')) + '</h3></div>'
+      + '<section class="crm-specs-panel"><div class="crm-specs-panel-head"><h3 class="crm-specs-panel-title">' + esc(specT('activity_section', 'Активность')) + '</h3></div>'
       + renderActivityHtml(events) + '</section>'
       + '</div></div>';
   }
@@ -738,14 +738,14 @@ window.CRM.specs = (function () {
   }
 
   function renderLoading() {
-    dom.view.innerHTML = '<div class="crm-specs-loading"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>' + esc(t('loading', 'Загрузка...')) + '</span></div>';
+    dom.view.innerHTML = '<div class="crm-specs-loading"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>' + esc(specT('loading', 'Загрузка...')) + '</span></div>';
   }
 
   function renderLoadError(error) {
-    var message = formatError(error, t('load_error_text', 'Проверьте соединение и попробуйте снова.'));
-    dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(t('load_error_title', 'Не удалось загрузить данные')) + '</strong>'
+    var message = formatError(error, specT('load_error_text', 'Проверьте соединение и попробуйте снова.'));
+    dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(specT('load_error_title', 'Не удалось загрузить данные')) + '</strong>'
       + '<p>' + esc(message) + '</p>'
-      + '<button type="button" class="btn crm-btn-secondary btn-sm mt-2" data-specs-action="retry">' + esc(t('retry', 'Повторить')) + '</button></div>';
+      + '<button type="button" class="btn crm-btn-secondary btn-sm mt-2" data-specs-action="retry">' + esc(specT('retry', 'Повторить')) + '</button></div>';
   }
 
   function setActiveTab(tab) {
@@ -866,7 +866,7 @@ window.CRM.specs = (function () {
     options.forEach(function (option) {
       var el = document.createElement('option');
       el.value = option.value;
-      el.textContent = t(option.key, option.fallback);
+      el.textContent = specT(option.key, option.fallback);
       statusSelect.appendChild(el);
     });
     statusSelect.value = state.filters.status;
@@ -922,7 +922,7 @@ window.CRM.specs = (function () {
         var data = envelope && envelope.data ? envelope.data : {};
         state.changeDetail = data.change || null;
         if (!state.changeDetail) {
-          dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(t('not_found', 'Не найдено')) + '</strong><p>' + esc(t('change_not_found', 'Изменение не найдено.')) + '</p></div>';
+          dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(specT('not_found', 'Не найдено')) + '</strong><p>' + esc(specT('change_not_found', 'Изменение не найдено.')) + '</p></div>';
           return;
         }
         renderChangeDetail(state.changeDetail);
@@ -942,7 +942,7 @@ window.CRM.specs = (function () {
         var data = envelope && envelope.data ? envelope.data : {};
         state.specDetail = data;
         if (!data.spec) {
-          dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(t('not_found', 'Не найдено')) + '</strong><p>' + esc(t('spec_not_found', 'Спецификация не найдена.')) + '</p></div>';
+          dom.view.innerHTML = '<div class="crm-specs-empty"><strong>' + esc(specT('not_found', 'Не найдено')) + '</strong><p>' + esc(specT('spec_not_found', 'Спецификация не найдена.')) + '</p></div>';
           return;
         }
         renderSpecDetail(data);
@@ -1020,7 +1020,7 @@ window.CRM.specs = (function () {
       select.innerHTML = '';
       var none = document.createElement('option');
       none.value = '';
-      none.textContent = t('change_no_project', 'Без проекта');
+      none.textContent = specT('change_no_project', 'Без проекта');
       select.appendChild(none);
       state.projects.forEach(function (project) {
         var option = document.createElement('option');
@@ -1058,7 +1058,7 @@ window.CRM.specs = (function () {
     form.elements.spec_public_id.value = '';
     form.elements.row_version.value = '';
     document.getElementById('specSlugFieldWrap').classList.remove('d-none');
-    document.getElementById('specEditorTitle').textContent = t('btn_new_spec', 'Новая спецификация');
+    document.getElementById('specEditorTitle').textContent = specT('btn_new_spec', 'Новая спецификация');
     document.getElementById('specFieldStatus').value = 'active';
     setSelectValue(document.getElementById('specFieldProject'), '');
     loadProjects();
@@ -1078,7 +1078,7 @@ window.CRM.specs = (function () {
     form.elements.spec_public_id.value = spec.public_id;
     form.elements.row_version.value = spec.row_version;
     document.getElementById('specSlugFieldWrap').classList.add('d-none');
-    document.getElementById('specEditorTitle').textContent = t('edit_spec_title', 'Редактировать спецификацию');
+    document.getElementById('specEditorTitle').textContent = specT('edit_spec_title', 'Редактировать спецификацию');
     document.getElementById('specFieldTitle').value = spec.title || '';
     document.getElementById('specFieldStatus').value = spec.status || 'active';
     document.getElementById('specFieldPurpose').value = spec.purpose_markdown || '';
@@ -1095,7 +1095,7 @@ window.CRM.specs = (function () {
     var isEdit = state.specEditorMode === 'edit';
     var title = form.elements.title.value.trim();
     if (!title) {
-      notify(t('title_required', 'Укажите название.'), 'error');
+      notify(specT('title_required', 'Укажите название.'), 'error');
       return;
     }
     var payload = {
@@ -1122,7 +1122,7 @@ window.CRM.specs = (function () {
       .then(function (envelope) {
         var data = envelope && envelope.data ? envelope.data : {};
         hideModal('specEditorModal');
-        notify(isEdit ? t('spec_updated', 'Спецификация обновлена') : t('spec_created', 'Спецификация создана'), 'success');
+        notify(isEdit ? specT('spec_updated', 'Спецификация обновлена') : specT('spec_created', 'Спецификация создана'), 'success');
         loadOverview();
         state.specListLoaded = false;
         if (isEdit) {
@@ -1133,7 +1133,7 @@ window.CRM.specs = (function () {
         }
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1156,7 +1156,7 @@ window.CRM.specs = (function () {
     var button = document.getElementById('specImportSaveBtn');
     var markdown = form.elements.markdown.value;
     if (!markdown.trim()) {
-      notify(t('markdown_required', 'Вставьте Markdown спецификации.'), 'error');
+      notify(specT('markdown_required', 'Вставьте Markdown спецификации.'), 'error');
       return;
     }
     var payload = { markdown: markdown };
@@ -1170,14 +1170,14 @@ window.CRM.specs = (function () {
       .then(function (envelope) {
         var data = envelope && envelope.data ? envelope.data : {};
         hideModal('specImportModal');
-        notify(t('spec_imported', 'Спецификация импортирована'), 'success');
+        notify(specT('spec_imported', 'Спецификация импортирована'), 'success');
         loadOverview();
         if (data.spec && data.spec.public_id) {
           navigate('spec', data.spec.public_id);
         }
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1206,7 +1206,7 @@ window.CRM.specs = (function () {
     form.elements.row_version.value = '';
     document.getElementById('changeSlugFieldWrap').classList.remove('d-none');
     document.getElementById('changeStatusFieldWrap').classList.add('d-none');
-    document.getElementById('changeEditorTitle').textContent = t('btn_new_change', 'Новое изменение');
+    document.getElementById('changeEditorTitle').textContent = specT('btn_new_change', 'Новое изменение');
     loadProjects();
     populateProjectSelects();
     setSelectValue(document.getElementById('changeFieldProject'), '');
@@ -1225,7 +1225,7 @@ window.CRM.specs = (function () {
     form.elements.row_version.value = change.row_version;
     document.getElementById('changeSlugFieldWrap').classList.add('d-none');
     document.getElementById('changeStatusFieldWrap').classList.remove('d-none');
-    document.getElementById('changeEditorTitle').textContent = t('edit_change_title', 'Редактировать изменение');
+    document.getElementById('changeEditorTitle').textContent = specT('edit_change_title', 'Редактировать изменение');
     document.getElementById('changeFieldTitle').value = change.title || '';
     document.getElementById('changeFieldSummary').value = change.summary || '';
     document.getElementById('changeFieldIntent').value = change.intent || '';
@@ -1252,7 +1252,7 @@ window.CRM.specs = (function () {
     var isEdit = state.changeEditorMode === 'edit';
     var title = form.elements.title.value.trim();
     if (!title) {
-      notify(t('title_required', 'Укажите название.'), 'error');
+      notify(specT('title_required', 'Укажите название.'), 'error');
       return;
     }
     var payload = {
@@ -1283,7 +1283,7 @@ window.CRM.specs = (function () {
       .then(function (envelope) {
         var data = envelope && envelope.data ? envelope.data : {};
         hideModal('changeEditorModal');
-        notify(isEdit ? t('change_updated', 'Изменение обновлено') : t('change_created', 'Изменение создано'), 'success');
+        notify(isEdit ? specT('change_updated', 'Изменение обновлено') : specT('change_created', 'Изменение создано'), 'success');
         loadOverview();
         if (isEdit) {
           state.changeDetail = data.change || state.changeDetail;
@@ -1293,7 +1293,7 @@ window.CRM.specs = (function () {
         }
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1341,7 +1341,7 @@ window.CRM.specs = (function () {
     if (!select.options.length) {
       var none = document.createElement('option');
       none.value = '';
-      none.textContent = t('no_available_specs', 'Нет доступных спецификаций');
+      none.textContent = specT('no_available_specs', 'Нет доступных спецификаций');
       select.appendChild(none);
     }
     select.disabled = !!(state.targetEditing && state.targetEditing.spec_public_id);
@@ -1362,8 +1362,8 @@ window.CRM.specs = (function () {
     form.reset();
     form.elements.change_public_id.value = change.public_id;
     document.getElementById('targetModalTitle').textContent = target
-      ? t('edit_target', 'Редактировать цель')
-      : t('add_target', 'Добавить цель');
+      ? specT('edit_target', 'Редактировать цель')
+      : specT('add_target', 'Добавить цель');
     var mode = target && !target.spec_public_id ? 'new' : 'existing';
     document.getElementById('targetModeSelect').value = mode;
     updateTargetModeUi();
@@ -1393,14 +1393,14 @@ window.CRM.specs = (function () {
     if (mode === 'existing') {
       var specId = document.getElementById('targetSpecSelect').value;
       if (!specId) {
-        notify(t('target_required', 'Выберите спецификацию.'), 'error');
+        notify(specT('target_required', 'Выберите спецификацию.'), 'error');
         return;
       }
       payload.spec_public_id = specId;
     } else {
       var title = document.getElementById('targetNewTitle').value.trim();
       if (!title) {
-        notify(t('title_required', 'Укажите название.'), 'error');
+        notify(specT('title_required', 'Укажите название.'), 'error');
         return;
       }
       payload.title = title;
@@ -1412,12 +1412,12 @@ window.CRM.specs = (function () {
     request('api/v1/spec-changes/' + encodeURIComponent(changeId) + '/targets', { method: 'POST', body: payload })
       .then(function () {
         hideModal('targetModal');
-        notify(t('target_saved', 'Цель сохранена'), 'success');
+        notify(specT('target_saved', 'Цель сохранена'), 'success');
         loadChangeDetail(changeId);
         loadOverview();
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1462,8 +1462,8 @@ window.CRM.specs = (function () {
     form.elements.target_public_id.value = target.public_id;
     form.elements.delta_public_id.value = delta ? delta.public_id : '';
     document.getElementById('deltaModalTitle').textContent = delta
-      ? t('edit_delta', 'Редактировать дельту')
-      : t('add_delta', 'Добавить дельту');
+      ? specT('edit_delta', 'Редактировать дельту')
+      : specT('add_delta', 'Добавить дельту');
     document.getElementById('deltaFieldOp').disabled = !!delta;
     document.getElementById('deltaFieldKey').readOnly = !!delta;
     var op = delta ? delta.op : 'ADDED';
@@ -1519,15 +1519,15 @@ window.CRM.specs = (function () {
     var statement = document.getElementById('deltaFieldStatement').value;
     if (!state.deltaEditing) {
       if (op === 'ADDED' && !title) {
-        notify(t('title_required', 'Укажите название.'), 'error');
+        notify(specT('title_required', 'Укажите название.'), 'error');
         return;
       }
       if (op === 'ADDED' && !statement.trim()) {
-        notify(t('statement_required', 'Укажите формулировку требования.'), 'error');
+        notify(specT('statement_required', 'Укажите формулировку требования.'), 'error');
         return;
       }
       if ((op === 'MODIFIED' || op === 'REMOVED') && !key) {
-        notify(t('key_required', 'Укажите ключ требования.'), 'error');
+        notify(specT('key_required', 'Укажите ключ требования.'), 'error');
         return;
       }
     }
@@ -1536,7 +1536,7 @@ window.CRM.specs = (function () {
     if (op !== 'REMOVED') {
       var collected = collectScenarios();
       if (collected.invalid) {
-        notify(t('scenario_name_required', 'У каждого сценария должно быть название.'), 'error');
+        notify(specT('scenario_name_required', 'У каждого сценария должно быть название.'), 'error');
         return;
       }
       payload.scenarios = collected.scenarios;
@@ -1545,12 +1545,12 @@ window.CRM.specs = (function () {
     request('api/v1/spec-change-targets/' + encodeURIComponent(targetId) + '/deltas', { method: 'POST', body: payload })
       .then(function () {
         hideModal('deltaModal');
-        notify(t('delta_saved', 'Дельта сохранена'), 'success');
+        notify(specT('delta_saved', 'Дельта сохранена'), 'success');
         loadChangeDetail(change.public_id);
         loadOverview();
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1565,7 +1565,7 @@ window.CRM.specs = (function () {
     form.reset();
     form.elements.change_public_id.value = change.public_id;
     form.elements.task_public_id.value = task ? task.public_id : '';
-    document.getElementById('taskModalTitle').textContent = task ? t('edit_task_title', 'Редактировать задачу') : t('task_add', 'Добавить задачу');
+    document.getElementById('taskModalTitle').textContent = task ? specT('edit_task_title', 'Редактировать задачу') : specT('task_add', 'Добавить задачу');
     document.getElementById('taskFieldTitle').value = task ? (task.title || '') : '';
     document.getElementById('taskFieldDetails').value = task ? (task.details || '') : '';
     document.getElementById('taskDoneWrap').classList.toggle('d-none', !task);
@@ -1584,7 +1584,7 @@ window.CRM.specs = (function () {
     var details = document.getElementById('taskFieldDetails').value;
     if (!changeId) return;
     if (!title) {
-      notify(t('title_required', 'Укажите название.'), 'error');
+      notify(specT('title_required', 'Укажите название.'), 'error');
       return;
     }
     var payload = { title: title, details: details };
@@ -1599,12 +1599,12 @@ window.CRM.specs = (function () {
     request(route, options)
       .then(function () {
         hideModal('taskModal');
-        notify(taskId ? t('task_updated', 'Задача обновлена') : t('task_added', 'Задача добавлена'), 'success');
+        notify(taskId ? specT('task_updated', 'Задача обновлена') : specT('task_added', 'Задача добавлена'), 'success');
         loadChangeDetail(changeId);
         loadOverview();
       })
       .catch(function (error) {
-        notify(formatError(error, t('save_error', 'Не удалось сохранить')), 'error');
+        notify(formatError(error, specT('save_error', 'Не удалось сохранить')), 'error');
       })
       .finally(function () {
         busy(button, false);
@@ -1616,10 +1616,10 @@ window.CRM.specs = (function () {
     var title = document.getElementById('specsConfirmTitle');
     var body = document.getElementById('specsConfirmBody');
     var btn = document.getElementById('specsConfirmBtn');
-    if (title) title.textContent = opts.title || t('confirm_delete_title', 'Подтвердите действие');
+    if (title) title.textContent = opts.title || specT('confirm_delete_title', 'Подтвердите действие');
     if (body) body.textContent = opts.body || '';
     if (btn) {
-      btn.textContent = opts.confirmLabel || t('confirm_btn', 'Подтвердить');
+      btn.textContent = opts.confirmLabel || specT('confirm_btn', 'Подтвердить');
       btn.className = 'btn ' + (opts.danger ? 'crm-btn-danger' : 'crm-btn-primary');
     }
     state.confirmAction = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
@@ -1651,7 +1651,7 @@ window.CRM.specs = (function () {
         if (typeof successCallback === 'function') successCallback();
       })
       .catch(function (error) {
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
       });
   }
 
@@ -1693,9 +1693,9 @@ window.CRM.specs = (function () {
       link.click();
       document.body.removeChild(link);
       window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-      notify(t('downloaded', 'Файл сформирован'), 'success');
+      notify(specT('downloaded', 'Файл сформирован'), 'success');
     } catch (e) {
-      notify(t('error_generic', 'Операция не выполнена'), 'error');
+      notify(specT('error_generic', 'Операция не выполнена'), 'error');
     }
   }
 
@@ -1706,7 +1706,7 @@ window.CRM.specs = (function () {
         downloadMarkdown(data.markdown || '', (data.slug || 'specification') + '.md');
       })
       .catch(function (error) {
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
       });
   }
 
@@ -1717,7 +1717,7 @@ window.CRM.specs = (function () {
         downloadMarkdown(data.markdown || '', (data.slug || 'change') + '.md');
       })
       .catch(function (error) {
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
       });
   }
 
@@ -1726,25 +1726,25 @@ window.CRM.specs = (function () {
     if (force) payload.force = true;
     return request('api/v1/spec-changes/' + encodeURIComponent(changeId) + '/archive', { method: 'POST', body: payload })
       .then(function () {
-        notify(t('archive_success', 'Изменение архивировано'), 'success');
+        notify(specT('archive_success', 'Изменение архивировано'), 'success');
         loadOverview();
         loadChangeDetail(changeId);
       })
       .catch(function (error) {
-        var normalized = normalizeError(error, t('error_generic', 'Операция не выполнена'));
+        var normalized = normalizeError(error, specT('error_generic', 'Операция не выполнена'));
         if (normalized.code === 'SPEC_TASKS_INCOMPLETE' && !force) {
           var errors = normalized.envelope && normalized.envelope.errors ? normalized.envelope.errors : {};
           var tasks = Array.isArray(errors.tasks) ? errors.tasks : [];
           var count = tasks.length || 1;
           openConfirm({
-            title: t('archive_confirm_title', 'Архивировать изменение?'),
-            body: t('archive_confirm_force', 'Задачи не все выполнены ({count}). Всё равно архивировать?', { count: count }),
-            confirmLabel: t('archive_action', 'Архивировать'),
+            title: specT('archive_confirm_title', 'Архивировать изменение?'),
+            body: specT('archive_confirm_force', 'Задачи не все выполнены ({count}). Всё равно архивировать?', { count: count }),
+            confirmLabel: specT('archive_action', 'Архивировать'),
             onConfirm: function () { return archiveChangeRequest(changeId, rowVersion, true); }
           });
           return;
         }
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
         if (normalized.code === 'SPEC_CONFLICT' || normalized.code === 'SPEC_VERSION_CONFLICT' || normalized.code === 'SPEC_ALREADY_ARCHIVED') {
           loadChangeDetail(changeId);
         }
@@ -1755,9 +1755,9 @@ window.CRM.specs = (function () {
     var change = state.changeDetail;
     if (!change || !state.canManage) return;
     openConfirm({
-      title: t('archive_confirm_title', 'Архивировать изменение?'),
-      body: t('archive_confirm_body', 'Проверить конфликты и применить дельты к живым спецификациям? Действие необратимо.'),
-      confirmLabel: t('archive_action', 'Архивировать'),
+      title: specT('archive_confirm_title', 'Архивировать изменение?'),
+      body: specT('archive_confirm_body', 'Проверить конфликты и применить дельты к живым спецификациям? Действие необратимо.'),
+      confirmLabel: specT('archive_action', 'Архивировать'),
       onConfirm: function () { return archiveChangeRequest(change.public_id, change.row_version, false); }
     });
   }
@@ -1773,13 +1773,13 @@ window.CRM.specs = (function () {
     })
       .then(function (envelope) {
         var data = envelope && envelope.data ? envelope.data : {};
-        notify(t('status_updated', 'Статус обновлён'), 'success');
+        notify(specT('status_updated', 'Статус обновлён'), 'success');
         state.changeDetail = data.change || state.changeDetail;
         if (state.changeDetail) renderChangeDetail(state.changeDetail);
         loadOverview();
       })
       .catch(function (error) {
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
         if (select) {
           select.disabled = false;
           select.value = change.status;
@@ -1803,7 +1803,7 @@ window.CRM.specs = (function () {
       .catch(function (error) {
         checkbox.checked = !desired;
         checkbox.disabled = false;
-        notify(formatError(error, t('error_generic', 'Операция не выполнена')), 'error');
+        notify(formatError(error, specT('error_generic', 'Операция не выполнена')), 'error');
       });
   }
 
@@ -1881,14 +1881,14 @@ window.CRM.specs = (function () {
       var changeForTarget = state.changeDetail;
       if (!targetId || !changeForTarget) return;
       openConfirm({
-        title: t('delete_target', 'Удалить цель'),
-        body: t('confirm_delete_body', 'Удалить без возможности восстановления?'),
-        confirmLabel: t('delete', 'Удалить'),
+        title: specT('delete_target', 'Удалить цель'),
+        body: specT('confirm_delete_body', 'Удалить без возможности восстановления?'),
+        confirmLabel: specT('delete', 'Удалить'),
         danger: true,
         onConfirm: function () {
           return deleteRequest(
             'api/v1/spec-change-targets/' + encodeURIComponent(targetId),
-            t('target_removed', 'Цель удалена'),
+            specT('target_removed', 'Цель удалена'),
             function () { loadChangeDetail(changeForTarget.public_id); loadOverview(); }
           );
         }
@@ -1910,14 +1910,14 @@ window.CRM.specs = (function () {
       var changeForDelta = state.changeDetail;
       if (!deltaId || !changeForDelta) return;
       openConfirm({
-        title: t('delete', 'Удалить'),
-        body: t('confirm_delete_body', 'Удалить без возможности восстановления?'),
-        confirmLabel: t('delete', 'Удалить'),
+        title: specT('delete', 'Удалить'),
+        body: specT('confirm_delete_body', 'Удалить без возможности восстановления?'),
+        confirmLabel: specT('delete', 'Удалить'),
         danger: true,
         onConfirm: function () {
           return deleteRequest(
             'api/v1/spec-change-deltas/' + encodeURIComponent(deltaId),
-            t('delta_removed', 'Дельта удалена'),
+            specT('delta_removed', 'Дельта удалена'),
             function () { loadChangeDetail(changeForDelta.public_id); loadOverview(); }
           );
         }
@@ -1938,14 +1938,14 @@ window.CRM.specs = (function () {
       var changeForTask = state.changeDetail;
       if (!taskId || !changeForTask) return;
       openConfirm({
-        title: t('delete', 'Удалить'),
-        body: t('confirm_delete_body', 'Удалить без возможности восстановления?'),
-        confirmLabel: t('delete', 'Удалить'),
+        title: specT('delete', 'Удалить'),
+        body: specT('confirm_delete_body', 'Удалить без возможности восстановления?'),
+        confirmLabel: specT('delete', 'Удалить'),
         danger: true,
         onConfirm: function () {
           return deleteRequest(
             'api/v1/spec-change-tasks/' + encodeURIComponent(taskId),
-            t('task_removed', 'Задача удалена'),
+            specT('task_removed', 'Задача удалена'),
             function () { loadChangeDetail(changeForTask.public_id); loadOverview(); }
           );
         }
