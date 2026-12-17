@@ -31,7 +31,7 @@ declare(strict_types=1);
 return [
     'core' => [
         'title' => 'Core',
-        'description' => 'Default profile: mega-tools (consolidated intent-based) for tasks, projects, people, CRM records, time, knowledge, AI, admin, plus profile, search, dashboard, notifications.',
+        'description' => 'Default profile: mega-tools (consolidated intent-based) for tasks, projects, people, CRM records, time, knowledge, AI, admin, plus profile, search, dashboard, notifications and the full spec-driven development workflow (specifications, change proposals, requirement deltas and tasks).',
         'tools' => [
             // Profile and navigation
             'crm_get_current_user',
@@ -77,6 +77,26 @@ return [
             'crm_get_page_my_day',
             'crm_get_page_my_week',
             'crm_get_page_kanban',
+            'crm_get_spec_overview',
+            'crm_list_specs',
+            'crm_get_spec',
+            'crm_create_spec',
+            'crm_update_spec',
+            'crm_import_spec',
+            'crm_export_spec',
+            'crm_list_spec_changes',
+            'crm_get_spec_change',
+            'crm_create_spec_change',
+            'crm_update_spec_change',
+            'crm_archive_spec_change',
+            'crm_export_spec_change',
+            'crm_save_spec_target',
+            'crm_delete_spec_target',
+            'crm_save_spec_delta',
+            'crm_delete_spec_delta',
+            'crm_add_spec_task',
+            'crm_update_spec_task',
+            'crm_delete_spec_task',
         ],
     ],
     'tasks' => [
