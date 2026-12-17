@@ -685,7 +685,22 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/pages/kanban` | Данные канбана | Да | `task.manage` | Данные для SPA-страницы |
 | GET | `/api/v1/pages/my-week` | Данные "Моя неделя" | Да | `task.manage` | Данные для SPA-страницы |
 
+### Опыт агентов
+
+Self-scoped API структурированных эпизодов опыта (изолированы активным workspace и владельцем; внешние пользователи клиентского портала отклоняются). `PATCH`/`PUT` и `feedback` требуют `row_version` или `expected_row_version` / `If-Match`; при устаревшей версии возвращается `409 EXPERIENCE_VERSION_CONFLICT` с `meta.current_row_version`.
+
+| Метод | Endpoint | Назначение | Auth | Permissions | Описание |
+|-------|----------|------------|:---:|-------------|----------|
+| GET | `/api/v1/agent-experience/overview` | Сводка опыта | Да | self | Всего эпизодов, распределение по `outcome`, агрегаты применимости и использованные `context_type` |
+| GET | `/api/v1/agent-experience` | Список/поиск | Да | self | Фильтры `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
+| POST | `/api/v1/agent-experience` | Записать эпизод | Да | self | Поля `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; связи с проектом/задачей проверяются по правам и object-level доступу |
+| GET | `/api/v1/agent-experience/{public_id}` | Эпизод | Да | self | Только свой эпизод в активном workspace |
+| PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Обновить эпизод | Да | self | `row_version` (или `If-Match`), optimistic locking |
+| POST | `/api/v1/agent-experience/{public_id}/feedback` | Оценка применимости | Да | self | `row_version`, `applied` (`true`/`false`), необязательный `note`; обновляет счётчики `applicability` |
+| DELETE | `/api/v1/agent-experience/{public_id}` | Удалить эпизод | Да | self | Без возможности восстановления |
+
 ### Worklogs
+
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|

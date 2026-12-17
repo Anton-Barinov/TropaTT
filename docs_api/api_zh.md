@@ -671,7 +671,22 @@ Authorization: Bearer <token>
 | GET | `/api/v1/pages/kanban` | 看板数据 | 是 | `task.manage` | SPA 页面数据 |
 | GET | `/api/v1/pages/my-week` | "我的一周"数据 | 是 | `task.manage` | SPA 页面数据 |
 
+### 代理经验
+
+按当前工作空间和所有者隔离的结构化经验条目（外部客户门户用户会被拒绝）。`PATCH`/`PUT` 与 `feedback` 需要 `row_version` 或 `expected_row_version` / `If-Match`；过期版本返回带 `meta.current_row_version` 的 `409 EXPERIENCE_VERSION_CONFLICT`。
+
+| 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
+|------|------|------|:---:|------|------|
+| GET | `/api/v1/agent-experience/overview` | 经验概览 | 是 | self | 总条目数、`outcome` 分组、适用性汇总及已使用的 `context_type` |
+| GET | `/api/v1/agent-experience` | 列表/搜索 | 是 | self | 过滤：`query`、`transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`、`limit`、`page` |
+| POST | `/api/v1/agent-experience` | 记录条目 | 是 | self | 字段：`context_type`、`transfer_key`、`outcome`、`confidence`、`situation`、`action_taken`、`expected_result`、`actual_result`、`lesson`、`tags`、`project_public_id`、`task_public_id`、`metadata`；项目/任务关联需要相应权限和对象级访问 |
+| GET | `/api/v1/agent-experience/{public_id}` | 条目详情 | 是 | self | 仅当前工作空间中自己的条目 |
+| PATCH, PUT | `/api/v1/agent-experience/{public_id}` | 更新条目 | 是 | self | 使用 `row_version`（或 `If-Match`）进行乐观并发控制 |
+| POST | `/api/v1/agent-experience/{public_id}/feedback` | 适用性反馈 | 是 | self | `row_version`、`applied`（`true`/`false`）、可选 `note`；更新 `applicability` 计数 |
+| DELETE | `/api/v1/agent-experience/{public_id}` | 删除条目 | 是 | self | 不可恢复 |
+
 ### 工时记录
+
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |-------|----------|------------|:---:|-------------|----------|

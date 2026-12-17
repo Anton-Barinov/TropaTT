@@ -94,6 +94,35 @@ final class AgentExperienceService
     }
 
     /** @return array<string,mixed> */
+    public function overview(int $organizationId, int $ownerUserId): array
+    {
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return ['error' => 'EXPERIENCE_ACCESS_DENIED'];
+        }
+        $stats = $this->repo->overviewStats($organizationId, $ownerUserId);
+        $byOutcome = ['success' => 0, 'failure' => 0, 'partial' => 0, 'reverted' => 0];
+        foreach ($stats['outcomes'] as $outcome => $count) {
+            if (array_key_exists($outcome, $byOutcome)) {
+                $byOutcome[$outcome] = $count;
+            }
+        }
+        $appliedSuccess = $stats['applied_success'];
+        $appliedFailure = $stats['applied_failure'];
+        $appliedTotal = $appliedSuccess + $appliedFailure;
+        return [
+            'total' => $stats['total'],
+            'by_outcome' => $byOutcome,
+            'applications' => [
+                'success' => $appliedSuccess,
+                'failure' => $appliedFailure,
+                'total' => $appliedTotal,
+                'success_rate' => $appliedTotal > 0 ? round($appliedSuccess / $appliedTotal, 2) : null,
+            ],
+            'contexts' => $stats['contexts'],
+        ];
+    }
+
+    /** @return array<string,mixed> */
     public function list(int $organizationId, int $ownerUserId, int $limit = 20, int $offset = 0): array
     {
         return $this->search($organizationId, $ownerUserId, [], $limit, $offset);
