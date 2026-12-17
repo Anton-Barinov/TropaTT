@@ -295,6 +295,19 @@ if (isset($container) && $container instanceof \Api\System\Library\Container
     }
 }
 
+// Opt-in HTTP triggers for idea analysis and AI provider health workers.
+$webWorkersSummary = ['ideas' => null, 'ai_health' => null];
+if (isset($container) && $container instanceof \Api\System\Library\Container && $container->has('service.web_workers')) {
+    try {
+        $webWorkers = $container->get('service.web_workers');
+        if ($webWorkers instanceof \Api\System\Library\Service\WebWorkerService) {
+            $webWorkersSummary = $webWorkers->runConfigured($container);
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] Web workers failed: ' . $e->getMessage());
+    }
+}
+
 // Module scheduled tasks (knowledge freshness, cycle snapshots, finance period
 // auto-close, push queue). Without this, hosting without CLI cron never runs
 // them: api/scripts/scheduler.php refuses to run outside the CLI SAPI.
@@ -408,6 +421,7 @@ $response = [
     'jobs' => $jobQueuesSummary,
     'mcp_anomaly' => $mcpAnomalySummary,
     'mcp_tasks' => $mcpTasksSummary,
+    'web_workers' => $webWorkersSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
 ];

@@ -2001,6 +2001,9 @@ final class App
         $this->container->factory('service.mcp_task_runner', fn(Container $c) => new \Api\System\Library\Service\McpTaskRunner(
             $c->get('service.mcp_tasks')
         ));
+        $this->container->factory('service.web_workers', fn(Container $c) => new \Api\System\Library\Service\WebWorkerService(
+            $c->get('db.pdo')
+        ));
         $this->container->factory('service.webhook', fn(Container $c) => new WebhookService(
             $c->get('repository.webhook'),
             $c->get('logger'),

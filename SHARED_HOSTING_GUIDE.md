@@ -295,6 +295,7 @@ location @opencart {
 
 - **File upload size:** To allow larger file uploads, ask your host to increase `upload_max_filesize` and `post_max_size`.
 
+- **Opt-in HTTP workers:** on shared hosting without CLI, set `CRM_WEB_CRON_IDEA_WORKER=1` in `api/.env` to let `web/cron.php` run one bounded idea-analysis step per tick (`CRM_WEB_CRON_IDEA_STEPS`, 1–5), and/or `CRM_WEB_CRON_AI_HEALTH=1` to run the AI provider health sweep (cheap probe). Both are off by default to control provider cost and tick duration.
 - **Cron jobs / Background tasks:** `web/cron.php` also processes bounded import/export and
   webhook delivery queues (with an overlap lock), so shared hosting needs no separate CLI
   worker. TropaTT uses a `web/cron.php` endpoint for periodic tasks, so no shell access is

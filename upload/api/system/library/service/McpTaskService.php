@@ -16,7 +16,17 @@ use Throwable;
  */
 final class McpTaskService
 {
-    public const SUPPORTED_TOOLS = ['crm_run_ops_jobs', 'crm_run_due_cron'];
+    public const SUPPORTED_TOOLS = [
+        'crm_run_ops_jobs',
+        'crm_run_due_cron',
+        'crm_execute_ai_action',
+        'crm_run_once_ai_job',
+        'crm_bulk_update_tasks',
+        'crm_import_knowledge_pages',
+        'crm_import_spec',
+        'crm_create_import_job',
+        'crm_create_export_job',
+    ];
     public const TASK_ID_PREFIX = 'tsk_';
     public const DEFAULT_TTL_SECONDS = 3600;
     public const DEFAULT_POLL_INTERVAL_MS = 2000;
@@ -255,7 +265,8 @@ final class McpTaskService
                 return $this->failTask($id, $claimToken, ['code' => -32603, 'message' => 'Task result could not be stored.']);
             }
             $update = $this->pdo->prepare(
-                "UPDATE mcp_tasks SET status = 'completed', result_payload = :result_payload, status_message = :status_message, finished_at = :finished_at, updated_at = :updated_at, claim_token = NULL
+                "UPDATE mcp_tasks SET status = 'completed', result_payload = :result_payload, status_message = :status_message,
+                        progress_current = progress_total, finished_at = :finished_at, updated_at = :updated_at, claim_token = NULL
                  WHERE id = :id AND claim_token = :claim_token AND status = 'working'"
             );
             $update->execute([
@@ -308,6 +319,31 @@ final class McpTaskService
             $stmt->execute([
                 ':status_message' => 'Cancelled before execution.',
                 ':finished_at' => $now,
+                ':updated_at' => $now,
+                ':id' => $id,
+                ':claim_token' => $claimToken,
+            ]);
+            return $stmt->rowCount() === 1;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public function updateProgress(int $id, string $claimToken, ?int $current, ?int $total, ?string $message = null): bool
+    {
+        try {
+            $now = gmdate('Y-m-d H:i:s');
+            $messageValue = $message !== null && trim($message) !== '' ? mb_substr(trim($message), 0, 240) : null;
+            $stmt = $this->pdo->prepare(
+                "UPDATE mcp_tasks
+                 SET progress_current = :progress_current, progress_total = :progress_total,
+                     status_message = COALESCE(:status_message, status_message), updated_at = :updated_at
+                 WHERE id = :id AND claim_token = :claim_token AND status = 'working'"
+            );
+            $stmt->execute([
+                ':progress_current' => $current !== null ? max(0, $current) : null,
+                ':progress_total' => $total !== null ? max(0, $total) : null,
+                ':status_message' => $messageValue,
                 ':updated_at' => $now,
                 ':id' => $id,
                 ':claim_token' => $claimToken,
@@ -387,6 +423,19 @@ final class McpTaskService
         $message = trim((string)($row['status_message'] ?? ''));
         if ($message !== '') {
             $response['statusMessage'] = $message;
+        }
+        if (array_key_exists('progress_total', $row) || array_key_exists('progress_current', $row)) {
+            $totalRaw = $row['progress_total'] ?? null;
+            $currentRaw = $row['progress_current'] ?? null;
+            if ($totalRaw !== null || $currentRaw !== null) {
+                $current = max(0, (int)($currentRaw ?? 0));
+                $total = $totalRaw !== null ? max(0, (int)$totalRaw) : null;
+                $response['progress'] = [
+                    'current' => $current,
+                    'total' => $total,
+                    'percent' => ($total !== null && $total > 0) ? min(100, (int)round(($current / $total) * 100)) : null,
+                ];
+            }
         }
         if ($status === 'completed') {
             $result = $this->decrypt((string)($row['result_payload'] ?? ''));

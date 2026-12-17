@@ -321,8 +321,14 @@ final class OAuthService
             // Explicitly revoked/deactivated clients (including CIMD URLs) stay revoked.
             return null;
         }
-        if (str_starts_with($clientId, 'https://') && $this->isCimdCacheExpired($row)) {
-            return $this->resolveCimdClient($clientId, $row);
+        if (str_starts_with($clientId, 'https://')) {
+            $cachedHost = strtolower((string)(parse_url($clientId, PHP_URL_HOST) ?? ''));
+            if (!$this->isCimdHostAllowed($cachedHost)) {
+                return null;
+            }
+            if ($this->isCimdCacheExpired($row)) {
+                return $this->resolveCimdClient($clientId, $row);
+            }
         }
         return $this->decodeClientRow($row);
     }
@@ -407,6 +413,48 @@ final class OAuthService
     }
 
     /**
+     * Optional trust policy for CIMD metadata hosts via
+     * CRM_OAUTH_CIMD_ALLOWED_HOSTS (comma separated exact hosts, ".example.com"
+     * for domain+subdomains, or "*.example.com" for subdomains only). Empty
+     * allowlist permits any syntactically valid public HTTPS host.
+     */
+    public function isCimdHostAllowed(string $host): bool
+    {
+        $host = strtolower(trim($host));
+        if ($host === '') {
+            return false;
+        }
+        $raw = getenv('CRM_OAUTH_CIMD_ALLOWED_HOSTS');
+        if ($raw === false || trim((string)$raw) === '') {
+            return true;
+        }
+        foreach (explode(',', (string)$raw) as $entry) {
+            $entry = strtolower(trim($entry));
+            if ($entry === '') {
+                continue;
+            }
+            if (str_starts_with($entry, '*.')) {
+                $suffix = substr($entry, 1);
+                if (str_ends_with($host, $suffix) && $host !== substr($suffix, 1)) {
+                    return true;
+                }
+                continue;
+            }
+            if (str_starts_with($entry, '.')) {
+                $apex = substr($entry, 1);
+                if ($host === $apex || str_ends_with($host, $entry)) {
+                    return true;
+                }
+                continue;
+            }
+            if ($host === $entry) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Fetch and cache CIMD client metadata. Existing revoked/inactive rows are
      * never reactivated; fetch or validation failures fail closed (null).
      *
@@ -481,6 +529,10 @@ final class OAuthService
     /** @return array<string,mixed>|null */
     private function fetchCimdMetadata(string $url): ?array
     {
+        $host = strtolower((string)(parse_url($url, PHP_URL_HOST) ?? ''));
+        if (!$this->isCimdHostAllowed($host)) {
+            return null;
+        }
         if ($this->cimdFetcher !== null) {
             try {
                 $raw = ($this->cimdFetcher)($url);

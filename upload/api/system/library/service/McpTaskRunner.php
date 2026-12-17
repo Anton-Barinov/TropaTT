@@ -75,6 +75,8 @@ final class McpTaskRunner
                     continue;
                 }
 
+                $total = $this->estimatedProgressTotal($tool, $arguments);
+                $this->tasks->updateProgress($id, $claimToken, $total !== null ? 0 : null, $total, 'Running ' . $tool . '...');
                 $result = $this->executeAsActor($container, $row, $actor, $arguments);
                 if (isset($result['jsonrpc_error'])) {
                     $error = [
@@ -179,6 +181,9 @@ final class McpTaskRunner
             correlationId: 'mcp_task_' . $taskId,
             locale: (string)($actor['locale'] ?? 'en-gb') ?: 'en-gb',
         );
+        if (is_file(dirname(__DIR__) . '/ai_diag.php')) {
+            require_once dirname(__DIR__) . '/ai_diag.php';
+        }
         $container->set('request', $request);
         $container->set('auth_user', ['session_public_id' => null, 'user' => $actor]);
         try {
@@ -197,6 +202,25 @@ final class McpTaskRunner
             }
         }
         return $result;
+    }
+
+    /** @param array<string,mixed> $arguments */
+    private function estimatedProgressTotal(string $tool, array $arguments): ?int
+    {
+        if ($tool === 'crm_bulk_update_tasks' && is_array($arguments['task_public_ids'] ?? null)) {
+            return max(0, count($arguments['task_public_ids']));
+        }
+        if ($tool === 'crm_import_knowledge_pages') {
+            $data = $arguments['data'] ?? null;
+            if (is_array($data) && is_array($data['pages'] ?? null)) {
+                return max(0, count($data['pages']));
+            }
+            return 1;
+        }
+        if (in_array($tool, ['crm_create_import_job', 'crm_create_export_job', 'crm_import_spec'], true)) {
+            return 1;
+        }
+        return null;
     }
 
     private function audit(Container $container, string $taskId, string $tool, string $actorPublicId, string $status): void

@@ -301,6 +301,32 @@ final class ModuleMcpRegistry
 
             // Sanitize sensitive secrets from tool output
             $cleanResult = $this->diagnostics->sanitizePayload($rawResult);
+            if (is_array($cleanResult) && array_is_list($cleanResult)) {
+                $cleanResult = ['items' => $cleanResult];
+            }
+            $wireValue = $cleanResult;
+            try {
+                $wireJson = json_encode($cleanResult, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                $wireValue = json_decode($wireJson, false, 512, JSON_THROW_ON_ERROR);
+            } catch (Throwable) {
+                $wireValue = null;
+            }
+            $schemaError = (new \Api\System\Library\Validation\McpArgumentValidator())->validate(
+                $wireValue,
+                $tool->outputSchema,
+                false
+            );
+            if ($schemaError !== null) {
+                AppLog::error("Module MCP tool '{$name}' output schema mismatch", [
+                    'tool' => $name,
+                    'module' => $tool->moduleName,
+                ]);
+                return [
+                    'isError' => true,
+                    'content' => [['type' => 'text', 'text' => 'Module tool output did not match its declared output schema.']],
+                    'structuredContent' => ['error' => 'Module tool output did not match its declared output schema.', 'code' => 'INVALID_OUTPUT'],
+                ];
+            }
             $jsonText = json_encode($cleanResult, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             return [

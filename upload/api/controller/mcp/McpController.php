@@ -5467,12 +5467,47 @@ $tools[] = $this->tool(
             $leases = is_array($acquired['leases'] ?? null) ? $acquired['leases'] : [];
         }
         try {
-            return $this->callToolInner($params, $rawArguments);
+            $result = $this->callToolInner($params, $rawArguments);
         } finally {
             if ($concurrency !== null && $leases !== []) {
                 $concurrency->release($leases);
             }
         }
+        $toolArguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+        return $this->validateToolOutputContract((string)($params['name'] ?? ''), $toolArguments, $result);
+    }
+
+    /**
+     * Validate structuredContent against the declared outputSchema before the
+     * result reaches the client. A mismatch is reported as a safe tool error
+     * and logged without leaking payload values.
+     *
+     * @param array<string,mixed> $arguments
+     * @param array<string,mixed> $result
+     * @return array<string,mixed>
+     */
+    private function validateToolOutputContract(string $toolName, array $arguments, array $result): array
+    {
+        if ($toolName === '' || !isset($result['structuredContent']) || isset($result['jsonrpc_error'])) {
+            return $result;
+        }
+        $error = \Api\System\Library\Service\McpOutputSchemaService::validateInvocation(
+            $toolName,
+            $arguments,
+            $result['structuredContent']
+        );
+        if ($error === null) {
+            return $result;
+        }
+        $this->logError('mcp_output_schema_mismatch', [
+            'tool' => $toolName,
+            'reason' => $error,
+            'request_id' => $this->request()->requestId,
+        ]);
+        return $this->toolResult([
+            'error' => 'Tool output did not match its declared output schema.',
+            'code' => 'INVALID_OUTPUT',
+        ]);
     }
 
     private function callToolInner(array $params, ?\stdClass $rawArguments = null): array
@@ -17596,12 +17631,9 @@ $tools[] = $this->tool(
                 'required' => $required,
                 'additionalProperties' => false,
             ],
-            // Every tool result carries a JSON object in structuredContent via
-            // toolResult(); declare it explicitly so MCP 2026-07-28 clients
-            // can rely on structured output without guessing per tool.
-            'outputSchema' => [
-                'type' => 'object',
-            ],
+            // Declare outputSchema for every tool: curated schemas where the
+            // contract is explicit, permissive object schema otherwise.
+            'outputSchema' => \Api\System\Library\Service\McpOutputSchemaService::schemaForTool($name),
             'annotations' => $this->toolAnnotations($name, $description),
         ];
         foreach ($requiredAlternatives as $alternatives) {
