@@ -15,7 +15,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 | Batch requests | Legacy only (`2025-11-25`, `2025-06-18`) |
 | Notifications | Legacy only |
 | MCP tools | Permission-filtered and module-dependent; see `tools/listToolsets` for live counts |
-| MCP resources | 7 (permission-filtered) |
+| MCP resources | 9 (permission-filtered) + 4 entity URI templates (`resources/templates/list`) |
 | MCP prompts | 0 |
 
 ---
@@ -156,11 +156,11 @@ Fresh installations also seed baseline permissions for the built-in `manager` ro
 
 ### Idempotent writes
 
-Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `X-Idempotency-Key` HTTP header or `params._meta["io.tropatt/idempotencyKey"]`. The key is bound to actor + workspace + tool + canonical arguments. A completed call is replayed for the same key/arguments; reusing a key with different arguments returns `IDEMPOTENCY_PAYLOAD_MISMATCH`; concurrent in-flight duplicates return `IDEMPOTENCY_IN_PROGRESS`; oversized keys return `INVALID_IDEMPOTENCY_KEY`. Completed records are retained for replay for 1 hour by default (`CRM_MCP_IDEMPOTENCY_TTL`, 60–604800 seconds, max 7 days). Stored replay payloads are encrypted at rest with `AES-256-GCM` derived from `APP_KEY` when configured, capped at 2 MiB (larger results are not cached), and a replay that cannot be decrypted returns `IDEMPOTENCY_REPLAY_UNAVAILABLE` rather than data. A call that throws an unexpected exception is not cached so the outcome can be reconciled.
+Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `X-Idempotency-Key` HTTP header or `params._meta["io.tropatt/idempotencyKey"]`. The key is bound to actor + workspace + tool + canonical arguments. A completed call is replayed for the same key/arguments; reusing a key with different arguments returns `IDEMPOTENCY_PAYLOAD_MISMATCH`; concurrent in-flight duplicates return `IDEMPOTENCY_IN_PROGRESS`; oversized keys return `INVALID_IDEMPOTENCY_KEY`. Completed records are retained for replay for 1 hour by default (`CRM_MCP_IDEMPOTENCY_TTL`, 60–604800 seconds, max 7 days). Stored replay payloads are encrypted at rest with `AES-256-GCM` derived from `APP_KEY` when configured, capped at 2 MiB (larger results are not cached), and a replay that cannot be decrypted returns `IDEMPOTENCY_REPLAY_UNAVAILABLE` rather than data. A call that throws an unexpected exception is not cached so the outcome can be reconciled. Retrying an approved destructive call with the same `Idempotency-Key` and arguments returns the stored successful result even after the approval has been consumed (the replay check runs before approval validation/consumption); without an idempotency key the same retry is rejected with `APPROVAL_ALREADY_USED`. Module tools re-check permissions, workspace context and input schema before replay.
 
 ### Strict optimistic concurrency
 
-Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`, `crm_knowledge` `update_page`/`update_space`. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Destructive action approvals
 
@@ -180,7 +180,7 @@ Every tool definition in `tools/list` declares `outputSchema` — curated schema
 
 ### Rate limits
 
-MCP calls are rate limited by layered MCP limiters per authenticated user and tool, per API key and per workspace; the generic per-user route window is not applied to `/api/v1/mcp` so multi-agent swarms are bounded by the MCP quotas instead of a 120/min shared route cap. Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint. If a limiter backend fails, MCP fails closed with `scope: "rate_limiter_unavailable"` and `retry_after: 5`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min). Other API routes still use the global route limiter (HTTP 429 + `Retry-After`).
+MCP calls are rate limited by layered MCP limiters per authenticated user and tool, per API key and per workspace; the generic per-user route window is not applied to `/api/v1/mcp` so multi-agent swarms are bounded by the MCP quotas instead of a 120/min shared route cap. Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint. Non-tool methods (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `tasks/*`, discovery) share the API-key and workspace quotas plus a per-credential non-tool quota (`mcp_requests:<hash(credential)>`, falling back to the user for cookie sessions; `CRM_MCP_TOOL_RATE_LIMIT_MAX`); exceeded limits return a JSON-RPC `-32000` error with `scope` and `retry_after` (fail-closed if the limiter backend is unavailable). If a limiter backend fails, MCP fails closed with `scope: "rate_limiter_unavailable"` and `retry_after: 5`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min). Other API routes still use the global route limiter (HTTP 429 + `Retry-After`).
 
 In-flight concurrency is bounded separately from request rate with short-lived database leases per workspace and per credential. When a limit is reached, tool calls return structured `CONCURRENCY_LIMITED` with `scope` (`workspace` or `credential`), `limit`, `in_flight` and `retry_after`; stale leases expire automatically (`CRM_MCP_CONCURRENCY_TTL`, default 120s, range 30–600). Limits: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (default 8, range 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (default 4, range 1–32). If lease storage fails, MCP fails closed with `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` disables the budgets.
 
@@ -1316,11 +1316,27 @@ MCP resources are read-only and served under the tropatt:// URI scheme.
 | Resource URI | Purpose | MIME | Auth | Priority |
 |-------------|-----------|------|------|-----------|
 | ``tropatt://server/about`` | MCP server overview | text/markdown | auth | 1.0 |
+| ``tropatt://server/whats-new`` | What is new for agents, policies and required workflows | text/markdown | auth | 0.99 |
 | ``tropatt://server/tools`` | List of available tools | application/json | auth | 0.95 |
+| ``tropatt://server/spec-workflow`` | Spec-driven development workflow | text/markdown | auth | 0.95 |
 | ``tropatt://server/toolsets`` | MCP toolset profiles & counts | application/json | auth | 0.9 |
 | ``tropatt://user/current`` | Current user profile & permissions | application/json | auth | 0.9 |
+| ``tropatt://server/docs`` | Public API/MCP/Modules SDK documentation links | application/json | auth | 0.85 |
 | ``tropatt://server/api-map`` | API domain capability map | text/markdown | auth | 0.8 |
 | ``tropatt://server/api-endpoints`` | REST endpoints inventory (derived from routes.php) | application/json | auth (settings.manage) | 0.75 |
+
+### Entity resource templates (`resources/templates/list`)
+
+Clients can attach a specific CRM record as MCP resource context without calling a tool:
+
+| URI template | Content | MIME | Permissions |
+|--------------|---------|------|-------------|
+| `tropatt://task/{task_public_id}` | Task card (`task`) with description, status, project, assignee and attached file metadata | application/json | `task.view` or `task.manage` + object-level access |
+| `tropatt://project/{project_public_id}` | Project card (`project`) | application/json | `project.view` or `project.manage` + object-level access |
+| `tropatt://client/{client_public_id}` | Client/counterparty card (`client`) | application/json | `client.view` or `client.manage` + object-level access |
+| `tropatt://knowledge-page/{page_public_id}` | Knowledge base page (`page`) | application/json | `knowledge.view` or `knowledge.manage` + space access |
+
+Reads use `resources/read` with the same active workspace (single membership or `X-Organization-Id` header), RBAC and object-level checks as the corresponding get actions; a missing or inaccessible resource returns `-32002 Resource not found`. Content carries `_meta["io.tropatt/provenance"]` (`trust: untrusted`). Audit `request_logs` store only `resource_uri` for `resources/read` and `task_id` for Tasks (never payload content).
 
 ---
 

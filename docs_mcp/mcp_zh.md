@@ -15,7 +15,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
 | MCP 工具 | 完整目录 744 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（60 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
-| MCP 资源 | 7 |
+| MCP 资源 | 9（按权限过滤）+ 4 个实体 URI 模板（`resources/templates/list`） |
 | MCP Prompts | 0 |
 
 ---
@@ -150,11 +150,11 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 幂等写入
 
-核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录默认保留 1 小时用于重放（`CRM_MCP_IDEMPOTENCY_TTL`，60–604800 秒，最长 7 天）。保存的重放响应在配置 `APP_KEY` 时使用 `AES-256-GCM` 加密存储，大小上限 2 MiB（超大结果不缓存），无法解密的记录返回 `IDEMPOTENCY_REPLAY_UNAVAILABLE` 而不是数据。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。
+核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录默认保留 1 小时用于重放（`CRM_MCP_IDEMPOTENCY_TTL`，60–604800 秒，最长 7 天）。保存的重放响应在配置 `APP_KEY` 时使用 `AES-256-GCM` 加密存储，大小上限 2 MiB（超大结果不缓存），无法解密的记录返回 `IDEMPOTENCY_REPLAY_UNAVAILABLE` 而不是数据。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。 已批准破坏性操作在同一 `Idempotency-Key` 和参数下的重试会返回已保存的成功结果，即使审批已被使用（重放检查先于审批校验/消耗）；没有幂等键时重复调用返回 `APPROVAL_ALREADY_USED`。模块工具在重放前会重新校验权限、工作空间上下文与输入 schema。
 
 ### 严格乐观并发
 
-针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`、`crm_knowledge` 的 `update_page`/`update_space`。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
 
 ### 破坏性操作审批
 
@@ -174,7 +174,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 速率限制
 
-MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
+MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。非工具方法（`tools/list`、`resources/list`、`resources/templates/list`、`resources/read`、`tasks/*`、discovery）共用 API 密钥和工作空间配额，并额外受每凭据非工具配额限制（`mcp_requests:<hash(credential)>`，cookie 会话回退到用户；`CRM_MCP_TOOL_RATE_LIMIT_MAX`）；超限返回带 `scope` 与 `retry_after` 的 JSON-RPC `-32000` 错误（限流后端不可用时 fail-closed）。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
 
 在途并发与请求速率分开限制，按工作空间和凭据使用数据库中的短期租约。达到上限时工具调用返回结构化 `CONCURRENCY_LIMITED`，包含 `scope`（`workspace` 或 `credential`）、`limit`、`in_flight` 与 `retry_after`；过期租约会自动回收（`CRM_MCP_CONCURRENCY_TTL`，默认 120 秒，范围 30–600）。上限：`CRM_MCP_WORKSPACE_CONCURRENCY_MAX`（默认 8，范围 1–64）、`CRM_MCP_CREDENTIAL_CONCURRENCY_MAX`（默认 4，范围 1–32）。租约存储不可用时 MCP 采用 fail-closed：`CONCURRENCY_UNAVAILABLE`（`retry_after: 5`）；`CRM_MCP_CONCURRENCY_ENABLED=0` 可关闭并发预算。
 
@@ -1299,11 +1299,27 @@ MCP 资源为只读，通过 tropatt:// URI 提供。
 | 资源 URI | 用途 | MIME | Auth | 优先级 |
 |-------------|-----------|------|------|-----------|
 | ``tropatt://server/about`` | MCP 服务器概述 | text/markdown | auth | 1.0 |
+| ``tropatt://server/whats-new`` | 代理更新、策略与必需工作流 | text/markdown | auth | 0.99 |
 | ``tropatt://server/tools`` | 可用工具列表 | application/json | auth | 0.95 |
+| ``tropatt://server/spec-workflow`` | 规格驱动开发工作流 | text/markdown | auth | 0.95 |
 | ``tropatt://server/toolsets`` | MCP 配置文件与工具计数 | application/json | auth | 0.9 |
-| ``tropatt://user/current`` | 当前用户 | application/json | auth | 0.85 |
+| ``tropatt://user/current`` | 当前用户与权限 | application/json | auth | 0.9 |
+| ``tropatt://server/docs`` | 公共 API/MCP/SDK 文档链接 | application/json | auth | 0.85 |
 | ``tropatt://server/api-map`` | API 领域映射 | text/markdown | auth | 0.8 |
 | ``tropatt://server/api-endpoints`` | REST 端点清单（基于 routes.php） | application/json | auth（settings.manage） | 0.75 |
+
+### 实体资源模板（`resources/templates/list`）
+
+客户端可以将具体 CRM 记录作为 MCP 资源上下文附加，而无需调用工具：
+
+| URI 模板 | 内容 | MIME | 权限 |
+|----------|------|------|------|
+| `tropatt://task/{task_public_id}` | 任务卡片（`task`），含描述、状态、项目、负责人与附件元数据 | application/json | `task.view` 或 `task.manage` + 对象级访问 |
+| `tropatt://project/{project_public_id}` | 项目卡片（`project`） | application/json | `project.view` 或 `project.manage` + 对象级访问 |
+| `tropatt://client/{client_public_id}` | 客户/往来单位卡片（`client`） | application/json | `client.view` 或 `client.manage` + 对象级访问 |
+| `tropatt://knowledge-page/{page_public_id}` | 知识库页面（`page`） | application/json | `knowledge.view` 或 `knowledge.manage` + 空间访问 |
+
+读取通过 `resources/read` 使用与对应 get 操作相同的工作空间（单成员默认或 `X-Organization-Id` 头）、RBAC 与对象级检查；不存在或不可访问返回 `-32002 Resource not found`。内容带 `_meta["io.tropatt/provenance"]`（`trust: untrusted`）。审计 `request_logs` 仅记录 `resource_uri` 与 `task_id`，不记录内容。
 
 ---
 

@@ -17,6 +17,28 @@ final class McpSafetyPolicyService
     public const CODE_INVALID_ROW_VERSION = 'INVALID_ROW_VERSION';
     public const CODE_ROW_VERSION_CONFLICT = 'ROW_VERSION_CONFLICT';
 
+    /**
+     * Mega-tool actions that mutate versioned entities carry the same strict
+     * optimistic-concurrency contract as their fine-grained CRUD equivalents.
+     * The default `core` profile exposes only mega-tools, so without this map
+     * the concurrency guarantee would silently disappear for most clients.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const MEGA_CONCURRENCY_ACTIONS = [
+        'crm_task' => [
+            'update' => 'crm_update_task',
+            'move' => 'crm_move_task',
+        ],
+        'crm_project' => [
+            'update' => 'crm_update_project',
+        ],
+        'crm_knowledge' => [
+            'update_page' => 'crm_update_knowledge_page',
+            'update_space' => 'crm_update_knowledge_space',
+        ],
+    ];
+
     /** @var array<string,mixed> */
     private array $config;
 
@@ -206,14 +228,25 @@ final class McpSafetyPolicyService
     }
 
     /** @return array<string,mixed>|null */
-    public function concurrencyPolicy(string $toolName): ?array
+    public function concurrencyPolicy(string $toolName, array $arguments = []): ?array
     {
         if (!$this->concurrencyEnabled()) {
             return null;
         }
         $tools = (array)($this->config['concurrency']['tools'] ?? []);
-        $policy = $tools[$toolName] ?? null;
+        $policy = $tools[$this->concurrencyPolicyName($toolName, $arguments)] ?? null;
         return is_array($policy) ? $policy : null;
+    }
+
+    /** @param array<string,mixed> $arguments */
+    private function concurrencyPolicyName(string $toolName, array $arguments): string
+    {
+        $map = self::MEGA_CONCURRENCY_ACTIONS[$toolName] ?? null;
+        if (!is_array($map)) {
+            return $toolName;
+        }
+        $action = is_string($arguments['action'] ?? null) ? trim($arguments['action']) : '';
+        return $action !== '' && isset($map[$action]) ? $map[$action] : $toolName;
     }
 
     /**
@@ -228,7 +261,7 @@ final class McpSafetyPolicyService
             return ['ok' => true, 'arguments' => $arguments];
         }
         $tools = (array)($this->config['concurrency']['tools'] ?? []);
-        $policy = $tools[$toolName] ?? null;
+        $policy = $tools[$this->concurrencyPolicyName($toolName, $arguments)] ?? null;
         if (!is_array($policy)) {
             return ['ok' => true, 'arguments' => $arguments];
         }

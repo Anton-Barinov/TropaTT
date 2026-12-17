@@ -181,6 +181,73 @@ final class ModuleMcpRegistry
      * @param int|null $explicitOrgId
      * @return array<string, mixed> Standard MCP result or error envelope
      */
+    /**
+     * Validate permissions, workspace and input schema before any idempotency
+     * replay lookup. Without this preflight a caller whose permission or
+     * workspace access was revoked could still replay a cached response.
+     */
+    public function preflight(
+        string $name,
+        array $arguments,
+        ?\stdClass $rawArguments,
+        array $actor,
+        callable $canCheck
+    ): ?array {
+        $tool = $this->getTool($name);
+        if (!$tool) {
+            return [
+                'isError' => true,
+                'content' => [['type' => 'text', 'text' => "Tool '{$name}' not found or its module is disabled."]],
+            ];
+        }
+        if (!$this->checkPermissions($tool, $canCheck)) {
+            $required = implode(', ', $tool->permissions);
+            return [
+                'isError' => true,
+                'content' => [['type' => 'text', 'text' => "Insufficient permissions for module tool '{$name}'. Required: {$required}"]],
+                'structuredContent' => ['error' => "Insufficient permissions for module tool '{$name}'.", 'code' => 'INSUFFICIENT_PERMISSION'],
+            ];
+        }
+        $orgId = (int)($actor['organization_id'] ?? $actor['user']['organization_id'] ?? 0);
+        $orgPublicId = (string)($actor['organization_public_id'] ?? $actor['user']['organization_public_id'] ?? '');
+        if ($tool->workspaceRequired && $orgId <= 0) {
+            return [
+                'isError' => true,
+                'content' => [['type' => 'text', 'text' => "Module tool '{$name}' requires an active, authorized workspace."]],
+                'structuredContent' => ['error' => "Module tool '{$name}' requires an active, authorized workspace.", 'code' => 'WORKSPACE_REQUIRED'],
+            ];
+        }
+        if ($orgId > 0 && $orgPublicId === '') {
+            return [
+                'isError' => true,
+                'content' => [['type' => 'text', 'text' => "Module tool '{$name}' requires a complete, authorized workspace context."]],
+                'structuredContent' => ['error' => "Module tool '{$name}' requires a complete, authorized workspace context.", 'code' => 'WORKSPACE_REQUIRED'],
+            ];
+        }
+        $checkRaw = $rawArguments;
+        if ($checkRaw !== null) {
+            $checkRaw = clone $checkRaw;
+            foreach (['dry_run', 'approval_public_id'] as $controlKey) {
+                if (!isset($tool->inputSchema['properties'][$controlKey]) && property_exists($checkRaw, $controlKey)) {
+                    unset($checkRaw->{$controlKey});
+                }
+            }
+        }
+        $argumentError = (new \Api\System\Library\Validation\McpArgumentValidator())->validate(
+            $checkRaw ?? $arguments,
+            $tool->inputSchema,
+            $checkRaw === null
+        );
+        if ($argumentError !== null) {
+            return [
+                'isError' => true,
+                'content' => [['type' => 'text', 'text' => $argumentError]],
+                'structuredContent' => ['error' => $argumentError, 'code' => 'INVALID_ARGUMENTS'],
+            ];
+        }
+        return null;
+    }
+
     public function executeTool(
         string $name,
         array $arguments,
