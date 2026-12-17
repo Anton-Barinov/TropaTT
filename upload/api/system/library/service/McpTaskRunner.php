@@ -66,7 +66,7 @@ final class McpTaskRunner
                     continue;
                 }
 
-                $actor = $this->resolveActor($container, $row);
+                $actor = $this->resolveActor($container, $row, $taskId);
                 if ($actor === null) {
                     if ($this->tasks->failTask($id, $claimToken, ['code' => -32000, 'message' => 'Task actor or workspace is no longer active.'])) {
                         $summary['failed']++;
@@ -111,10 +111,14 @@ final class McpTaskRunner
     }
 
     /**
+     * Reconstruct the submitting actor with fresh account/role data while
+     * preserving the original credential's restrictions and checking that the
+     * credential, account and workspace membership are still valid.
+     *
      * @param array<string,mixed> $row
      * @return array<string,mixed>|null
      */
-    private function resolveActor(Container $container, array $row): ?array
+    private function resolveActor(Container $container, array $row, string $taskId = ''): ?array
     {
         $userId = (int)($row['actor_user_id'] ?? 0);
         if ($userId <= 0 || !$container->has('repository.user')) {
@@ -140,12 +144,78 @@ final class McpTaskRunner
         );
         $user['is_active'] = true;
         $user['external_role'] = 'member';
-        $user['permission_codes'] = null;
-        unset($user['permission_codes']);
         $user['scope_restricted'] = false;
-        $user['organization_id'] = (int)($row['organization_id'] ?? 0) > 0 ? (int)$row['organization_id'] : null;
-        $user['organization_public_id'] = (string)($row['organization_public_id'] ?? '');
+        unset($user['permission_codes']);
+
+        $policyResult = $this->tasks->credentialPolicyForRow($row);
+        if (!($policyResult['ok'] ?? false)) {
+            $this->logError($container, 'mcp_task_credential_policy_invalid', ['task_id' => $taskId]);
+            return null;
+        }
+        $policy = is_array($policyResult['policy'] ?? null) ? $policyResult['policy'] : null;
+        if ($policy !== null) {
+            if (!empty($policy['scope_restricted'])) {
+                $codes = is_array($policy['permission_codes'] ?? null) ? array_values(array_map('strval', $policy['permission_codes'])) : [];
+                $user['is_root'] = false;
+                $user['scope_restricted'] = true;
+                $user['permission_codes'] = $codes;
+            }
+            $credentialPublicId = trim((string)($policy['credential_public_id'] ?? ''));
+            if ($credentialPublicId !== '' && !$this->credentialStillActive($credentialPublicId, $userId)) {
+                $this->logError($container, 'mcp_task_credential_revoked', ['task_id' => $taskId]);
+                return null;
+            }
+        }
+
+        $organizationId = (int)($row['organization_id'] ?? 0);
+        $organizationPublicId = trim((string)($row['organization_public_id'] ?? ''));
+        if ($organizationId > 0 && empty($user['is_root'])) {
+            if ($organizationPublicId === '' || !$container->has('repository.organization')) {
+                return null;
+            }
+            try {
+                $organizationRepo = $container->get('repository.organization');
+                if (!is_object($organizationRepo) || !method_exists($organizationRepo, 'isMember')
+                    || !$organizationRepo->isMember($organizationPublicId, $userId)) {
+                    $this->logError($container, 'mcp_task_workspace_membership_revoked', ['task_id' => $taskId]);
+                    return null;
+                }
+            } catch (Throwable) {
+                return null;
+            }
+        }
+        $user['organization_id'] = $organizationId > 0 ? $organizationId : null;
+        $user['organization_public_id'] = $organizationPublicId;
         return $user;
+    }
+
+    private function credentialStillActive(string $credentialPublicId, int $userId): bool
+    {
+        try {
+            if (str_starts_with($credentialPublicId, 'apk_')) {
+                $stmt = $this->tasks->pdo()->prepare(
+                    'SELECT 1 FROM api_keys WHERE public_id = :public_id AND user_id = :user_id AND revoked_at IS NULL
+                       AND (expires_at IS NULL OR expires_at > :now) LIMIT 1'
+                );
+                $stmt->execute([':public_id' => $credentialPublicId, ':user_id' => $userId, ':now' => gmdate('Y-m-d H:i:s')]);
+                return $stmt->fetchColumn() !== false;
+            }
+            if (str_starts_with($credentialPublicId, 'oauth:')) {
+                $tokenPublicId = substr($credentialPublicId, 6);
+                $stmt = $this->tasks->pdo()->prepare(
+                    'SELECT 1 FROM oauth_tokens t
+                     INNER JOIN oauth_clients c ON c.client_id = t.client_id AND c.is_active = 1
+                     WHERE t.public_id = :public_id AND t.user_id = :user_id AND t.revoked_at IS NULL LIMIT 1'
+                );
+                $stmt->execute([':public_id' => $tokenPublicId, ':user_id' => $userId]);
+                return $stmt->fetchColumn() !== false;
+            }
+        } catch (Throwable) {
+            return false;
+        }
+        // Unknown credential prefixes are fail-closed only when the credential
+        // identity was explicitly present in the task policy.
+        return false;
     }
 
     /**

@@ -446,6 +446,7 @@ CREATE TABLE IF NOT EXISTS `mcp_tasks` (
   `status_message` varchar(255) DEFAULT NULL,
   `progress_current` int(11) DEFAULT NULL,
   `progress_total` int(11) DEFAULT NULL,
+  `credential_payload` mediumtext DEFAULT NULL,
   `actor_user_id` bigint(20) unsigned DEFAULT NULL,
   `actor_public_id` varchar(64) DEFAULT NULL,
   `organization_id` bigint(20) unsigned DEFAULT NULL,
@@ -4101,7 +4102,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000009_mcp_concurrency_leases', 'Create MCP concurrency lease table for bounded in-flight workspace and credential calls', NOW()),
 ('20261217_000010_mcp_tasks', 'Create durable MCP Tasks table for asynchronous task-augmented tool calls', NOW()),
 ('20261217_000011_oauth_cimd_clients', 'Widen OAuth client_id columns to support HTTPS Client ID Metadata Document identifiers', NOW()),
-('20261217_000012_mcp_task_progress', 'Add progress counters to MCP Tasks for status updates on long-running operations', NOW());
+('20261217_000012_mcp_task_progress', 'Add progress counters to MCP Tasks for status updates on long-running operations', NOW()),
+('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW());
 
 
 -- Baseline core permissions
