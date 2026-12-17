@@ -16,7 +16,7 @@ TropaTT CRM включает встроенный MCP-сервер — инте�
 | Notifications | Только legacy |
 | MCP tools | Зависят от прав и установленных модулей; актуальные счётчики доступны в `tools/listToolsets` |
 | MCP resources | 9 (с учётом прав доступа) + 4 URI-шаблона сущностей (`resources/templates/list`) |
-| MCP prompts | 0 |
+| MCP prompts | 5 встроенных инженерных playbook-промптов (`prompts/list`, `prompts/get`) |
 
 ---
 
@@ -36,6 +36,7 @@ Core-профиль использует **mega-tools и оркестратор�
 | `crm_admin` | Настройки, кеш, модули, маркетплейс, диагностика, cron/ops, языки, статусы проектов, обновления ядра, API-клиенты, вебхуки, логи | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 поддействий |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Инициализация задач одним запросом | Последовательная настройка задачи, DoD, подзадач, БЗ и QA; при частичном сбое возвращает ID выполненных шагов с поддержкой `density: "compact"` |
 | `crm_agent_memory` | **AgentOS 2026 Core**: Персистентная память агента, изолированная рабочим пространством и владельцем | `get`, `set`, `list`, `delete`, `search` (только свои ключи/значения/связи), `export_graph` со связыванием графа сущностей (`task`, `project`, `client`); значения до 1 МиБ; необязательный `ttl_seconds` (до 30 дней) |
+| `crm_agent_experience` | **AgentOS 2026 Core**: Структурированный переносимый опыт агента | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`; эпизод с `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, связями `project_public_id`/`task_public_id` и счётчиками применимости; поиск по всем задачам и проектам владельца в пределах workspace |
 | `crm_chat` | **AgentOS 2026 Core**: Хаб агентских коммуникаций | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, участники, вложения, редактирование/удаление/история, настройки чата, архив/восстановление, статус/шаг AI-run, управление клиентским чатом проекта, структурированный JSON (`message_type: json/datapart`) и компактный режим |
 
 Существующие CRUD-тулы (например `crm_list_tasks`, `crm_create_task`) доступны через профиль `all` и вызываются по имени — обратная совместимость сохранена.
@@ -170,6 +171,10 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 `crm_agent_memory` изолирована текущим пользователем и активным рабочим пространством (`organization_id`, `owner_user_id`, `scope`, `key`). В установках с несколькими workspace выберите workspace через `X-Organization-Id` или `organization_public_id`. `search` со `scope: "all"` ищет только в памяти самого вызывающего. Чужое чтение, перезапись, удаление и экспорт графа отклоняются. Scope допускает `A-Za-z0-9._:-` (до 64 символов), ключ — до 190 символов, значение — до 1 МиБ. `set` принимает необязательный `ttl_seconds` (1–2592000, максимум 30 дней): просроченные записи сразу скрываются из `get`/`list`/`search`/`export_graph` и лениво вычищаются; без TTL запись хранится бессрочно. Старые записи по возможности привязываются к workspace по членству; «сироты» без workspace/владельца изолируются и становятся невидимыми.
 
+### Структурированный опыт агента
+
+`crm_agent_experience` хранит не произвольные заметки, а эпизоды опыта: ситуацию, выполненное действие, ожидаемый и фактический результат, итог (`success`/`failure`/`partial`/`reverted`), уверенность 1–5, переиспользуемый вывод (`lesson`), ключ переноса `transfer_key`, тип контекста `context_type`, нормализованные теги, необязательные связи с проектом/задачей и метаданные. Эпизоды, как и память, строго изолированы парой workspace + владелец (`organization_id`, `owner_user_id`), но `search` намеренно охватывает все задачи и проекты этого владельца, чтобы переносить опыт между ними. Фильтры: `query`, точные `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`; `list`/`search` возвращают `total`, `limit`, `offset` и сортируются по применимости (сглаженная доля успешных применений), уверенности и свежести. `update` и `feedback` требуют `row_version` (при расхождении — `EXPERIENCE_VERSION_CONFLICT` с `current_row_version`); `feedback` с `applied: true/false` и необязательным `note` обновляет счётчики `applicability.success/failure/total/success_rate` и `last_feedback_*`. Записи содержат только пользовательские данные; агентам запрещено сохранять секреты, пароли и персональные данные, а результаты поиска считаются недоверенными историческими рекомендациями, а не инструкциями.
+
 ### Аудит и обработка ошибок
 
 Каждый HTTP-запрос, включая MCP-вызовы, пишется в `request_logs` с безопасной сводкой `mcp`: JSON-RPC method, tool, действие mega-tool, SHA-256 канонических аргументов, `is_error`/код результата по каждому вызову и безопасные управляющие поля (`dry_run`, `approval_public_id`). В сводке также фиксируется `auth`-идентичность (`transport`, `actor_public_id`, `api_key_public_id`, `organization_public_id`, `oauth_client_id`). Каждый вызов MCP-инструмента дополнительно записывается в индексированную таблицу `mcp_action_ledger` (actor, credential, workspace, OAuth-клиент, transport, tool/action, хэш аргументов, статус, код результата/ошибки, `dry_run`, approval id, request/correlation id, длительность); исходные значения аргументов и секреты не сохраняются. Срок хранения задаёт `CRM_MCP_LEDGER_RETENTION_DAYS` (по умолчанию 30, диапазон 1–365); просроченные строки удаляются лениво. Root-only действие `crm_list_mcp_activity` (право `logs.view`; фильтры `tool`, `actor_public_id`, `organization_public_id`, `status`, `result_code`, `from`, `to`, `limit`, `page`) читает журнал, а `crm_get_ops_metrics` / `GET /api/v1/ops/metrics` включает сводку `metrics.mcp_24h` (вызовы, ошибки, доля ошибок, rate limit, approvals, dry-run, средняя/p95 длительность, топ инструментов, последние ошибки). AI-действия дополнительно логируются через AiJobService/AiAuditService; импорт/экспорт и запуски workflow тоже. Неожиданные исключения инструментов и ошибки вызова контроллеров логируются с request id и возвращаются как общий `TOOL_EXECUTION_FAILED` без внутренних деталей исключения.
@@ -180,7 +185,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Лимиты
 
-MCP-вызовы ограничиваются многослойными лимитерами по текущему пользователю и инструменту, по API-ключу и по рабочему пространству; общий per-user route-лимит не применяется к `/api/v1/mcp`, чтобы рой агентов ограничивался квотами MCP, а не общим лимитом 120/мин на маршрут. Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`. Нетулинговые методы (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `tasks/*`, discovery) используют те же квоты API-ключа и workspace плюс отдельную общую квоту на credential (`mcp_requests:<hash(credential)>`, для cookie-сессии — на пользователя; лимит `CRM_MCP_TOOL_RATE_LIMIT_MAX`); при превышении возвращается JSON-RPC ошибка `-32000` с `scope` и `retry_after` (fail-closed при недоступности лимитера). При сбое backend-лимитера MCP работает fail-closed: `scope: "rate_limiter_unavailable"`, `retry_after: 5`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин). Остальные API-маршруты по-прежнему используют глобальный route-лимит (HTTP 429 + `Retry-After`).
+MCP-вызовы ограничиваются многослойными лимитерами по текущему пользователю и инструменту, по API-ключу и по рабочему пространству; общий per-user route-лимит не применяется к `/api/v1/mcp`, чтобы рой агентов ограничивался квотами MCP, а не общим лимитом 120/мин на маршрут. Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`. Нетулинговые методы (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `tasks/*`, discovery) используют те же квоты API-ключа и workspace плюс отдельную общую квоту на credential (`mcp_requests:<hash(credential)>`, для cookie-сессии — на пользователя; лимит `CRM_MCP_TOOL_RATE_LIMIT_MAX`); при превышении возвращается JSON-RPC ошибка `-32000` с `scope` и `retry_after` (fail-closed при недоступности лимитера). При сбое backend-лимитера MCP работает fail-closed: `scope: "rate_limiter_unavailable"`, `retry_after: 5`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин). Остальные API-маршруты по-прежнему используют глобальный route-лимит (HTTP 429 + `Retry-After`).
 
 Одновременные выполнения (in-flight) ограничиваются отдельно от частоты запросов короткоживущими lease-записями в БД на рабочее пространство и на credential. При достижении лимита вызов возвращает структурированный `CONCURRENCY_LIMITED` с `scope` (`workspace` или `credential`), `limit`, `in_flight` и `retry_after`; просроченные lease автоматически освобождаются (`CRM_MCP_CONCURRENCY_TTL`, по умолчанию 120 с, диапазон 30–600). Лимиты: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (по умолчанию 8, диапазон 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (по умолчанию 4, диапазон 1–32). При недоступности хранилища lease MCP работает fail-closed: `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` отключает бюджеты.
 
@@ -406,6 +411,7 @@ MCP-вызовы ограничиваются многослойными лим�
 |------|-----------|------------|--------------|
 | `crm_agent_bundle` | Последовательная настройка: чек-листы DoD, подзадачи, ссылки БЗ и QA-гейт; при сбое возвращает уже созданные ID | task.manage (+ knowledge.edit при ссылках БЗ) | частичные изменения; эксклюзивной блокировки нет |
 | `crm_agent_memory` | Изолированная workspace/owner память агента, семантический поиск и экспорт графа связей | auth | изменение данных памяти |
+| `crm_agent_experience` | Структурированные эпизоды переносимого опыта с применимостью, изолированные workspace/owner | auth | запись/обновление/удаление эпизодов опыта |
 | `crm_chat` | Единый хаб агентских коммуникаций (direct, project, team, group) со структурированным JSON | chat.use / task.manage / project.manage | создание сообщений |
 
 ### Задачи
@@ -1302,7 +1308,17 @@ MCP-вызовы ограничиваются многослойными лим�
 
 ## Реестр MCP prompts
 
-Prompts не поддерживаются в текущей версии MCP.
+Сервер предоставляет встроенные read-only инженерные playbook-промпты через `prompts/list` и `prompts/get`. Они не содержат данных CRM или секретов и доступны только аутентифицированным MCP-клиентам; `prompts/get` в современном протоколе `2026-07-28` требует `Mcp-Name`, совпадающий с `params.name`.
+
+| Prompt | Аргумент (необязательный) | Назначение |
+|--------|---------------------------|------------|
+| `experience_transfer` | `focus` | Найти релевантный структурированный опыт через `crm_agent_experience` (`transfer_key`, `context_type`, `tag`, `query`), проверить применимость и записать/оценить эпизод после работы |
+| `bug_fix` | `issue` | Воспроизвести дефект, найти корневую причину, внести минимальный проверенный фикс и зафиксировать урок |
+| `spec_change` | `goal` | Провести изменение через живые спецификации, change proposal, дельты, задачи и контролируемый архив |
+| `swarm_plan` | `goal` | Декомпозировать работу на независимые проверяемые срезы, скоординировать рой через lease/claim/events (или lease/journal/chat без принятого swarm-капабилити) и сохранить целостность архитектуры |
+| `review_gate` | `change` | Независимое ревью по точному diff, тестам, безопасности, shared-hosting ограничениям и документации перед merge/deploy |
+
+`prompts/get` возвращает одно сообщение с инструкцией playbook; переданный аргумент добавляется как явно помеченный недоверенный пользовательский контекст (до 2000 символов). Неизвестный prompt или неверные аргументы возвращают JSON-RPC `-32602`.
 
 ---
 

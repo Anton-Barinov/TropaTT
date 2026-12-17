@@ -101,6 +101,12 @@ final class AgentCardController extends BaseController
                     'tool' => 'crm_agent_memory',
                 ],
                 [
+                    'id' => 'experience-transfer',
+                    'name' => 'Structured Transferable Experience',
+                    'description' => 'Owner- and workspace-isolated episodic lessons with context, action, expected/actual outcome, transfer keys, tags and applicability feedback for cross-task and cross-project experience transfer.',
+                    'tool' => 'crm_agent_experience',
+                ],
+                [
                     'id' => 'agent-bundle',
                     'name' => 'One-shot Atomic Task Decomposition',
                     'description' => 'Create epic task, subtasks, DoD checklists, and QA verification tasks in a single token-efficient atomic MCP call.',

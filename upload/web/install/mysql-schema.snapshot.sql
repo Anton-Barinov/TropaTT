@@ -53,6 +53,43 @@ CREATE TABLE IF NOT EXISTS `agent_memory` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `agent_experience` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `organization_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `owner_user_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `context_type` varchar(64) NOT NULL DEFAULT 'general',
+  `transfer_key` varchar(160) NOT NULL DEFAULT '',
+  `outcome` varchar(16) NOT NULL DEFAULT 'success',
+  `confidence` tinyint unsigned NOT NULL DEFAULT 3,
+  `situation` text NOT NULL,
+  `action_taken` text NOT NULL,
+  `expected_result` text DEFAULT NULL,
+  `actual_result` text DEFAULT NULL,
+  `lesson` text NOT NULL,
+  `tags_json` mediumtext DEFAULT NULL,
+  `project_public_id` varchar(64) DEFAULT NULL,
+  `task_public_id` varchar(64) DEFAULT NULL,
+  `metadata_json` mediumtext DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
+  `applications_success` int(10) unsigned NOT NULL DEFAULT 0,
+  `applications_failure` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_feedback_at` datetime DEFAULT NULL,
+  `last_feedback_note` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_agent_experience_public_id` (`public_id`),
+  KEY `idx_agent_experience_owner_updated` (`organization_id`,`owner_user_id`,`updated_at`),
+  KEY `idx_agent_experience_owner_outcome` (`organization_id`,`owner_user_id`,`outcome`),
+  KEY `idx_agent_experience_owner_transfer` (`organization_id`,`owner_user_id`,`transfer_key`),
+  KEY `idx_agent_experience_owner_context` (`organization_id`,`owner_user_id`,`context_type`),
+  KEY `idx_agent_experience_owner_task` (`organization_id`,`owner_user_id`,`task_public_id`),
+  KEY `idx_agent_experience_owner_project` (`organization_id`,`owner_user_id`,`project_public_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `ai_intent_settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) DEFAULT NULL,
@@ -4104,7 +4141,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000011_oauth_cimd_clients', 'Widen OAuth client_id columns to support HTTPS Client ID Metadata Document identifiers', NOW()),
 ('20261217_000012_mcp_task_progress', 'Add progress counters to MCP Tasks for status updates on long-running operations', NOW()),
 ('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW()),
-('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW());
+('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW()),
+('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW());
 
 
 -- Baseline core permissions

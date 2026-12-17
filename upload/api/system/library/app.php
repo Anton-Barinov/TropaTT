@@ -1955,6 +1955,14 @@ final class App
             $c->get('request')->requestId
         ));
 
+        $this->container->factory('repository.agent_experience', fn(Container $c) => new \Api\Model\Agent\AgentExperienceRepository($c->get('db.pdo')));
+
+        $this->container->factory('service.agent_experience', fn(Container $c) => new \Api\System\Library\Service\AgentExperienceService(
+            $c->get('repository.agent_experience'),
+            $c->get('logger'),
+            $c->get('request')->requestId
+        ));
+
         $this->container->factory('service.spec', fn(Container $c) => new \Api\System\Library\Service\SpecService(
             $c->get('db.pdo')
         ));

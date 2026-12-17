@@ -17,7 +17,7 @@ final class ModuleMcpToolValidator
     private const RESERVED_CORE_MEGATOOLS = [
         'crm_task', 'crm_project', 'crm_people', 'crm_crm', 'crm_time',
         'crm_knowledge', 'crm_ai', 'crm_admin', 'crm_agent_bundle',
-        'crm_agent_memory', 'crm_chat',
+        'crm_agent_memory', 'crm_agent_experience', 'crm_chat',
     ];
 
     /**
