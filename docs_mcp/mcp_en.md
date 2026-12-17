@@ -197,7 +197,7 @@ The server advertises the `io.modelcontextprotocol/tasks` extension in `server/d
 - `tasks/update` `{taskId, inputResponses}` acknowledges (`resultType: "complete"`); supported tasks never enter `input_required`, unknown input keys are ignored.
 - `tasks/cancel` `{taskId}` acknowledges and cooperatively cancels pending tasks (working tasks finish as cancelled if cancellation is requested).
 - Task methods require the client capability, otherwise they return `-32021` with `requiredCapabilities`; over modern Streamable HTTP `Mcp-Name` must equal `taskId` for `tasks/get|update|cancel`. Unknown, expired or other-actor tasks return `-32602` without leaking existence.
-- Tasks are bound to the submitting actor and workspace. The cron worker (`web/cron.php`, `api/scripts/scheduler.php run`) re-checks that the actor is still active and re-evaluates current role permissions before executing the tool in-process (with the stored workspace context), then stores the encrypted result. Expired tasks are pruned lazily.
+- Tasks are bound to the submitting actor and workspace. The cron worker (`web/cron.php`, `api/scripts/scheduler.php run`) re-checks that the actor is still active, that the workspace membership still exists (for non-root actors), and that the original API key/OAuth credential is still active and not revoked. Restricted credential scopes are stored encrypted with the task and preserved (never widened to root) during deferred execution, while current role permissions are re-evaluated. Expired tasks are pruned lazily.
 
 ## Toolsets (profiles)
 

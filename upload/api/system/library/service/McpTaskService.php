@@ -60,6 +60,11 @@ final class McpTaskService
         return $this->encryptionKey !== null;
     }
 
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     /**
      * Durably create a pending task and return the CreateTaskResult payload.
      *
@@ -84,18 +89,35 @@ final class McpTaskService
         $actorPublicId = trim((string)($actor['public_id'] ?? ''));
         $organizationId = (int)($actor['organization_id'] ?? 0);
         $organizationPublicId = trim((string)($actor['organization_public_id'] ?? ''));
+        $credentialPolicy = [];
+        $scopeRestricted = (bool)($actor['scope_restricted'] ?? false);
+        $credentialPolicy['scope_restricted'] = $scopeRestricted;
+        if ($scopeRestricted && is_array($actor['permission_codes'] ?? null)) {
+            $credentialPolicy['permission_codes'] = array_values(array_map('strval', $actor['permission_codes']));
+        }
+        $credentialPublicId = trim((string)($actor['api_key_public_id'] ?? ''));
+        if ($credentialPublicId !== '') {
+            $credentialPolicy['credential_public_id'] = $credentialPublicId;
+        }
+        $encryptedCredential = $credentialPolicy !== ['scope_restricted' => false]
+            ? $this->encrypt($credentialPolicy)
+            : null;
+        if ($credentialPolicy !== ['scope_restricted' => false] && $encryptedCredential === null) {
+            return null;
+        }
         try {
             $stmt = $this->pdo->prepare(
                 'INSERT INTO mcp_tasks
-                 (task_id, tool, arguments_payload, status, actor_user_id, actor_public_id, organization_id, organization_public_id,
+                 (task_id, tool, arguments_payload, credential_payload, status, actor_user_id, actor_public_id, organization_id, organization_public_id,
                   cancel_requested, attempts, created_at, updated_at, expires_at)
-                 VALUES (:task_id, :tool, :arguments_payload, :status, :actor_user_id, :actor_public_id, :organization_id, :organization_public_id,
+                 VALUES (:task_id, :tool, :arguments_payload, :credential_payload, :status, :actor_user_id, :actor_public_id, :organization_id, :organization_public_id,
                   0, 0, :created_at, :updated_at, :expires_at)'
             );
             $stmt->execute([
                 ':task_id' => $taskId,
                 ':tool' => mb_substr($tool, 0, 128),
                 ':arguments_payload' => $encryptedArguments,
+                ':credential_payload' => $encryptedCredential,
                 ':status' => 'pending',
                 ':actor_user_id' => $actorUserId > 0 ? $actorUserId : null,
                 ':actor_public_id' => $actorPublicId !== '' ? mb_substr($actorPublicId, 0, 64) : null,
@@ -233,6 +255,23 @@ final class McpTaskService
     {
         $decoded = $this->decrypt((string)($row['arguments_payload'] ?? ''));
         return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array{ok:bool,policy:?array<string,mixed>}
+     */
+    public function credentialPolicyForRow(array $row): array
+    {
+        $payload = (string)($row['credential_payload'] ?? '');
+        if ($payload === '') {
+            return ['ok' => true, 'policy' => null];
+        }
+        $decoded = $this->decrypt($payload);
+        if (!is_array($decoded)) {
+            return ['ok' => false, 'policy' => null];
+        }
+        return ['ok' => true, 'policy' => $decoded];
     }
 
     /** @param array<string,mixed> $result */

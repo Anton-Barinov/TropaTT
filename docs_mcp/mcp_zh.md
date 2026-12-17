@@ -29,7 +29,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 - `tasks/update` `{taskId, inputResponses}` 返回确认（`resultType: "complete"`）；受支持任务不会进入 `input_required`，未知输入键被忽略。
 - `tasks/cancel` `{taskId}` 返回确认并协作式取消等待中的任务（请求取消的运行中任务最终以 cancelled 结束）。
 - Tasks 方法要求客户端 capability，否则返回 `-32021` 及 `requiredCapabilities`；现代 Streamable HTTP 下 `tasks/get|update|cancel` 的 `Mcp-Name` 必须等于 `taskId`。未知、过期或他人的任务返回 `-32602`，不泄露其存在。
-- 任务绑定提交 actor 与工作空间。cron worker（`web/cron.php`、`api/scripts/scheduler.php run`）在执行前重新检查 actor 是否仍活跃并重新评估当前角色权限，在保存的 workspace 上下文中进程内执行工具并保存加密结果；过期任务惰性清理。
+- 任务绑定提交 actor 与工作空间。cron worker（`web/cron.php`、`api/scripts/scheduler.php run`）在执行前重新检查 actor 是否仍活跃、非 root 用户的工作空间成员资格是否仍存在，以及原始 API 密钥/OAuth 凭据是否仍有效且未被撤销。受限凭据的 scope 随任务加密保存，在延迟执行时保持不变（不会提升为 root），同时重新评估当前角色权限；过期任务惰性清理。
 
 ## Mega-tools 与 AgentOS 编排工具（按意图合并的统一工具）
 
