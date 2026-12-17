@@ -71,6 +71,8 @@ return [
         'list_priorities' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'list_recycle_bin' => ['mode' => 'all', 'permissions' => ['recycle_bin.manage']],
         'list_mcp_activity' => ['mode' => 'all', 'permissions' => ['logs.view']],
+        'list_oauth_clients' => ['mode' => 'all', 'permissions' => ['settings.manage']],
+        'revoke_oauth_client' => ['mode' => 'all', 'permissions' => ['settings.manage']],
         'list_request_logs' => ['mode' => 'all', 'permissions' => ['logs.view']],
         'list_security_log' => ['mode' => 'any', 'permissions' => ['logs.view', 'settings.manage']],
         'list_settings' => ['mode' => 'all', 'permissions' => ['settings.manage']],

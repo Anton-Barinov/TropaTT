@@ -4345,6 +4345,7 @@ $tools[] = $this->tool(
                     'list_project_statuses', 'create_project_status', 'save_project_statuses', 'remap_delete_status',
                     'list_api_clients', 'get_api_client', 'create_api_client', 'update_api_client', 'delete_api_client',
                     'list_api_client_keys', 'issue_api_client_key', 'revoke_api_key', 'rotate_api_key', 'get_api_key_usage',
+                    'list_oauth_clients', 'revoke_oauth_client',
                     'list_webhooks', 'get_webhook', 'create_webhook', 'update_webhook', 'delete_webhook', 'test_webhook',
                     'list_audit_log', 'list_security_log', 'list_request_logs', 'list_mcp_activity',
                     'list_custom_fields', 'get_custom_field', 'create_custom_field', 'update_custom_field', 'delete_custom_field',
@@ -4363,7 +4364,8 @@ $tools[] = $this->tool(
                     'get_openapi_spec', 'list_api_endpoints',
                     'get_admin_summary_widget', 'get_admin_system_widget',
                 ]],
-                'public_id' => ['type' => 'string', 'description' => 'Record public_id for get/update/delete operations, or entity public_id for get_custom_field_values/set_custom_field_values.'],
+                'public_id' => ['type' => 'string', 'description' => 'Record public_id for get/update/delete operations, OAuth client public_id for revoke_oauth_client, or entity public_id for get_custom_field_values/set_custom_field_values.'],
+                'client_id' => ['type' => 'string', 'description' => 'OAuth client_id (ocl_...) for revoke_oauth_client.'],
                 'name' => ['type' => 'string', 'description' => 'Setting name, module code (for get_module/update_module), webhook URL, etc.'],
                 'refresh' => ['type' => 'boolean', 'description' => 'list_module_updates only: refresh Marketplace data instead of using its cache.'],
                 'value' => ['type' => 'string', 'description' => 'Setting value.'],
@@ -5175,6 +5177,9 @@ $tools[] = $this->tool(
      */
     private function toolsForToolset(string $toolset): array
     {
+        if ($this->mcpRootAccessDenied()) {
+            return [];
+        }
         $all = $this->tools();
         $moduleRegistry = $this->getModuleMcpRegistry();
         $actor = $this->actor();
@@ -5275,6 +5280,12 @@ $tools[] = $this->tool(
 
         if ($name === '') {
             return $this->toolError('Tool name is required');
+        }
+        if ($this->mcpRootAccessDenied()) {
+            return $this->toolResult([
+                'error' => 'Root/platform credentials are not allowed for MCP tool calls while CRM_MCP_DENY_ROOT is enabled. Use a scoped API key or OAuth token.',
+                'code' => 'ROOT_MCP_ACCESS_DENIED',
+            ]);
         }
 
         // Advisory-only prompt-injection telemetry. User-controlled CRM text
@@ -7046,6 +7057,8 @@ $tools[] = $this->tool(
             'revoke_api_key' => $this->withPermission('api_client.manage', fn() => $this->crmRevokeApiKey($args)),
             'rotate_api_key' => $this->withPermission('api_client.manage', fn() => $this->crmRotateApiKey($args)),
             'get_api_key_usage' => $this->withPermissionAny(['api_client.view', 'api_client.manage'], fn() => $this->crmGetApiKeyUsage($args)),
+            'list_oauth_clients' => $this->withPermission('settings.manage', fn() => $this->crmListOAuthClients($args)),
+            'revoke_oauth_client' => $this->withPermission('settings.manage', fn() => $this->crmRevokeOAuthClient($args)),
             'list_webhooks' => $this->withPermission('webhook.manage', fn() => $this->crmListWebhooks($args)),
             'get_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmGetWebhook($args)),
             'create_webhook' => $this->withPermission('webhook.manage', fn() => $this->crmCreateWebhook($args)),
@@ -11040,6 +11053,50 @@ $tools[] = $this->tool(
         /** @var \Api\System\Library\Service\McpLedgerService $service */
         $service = $this->container->get('service.mcp_ledger');
         return $service->listActivity($filters);
+    }
+
+    private function crmListOAuthClients(array $arguments): array
+    {
+        if (!$this->isRootActor()) {
+            return ['error' => 'FORBIDDEN: root/platform access required for OAuth client administration.'];
+        }
+        $filters = [];
+        foreach (['q', 'status'] as $key) {
+            if (isset($arguments[$key]) && is_scalar($arguments[$key])) {
+                $filters[$key] = (string)$arguments[$key];
+            }
+        }
+        $filters['limit'] = max(1, min(100, (int)($arguments['limit'] ?? 50)));
+        $filters['page'] = max(1, (int)($arguments['page'] ?? 1));
+        /** @var \Api\System\Library\Service\OAuthService $service */
+        $service = $this->container->get('service.oauth');
+        // Client inventory is already a safe projection (no hashes/secrets),
+        // and publicData() would strip the legitimate active_tokens counter.
+        return $service->listClients($filters);
+    }
+
+    private function crmRevokeOAuthClient(array $arguments): array
+    {
+        if (!$this->isRootActor()) {
+            return ['error' => 'FORBIDDEN: root/platform access required for OAuth client administration.'];
+        }
+        $identifier = trim((string)($arguments['public_id'] ?? ''));
+        if ($identifier === '') {
+            $identifier = trim((string)($arguments['client_id'] ?? ''));
+        }
+        if ($identifier === '') {
+            return ['error' => 'public_id or client_id is required.', 'code' => 'INVALID_ARGUMENTS'];
+        }
+        /** @var \Api\System\Library\Service\OAuthService $service */
+        $service = $this->container->get('service.oauth');
+        $result = $service->revokeClient($identifier);
+        if (!($result['ok'] ?? false)) {
+            return [
+                'error' => (string)($result['description'] ?? 'OAuth client revocation failed.'),
+                'code' => (string)($result['error'] ?? 'OAUTH_CLIENT_REVOKE_FAILED'),
+            ];
+        }
+        return $result;
     }
 
     private function crmGetAdminSummaryWidget(): array
@@ -20181,6 +20238,18 @@ $tools[] = $this->tool(
                 'retry_after' => 5,
             ];
         }
+    }
+
+    private function mcpRootAccessDenied(): bool
+    {
+        $raw = getenv('CRM_MCP_DENY_ROOT');
+        if ($raw === false || trim((string)$raw) === '') {
+            return false;
+        }
+        if (in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true)) {
+            return false;
+        }
+        return $this->isRootActor();
     }
 
     private function moduleMcpEnabled(): bool

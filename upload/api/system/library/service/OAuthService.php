@@ -315,6 +315,138 @@ final class OAuthService
     }
 
     /**
+     * Paginated OAuth client inventory for root administration.
+     *
+     * @param array<string,mixed> $filters q, status (active|inactive|all), limit, page
+     * @return array<string,mixed>
+     */
+    public function listClients(array $filters = []): array
+    {
+        $limit = max(1, min(100, (int)($filters['limit'] ?? 50)));
+        $page = max(1, (int)($filters['page'] ?? 1));
+        $offset = ($page - 1) * $limit;
+        $where = [];
+        $params = [];
+        $q = trim((string)($filters['q'] ?? ''));
+        if ($q !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr($q, 0, 120));
+            $like = '%' . $escaped . '%';
+            $where[] = "(client_name LIKE :q_name ESCAPE '!' OR client_id LIKE :q_client ESCAPE '!' OR public_id LIKE :q_public ESCAPE '!')";
+            $params[':q_name'] = $like;
+            $params[':q_client'] = $like;
+            $params[':q_public'] = $like;
+        }
+        $status = strtolower(trim((string)($filters['status'] ?? 'all')));
+        if ($status === 'active') {
+            $where[] = 'is_active = 1';
+        } elseif ($status === 'inactive') {
+            $where[] = 'is_active = 0';
+        }
+        $whereSql = $where === [] ? '' : ' WHERE ' . implode(' AND ', $where);
+        $now = gmdate('Y-m-d H:i:s');
+        try {
+            $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM oauth_clients' . $whereSql);
+            $countStmt->execute($params);
+            $total = (int)$countStmt->fetchColumn();
+
+            $sql = 'SELECT public_id, client_id, client_name, redirect_uris, grant_types, scopes,
+                           token_endpoint_auth_method, is_active, created_at, updated_at,
+                           (SELECT COUNT(*) FROM oauth_tokens t
+                             WHERE t.client_id = oauth_clients.client_id
+                               AND t.revoked_at IS NULL
+                               AND t.refresh_expires_at IS NOT NULL
+                               AND t.refresh_expires_at > :now_tokens) AS active_tokens
+                    FROM oauth_clients' . $whereSql . ' ORDER BY id DESC LIMIT ' . $limit . ' OFFSET ' . $offset;
+            $queryParams = $params;
+            $queryParams[':now_tokens'] = $now;
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($queryParams);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable) {
+            return ['items' => [], 'total' => 0, 'page' => $page, 'limit' => $limit, 'table_exists' => false];
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'public_id' => (string)$row['public_id'],
+                'client_id' => (string)$row['client_id'],
+                'client_name' => (string)$row['client_name'],
+                'redirect_uris' => json_decode((string)($row['redirect_uris'] ?? '[]'), true) ?: [],
+                'grant_types' => preg_split('/\s+/', trim((string)($row['grant_types'] ?? ''))) ?: [],
+                'scopes' => isset($row['scopes']) && $row['scopes'] !== null ? (json_decode((string)$row['scopes'], true) ?: []) : null,
+                'token_endpoint_auth_method' => (string)($row['token_endpoint_auth_method'] ?? 'none'),
+                'is_active' => (bool)($row['is_active'] ?? false),
+                'active_tokens' => (int)($row['active_tokens'] ?? 0),
+                'created_at' => (string)($row['created_at'] ?? ''),
+                'updated_at' => (string)($row['updated_at'] ?? ''),
+            ];
+        }
+        return ['items' => $items, 'total' => $total, 'page' => $page, 'limit' => $limit, 'table_exists' => true];
+    }
+
+    /**
+     * Deactivate an OAuth client and revoke all of its outstanding tokens and
+     * authorization codes. Accepts either the public_id or client_id.
+     *
+     * @return array<string,mixed>
+     */
+    public function revokeClient(string $identifier): array
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '' || strlen($identifier) > 128) {
+            return ['ok' => false, 'error' => 'invalid_request', 'description' => 'OAuth client public_id or client_id is required.'];
+        }
+        $stmt = $this->pdo->prepare('SELECT id, public_id, client_id, client_name, is_active FROM oauth_clients WHERE public_id = :public_id OR client_id = :client_id LIMIT 1');
+        $stmt->execute([':public_id' => $identifier, ':client_id' => $identifier]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return ['ok' => false, 'error' => 'not_found', 'description' => 'OAuth client not found.'];
+        }
+        $clientId = (string)$row['client_id'];
+        $now = gmdate('Y-m-d H:i:s');
+        $revokedTokens = 0;
+        $revokedCodes = 0;
+        try {
+            $ownTransaction = !$this->pdo->inTransaction();
+            if ($ownTransaction) {
+                $this->pdo->beginTransaction();
+            }
+            $this->pdo->prepare('UPDATE oauth_clients SET is_active = 0, updated_at = :updated_at WHERE id = :id')
+                ->execute([':updated_at' => $now, ':id' => (int)$row['id']]);
+            $tokenStmt = $this->pdo->prepare('UPDATE oauth_tokens SET revoked_at = :revoked_at, updated_at = :updated_at WHERE client_id = :client_id AND revoked_at IS NULL');
+            $tokenStmt->execute([':revoked_at' => $now, ':updated_at' => $now, ':client_id' => $clientId]);
+            $revokedTokens = $tokenStmt->rowCount();
+            $codeStmt = $this->pdo->prepare('DELETE FROM oauth_authorization_codes WHERE client_id = :client_id');
+            $codeStmt->execute([':client_id' => $clientId]);
+            $revokedCodes = $codeStmt->rowCount();
+            if ($ownTransaction) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable) {
+            try {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            } catch (Throwable) {
+            }
+            return ['ok' => false, 'error' => 'server_error', 'description' => 'Could not revoke OAuth client.'];
+        }
+        $this->log('oauth_client_revoked', ['client_id' => $clientId, 'revoked_tokens' => $revokedTokens]);
+        return [
+            'ok' => true,
+            'client' => [
+                'public_id' => (string)$row['public_id'],
+                'client_id' => $clientId,
+                'client_name' => (string)$row['client_name'],
+                'is_active' => false,
+            ],
+            'revoked_tokens' => $revokedTokens,
+            'revoked_codes' => $revokedCodes,
+        ];
+    }
+
+    /**
      * Validate an authorization request. Returns a normalized request or an
      * error with an optional safe redirect URL (only after client+redirect
      * validation succeeds).
@@ -867,6 +999,8 @@ final class OAuthService
                 ':refresh_cutoff' => gmdate('Y-m-d H:i:s', time() - 86400),
                 ':access_cutoff' => gmdate('Y-m-d H:i:s', time() - 86400),
             ]);
+            $this->pdo->prepare('DELETE FROM oauth_clients WHERE is_active = 0 AND updated_at < :inactive_cutoff')
+                ->execute([':inactive_cutoff' => gmdate('Y-m-d H:i:s', time() - 30 * 86400)]);
         } catch (\Throwable) {
             // Opportunistic cleanup only.
         }

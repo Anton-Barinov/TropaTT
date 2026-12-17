@@ -115,7 +115,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，带有 `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`；Protected Resource Metadata 将 CRM origin 列为 `authorization_servers`，声明 `bearer_methods_supported: ["header"]`，并将所有已安装权限码列为 `scopes_supported`。Authorization Server Metadata 发布在 `/.well-known/oauth-authorization-server`。
 
-流程：公共客户端通过 `POST /api/index.php?route=oauth/register` 注册（兼容 RFC 7591；`token_endpoint_auth_method: "none"`，redirect URI 仅允许 HTTPS 或无 fragment 的 loopback HTTP），浏览器打开 `/web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话；同意页面展示客户端、redirect URI、资源与请求的权限 scope），批准后客户端使用 PKCE `S256` `code_verifier` 在 `POST /api/index.php?route=oauth/token` 换取一次性授权码。刷新使用 `grant_type=refresh_token` 并轮换令牌；撤销使用 `POST /api/index.php?route=oauth/revoke`。刷新要求客户端已注册 `refresh_token` grant 并提供 `client_id`，令牌轮换是原子的（并发刷新只有一个成功），停用客户端及其令牌会立即被拒绝。授权响应（批准、拒绝和校验错误）包含与服务端 origin 一致的 RFC 9207 `iss` 参数，AS 元数据声明 `authorization_response_iss_parameter_supported`。授权码有效期 `CRM_OAUTH_CODE_TTL`（默认 600 秒），访问令牌 `CRM_OAUTH_ACCESS_TTL`（默认 3600 秒），刷新令牌 `CRM_OAUTH_REFRESH_TTL`（默认 30 天）。可选 `resource` 参数（RFC 8707）必须对应本服务器 origin/路径；令牌按保存的 resource 校验且仅在 MCP 路由接受。OAuth 访问令牌（`oat_...`）始终受 scope 限制、永不为 root、仅携带请求的 CRM 权限码，并以 SHA-256 哈希存储；授权码和刷新令牌同样哈希存储。省略 `scope` 时默认授予用户只读 `*.view` 权限。静态 bearer 会话令牌与 `apk_` API 密钥继续受支持。
+流程：公共客户端通过 `POST /api/index.php?route=oauth/register` 注册（兼容 RFC 7591；`token_endpoint_auth_method: "none"`，redirect URI 仅允许 HTTPS 或无 fragment 的 loopback HTTP），浏览器打开 `/web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话；同意页面展示客户端、redirect URI、资源与请求的权限 scope），批准后客户端使用 PKCE `S256` `code_verifier` 在 `POST /api/index.php?route=oauth/token` 换取一次性授权码。刷新使用 `grant_type=refresh_token` 并轮换令牌；撤销使用 `POST /api/index.php?route=oauth/revoke`。刷新要求客户端已注册 `refresh_token` grant 并提供 `client_id`，令牌轮换是原子的（并发刷新只有一个成功），停用客户端及其令牌会立即被拒绝。授权响应（批准、拒绝和校验错误）包含与服务端 origin 一致的 RFC 9207 `iss` 参数，AS 元数据声明 `authorization_response_iss_parameter_supported`。授权码有效期 `CRM_OAUTH_CODE_TTL`（默认 600 秒），访问令牌 `CRM_OAUTH_ACCESS_TTL`（默认 3600 秒），刷新令牌 `CRM_OAUTH_REFRESH_TTL`（默认 30 天）。可选 `resource` 参数（RFC 8707）必须对应本服务器 origin/路径；令牌按保存的 resource 校验且仅在 MCP 路由接受。OAuth 访问令牌（`oat_...`）始终受 scope 限制、永不为 root、仅携带请求的 CRM 权限码，并以 SHA-256 哈希存储；授权码和刷新令牌同样哈希存储。省略 `scope` 时默认授予用户只读 `*.view` 权限。静态 bearer 会话令牌与 `apk_` API 密钥继续受支持；面向自主 MCP 客户端时，运维可通过 `CRM_MCP_DENY_ROOT=1` 禁止 root/platform 凭据（工具调用返回 `ROOT_MCP_ACCESS_DENIED`，root 的 `tools/list` 为空；应改用受限 API 密钥或 OAuth 令牌）。Root 管理员可通过 `crm_admin` 的 `list_oauth_clients`（支持 `q`、`status` 过滤和分页，含活跃令牌数）与 `revoke_oauth_client`（`public_id` 或 `client_id`；需要人工审批；停用客户端并撤销其全部令牌和待处理授权码）管理 OAuth 客户端。停用的 OAuth 客户端在 30 天后惰性清理。
 
 ### RBAC
 
@@ -1065,6 +1065,8 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_rotate_api_key` | 轮换 API 密钥 | api_client.manage | 更新 |
 | `crm_revoke_api_key` | 撤销 API 密钥 | api_client.manage | 更新 |
 | `crm_get_api_key_usage` | 密钥使用量 | api_client.view | 无 |
+| `crm_admin/list_oauth_clients` | 列出 OAuth 2.1 客户端及活跃令牌数（仅 root） | settings.manage | 无 |
+| `crm_admin/revoke_oauth_client` | 停用 OAuth 客户端并撤销其令牌/授权码（仅 root，需审批） | settings.manage | 删除 |
 
 ### 导入 / 导出
 

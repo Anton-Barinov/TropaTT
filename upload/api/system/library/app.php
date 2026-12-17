@@ -3300,6 +3300,9 @@ final class App
                             $authSummary[$targetKey] = substr($value, 0, 64);
                         }
                     }
+                    if (isset($user['is_root'])) {
+                        $authSummary['is_root'] = (bool)$user['is_root'];
+                    }
                     if ($authSummary !== []) {
                         $summary['auth'] = $authSummary;
                     }
