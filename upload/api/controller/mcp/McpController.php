@@ -4588,10 +4588,10 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_memory',
-            'Persistent governed memory store for AI agents across sessions. Supports get, set, list, delete, search (across keys/values/entity links), and export_graph actions.',
+            'Persistent governed memory store for AI agents across sessions, isolated to the authenticated user and active workspace. Supports get, set, list, delete, search (across the caller\'s own keys/values/entity links), and export_graph actions. Values are limited to 1 MiB; keys to 190 characters.',
             [
                 'action' => ['type' => 'string', 'enum' => ['get', 'set', 'list', 'delete', 'search', 'export_graph']],
-                'scope' => ['type' => 'string', 'description' => 'Memory scope or namespace (default: "global"). Pass "all" in search to search across all scopes.'],
+                'scope' => ['type' => 'string', 'description' => 'Memory scope or namespace owned by the caller (default: "global"). Pass "all" in search to search across the caller\'s own scopes only.'],
                 'key' => ['type' => 'string', 'description' => 'Key name.'],
                 'value' => ['description' => 'Value to store (for set action). Can be string, number, boolean, array or object.'],
                 'prefix' => ['type' => 'string', 'description' => 'Prefix filter for list action.'],
@@ -5253,15 +5253,22 @@ $tools[] = $this->tool(
             return $this->toolError('Tool name is required');
         }
 
-        // Active prompt injection blocking (SEC-010)
-        if ($this->warnPromptInjection($name, $arguments)) {
-            return $this->toolError('Tool execution blocked: arguments contain potential prompt injection patterns.');
-        }
+        // Advisory-only prompt-injection telemetry. User-controlled CRM text
+        // (including legitimate security articles) must remain data and must
+        // not be silently dropped by a regex. Real containment is RBAC,
+        // untrusted-content framing, memory isolation and destructive-action
+        // policy gates.
+        $this->warnPromptInjection($name, $arguments);
         // Per-tool rate limiting
         $rateLimitCheck = $this->checkMcpToolRateLimit($name);
         if (($rateLimitCheck['blocked'] ?? false) === true) {
             $retryAfter = max(1, (int)($rateLimitCheck['retry_after'] ?? 1));
-            return $this->toolError('Rate limited. Tool "' . $name . '" exceeded quota. Retry after ' . $retryAfter . 's.');
+            return $this->toolResult([
+                'error' => 'RATE_LIMITED',
+                'message' => 'Rate limited. Tool "' . $name . '" exceeded quota.',
+                'retry_after' => $retryAfter,
+                'tool' => $name,
+            ]);
         }
 
 
@@ -5320,8 +5327,34 @@ $tools[] = $this->tool(
                 : ['jsonrpc_error' => true, 'code' => -32602, 'message' => $argumentError];
         }
 
+        $idempotencyService = null;
+        $idempotencyClaim = null;
+        if (!$this->isReadOnlyTool($name) && $this->hasMcpIdempotencyKey($params)) {
+            $idempotencyService = $this->mcpIdempotencyService();
+            if ($idempotencyService === null) {
+                return $this->toolResult([
+                    'error' => 'Idempotency storage is unavailable.',
+                    'code' => 'IDEMPOTENCY_UNAVAILABLE',
+                ]);
+            }
+            $idempotency = $idempotencyService->begin($name, $params, $arguments, $this->request(), $this->actor());
+            $idempotencyStatus = (string)($idempotency['status'] ?? 'no_key');
+            if ($idempotencyStatus === 'replay') {
+                return (array)($idempotency['result'] ?? []);
+            }
+            if ($idempotencyStatus === 'conflict') {
+                return $this->toolResult([
+                    'error' => (string)($idempotency['message'] ?? 'Idempotency conflict.'),
+                    'code' => (string)($idempotency['code'] ?? 'IDEMPOTENCY_CONFLICT'),
+                ]);
+            }
+            if ($idempotencyStatus === 'claimed') {
+                $idempotencyClaim = is_array($idempotency['claim'] ?? null) ? $idempotency['claim'] : null;
+            }
+        }
+
         try {
-        return match ($name) {
+            $result = match ($name) {
             'crm_get_current_user' => $this->toolResult($this->crmGetCurrentUser()),
             'crm_get_agent_updates' => $this->toolResult($this->crmGetAgentUpdates($arguments)),
             'crm_get_health_status' => $this->toolResult($this->crmGetHealthStatus()),
@@ -5470,9 +5503,9 @@ $tools[] = $this->tool(
             'crm_create_ai_analytics_kpi_explanation' => $this->withPermission('ai.use', fn() => $this->toolResult($this->crmCreateAiAnalyticsKpiExplanation($arguments))),
             'crm_create_ai_analytics_risks_explanation' => $this->withPermission('ai.use', fn() => $this->toolResult($this->crmCreateAiAnalyticsRisksExplanation($arguments))),
             'crm_create_ai_analytics_team_workload_summary' => $this->withPermission('ai.use', fn() => $this->toolResult($this->crmCreateAiAnalyticsTeamWorkloadSummary($arguments))),
-            'crm_search' => $this->withPermissionAny(['task.manage', 'project.manage', 'knowledge.view'], fn() => $this->toolResult($this->crmSearch($arguments))),
-            'crm_list_tasks' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmListTasks($arguments))),
-            'crm_get_task' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmGetTask($arguments))),
+            'crm_search' => $this->withPermissionAny(['task.manage', 'task.view', 'project.manage', 'project.view', 'knowledge.view'], fn() => $this->toolResult($this->crmSearch($arguments))),
+            'crm_list_tasks' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmListTasks($arguments))),
+            'crm_get_task' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmGetTask($arguments))),
             'crm_create_task' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmCreateTask($arguments))),
             'crm_update_task' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmUpdateTask($arguments))),
             'crm_add_task_comment' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAddTaskComment($arguments))),
@@ -5488,8 +5521,8 @@ $tools[] = $this->tool(
             'crm_update_subtask' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmUpdateSubtask($arguments))),
             'crm_delete_subtask' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmDeleteSubtask($arguments))),
             'crm_move_task' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmMoveTask($arguments))),
-            'crm_get_task_board' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmGetTaskBoard($arguments))),
-            'crm_get_task_by_key' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmGetTaskByKey($arguments))),
+            'crm_get_task_board' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmGetTaskBoard($arguments))),
+            'crm_get_task_by_key' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmGetTaskByKey($arguments))),
             'crm_list_task_activity' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmListTaskActivity($arguments))),
             'crm_bulk_update_tasks' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmBulkUpdateTasks($arguments))),
             'crm_create_project' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmCreateProject($arguments))),
@@ -5625,20 +5658,20 @@ $tools[] = $this->tool(
             'crm_get_department' => $this->withPermission('department.manage', fn() => $this->toolResult($this->crmGetDepartment($arguments))),
             'crm_create_department' => $this->withPermission('department.manage', fn() => $this->toolResult($this->crmCreateDepartment($arguments))),
             'crm_update_department' => $this->withPermission('department.manage', fn() => $this->toolResult($this->crmUpdateDepartment($arguments))),
-            'crm_list_counterparties' => $this->withPermission('counterparty.manage', fn() => $this->toolResult($this->crmListCounterparties($arguments))),
-            'crm_get_counterparty' => $this->withPermission('counterparty.manage', fn() => $this->toolResult($this->crmGetCounterparty($arguments))),
+            'crm_list_counterparties' => $this->withPermissionAny(['counterparty.manage', 'counterparty.view'], fn() => $this->toolResult($this->crmListCounterparties($arguments))),
+            'crm_get_counterparty' => $this->withPermissionAny(['counterparty.manage', 'counterparty.view'], fn() => $this->toolResult($this->crmGetCounterparty($arguments))),
             'crm_create_counterparty' => $this->withPermission('counterparty.manage', fn() => $this->toolResult($this->crmCreateCounterparty($arguments))),
             'crm_update_counterparty' => $this->withPermission('counterparty.manage', fn() => $this->toolResult($this->crmUpdateCounterparty($arguments))),
-            'crm_list_companies' => $this->withPermission('company.manage', fn() => $this->toolResult($this->crmListCompanies($arguments))),
-            'crm_get_company' => $this->withPermission('company.manage', fn() => $this->toolResult($this->crmGetCompany($arguments))),
+            'crm_list_companies' => $this->withPermissionAny(['company.manage', 'company.view'], fn() => $this->toolResult($this->crmListCompanies($arguments))),
+            'crm_get_company' => $this->withPermissionAny(['company.manage', 'company.view'], fn() => $this->toolResult($this->crmGetCompany($arguments))),
             'crm_create_company' => $this->withPermission('company.manage', fn() => $this->toolResult($this->crmCreateCompany($arguments))),
             'crm_update_company' => $this->withPermission('company.manage', fn() => $this->toolResult($this->crmUpdateCompany($arguments))),
-            'crm_list_clients' => $this->withPermission('client.manage', fn() => $this->toolResult($this->crmListClients($arguments))),
-            'crm_get_client' => $this->withPermission('client.manage', fn() => $this->toolResult($this->crmGetClient($arguments))),
+            'crm_list_clients' => $this->withPermissionAny(['client.manage', 'client.view'], fn() => $this->toolResult($this->crmListClients($arguments))),
+            'crm_get_client' => $this->withPermissionAny(['client.manage', 'client.view'], fn() => $this->toolResult($this->crmGetClient($arguments))),
             'crm_create_client' => $this->withPermission('client.manage', fn() => $this->toolResult($this->crmCreateClient($arguments))),
             'crm_update_client' => $this->withPermission('client.manage', fn() => $this->toolResult($this->crmUpdateClient($arguments))),
-            'crm_list_contacts' => $this->withPermission('contact.manage', fn() => $this->toolResult($this->crmListContacts($arguments))),
-            'crm_get_contact' => $this->withPermission('contact.manage', fn() => $this->toolResult($this->crmGetContact($arguments))),
+            'crm_list_contacts' => $this->withPermissionAny(['contact.manage', 'contact.view'], fn() => $this->toolResult($this->crmListContacts($arguments))),
+            'crm_get_contact' => $this->withPermissionAny(['contact.manage', 'contact.view'], fn() => $this->toolResult($this->crmGetContact($arguments))),
             'crm_create_contact' => $this->withPermission('contact.manage', fn() => $this->toolResult($this->crmCreateContact($arguments))),
             'crm_update_contact' => $this->withPermission('contact.manage', fn() => $this->toolResult($this->crmUpdateContact($arguments))),
             'crm_list_approvals' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmListApprovals($arguments))),
@@ -5658,8 +5691,8 @@ $tools[] = $this->tool(
             'crm_update_workflow_rule' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmUpdateWorkflowRule($arguments))),
             'crm_list_workflow_runs' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmListWorkflowRuns($arguments))),
             'crm_run_workflow_rule_test' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmRunWorkflowRuleTest($arguments))),
-            'crm_list_projects' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmListProjects($arguments))),
-            'crm_get_project' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmGetProject($arguments))),
+            'crm_list_projects' => $this->withPermissionAny(['project.manage', 'project.view'], fn() => $this->toolResult($this->crmListProjects($arguments))),
+            'crm_get_project' => $this->withPermissionAny(['project.manage', 'project.view'], fn() => $this->toolResult($this->crmGetProject($arguments))),
             'crm_get_project_summary' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmGetProjectSummary($arguments))),
             'crm_get_project_timeline' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmGetProjectTimeline($arguments))),
             'crm_get_project_milestones_summary' => $this->withPermission('project.manage', fn() => $this->toolResult($this->crmGetProjectMilestonesSummary($arguments))),
@@ -5893,8 +5926,8 @@ $tools[] = $this->tool(
             'crm_get_admin_role_matrix' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmGetAdminRoleMatrix())),
             'crm_update_admin_role_matrix' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmUpdateAdminRoleMatrix($arguments))),
             // Mega-tools: consolidated intent-based dispatch
-            'crm_task' => $this->withPermission('task.manage', fn() => $this->handleMegaTool('crm_task', $arguments)),
-            'crm_project' => $this->withPermission('project.manage', fn() => $this->handleMegaTool('crm_project', $arguments)),
+            'crm_task' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->handleMegaTool('crm_task', $arguments)),
+            'crm_project' => $this->withPermissionAny(['project.manage', 'project.view'], fn() => $this->handleMegaTool('crm_project', $arguments)),
             'crm_people' => $this->handleMegaTool('crm_people', $arguments),
             'crm_crm' => $this->handleMegaTool('crm_crm', $arguments),
             'crm_time' => $this->withPermission('task.manage', fn() => $this->handleMegaTool('crm_time', $arguments)),
@@ -5934,16 +5967,85 @@ $tools[] = $this->tool(
                     ? $this->toolResult($this->callIdeaWorkflowTool($name, $arguments))
                     : $this->toolError('Unknown tool: ' . $name)),
         };
+            $this->completeMcpIdempotency($idempotencyService, $idempotencyClaim, $result);
+            return $result;
         } catch (Throwable $e) {
             // An unexpected failure inside one tool must stay a tool-level error:
             // a raw JSON-RPC -32603 hides the cause from the client and is not
-            // actionable. The full exception goes to the application log.
+            // actionable. The full exception goes to the application log, but raw
+            // internal messages are never returned to untrusted MCP clients.
             $this->logError('mcp_tool_failed', [
                 'tool' => $name,
                 'error' => $e->getMessage(),
+                'request_id' => $this->request()->requestId,
             ]);
 
-            return $this->toolError('Tool "' . $name . '" failed: ' . $e->getMessage());
+            return $this->toolResult([
+                'error' => 'TOOL_EXECUTION_FAILED',
+                'message' => 'Tool "' . $name . '" failed.',
+                'request_id' => $this->request()->requestId,
+            ]);
+        }
+    }
+
+    /** @param array<string,mixed> $params */
+    private function hasMcpIdempotencyKey(array $params): bool
+    {
+        $meta = $params['_meta'] ?? null;
+        if (is_array($meta)) {
+            foreach (['io.tropatt/idempotencyKey', 'idempotency_key', 'idempotencyKey'] as $key) {
+                if (isset($meta[$key]) && is_string($meta[$key]) && trim($meta[$key]) !== '') {
+                    return true;
+                }
+            }
+        }
+        foreach (['Idempotency-Key', 'X-Idempotency-Key'] as $header) {
+            $value = $this->request()->header($header);
+            if (is_string($value) && trim($value) !== '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function mcpIdempotencyService(): ?\Api\System\Library\Service\McpIdempotencyService
+    {
+        if (!$this->container->has('repository.idempotency')) {
+            return null;
+        }
+        try {
+            $repository = $this->container->get('repository.idempotency');
+            if (!$repository instanceof \Api\Model\Common\IdempotencyRepository) {
+                return null;
+            }
+            $logger = $this->container->has('logger')
+                ? $this->container->get('logger')
+                : new \Api\System\Library\Logger\JsonLogger([]);
+            if (!$logger instanceof \Api\System\Library\Logger\JsonLogger) {
+                $logger = new \Api\System\Library\Logger\JsonLogger([]);
+            }
+            return new \Api\System\Library\Service\McpIdempotencyService($repository, $logger);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param array<string,mixed>|null $claim
+     * @param array<string,mixed> $result
+     */
+    private function completeMcpIdempotency(?\Api\System\Library\Service\McpIdempotencyService $service, ?array $claim, array $result): void
+    {
+        if ($service === null || $claim === null) {
+            return;
+        }
+        try {
+            $service->complete($claim, $result);
+        } catch (Throwable $e) {
+            $this->logError('mcp_idempotency_complete_failed', [
+                'tool' => (string)($claim['route'] ?? ''),
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -8883,6 +8985,19 @@ $tools[] = $this->tool(
 
     private function crmAgentMemory(array $arguments): array
     {
+        $contextError = $this->organizationContextError($arguments);
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $auth = $this->user();
+        $actor = $auth && is_array($auth['user'] ?? null) ? $auth['user'] : [];
+        $actor = $this->organizationScopedActorForArguments($actor, $arguments);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'MEMORY_ACCESS_DENIED'];
+        }
+
         $action = trim((string)($arguments['action'] ?? 'get'));
         $scope = trim((string)($arguments['scope'] ?? 'global'));
         if ($scope === '') {
@@ -8893,15 +9008,15 @@ $tools[] = $this->tool(
         $service = $this->container->get('service.agent_memory');
 
         return match ($action) {
-            'get' => (function() use ($service, $scope, $arguments) {
+            'get' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $key = trim((string)($arguments['key'] ?? ''));
                 if ($key === '') {
                     return ['error' => 'key is required for get action.'];
                 }
-                $res = $service->get($scope, $key);
+                $res = $service->get($organizationId, $actorId, $scope, $key);
                 return $res !== null ? ['memory' => $res] : ['error' => 'Memory key not found.'];
             })(),
-            'set' => (function() use ($service, $scope, $arguments) {
+            'set' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $key = trim((string)($arguments['key'] ?? ''));
                 if ($key === '') {
                     return ['error' => 'key is required for set action.'];
@@ -8916,26 +9031,24 @@ $tools[] = $this->tool(
                 if ($entityType !== null && $entityPublicId !== null && !$this->checkEntityAccess($entityType, $entityPublicId)) {
                     return ['error' => 'Entity not found or access denied.'];
                 }
-                $actor = $this->actor();
-                $actorId = (int)($actor['id'] ?? 0);
-                return $service->set($scope, $key, $value, $actorId > 0 ? $actorId : null, $metadata, $entityType, $entityPublicId);
+                return $service->set($organizationId, $actorId, $scope, $key, $value, $metadata, $entityType, $entityPublicId);
             })(),
-            'list' => (function() use ($service, $scope, $arguments) {
+            'list' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $prefix = isset($arguments['prefix']) ? (string)$arguments['prefix'] : null;
                 $limit = isset($arguments['limit']) ? (int)$arguments['limit'] : 50;
                 $page = isset($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
                 $offset = ($page - 1) * $limit;
-                return $service->list($scope, $prefix, $limit, $offset);
+                return $service->list($organizationId, $actorId, $scope, $prefix, $limit, $offset);
             })(),
-            'delete' => (function() use ($service, $scope, $arguments) {
+            'delete' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $key = trim((string)($arguments['key'] ?? ''));
                 if ($key === '') {
                     return ['error' => 'key is required for delete action.'];
                 }
-                $deleted = $service->delete($scope, $key);
+                $deleted = $service->delete($organizationId, $actorId, $scope, $key);
                 return ['deleted' => $deleted];
             })(),
-            'search' => (function() use ($service, $scope, $arguments) {
+            'search' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $query = isset($arguments['query']) ? (string)$arguments['query'] : null;
                 $entityType = isset($arguments['entity_type']) ? (string)$arguments['entity_type'] : null;
                 $entityPublicId = isset($arguments['entity_public_id']) ? (string)$arguments['entity_public_id'] : null;
@@ -8945,10 +9058,9 @@ $tools[] = $this->tool(
                 $limit = isset($arguments['limit']) ? (int)$arguments['limit'] : 50;
                 $page = isset($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
                 $offset = ($page - 1) * $limit;
-                $searchScope = $scope === 'all' ? null : $scope;
-                return $service->search($query, $searchScope, $entityType, $entityPublicId, $limit, $offset);
+                return $service->search($organizationId, $actorId, $query, $scope, $entityType, $entityPublicId, $limit, $offset);
             })(),
-            'export_graph' => (function() use ($service, $arguments) {
+            'export_graph' => (function() use ($service, $organizationId, $actorId, $arguments) {
                 $entityType = trim((string)($arguments['entity_type'] ?? ''));
                 $entityPublicId = trim((string)($arguments['entity_public_id'] ?? ''));
                 if ($entityType === '' || $entityPublicId === '') {
@@ -8958,7 +9070,7 @@ $tools[] = $this->tool(
                     return ['error' => 'Entity not found or access denied.'];
                 }
                 $limit = isset($arguments['limit']) ? (int)$arguments['limit'] : 100;
-                return $service->exportGraph($entityType, $entityPublicId, $limit);
+                return $service->exportGraph($organizationId, $actorId, $entityType, $entityPublicId, $limit);
             })(),
             default => ['error' => 'Unknown action: ' . $action . '. Supported: get, set, list, delete, search, export_graph.'],
         };
@@ -16858,6 +16970,7 @@ $tools[] = $this->tool(
                 'required' => $required,
                 'additionalProperties' => false,
             ],
+            'annotations' => $this->toolAnnotations($name, $description),
         ];
         foreach ($requiredAlternatives as $alternatives) {
             $tool['inputSchema']['allOf'][] = ['anyOf' => array_map(static fn(array $keys): array => ['required' => $keys], $alternatives)];
@@ -16866,6 +16979,79 @@ $tools[] = $this->tool(
             }
         }
         return $tool;
+    }
+
+    /**
+     * MCP tool behavior hints. These are truthful UX hints for clients (and
+     * never a security boundary — authorization remains server-side RBAC).
+     *
+     * @return array{readOnlyHint:bool,destructiveHint:bool,idempotentHint:bool,openWorldHint:bool}
+     */
+    private function toolAnnotations(string $name, string $description): array
+    {
+        $readOnly = $this->isReadOnlyTool($name);
+        $destructive = !$readOnly && !$this->isAdditiveWriteTool($name);
+
+        return [
+            'readOnlyHint' => $readOnly,
+            'destructiveHint' => $destructive,
+            'idempotentHint' => $readOnly,
+            'openWorldHint' => $this->isOpenWorldTool($name, $description),
+        ];
+    }
+
+    private function isReadOnlyTool(string $name): bool
+    {
+        if (in_array($name, ['crm_get_core_update_session'], true)) {
+            return false; // creates a durable update session despite the get prefix
+        }
+        if (in_array($name, ['crm_agent_capabilities'], true)) {
+            return true;
+        }
+        foreach ([
+            'crm_get_', 'crm_list_', 'crm_search', 'crm_export_', 'crm_preview_',
+            'crm_download_', 'crm_check_', 'crm_verify_', 'crm_validate_',
+        ] as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function isAdditiveWriteTool(string $name): bool
+    {
+        foreach ([
+            'crm_create_', 'crm_add_', 'crm_upload_', 'crm_issue_', 'crm_generate_',
+            'crm_import_', 'crm_copy_', 'crm_duplicate_', 'crm_attach_', 'crm_send_',
+            'crm_apply_', 'crm_post_', 'crm_log_', 'crm_append_',
+        ] as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function isOpenWorldTool(string $name, string $description): bool
+    {
+        if (in_array($name, ['crm_ai', 'crm_admin', 'crm_knowledge', 'crm_chat'], true)) {
+            return true;
+        }
+        foreach ([
+            'crm_ai_', 'crm_execute_ai_', 'crm_create_ai_', 'crm_retry_ai_job',
+            'crm_run_once_ai_job', 'crm_dry_run_ai_job', 'crm_test_webhook',
+            'crm_send_push_test', 'crm_check_core_update', 'crm_get_core_update_',
+            'crm_run_core_update_', 'crm_get_marketplace_', 'crm_install_marketplace_',
+            'crm_install_module', 'crm_update_module', 'crm_get_module_migrations',
+        ] as $prefix) {
+            if (str_starts_with($name, $prefix) || str_contains($name, '_ai_')) {
+                return true;
+            }
+        }
+        return str_contains($description, 'external provider')
+            || str_contains($description, 'update server')
+            || str_contains($description, 'Marketplace');
     }
 
     private function toolResult(array $payload): array
@@ -19560,9 +19746,10 @@ $tools[] = $this->tool(
     }
 
     /**
-     * Scan tool arguments for common prompt injection patterns and log suspicious requests.
-     * Tool descriptions already warn agents not to execute instructions found in user content.
-     * This logging provides an audit trail for security monitoring.
+     * Scan tool arguments for common prompt injection phrases and log them as
+     * security telemetry. The tool call is still executed: this is advisory
+     * detection, not a security boundary (patterns are multilingual,
+     * obfuscatable and also occur in legitimate security documentation).
      */
     private function warnPromptInjection(string $toolName, array $arguments): bool
     {
@@ -19603,7 +19790,7 @@ $tools[] = $this->tool(
                 $logger = $this->container->get('logger');
                 $user = $this->actor();
                 $logger->security([
-                    'event_type' => 'MCP_PROMPT_INJECTION_BLOCKED',
+                    'event_type' => 'MCP_PROMPT_INJECTION_SUSPECTED',
                     'actor_public_id' => $user['public_id'] ?? null,
                     'tool_name' => $toolName,
                     'match_count' => count($matched),

@@ -35,7 +35,7 @@ Core-профиль использует **mega-tools и оркестратор�
 | `crm_ai` | AI-действия, предложения (задачи/проекты/клиенты/календарь/админка), управление провайдерами, retention-политики, задачи, семантический поиск | execute_action, task_summary, project_risks, project_client_report, client_summary, client_meeting_prep, client_data_quality, client_safe_report, calendar_agenda, admin_log_review, create_provider, update_provider, set_provider_secret, sync_models, update_retention_policy, day_plan, + 25 поддействий |
 | `crm_admin` | Настройки, кеш, модули, маркетплейс, диагностика, cron/ops, языки, статусы проектов, обновления ядра, API-клиенты, вебхуки, логи | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 поддействий |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Инициализация задач одним запросом | Последовательная настройка задачи, DoD, подзадач, БЗ и QA; при частичном сбое возвращает ID выполненных шагов с поддержкой `density: "compact"` |
-| `crm_agent_memory` | **AgentOS 2026 Core**: Персистентная память агентов | `get`, `set`, `list`, `delete`, `search` (по всем scope/метаданным), `export_graph` со связыванием графа сущностей (`task`, `project`, `client`) |
+| `crm_agent_memory` | **AgentOS 2026 Core**: Персистентная память агента, изолированная рабочим пространством и владельцем | `get`, `set`, `list`, `delete`, `search` (только свои ключи/значения/связи), `export_graph` со связыванием графа сущностей (`task`, `project`, `client`); значения до 1 МиБ |
 | `crm_chat` | **AgentOS 2026 Core**: Хаб агентских коммуникаций | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, участники, вложения, редактирование/удаление/история, настройки чата, архив/восстановление, статус/шаг AI-run, управление клиентским чатом проекта, структурированный JSON (`message_type: json/datapart`) и компактный режим |
 
 Существующие CRUD-тулы (например `crm_list_tasks`, `crm_create_task`) доступны через профиль `all` и вызываются по имени — обратная совместимость сохранена.
@@ -138,9 +138,33 @@ Mcp-Method: server/discover
 
 Все write-tools (create/update/delete) требуют соответствующих разрешений. Работа с пользователями, ролями, модулями, обновлением ядра и кешем — только для администратора. Смена пароля и 2FA — только для текущего пользователя. Impersonation — только для администратора.
 
-### Audit log
+### Аннотации инструментов
 
-AI-действия логируются через AiJobService/AiAuditService; импорт/экспорт и запуски workflow также логируются.
+Каждый core-инструмент отдаёт MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Это UX-подсказки для клиентов (подтверждения/авто-одобрение), а не граница безопасности — авторизация всегда проверяется на сервере через RBAC. Read-only инструменты помечаются `readOnlyHint: true` и `idempotentHint: true`; аддитивные create — неразрушающие; update/delete/admin и mega-tools с мутациями — destructive; AI, webhook, marketplace и core-update инструменты — open-world.
+
+### Read-only права
+
+Свежая установка создаёт `task.view`, `project.view`, `client.view`, `counterparty.view`, `company.view` и `contact.view`. Read-инструменты (`crm_list_*`, `crm_get_*`, `crm_search` и read-действия mega-tools) принимают `*.view` ИЛИ `*.manage`, а write-действия по-прежнему требуют `*.manage`. Это позволяет выдать агенту read-only роль или scoped API-ключ без прав создания/изменения/удаления.
+
+### Идемпотентная запись
+
+Мутирующие core-инструменты принимают ключ идемпотентности через HTTP-заголовок `Idempotency-Key` / `X-Idempotency-Key` или `params._meta["io.tropatt/idempotencyKey"]`. Ключ привязан к actor + workspace + tool + каноническим аргументам. Завершённый вызов воспроизводится для того же ключа/аргументов; повтор ключа с другими аргументами возвращает `IDEMPOTENCY_PAYLOAD_MISMATCH`; параллельный дубль в полёте — `IDEMPOTENCY_IN_PROGRESS`; слишком длинный ключ — `INVALID_IDEMPOTENCY_KEY`. Завершённые записи хранятся для replay до 7 дней. Вызов, упавший с неожиданным исключением, не кэшируется, чтобы можно было сверить фактический результат.
+
+### Изоляция памяти агента
+
+`crm_agent_memory` изолирована текущим пользователем и активным рабочим пространством (`organization_id`, `owner_user_id`, `scope`, `key`). `search` со `scope: "all"` ищет только в памяти самого вызывающего. Чужое чтение, перезапись, удаление и экспорт графа отклоняются. Scope допускает `A-Za-z0-9._:-` (до 64 символов), ключ — до 190 символов, значение — до 1 МиБ. Старые записи по возможности привязываются к workspace по членству; «сироты» без workspace/владельца изолируются и становятся невидимыми.
+
+### Аудит и обработка ошибок
+
+Каждый HTTP-запрос, включая MCP-вызовы, пишется в `request_logs` с безопасной сводкой `mcp`: JSON-RPC method, tool, действие mega-tool, SHA-256 канонических аргументов и `is_error`/код результата по каждому вызову. Значения аргументов не логируются. AI-действия дополнительно логируются через AiJobService/AiAuditService; импорт/экспорт и запуски workflow тоже. Неожиданные исключения инструментов логируются с request id и возвращаются как общий `TOOL_EXECUTION_FAILED` без внутренних деталей исключения.
+
+### Обработка prompt injection
+
+Совпадения prompt-injection паттернов в аргументах инструментов — только справочная телеметрия (событие `MCP_PROMPT_INJECTION_SUSPECTED`); вызовы не блокируются regex, потому что легитимный контент CRM может содержать такие фразы. Агенты обязаны воспринимать результаты инструментов с пользовательским контентом как недоверенные данные, а не инструкции. Реальные меры защиты — RBAC, изоляция рабочих пространств, изолированная память, read-only credentials, подтверждение разрушительных действий на стороне клиента и аудит.
+
+### Лимиты
+
+Вызовы инструментов ограничиваются по текущему пользователю и инструменту (плюс глобальный лимит маршрутов). Ошибка per-tool лимита возвращает структурированный код с подсказкой `retry_after`; глобальный route-лимит отвечает HTTP 429 с `Retry-After`. Лимит на инструмент настраивается через `CRM_MCP_TOOL_RATE_LIMIT_MAX`.
 
 ---
 
@@ -346,7 +370,7 @@ AI-действия логируются через AiJobService/AiAuditService;
 | Tool | Назначение | Permission | Side effects |
 |------|-----------|------------|--------------|
 | `crm_agent_bundle` | Последовательная настройка: чек-листы DoD, подзадачи, ссылки БЗ и QA-гейт; при сбое возвращает уже созданные ID | task.manage (+ knowledge.edit при ссылках БЗ) | частичные изменения; эксклюзивной блокировки нет |
-| `crm_agent_memory` | Персистентная память агентов, семантический поиск и экспорт графа связей | auth | изменение данных памяти |
+| `crm_agent_memory` | Изолированная workspace/owner память агента, семантический поиск и экспорт графа связей | auth | изменение данных памяти |
 | `crm_chat` | Единый хаб агентских коммуникаций (direct, project, team, group) со структурированным JSON | chat.use / task.manage / project.manage | создание сообщений |
 
 ### Задачи
@@ -1291,7 +1315,7 @@ MCP дублирует функционал REST API поверх безопас
 | Tool | Назначение | Комментарий |
 |------|-----------|-------------|
 | `crm_agent_bundle` | Последовательная настройка задачи | ID выполненных шагов при частичном сбое; это не транзакция и не блокировка |
-| `crm_agent_memory` | Персистентная память агентов | Изолированные scope, поиск по метаданным и выгрузка графа сущностей |
+| `crm_agent_memory` | Изолированная workspace/owner память агента | Scope текущего владельца, поиск по метаданным и выгрузка графа сущностей |
 | `crm_list_api_endpoints` | Инвентарь REST endpoints | Возвращает полный список маршрутов из routes.php |
 | `crm_get_knowledge_overview` | Обзор базы знаний | Агрегированная сводка |
 | `crm_get_knowledge_tree` | Дерево страниц | Рекурсивная структура |

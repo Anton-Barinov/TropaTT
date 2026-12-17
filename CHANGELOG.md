@@ -6,8 +6,12 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 
 ## Unreleased
 
+### Added
+- **Agent Safety & Reliability Foundations**: `crm_agent_memory` is now isolated by workspace and owner (migration `20261217_000002_agent_memory_scope` backfills legacy rows, adds scoped uniqueness and enforces 1 MiB values / 190-char keys); new read-only permissions `task.view`, `project.view`, `client.view`, `counterparty.view`, `company.view`, `contact.view` let agents read tasks/projects/CRM entities without write rights; all MCP tools expose behavior annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`); MCP mutating calls support durable idempotency keys (`Idempotency-Key` / `X-Idempotency-Key` / `params._meta["io.tropatt/idempotencyKey"]`) bound to actor, workspace, tool and canonical arguments; MCP request logs now include secret-free tool/action/argument-hash/outcome summaries.
+
 ### Fixed
 - **Custom Fields Admin UI**: The custom field creation and edit dialogs now send the REST API contract fields (`scope`, `code`, `type`, `options`, `is_required`) and use the controller's allowlists for entity scopes and field types; the list shows the actual `scope`/`code`/`type` values, select/multiselect options can be entered comma-separated, and the previously inactive edit action now updates fields via `PATCH`. Added localized dialog/validation strings (ru/en/zh).
+- **MCP Error Safety & Prompt-Injection Telemetry**: Unexpected MCP tool exceptions now log details server-side and return a generic `TOOL_EXECUTION_FAILED` with `request_id` (no raw exception text); per-tool rate limits return structured `RATE_LIMITED` errors with `retry_after`; prompt-injection regexes are advisory telemetry only and no longer block legitimate CRM content.
 
 ## [v0.2.0.22] - 2026-12-17
 

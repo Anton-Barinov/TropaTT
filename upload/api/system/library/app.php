@@ -192,6 +192,7 @@ final class App
         $routePath = $request->path;
         $statusCode = 200;
         $resultCode = 'OK';
+        $mcpResponsePayload = null;
 
         try {
             if ($request->method === 'OPTIONS') {
@@ -719,6 +720,9 @@ final class App
                     );
                 }
                 $rawPayload = $result->payload();
+                if ($routePath === '/api/v1/mcp') {
+                    $mcpResponsePayload = $rawPayload;
+                }
                 $resultCode = 'MCP_JSON_RPC';
                 if (is_array($rawPayload)) {
                     $resultCode = (string)($rawPayload['error']['code']
@@ -857,7 +861,7 @@ final class App
                 'user_agent' => $request->userAgent(),
                 'route' => $routePath,
                 'method' => $request->method,
-                'payload' => $this->buildSafeRequestPayload($request),
+                'payload' => $this->buildSafeRequestPayload($request, $mcpResponsePayload),
                 'response_status' => $statusCode,
                 'result_code' => $resultCode,
                 'execution_time_ms' => $duration,
@@ -2987,7 +2991,8 @@ final class App
         return $ip;
     }
 
-    private function buildSafeRequestPayload(Request $request): array
+    /** @param array<string,mixed>|null $mcpResponsePayload */
+    private function buildSafeRequestPayload(Request $request, ?array $mcpResponsePayload = null): array
     {
         $input = $request->allInput();
         $safeKeys = [
@@ -3066,7 +3071,120 @@ final class App
             $safe['_omitted_fields_count'] = $omitted;
         }
 
+        $mcpAudit = $this->buildMcpRequestAudit($request, $mcpResponsePayload);
+        if ($mcpAudit !== null) {
+            $safe['mcp'] = $mcpAudit;
+        }
+
         return $safe;
+    }
+
+    /**
+     * Safe, secret-free audit summary for MCP JSON-RPC calls stored in
+     * request_logs: method, tool, mega-tool action, SHA-256 of canonical
+     * arguments and the per-call outcome. Argument values are never logged.
+     *
+     * @param array<string,mixed>|null $responsePayload
+     * @return array<string,mixed>|null
+     */
+    private function buildMcpRequestAudit(Request $request, ?array $responsePayload = null): ?array
+    {
+        $route = trim((string)($request->query['route'] ?? ''), '/');
+        $isMcp = $request->path === '/api/v1/mcp' || $request->path === '/api/index.php?route=api/v1/mcp' || $route === 'api/v1/mcp';
+        if (!$isMcp) {
+            return null;
+        }
+        $decodedRequest = json_decode($request->rawBody, true);
+        if (!is_array($decodedRequest)) {
+            return null;
+        }
+        $messages = array_is_list($decodedRequest) ? $decodedRequest : [$decodedRequest];
+        $messages = array_slice($messages, 0, 20);
+
+        $responses = [];
+        if ($responsePayload !== null) {
+            if (isset($responsePayload['jsonrpc'])) {
+                $responses = [$responsePayload];
+            } elseif (array_is_list($responsePayload)) {
+                $responses = array_slice($responsePayload, 0, 20);
+            }
+        }
+        $responseById = [];
+        foreach ($responses as $index => $response) {
+            if (!is_array($response)) {
+                continue;
+            }
+            $id = $response['id'] ?? null;
+            if (is_string($id) || is_int($id)) {
+                $responseById['id:' . (string)$id] = $response;
+            }
+            $responseById['idx:' . (string)$index] = $response;
+        }
+
+        $calls = [];
+        foreach ($messages as $index => $message) {
+            if (!is_array($message)) {
+                continue;
+            }
+            $method = trim((string)($message['method'] ?? ''));
+            $params = is_array($message['params'] ?? null) ? $message['params'] : [];
+            $entry = ['method' => $method !== '' ? $method : 'unknown'];
+            $tool = is_string($params['name'] ?? null) ? trim((string)$params['name']) : '';
+            if ($tool !== '') {
+                $entry['tool'] = $tool;
+            }
+            $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+            $action = is_string($arguments['action'] ?? null) ? trim((string)$arguments['action']) : '';
+            if ($action !== '') {
+                $entry['action'] = substr($action, 0, 64);
+            }
+            $entry['arguments_sha256'] = hash('sha256', $this->canonicalAuditJson(
+                ['tool' => $tool, 'arguments' => $arguments]
+            ));
+
+            $response = null;
+            $id = $message['id'] ?? null;
+            if (is_string($id) || is_int($id)) {
+                $response = $responseById['id:' . (string)$id] ?? null;
+            }
+            if ($response === null) {
+                $response = $responseById['idx:' . (string)$index] ?? null;
+            }
+            if (is_array($response)) {
+                if (isset($response['error']) && is_array($response['error'])) {
+                    $entry['is_error'] = true;
+                    $entry['error_code'] = $response['error']['code'] ?? null;
+                } elseif (is_array($response['result'] ?? null)) {
+                    $entry['is_error'] = (bool)($response['result']['isError'] ?? false);
+                    $structured = $response['result']['structuredContent'] ?? null;
+                    if (is_array($structured) && is_string($structured['code'] ?? null)) {
+                        $entry['result_code'] = substr((string)$structured['code'], 0, 64);
+                    }
+                }
+            }
+            $calls[] = $entry;
+        }
+
+        return ['rpc_count' => count($calls), 'calls' => $calls];
+    }
+
+    /** @param mixed $value */
+    private function canonicalAuditJson(mixed $value): string
+    {
+        $canonicalize = static function (mixed $node) use (&$canonicalize): mixed {
+            if (!is_array($node)) {
+                return $node;
+            }
+            if (!array_is_list($node)) {
+                ksort($node);
+            }
+            foreach ($node as $key => $item) {
+                $node[$key] = $canonicalize($item);
+            }
+            return $node;
+        };
+        $encoded = json_encode($canonicalize($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return is_string($encoded) ? $encoded : '{}';
     }
 
     private function isAiRoute(string $routePath): bool
