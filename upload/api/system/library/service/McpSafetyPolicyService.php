@@ -1,0 +1,377 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+/**
+ * MCP safety policy: strict optimistic concurrency, control arguments and the
+ * classification of destructive/admin actions that require a dry-run preview
+ * and human approval.
+ *
+ * Pure policy logic (no database access) so it can be unit-tested and reused
+ * by the controller, approval service and documentation checks.
+ */
+final class McpSafetyPolicyService
+{
+    public const CODE_ROW_VERSION_REQUIRED = 'ROW_VERSION_REQUIRED';
+    public const CODE_INVALID_ROW_VERSION = 'INVALID_ROW_VERSION';
+    public const CODE_ROW_VERSION_CONFLICT = 'ROW_VERSION_CONFLICT';
+
+    /** @var array<string,mixed> */
+    private array $config;
+
+    /** @param array<string,mixed>|null $config */
+    public function __construct(?array $config = null)
+    {
+        if ($config === null) {
+            $path = dirname(__DIR__, 3) . '/config/mcp_policy.php';
+            $loaded = is_file($path) ? require $path : [];
+            $config = is_array($loaded) ? $loaded : [];
+        }
+        $this->config = $config;
+    }
+
+    /** @return array<string,mixed> */
+    public function config(): array
+    {
+        return $this->config;
+    }
+
+    public function concurrencyEnabled(): bool
+    {
+        return (bool)($this->config['concurrency']['enabled'] ?? true);
+    }
+
+    public function approvalEnabled(): bool
+    {
+        return (bool)($this->config['approvals']['enabled'] ?? true);
+    }
+
+    public function approvalTtlSeconds(): int
+    {
+        $ttl = (int)($this->config['approvals']['ttl_seconds'] ?? 900);
+        return max(60, min(86400, $ttl));
+    }
+
+    /** @return list<string> */
+    public function controlArgumentNames(): array
+    {
+        $names = $this->config['approvals']['control_args'] ?? ['dry_run', 'approval_public_id'];
+        return array_values(array_filter(array_map('strval', (array)$names), static fn(string $v): bool => $v !== ''));
+    }
+
+    /**
+     * Properties injected into tools/list schemas for destructive tools and
+     * mega-tools so dry-run and approval retries pass schema validation.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    public function controlArgumentSchema(): array
+    {
+        return [
+            'dry_run' => [
+                'type' => 'boolean',
+                'description' => 'Preview a destructive action without executing it. No changes are written.',
+            ],
+            'approval_public_id' => [
+                'type' => 'string',
+                'description' => 'Single-use approval request public id (apr_...) from crm_action_approval that matches this tool and exact arguments.',
+            ],
+        ];
+    }
+
+    public function needsControlArgs(string $toolName): bool
+    {
+        if ($this->isMegaTool($toolName)) {
+            return true;
+        }
+        if ($this->isExemptTool($toolName)) {
+            return false;
+        }
+        return $this->isDestructiveToolName($toolName);
+    }
+
+    public function isMegaTool(string $toolName): bool
+    {
+        $mega = array_map('strval', (array)($this->config['approvals']['mega_tools'] ?? []));
+        return in_array($toolName, $mega, true);
+    }
+
+    private function isExemptTool(string $toolName): bool
+    {
+        $exempt = array_map('strval', (array)($this->config['approvals']['exempt_tools'] ?? []));
+        return in_array($toolName, $exempt, true);
+    }
+
+    private function isDestructiveToolName(string $toolName): bool
+    {
+        foreach ((array)($this->config['approvals']['destructive_tools'] ?? []) as $name) {
+            if ($toolName === (string)$name) {
+                return true;
+            }
+        }
+        foreach ((array)($this->config['approvals']['destructive_prefixes'] ?? []) as $prefix) {
+            $prefix = (string)$prefix;
+            if ($prefix !== '' && str_starts_with($toolName, $prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @param array<string,mixed> $arguments */
+    public function requiresApproval(string $toolName, array $arguments): bool
+    {
+        if (!$this->approvalEnabled() || $this->isExemptTool($toolName)) {
+            return false;
+        }
+        if ($this->isDestructiveToolName($toolName)) {
+            return true;
+        }
+        if ($this->isMegaTool($toolName)) {
+            $action = is_string($arguments['action'] ?? null) ? trim($arguments['action']) : '';
+            if ($action === '') {
+                return false;
+            }
+            $explicit = array_map('strval', (array)($this->config['approvals']['destructive_mega_actions'] ?? []));
+            if (in_array($action, $explicit, true)) {
+                return true;
+            }
+            foreach ((array)($this->config['approvals']['destructive_mega_action_prefixes'] ?? []) as $prefix) {
+                $prefix = (string)$prefix;
+                if ($prefix !== '' && str_starts_with($action, $prefix)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Remove dry_run / approval_public_id before hashing, dispatch and audit.
+     *
+     * @param array<string,mixed> $arguments
+     * @return array<string,mixed>
+     */
+    public function stripControlArgs(array $arguments): array
+    {
+        foreach ($this->controlArgumentNames() as $name) {
+            unset($arguments[$name]);
+        }
+        return $arguments;
+    }
+
+    /**
+     * Parse a strong or weak HTTP If-Match version precondition.
+     *
+     * @return array{present:bool,valid:bool,value:?int}
+     */
+    public function parseIfMatch(?string $header): array
+    {
+        if ($header === null) {
+            return ['present' => false, 'valid' => false, 'value' => null];
+        }
+        $raw = trim($header);
+        if ($raw === '') {
+            return ['present' => false, 'valid' => false, 'value' => null];
+        }
+        if (strcasecmp($raw, '*') === 0) {
+            return ['present' => true, 'valid' => false, 'value' => null];
+        }
+        $value = preg_replace('/^W\//i', '', $raw) ?? $raw;
+        $value = trim($value, "\" \t\n\r\0\x0B");
+        if ($value === '' || !ctype_digit($value)) {
+            return ['present' => true, 'valid' => false, 'value' => null];
+        }
+        $int = (int)$value;
+        if ($int < 1) {
+            return ['present' => true, 'valid' => false, 'value' => null];
+        }
+        return ['present' => true, 'valid' => true, 'value' => $int];
+    }
+
+    /** @return array<string,mixed>|null */
+    public function concurrencyPolicy(string $toolName): ?array
+    {
+        if (!$this->concurrencyEnabled()) {
+            return null;
+        }
+        $tools = (array)($this->config['concurrency']['tools'] ?? []);
+        $policy = $tools[$toolName] ?? null;
+        return is_array($policy) ? $policy : null;
+    }
+
+    /**
+     * Enforce optimistic concurrency for a tool and normalize the arguments.
+     *
+     * @param array<string,mixed> $arguments
+     * @return array{ok:bool,arguments?:array<string,mixed>,error?:string,code?:string,status?:int,tool?:string,entity?:string,required?:list<string>,current_row_version?:int|null}
+     */
+    public function prepareConcurrency(string $toolName, array $arguments, ?string $ifMatchHeader = null): array
+    {
+        if (!$this->concurrencyEnabled()) {
+            return ['ok' => true, 'arguments' => $arguments];
+        }
+        $tools = (array)($this->config['concurrency']['tools'] ?? []);
+        $policy = $tools[$toolName] ?? null;
+        if (!is_array($policy)) {
+            return ['ok' => true, 'arguments' => $arguments];
+        }
+        $entity = (string)($policy['entity'] ?? 'record');
+
+        $rawRow = $arguments['row_version'] ?? null;
+        $rawExpected = $arguments['expected_row_version'] ?? null;
+        $rowNull = $rawRow === null || $rawRow === '';
+        $expectedNull = $rawExpected === null || $rawExpected === '';
+        $ifMatch = $this->parseIfMatch($ifMatchHeader);
+
+        if ($rowNull && $expectedNull) {
+            if ($ifMatch['present']) {
+                if (!$ifMatch['valid'] || $ifMatch['value'] === null) {
+                    return [
+                        'ok' => false,
+                        'code' => self::CODE_INVALID_ROW_VERSION,
+                        'status' => 400,
+                        'tool' => $toolName,
+                        'entity' => $entity,
+                        'error' => 'If-Match must contain a positive integer row version (for example: "3" or W/"3").',
+                    ];
+                }
+                $arguments['row_version'] = $ifMatch['value'];
+                return ['ok' => true, 'arguments' => $arguments];
+            }
+            return [
+                'ok' => false,
+                'code' => self::CODE_ROW_VERSION_REQUIRED,
+                'status' => 428,
+                'tool' => $toolName,
+                'entity' => $entity,
+                'required' => ['row_version', 'expected_row_version', 'If-Match'],
+                'error' => 'Optimistic concurrency is required: pass expected_row_version (or row_version, or an If-Match HTTP header) for this ' . $entity . ' update.',
+            ];
+        }
+
+        $rowInt = null;
+        if (!$rowNull) {
+            if (!is_int($rawRow) && !(is_string($rawRow) && ctype_digit(trim($rawRow)))) {
+                return $this->invalidVersion($toolName, $entity, 'row_version');
+            }
+            $rowInt = (int)$rawRow;
+            if ($rowInt < 1) {
+                return $this->invalidVersion($toolName, $entity, 'row_version');
+            }
+        }
+        $expectedInt = null;
+        if (!$expectedNull) {
+            if (!is_int($rawExpected) && !(is_string($rawExpected) && ctype_digit(trim($rawExpected)))) {
+                return $this->invalidVersion($toolName, $entity, 'expected_row_version');
+            }
+            $expectedInt = (int)$rawExpected;
+            if ($expectedInt < 1) {
+                return $this->invalidVersion($toolName, $entity, 'expected_row_version');
+            }
+        }
+        if ($rowInt !== null && $expectedInt !== null && $rowInt !== $expectedInt) {
+            return $this->invalidVersion($toolName, $entity, 'row_version');
+        }
+        if ($ifMatch['present']) {
+            if (!$ifMatch['valid'] || $ifMatch['value'] === null) {
+                return $this->invalidVersion($toolName, $entity, 'If-Match');
+            }
+            $argumentVersion = $rowInt ?? $expectedInt;
+            if ($argumentVersion !== null && $argumentVersion !== $ifMatch['value']) {
+                return $this->invalidVersion($toolName, $entity, 'If-Match');
+            }
+            if ($argumentVersion === null) {
+                $arguments['row_version'] = $ifMatch['value'];
+            }
+        }
+        $resolved = $rowInt ?? $expectedInt ?? $ifMatch['value'];
+        if ($resolved !== null) {
+            $arguments['row_version'] = $resolved;
+        }
+
+        return ['ok' => true, 'arguments' => $arguments];
+    }
+
+    /** @return array{ok:bool,code:string,status:int,tool:string,entity:string,error:string} */
+    private function invalidVersion(string $toolName, string $entity, string $field): array
+    {
+        return [
+            'ok' => false,
+            'code' => self::CODE_INVALID_ROW_VERSION,
+            'status' => 400,
+            'tool' => $toolName,
+            'entity' => $entity,
+            'error' => $field . ' must be a positive integer row version.',
+        ];
+    }
+
+    /** @param array<string,mixed> $arguments */
+    public function actionArgumentsHash(string $toolName, array $arguments): string
+    {
+        $clean = $this->stripControlArgs($arguments);
+        return hash('sha256', $this->canonicalJson(['tool' => $toolName, 'arguments' => $clean]));
+    }
+
+    /** @param array<string,mixed> $arguments */
+    public function dryRunPreview(string $toolName, array $arguments): array
+    {
+        $clean = $this->stripControlArgs($arguments);
+        $action = is_string($clean['action'] ?? null) ? trim((string)$clean['action']) : null;
+        $target = [];
+        foreach (['public_id', 'task_public_id', 'project_public_id', 'client_public_id', 'spec_public_id', 'spec_change_public_id', 'change_public_id', 'user_public_id', 'role_public_id', 'webhook_public_id'] as $key) {
+            if (isset($clean[$key]) && is_scalar($clean[$key])) {
+                $value = (string)$clean[$key];
+                $target[$key] = mb_substr($value, 0, 120);
+            }
+        }
+        $keys = array_map('strval', array_keys($clean));
+        sort($keys);
+        return [
+            'dry_run' => true,
+            'executed' => false,
+            'would_execute' => true,
+            'requires_approval' => $this->approvalEnabled() && $this->requiresApproval($toolName, $clean),
+            'tool' => $toolName,
+            'action' => $action,
+            'target' => $target === [] ? null : $target,
+            'argument_keys' => $keys,
+            'arguments_sha256' => $this->actionArgumentsHash($toolName, $clean),
+            'approval_ttl_seconds' => $this->approvalTtlSeconds(),
+            'message' => 'Dry run only: no changes were made. Request human approval with crm_action_approval (action=request) using the same tool and arguments, then retry with approval_public_id.',
+        ];
+    }
+
+    public function isConflictCode(string $code): bool
+    {
+        $normalized = strtoupper(trim($code));
+        return $normalized === self::CODE_ROW_VERSION_CONFLICT
+            || $normalized === 'SPEC_VERSION_CONFLICT'
+            || str_contains($normalized, 'VERSION_CONFLICT');
+    }
+
+    /** @param mixed $value */
+    public function canonicalJson(mixed $value): string
+    {
+        return json_encode(
+            $this->canonicalize($value),
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        );
+    }
+
+    /** @param mixed $value @return mixed */
+    private function canonicalize(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+        foreach ($value as $key => $item) {
+            $value[$key] = $this->canonicalize($item);
+        }
+        return $value;
+    }
+}

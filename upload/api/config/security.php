@@ -100,6 +100,16 @@ return [
             'window_sec' => 60,
             'lock_seconds' => 60,
         ],
+        'mcp_api_key' => [
+            'max' => (int)(getenv('CRM_MCP_API_KEY_RATE_LIMIT_MAX') ?: 300),
+            'window_sec' => 60,
+            'lock_seconds' => 60,
+        ],
+        'mcp_workspace' => [
+            'max' => (int)(getenv('CRM_MCP_WORKSPACE_RATE_LIMIT_MAX') ?: 600),
+            'window_sec' => 60,
+            'lock_seconds' => 60,
+        ],
     ],
     'webhook' => [
         'retry_attempts' => 3,

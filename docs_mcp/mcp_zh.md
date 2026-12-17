@@ -14,7 +14,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 743 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（38 个工具：8 个 mega-tools + 5 个 AgentOS/扩展工具 + 25 个常规工具） |
+| MCP 工具 | 完整目录 744 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（60 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
 | MCP 资源 | 7 |
 | MCP Prompts | 0 |
 
@@ -133,6 +133,14 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录最多保留 7 天用于重放。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。
 
+### 严格乐观并发
+
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+
+### 破坏性操作审批
+
+破坏性工具（`crm_delete_*`、`crm_purge_*`、`crm_remove_*`、模块安装/卸载/配置、令牌与密钥吊销，以及 mega-tool 的 `delete`、`delete_*`、`remove_*`、`purge_*` 操作）需要通过现有 Approvals 工作流获得人工确认。缺少确认时返回 `APPROVAL_REQUIRED`（428）及 `arguments_sha256` 与有效期信息。`dry_run: true` 返回预览（`dry_run`、`executed: false`、`would_execute: true`、`target`、`argument_keys`、`arguments_sha256`）且不修改数据。调用 `crm_action_approval`（`action: "request"`）并传入目标 `tool`、精确 `arguments` 和 `reviewer_public_ids`（同一工作空间内的其他活跃用户；禁止自审）。审批人通过普通 Approvals UI/API（`crm_approve_request` / `crm_reject_request` / REST `/api/v1/approvals/{id}/approve`）批准或拒绝。之后使用相同参数并附带 `approval_public_id`（或 `X-Approval-Id` / `X-MCP-Approval-Id` 头）重试破坏性调用。审批一次性使用，在 `CRM_MCP_APPROVAL_TTL` 秒后过期（默认 900，范围 60–86400），并绑定到 actor、工作空间、工具和规范化参数哈希；不匹配时返回 `APPROVAL_ACTOR_MISMATCH`、`APPROVAL_ACTION_MISMATCH`、`APPROVAL_ARGUMENTS_MISMATCH`、`APPROVAL_NOT_APPROVED`、`APPROVAL_ALREADY_USED` 或 `APPROVAL_EXPIRED`。使用 `crm_action_approval` 的 `action: "get"` 查询状态。可通过 `CRM_MCP_APPROVAL_REQUIRED=0` 关闭该策略。
+
 ### 代理记忆隔离
 
 `crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
@@ -147,13 +155,13 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 速率限制
 
-工具调用按认证用户和工具执行限流（另有全局路由限制）。单工具限流触发时返回结构化错误码与 `retry_after` 提示；全局路由限流返回 HTTP 429 和 `Retry-After`。可通过 `CRM_MCP_TOOL_RATE_LIMIT_MAX` 调整单工具限额。
+工具调用按认证用户和工具、API 密钥以及工作空间执行限流（另有全局路由限制）。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示；全局路由限流返回 HTTP 429 和 `Retry-After`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。
 
 ---
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（743 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（59 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（744 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（60 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -166,14 +174,14 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 | `admin` | 设置、缓存、模块、核心更新、运维、API 客户端、Webhook、日志、自定义字段、Intake、导入/导出、回收站、AI 配置与任务 |
 | `modules` | 所有当前已启用的扩展模块所提供的工具 |
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
-| `all` | 完整的权限可见目录：743 个核心工具 + 所有已启用模块工具（可选） |
+| `all` | 完整的权限可见目录：744 个核心工具 + 所有已启用模块工具（可选） |
 
 通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 
 活跃模块可通过 `manifest.json` 中的 `mcp_tools` 声明面向 AI Agent 的专属 MCP 工具：
-- **`core` 配置文件隔离**: 模块工具默认排除在 59 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
+- **`core` 配置文件隔离**: 模块工具默认排除在 60 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
 - **发现与调用**: 可通过请求 `all`、`modules` 或明确指定 `module:<模块名>` 配置文件进行发现与调用。
 - **严格架构校验**: 参数架构严格执行 `additionalProperties: false` 校验。
 - **工作区上下文安全**: 声明 `workspace_required: true` 的工具在执行时强制绑定当前组织的合法 `ModuleExecutionContext`。
@@ -193,7 +201,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |
 | `admin` | 195 | 约 16.0K tokens |
-| `all` | 743 | 约 62K tokens |
+| `all` | 744 | 约 62K tokens |
 
 完整目录比默认 `core` 配置文件贵约 8 倍，因此当会话聚焦于单一领域时，应优先使用窄配置文件。
 
@@ -525,6 +533,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 | `crm_list_approvals` | 列出审批 | approval.manage | 无 |
 | `crm_get_approval` | 获取审批 | approval.manage | 无 |
 | `crm_create_approval` | 创建审批 | approval.manage | 创建 |
+| `crm_action_approval` | 请求或查看破坏性 MCP 操作的人工审批（仅限自身请求，绑定 actor/tool/参数哈希/TTL） | auth | 创建审批请求 / 无 |
 | `crm_approve_request` | 批准请求 | approval.manage | 状态变更 |
 | `crm_reject_request` | 拒绝请求 | approval.manage | 状态变更 |
 

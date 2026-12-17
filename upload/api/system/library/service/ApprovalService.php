@@ -244,6 +244,255 @@ final class ApprovalService
         return $result;
     }
 
+    /**
+     * Raise a human approval request for a destructive MCP tool call. The
+     * approval lives in the existing approval_requests/approval_steps tables
+     * (entity_type = mcp_action) and is bound to actor, workspace, tool and
+     * the canonical arguments hash, expiring after $ttlSeconds.
+     *
+     * @param array<string,mixed> $input reviewer_public_ids, title, comment
+     * @param array<string,mixed> $actor
+     * @return array{ok:bool,code?:string,approval?:array<string,mixed>}
+     */
+    public function requestActionApproval(
+        string $tool,
+        string $argumentsHash,
+        array $input,
+        int $ttlSeconds,
+        array $actor
+    ): array {
+        $tool = trim($tool);
+        $argumentsHash = trim($argumentsHash);
+        if ($tool === '' || $argumentsHash === '') {
+            return ['ok' => false, 'code' => 'ACTION_APPROVAL_INVALID'];
+        }
+
+        $reviewerPublicIds = $this->normalizeReviewerPublicIds($input);
+        if ($reviewerPublicIds === []) {
+            return ['ok' => false, 'code' => 'APPROVAL_REVIEWERS_REQUIRED'];
+        }
+
+        $actorPublicId = trim((string)($actor['public_id'] ?? ''));
+        $organizationId = $this->organizationId($actor);
+        $reviewers = [];
+        foreach ($reviewerPublicIds as $reviewerPublicId) {
+            // The requester cannot approve their own destructive action.
+            if ($actorPublicId !== '' && $reviewerPublicId === $actorPublicId) {
+                return ['ok' => false, 'code' => 'APPROVAL_SELF_REVIEW_FORBIDDEN'];
+            }
+            $reviewer = $this->users->findByPublicIdInOrganization($reviewerPublicId, $organizationId);
+            if (!$reviewer) {
+                return ['ok' => false, 'code' => 'REVIEWER_NOT_FOUND'];
+            }
+            if ((int)($reviewer['is_active'] ?? 0) !== 1) {
+                return ['ok' => false, 'code' => 'REVIEWER_INACTIVE'];
+            }
+            $reviewers[] = $reviewer;
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $ttlSeconds = max(60, min(86400, $ttlSeconds));
+        $expiresAt = gmdate('Y-m-d H:i:s', time() + $ttlSeconds);
+        $requestPublicId = Ulid::generate('apr');
+        $title = trim((string)($input['title'] ?? ''));
+        if ($title === '') {
+            $title = 'MCP action: ' . $tool;
+        }
+        $title = mb_substr($title, 0, 255);
+        $comment = mb_substr(trim((string)($input['comment'] ?? '')), 0, 1000);
+
+        $requestId = $this->approvals->createRequest([
+            'public_id' => $requestPublicId,
+            'entity_type' => 'mcp_action',
+            'entity_public_id' => mb_substr($tool, 0, 64),
+            'title' => $title,
+            'requester_user_id' => (int)($actor['id'] ?? 0),
+            'status' => 'pending',
+            'comment' => $comment,
+            'created_at' => $now,
+            'updated_at' => $now,
+            'organization_id' => $organizationId,
+            'action_tool' => $tool,
+            'action_hash' => $argumentsHash,
+            'expires_at' => $expiresAt,
+            'used_at' => null,
+        ]);
+
+        foreach ($reviewers as $reviewer) {
+            $this->approvals->createStep([
+                'public_id' => Ulid::generate('aps'),
+                'request_id' => $requestId,
+                'reviewer_user_id' => (int)$reviewer['id'],
+                'status' => 'pending',
+                'comment' => $comment,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $this->logger->audit([
+            'action' => 'mcp_action_approval_request',
+            'actor_public_id' => $actor['public_id'] ?? null,
+            'entity_type' => 'approval_request',
+            'entity_public_id' => $requestPublicId,
+            'action_tool' => $tool,
+            'arguments_sha256' => $argumentsHash,
+            'expires_at' => $expiresAt,
+        ]);
+
+        $created = $this->getActionApproval($requestPublicId, $actor)['approval'] ?? ['public_id' => $requestPublicId];
+        if ($this->notifications !== null) {
+            $this->notifications->notifyApprovalRequested(
+                is_array($created) ? $created : ['public_id' => $requestPublicId],
+                array_values(array_unique(array_filter(array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $reviewers), static fn(int $id): bool => $id > 0))),
+                $actor
+            );
+        }
+
+        return ['ok' => true, 'approval' => $created];
+    }
+
+    /**
+     * Validate that an action approval matches the caller, workspace, tool,
+     * canonical arguments hash and TTL. Does not consume it.
+     *
+     * @param array<string,mixed> $actor
+     * @return array{ok:bool,code?:string,request_id?:int,public_id?:string,expires_at?:string,approval_status?:string}
+     */
+    public function validateActionApproval(string $publicId, string $tool, string $argumentsHash, array $actor): array
+    {
+        $publicId = trim($publicId);
+        if ($publicId === '') {
+            return ['ok' => false, 'code' => 'APPROVAL_REQUIRED'];
+        }
+        $row = $this->approvals->findActionRequestByPublicId($publicId, $this->organizationId($actor));
+        if (!$row) {
+            return ['ok' => false, 'code' => 'APPROVAL_NOT_FOUND'];
+        }
+        if ((int)($row['requester_user_id'] ?? 0) !== (int)($actor['id'] ?? 0)) {
+            return ['ok' => false, 'code' => 'APPROVAL_ACTOR_MISMATCH'];
+        }
+        if ((string)($row['action_tool'] ?? '') !== $tool) {
+            return ['ok' => false, 'code' => 'APPROVAL_ACTION_MISMATCH'];
+        }
+        if (!hash_equals((string)($row['action_hash'] ?? ''), $argumentsHash)) {
+            return ['ok' => false, 'code' => 'APPROVAL_ARGUMENTS_MISMATCH'];
+        }
+        $approvalStatus = (string)($row['status'] ?? '');
+        if ($approvalStatus !== 'approved') {
+            return [
+                'ok' => false,
+                'code' => 'APPROVAL_NOT_APPROVED',
+                'approval_status' => $approvalStatus,
+            ];
+        }
+        if (trim((string)($row['used_at'] ?? '')) !== '') {
+            return ['ok' => false, 'code' => 'APPROVAL_ALREADY_USED'];
+        }
+        $expiresAt = trim((string)($row['expires_at'] ?? ''));
+        $expiresTs = $expiresAt !== '' ? strtotime($expiresAt . ' UTC') : false;
+        if ($expiresTs === false || $expiresTs < time()) {
+            return ['ok' => false, 'code' => 'APPROVAL_EXPIRED'];
+        }
+        $stats = $this->approvals->stepStatsByRequestId((int)$row['id']);
+        if ((int)($stats['total'] ?? 0) <= 0 || (int)($stats['approved_steps'] ?? 0) < (int)$stats['total']) {
+            return ['ok' => false, 'code' => 'APPROVAL_NOT_APPROVED', 'approval_status' => $approvalStatus];
+        }
+        $actorPublicId = trim((string)($actor['public_id'] ?? ''));
+        $steps = $this->approvals->stepsByRequestId((int)$row['id']);
+        $otherApprover = false;
+        foreach ($steps as $step) {
+            $reviewerPublicId = trim((string)($step['reviewer_public_id'] ?? ''));
+            if ($reviewerPublicId !== '' && $reviewerPublicId !== $actorPublicId && (string)($step['status'] ?? '') === 'approved') {
+                $otherApprover = true;
+                break;
+            }
+        }
+        if (!$otherApprover) {
+            return ['ok' => false, 'code' => 'APPROVAL_SELF_REVIEW_FORBIDDEN'];
+        }
+
+        return [
+            'ok' => true,
+            'request_id' => (int)$row['id'],
+            'public_id' => $publicId,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    /**
+     * Consume an approved action confirmation atomically (single use).
+     *
+     * @param array<string,mixed> $actor
+     * @return array{ok:bool,code?:string,public_id?:string}
+     */
+    public function consumeActionApproval(string $publicId, string $tool, string $argumentsHash, array $actor): array
+    {
+        $check = $this->validateActionApproval($publicId, $tool, $argumentsHash, $actor);
+        if (!(bool)($check['ok'] ?? false)) {
+            return $check;
+        }
+        $now = gmdate('Y-m-d H:i:s');
+        if (!$this->approvals->markActionApprovalUsed((int)$check['request_id'], $now)) {
+            return ['ok' => false, 'code' => 'APPROVAL_ALREADY_USED'];
+        }
+        $this->logger->audit([
+            'action' => 'mcp_action_approval_consumed',
+            'actor_public_id' => $actor['public_id'] ?? null,
+            'entity_type' => 'approval_request',
+            'entity_public_id' => $publicId,
+            'action_tool' => $tool,
+            'arguments_sha256' => $argumentsHash,
+        ]);
+        return ['ok' => true, 'public_id' => $publicId];
+    }
+
+    /**
+     * Status view for the requester or a reviewer of an action approval.
+     *
+     * @param array<string,mixed> $actor
+     * @return array{ok:bool,code?:string,approval?:array<string,mixed>}
+     */
+    public function getActionApproval(string $publicId, array $actor): array
+    {
+        $row = $this->approvals->findActionRequestByPublicId($publicId, $this->organizationId($actor));
+        if (!$row) {
+            return ['ok' => false, 'code' => 'APPROVAL_NOT_FOUND'];
+        }
+        $isRequester = (int)($row['requester_user_id'] ?? 0) === (int)($actor['id'] ?? 0);
+        $isReviewer = $this->approvals->findStepByRequestIdAndReviewerId((int)$row['id'], (int)($actor['id'] ?? 0)) !== null;
+        if (!$isRequester && !$isReviewer) {
+            return ['ok' => false, 'code' => 'FORBIDDEN'];
+        }
+        $expiresAt = (string)($row['expires_at'] ?? '');
+        $expiresTs = $expiresAt !== '' ? strtotime($expiresAt . ' UTC') : false;
+        return [
+            'ok' => true,
+            'approval' => [
+                'public_id' => (string)($row['public_id'] ?? ''),
+                'entity_type' => (string)($row['entity_type'] ?? 'mcp_action'),
+                'entity_public_id' => (string)($row['entity_public_id'] ?? ''),
+                'action_tool' => (string)($row['action_tool'] ?? ''),
+                'title' => (string)($row['title'] ?? ''),
+                'comment' => (string)($row['comment'] ?? ''),
+                'status' => (string)($row['status'] ?? ''),
+                'expires_at' => $expiresAt,
+                'expires_in_seconds' => $expiresTs !== false ? max(0, $expiresTs - time()) : 0,
+                'used_at' => ($row['used_at'] ?? null) !== null ? (string)$row['used_at'] : null,
+                'requester' => [
+                    'public_id' => (string)($row['requester_public_id'] ?? ''),
+                    'login' => (string)($row['requester_login'] ?? ''),
+                    'full_name' => (string)($row['requester_full_name'] ?? ''),
+                ],
+                'viewer_can_review' => $isReviewer
+                    && (string)($row['status'] ?? '') === 'pending'
+                    && ($expiresTs === false || $expiresTs >= time()),
+                'created_at' => (string)($row['created_at'] ?? ''),
+                'updated_at' => (string)($row['updated_at'] ?? ''),
+            ],
+        ];
+    }
+
     /** @return int[] */
     private function approvalTargetUserIds(int $requesterUserId, int $requestId, int $actorUserId): array
     {

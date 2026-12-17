@@ -253,4 +253,56 @@ final class ApprovalRepository
             'rejected_steps' => (int)($row['rejected_steps'] ?? 0),
         ];
     }
+
+    /**
+     * Action-confirmation record for a destructive MCP tool call. Organization
+     * scoping is a direct WHERE guard when organizationId > 0 (null skips it
+     * for root actors operating outside a single organization).
+     */
+    public function findActionRequestByPublicId(string $publicId, ?int $organizationId = null): ?array
+    {
+        $sql = 'SELECT ar.id, ar.public_id, ar.entity_type, ar.entity_public_id, ar.title, ar.comment,
+                       ar.requester_user_id, ar.status, ar.created_at, ar.updated_at, ar.organization_id,
+                       ar.action_tool, ar.action_hash, ar.expires_at, ar.used_at,
+                       ru.public_id AS requester_public_id, ru.login AS requester_login, ru.full_name AS requester_full_name
+                FROM approval_requests ar
+                INNER JOIN users ru ON ru.id = ar.requester_user_id
+                WHERE ar.public_id = :public_id';
+        $params = [':public_id' => $publicId];
+        if ($organizationId !== null && $organizationId > 0) {
+            $sql .= ' AND ar.organization_id = :organization_id';
+            $params[':organization_id'] = $organizationId;
+        }
+        $sql .= ' LIMIT 1';
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Atomically mark a single-use action approval as consumed. The WHERE
+     * predicate makes concurrent retries race safely: only one caller gets
+     * a row count of 1.
+     */
+    public function markActionApprovalUsed(int $requestId, string $now): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE approval_requests
+             SET used_at = :used_at, updated_at = :updated_at
+             WHERE id = :id
+               AND status = :approved_status
+               AND used_at IS NULL
+               AND expires_at IS NOT NULL
+               AND expires_at >= :now_check'
+        );
+        $stmt->execute([
+            ':used_at' => $now,
+            ':updated_at' => $now,
+            ':id' => $requestId,
+            ':approved_status' => 'approved',
+            ':now_check' => $now,
+        ]);
+        return $stmt->rowCount() === 1;
+    }
 }

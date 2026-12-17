@@ -1,0 +1,104 @@
+<?php
+declare(strict_types=1);
+
+// Block direct web access — this file is only meant to be require'd
+if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
+$flag = static function (string $env, bool $default): bool {
+    $raw = getenv($env);
+    if ($raw === false || trim((string)$raw) === '') {
+        return $default;
+    }
+    return !in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true);
+};
+
+$approvalTtl = (int)(getenv('CRM_MCP_APPROVAL_TTL') ?: 900);
+$approvalTtl = max(60, min(86400, $approvalTtl));
+
+return [
+    // Strict optimistic concurrency for mutating MCP tools that operate on
+    // versioned entities. A caller must supply row_version/expected_row_version
+    // (or the If-Match HTTP header) so lost updates fail with a structured
+    // conflict instead of silently overwriting a newer record.
+    'concurrency' => [
+        'enabled' => $flag('CRM_MCP_REQUIRE_ROW_VERSION', true),
+        'tools' => [
+            'crm_update_task' => ['entity' => 'task', 'id_keys' => ['public_id', 'task_public_id']],
+            'crm_move_task' => ['entity' => 'task', 'id_keys' => ['public_id', 'task_public_id']],
+            'crm_update_project' => ['entity' => 'project', 'id_keys' => ['public_id']],
+            'crm_update_intake_item' => ['entity' => 'intake_item', 'id_keys' => ['public_id']],
+            'crm_accept_intake_item' => ['entity' => 'intake_item', 'id_keys' => ['public_id']],
+            'crm_reject_intake_item' => ['entity' => 'intake_item', 'id_keys' => ['public_id']],
+            'crm_snooze_intake_item' => ['entity' => 'intake_item', 'id_keys' => ['public_id']],
+            'crm_reopen_intake_item' => ['entity' => 'intake_item', 'id_keys' => ['public_id']],
+            'crm_update_knowledge_page' => ['entity' => 'knowledge_page', 'id_keys' => ['public_id']],
+            'crm_update_knowledge_space' => ['entity' => 'knowledge_space', 'id_keys' => ['public_id']],
+            'crm_update_spec' => ['entity' => 'spec', 'id_keys' => ['public_id', 'spec_public_id']],
+            'crm_update_spec_change' => ['entity' => 'spec_change', 'id_keys' => ['public_id', 'spec_change_public_id', 'change_public_id']],
+        ],
+    ],
+
+    // Human-in-the-loop policy for destructive and high-impact admin MCP
+    // actions. Destructive calls support dry_run=true preview and require a
+    // single-use approval record created through Approvals (crm_action_approval)
+    // bound to actor + workspace + tool + canonical arguments hash + TTL.
+    'approvals' => [
+        'enabled' => $flag('CRM_MCP_APPROVAL_REQUIRED', true),
+        'ttl_seconds' => $approvalTtl,
+        'control_args' => ['dry_run', 'approval_public_id'],
+        'mega_tools' => ['crm_task', 'crm_project', 'crm_people', 'crm_crm', 'crm_time', 'crm_knowledge', 'crm_ai', 'crm_admin', 'crm_chat'],
+        'destructive_prefixes' => ['crm_delete_', 'crm_purge_', 'crm_remove_'],
+        'destructive_tools' => [
+            'crm_install_module',
+            'crm_uninstall_module',
+            'crm_update_module',
+            'crm_update_module_config',
+            'crm_activate_module',
+            'crm_deactivate_module',
+            'crm_install_marketplace_module',
+            'crm_revoke_api_key',
+            'crm_rotate_api_key',
+            'crm_revoke_user_token',
+            'crm_rotate_user_token',
+            'crm_run_core_update',
+            'crm_apply_core_update',
+            'crm_rollback_core_update',
+            'crm_purge_module',
+        ],
+        // Personal housekeeping deletes that do not destroy shared/workspace
+        // records and therefore do not need human approval.
+        'exempt_tools' => [
+            'crm_delete_profile_avatar',
+            'crm_delete_favorite',
+            'crm_delete_push_subscription',
+            'crm_delete_subscription',
+            'crm_delete_comment_draft',
+            'crm_delete_mention',
+        ],
+        'destructive_mega_actions' => [
+            'delete',
+            'delete_task',
+            'delete_project',
+            'delete_client',
+            'delete_user',
+            'install_module',
+            'uninstall_module',
+            'update_module',
+            'update_module_config',
+            'activate_module',
+            'deactivate_module',
+            'install_marketplace_module',
+            'run_core_update',
+            'apply_core_update',
+            'rollback_core_update',
+            'revoke_api_key',
+            'rotate_api_key',
+            'revoke_user_token',
+            'rotate_user_token',
+        ],
+        'destructive_mega_action_prefixes' => ['delete_', 'remove_', 'purge_'],
+    ],
+];

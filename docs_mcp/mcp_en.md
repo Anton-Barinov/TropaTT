@@ -150,6 +150,14 @@ Fresh installations seed `task.view`, `project.view`, `client.view`, `counterpar
 
 Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `X-Idempotency-Key` HTTP header or `params._meta["io.tropatt/idempotencyKey"]`. The key is bound to actor + workspace + tool + canonical arguments. A completed call is replayed for the same key/arguments; reusing a key with different arguments returns `IDEMPOTENCY_PAYLOAD_MISMATCH`; concurrent in-flight duplicates return `IDEMPOTENCY_IN_PROGRESS`; oversized keys return `INVALID_IDEMPOTENCY_KEY`. Completed records are retained for replay for up to 7 days. A call that throws an unexpected exception is not cached so the outcome can be reconciled.
 
+### Strict optimistic concurrency
+
+Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+
+### Destructive action approvals
+
+Destructive tools (`crm_delete_*`, `crm_purge_*`, `crm_remove_*`, module install/uninstall/config, token/key revocation and destructive mega-tool actions such as `delete`, `delete_*`, `remove_*`, `purge_*`) require human confirmation through the existing Approvals workflow. Without a confirmation the tool returns `APPROVAL_REQUIRED` (428) with `arguments_sha256` and TTL details. `dry_run: true` returns a preview (`dry_run`, `executed: false`, `would_execute: true`, `target`, `argument_keys`, `arguments_sha256`) without changing data. Call `crm_action_approval` with `action: "request"`, the target `tool`, the exact `arguments` and `reviewer_public_ids` (active users in the same workspace; self-review is rejected). A reviewer approves or rejects it with the normal Approvals UI/API (`crm_approve_request` / `crm_reject_request` / REST `/api/v1/approvals/{id}/approve`). Retry the destructive call with the same arguments plus `approval_public_id` (or `X-Approval-Id` / `X-MCP-Approval-Id`). Approvals are single-use, expire after `CRM_MCP_APPROVAL_TTL` seconds (default 900, range 60–86400), and are bound to actor, workspace, tool and the canonical arguments hash; mismatches return `APPROVAL_ACTOR_MISMATCH`, `APPROVAL_ACTION_MISMATCH`, `APPROVAL_ARGUMENTS_MISMATCH`, `APPROVAL_NOT_APPROVED`, `APPROVAL_ALREADY_USED` or `APPROVAL_EXPIRED`. Use `crm_action_approval` with `action: "get"` to check status. The policy can be disabled with `CRM_MCP_APPROVAL_REQUIRED=0`.
+
 ### Agent memory isolation
 
 `crm_agent_memory` is isolated to the authenticated user and active workspace (`organization_id`, `owner_user_id`, `scope`, `key`). In multi-workspace installations select the workspace via `X-Organization-Id` or `organization_public_id`. `search` with `scope: "all"` searches only the caller's own memory. Cross-user/workspace reads, overwrites, deletes and graph exports are rejected. Scopes accept `A-Za-z0-9._:-` (max 64 chars), keys up to 190 chars and values up to 1 MiB. Legacy rows are backfilled from workspace membership where possible; orphan rows without workspace/owner are quarantined and invisible.
@@ -164,7 +172,7 @@ Prompt-injection pattern matches on tool arguments are advisory security telemet
 
 ### Rate limits
 
-Tool calls are rate limited per authenticated user and tool (plus the global route limit). Rate-limit tool errors return a structured error code with a `retry_after` hint when the per-tool limiter triggers; the global route limiter returns HTTP 429 with `Retry-After`. Deployments can tune the per-tool limit via `CRM_MCP_TOOL_RATE_LIMIT_MAX`.
+Tool calls are rate limited per authenticated user and tool, per API key and per workspace (plus the global route limit). Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint; the global route limiter returns HTTP 429 with `Retry-After`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min).
 
 ---
 
@@ -210,7 +218,7 @@ The catalog size affects every request: agent clients that register MCP tools in
 | `people` | 83 | ~7.2K tokens |
 | `time` | 53 | ~4.1K tokens |
 | `admin` | 195 | ~16.0K tokens |
-| `all` | 743 core tools + module tools (permission-filtered) | ~62K tokens |
+| `all` | 744 core tools + module tools (permission-filtered) | ~62K tokens |
 
 The full catalog is ~8× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 
@@ -542,6 +550,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_approvals` | List approvals | approval.manage | none |
 | `crm_get_approval` | Get approval | approval.manage | none |
 | `crm_create_approval` | Create approval | approval.manage | create |
+| `crm_action_approval` | Request or inspect human approval for a destructive MCP action (self-owned, bound to actor/tool/arguments hash/TTL) | auth | approval request / none |
 | `crm_approve_request` | Approve request | approval.manage | status change |
 | `crm_reject_request` | Reject request | approval.manage | status change |
 

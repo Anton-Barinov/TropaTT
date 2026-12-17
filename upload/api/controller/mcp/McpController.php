@@ -60,6 +60,7 @@ use Api\System\Library\Service\ApiClientService;
 use Api\System\Library\Security\FinancialFieldPolicy;
 use Api\System\Library\Security\HtmlSanitizer;
 use Api\System\Library\Service\ApprovalService;
+use Api\System\Library\Service\McpSafetyPolicyService;
 use Api\System\Library\Service\AuthzService;
 use Api\System\Library\Service\BusinessCalendarService;
 use Api\System\Library\Service\CalendarService;
@@ -172,6 +173,7 @@ final class McpController extends BaseController
     /** Workspace context carried inside the current JSON-RPC tool call. */
     private array $activeMcpArguments = [];
     private ?array $toolInputSchemas = null;
+    private ?McpSafetyPolicyService $mcpPolicyService = null;
 
     private ?\Api\System\Library\Module\Mcp\ModuleMcpRegistry $moduleMcpRegistry = null;
 
@@ -2643,6 +2645,15 @@ MD;
                 'title' => ['type' => 'string'],
                 'comment' => ['type' => 'string'],
             ], ['entity_type', 'entity_public_id', 'reviewer_public_ids']);
+            $tools[] = $this->tool('crm_action_approval', 'Request or inspect human approval for a destructive MCP action. action=request creates an approval record bound to tool, exact arguments and reviewers; action=get returns its status for the requester or a reviewer.', [
+                'action' => ['type' => 'string', 'enum' => ['request', 'get']],
+                'tool' => ['type' => 'string', 'description' => 'Destructive MCP tool name to approve (for action=request).'],
+                'arguments' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Exact tool arguments that will be executed after approval.'],
+                'reviewer_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Other active users in the same workspace who will review the request.'],
+                'title' => ['type' => 'string'],
+                'comment' => ['type' => 'string', 'description' => 'Why this destructive action is needed.'],
+                'approval_public_id' => ['type' => 'string', 'description' => 'Approval public id for action=get.'],
+            ], ['action']);
             $tools[] = $this->tool('crm_approve_request', 'Approve an approval request where the current user is a pending reviewer.', [
                 'public_id' => ['type' => 'string'],
                 'comment' => ['type' => 'string'],
@@ -5267,6 +5278,7 @@ $tools[] = $this->tool(
             return $this->toolResult([
                 'error' => 'RATE_LIMITED',
                 'message' => 'Rate limited. Tool "' . $name . '" exceeded quota.',
+                'scope' => (string)($rateLimitCheck['scope'] ?? 'user_tool'),
                 'retry_after' => $retryAfter,
                 'tool' => $name,
             ]);
@@ -5328,6 +5340,58 @@ $tools[] = $this->tool(
                 : ['jsonrpc_error' => true, 'code' => -32602, 'message' => $argumentError];
         }
 
+        $policy = $this->mcpPolicy();
+        $dryRun = filter_var($arguments['dry_run'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $approvalPublicId = trim((string)($arguments['approval_public_id'] ?? ''));
+        if ($approvalPublicId === '') {
+            $approvalHeader = $this->request()->header('X-MCP-Approval-Id', $this->request()->header('X-Approval-Id', ''));
+            $approvalPublicId = is_string($approvalHeader) ? trim($approvalHeader) : '';
+        }
+        $arguments = $policy->stripControlArgs($arguments);
+        $this->activeMcpArguments = $arguments;
+
+        // Strict optimistic concurrency for critical entity mutations.
+        $ifMatchHeader = $this->request()->header('If-Match', null);
+        $concurrency = $policy->prepareConcurrency($name, $arguments, is_string($ifMatchHeader) ? $ifMatchHeader : null);
+        if (!(bool)($concurrency['ok'] ?? false)) {
+            return $this->policyToolError($concurrency);
+        }
+        if (is_array($concurrency['arguments'] ?? null)) {
+            $arguments = $concurrency['arguments'];
+            $this->activeMcpArguments = $arguments;
+        }
+
+        // Destructive actions: dry-run preview or a single-use human approval
+        // bound to actor + workspace + tool + canonical arguments hash + TTL.
+        $approvalPending = null;
+        if ($policy->requiresApproval($name, $arguments)) {
+            $argumentsHash = $policy->actionArgumentsHash($name, $arguments);
+            if ($dryRun) {
+                return $this->toolResult($policy->dryRunPreview($name, $arguments));
+            }
+            if ($approvalPublicId === '') {
+                return $this->toolResult($this->approvalRequiredPayload($name, $arguments, $argumentsHash));
+            }
+            $approvalService = $this->mcpApprovalService();
+            if ($approvalService === null) {
+                return $this->toolResult([
+                    'error' => 'Approval service is unavailable.',
+                    'code' => 'APPROVAL_UNAVAILABLE',
+                    'status' => 503,
+                    'tool' => $name,
+                ]);
+            }
+            $approvalCheck = $approvalService->validateActionApproval($approvalPublicId, $name, $argumentsHash, $this->actor());
+            if (!(bool)($approvalCheck['ok'] ?? false)) {
+                return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
+            }
+            $approvalPending = [
+                'public_id' => $approvalPublicId,
+                'hash' => $argumentsHash,
+                'service' => $approvalService,
+            ];
+        }
+
         $idempotencyService = null;
         $idempotencyClaim = null;
         if (!$this->isReadOnlyTool($name) && $this->hasMcpIdempotencyKey($params)) {
@@ -5351,6 +5415,21 @@ $tools[] = $this->tool(
             }
             if ($idempotencyStatus === 'claimed') {
                 $idempotencyClaim = is_array($idempotency['claim'] ?? null) ? $idempotency['claim'] : null;
+            }
+        }
+
+        if ($approvalPending !== null) {
+            $consumed = $approvalPending['service']->consumeActionApproval(
+                (string)$approvalPending['public_id'],
+                $name,
+                (string)$approvalPending['hash'],
+                $this->actor()
+            );
+            if (!(bool)($consumed['ok'] ?? false)) {
+                if ($idempotencyService !== null && $idempotencyClaim !== null) {
+                    $idempotencyService->abort($idempotencyClaim);
+                }
+                return $this->toolResult($this->approvalInvalidPayload($name, (string)$approvalPending['public_id'], $consumed));
             }
         }
 
@@ -5678,6 +5757,7 @@ $tools[] = $this->tool(
             'crm_list_approvals' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmListApprovals($arguments))),
             'crm_get_approval' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmGetApproval($arguments))),
             'crm_create_approval' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmCreateApproval($arguments))),
+            'crm_action_approval' => $this->toolResult($this->crmActionApproval($arguments)),
             'crm_approve_request' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmReviewApproval($arguments, 'approve'))),
             'crm_reject_request' => $this->withPermission('approval.manage', fn() => $this->toolResult($this->crmReviewApproval($arguments, 'reject'))),
             'crm_list_recurring_rules' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmListRecurringRules($arguments))),
@@ -5968,6 +6048,7 @@ $tools[] = $this->tool(
                     ? $this->toolResult($this->callIdeaWorkflowTool($name, $arguments))
                     : $this->toolError('Unknown tool: ' . $name)),
         };
+            $result = $this->enrichPolicyErrors($name, $arguments, $result);
             $this->completeMcpIdempotency($idempotencyService, $idempotencyClaim, $result);
             return $result;
         } catch (Throwable $e) {
@@ -12157,6 +12238,74 @@ $tools[] = $this->tool(
         return !empty($result['ok']) ? ['approval' => $this->publicData($result['approval'] ?? [])] : ['error' => (string)($result['code'] ?? 'Approval was not created.')];
     }
 
+    private function crmActionApproval(array $arguments): array
+    {
+        $action = trim((string)($arguments['action'] ?? ''));
+        if (!in_array($action, ['request', 'get'], true)) {
+            return ['error' => 'action must be request or get.', 'code' => 'VALIDATION_ERROR', 'status' => 422];
+        }
+        /** @var ApprovalService $service */
+        $service = $this->container->get('service.approval');
+
+        if ($action === 'get') {
+            $publicId = trim((string)($arguments['approval_public_id'] ?? $arguments['public_id'] ?? ''));
+            if ($publicId === '') {
+                return ['error' => 'approval_public_id is required.', 'code' => 'VALIDATION_ERROR', 'status' => 422];
+            }
+            $result = $service->getActionApproval($publicId, $this->actor());
+            return !empty($result['ok'])
+                ? ['approval' => $this->publicData($result['approval'] ?? [])]
+                : ['error' => (string)($result['code'] ?? 'APPROVAL_NOT_FOUND'), 'code' => (string)($result['code'] ?? 'APPROVAL_NOT_FOUND'), 'status' => (string)($result['code'] ?? '') === 'FORBIDDEN' ? 403 : 404];
+        }
+
+        $tool = trim((string)($arguments['tool'] ?? ''));
+        if ($tool === '') {
+            return ['error' => 'tool is required for action=request.', 'code' => 'VALIDATION_ERROR', 'status' => 422];
+        }
+        $policy = $this->mcpPolicy();
+        $targetArguments = is_array($arguments['arguments'] ?? null) ? (array)$arguments['arguments'] : [];
+        $targetArguments = $policy->stripControlArgs($targetArguments);
+        if (!$policy->requiresApproval($tool, $targetArguments)) {
+            return [
+                'error' => 'This tool/action does not require human approval.',
+                'code' => 'TOOL_NOT_DESTRUCTIVE',
+                'status' => 422,
+                'tool' => $tool,
+            ];
+        }
+        $permissions = require __DIR__ . '/../../config/mcp_permissions.php';
+        if (!isset($permissions[$tool]) && !$this->getModuleMcpRegistry()->hasTool($tool)) {
+            return ['error' => 'Unknown tool: ' . $tool, 'code' => 'UNKNOWN_TOOL', 'status' => 404, 'tool' => $tool];
+        }
+        $tmpPolicy = $policy;
+        $hash = $tmpPolicy->actionArgumentsHash($tool, $targetArguments);
+        $result = $service->requestActionApproval(
+            $tool,
+            $hash,
+            [
+                'reviewer_public_ids' => $arguments['reviewer_public_ids'] ?? [],
+                'title' => (string)($arguments['title'] ?? ''),
+                'comment' => (string)($arguments['comment'] ?? ''),
+            ],
+            $policy->approvalTtlSeconds(),
+            $this->actor()
+        );
+        if (empty($result['ok'])) {
+            $code = (string)($result['code'] ?? 'ACTION_APPROVAL_FAILED');
+            $status = match ($code) {
+                'REVIEWER_NOT_FOUND' => 404,
+                'APPROVAL_REVIEWERS_REQUIRED', 'REVIEWER_INACTIVE', 'APPROVAL_SELF_REVIEW_FORBIDDEN' => 422,
+                default => 400,
+            };
+            return ['error' => $code, 'code' => $code, 'status' => $status];
+        }
+        return [
+            'approval' => $this->publicData($result['approval'] ?? []),
+            'arguments_sha256' => $hash,
+            'next_step' => 'After a reviewer approves via Approvals, retry the destructive tool with the same arguments and approval_public_id set to this approval public_id.',
+        ];
+    }
+
     private function crmReviewApproval(array $arguments, string $action): array
     {
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
@@ -12476,7 +12625,7 @@ $tools[] = $this->tool(
         ]), (int)($this->actor()['id'] ?? 0), $this->actor());
         if (!$page || $page === 'ROW_VERSION_CONFLICT') {
             return $page === 'ROW_VERSION_CONFLICT'
-                ? ['error' => 'Row version conflict.']
+                ? ['error' => 'Row version conflict.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409]
                 : ['error' => 'Knowledge page not found.'];
         }
         $this->invalidateCache('knowledge');
@@ -12694,7 +12843,7 @@ $tools[] = $this->tool(
         ]), $this->actor());
         if (!$space || $space === 'ROW_VERSION_CONFLICT') {
             return $space === 'ROW_VERSION_CONFLICT'
-                ? ['error' => 'Row version conflict.']
+                ? ['error' => 'Row version conflict.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409]
                 : ['error' => 'Knowledge space not found.'];
         }
         $this->invalidateCache('knowledge');
@@ -16962,6 +17111,13 @@ $tools[] = $this->tool(
 
     private function tool(string $name, string $description, array $properties, array $required = [], array $requiredAlternatives = []): array
     {
+        if ($this->mcpPolicy()->needsControlArgs($name)) {
+            foreach ($this->mcpPolicy()->controlArgumentSchema() as $controlKey => $controlSchema) {
+                if (!isset($properties[$controlKey])) {
+                    $properties[$controlKey] = $controlSchema;
+                }
+            }
+        }
         $tool = [
             'name' => $name,
             'description' => $description,
@@ -19717,24 +19873,229 @@ $tools[] = $this->tool(
         private function checkMcpToolRateLimit(string $toolName): array
     {
         try {
-            /** @var \Api\System\Library\Security\DatabaseRateLimiter $limiter */
-            $limiter = $this->container->get('security.mcp_tool_rate_limiter');
             $user = $this->actor();
             $userId = (int)($user['id'] ?? 0);
-            $key = 'mcp_tool:' . $userId . ':' . $toolName;
+            $checks = [];
 
-            $state = $limiter->check($key);
-            if (($state['blocked'] ?? false) === true) {
-                return $state;
+            // Per API key quota (only for key-authenticated calls).
+            $keyPublicId = trim((string)($user['api_key_public_id'] ?? ''));
+            if ($keyPublicId !== '' && $this->container->has('security.mcp_api_key_rate_limiter')) {
+                $checks[] = [
+                    'scope' => 'api_key',
+                    'limiter' => $this->container->get('security.mcp_api_key_rate_limiter'),
+                    'key' => 'mcp_key:' . $keyPublicId,
+                ];
             }
 
-            $limiter->hit($key);
+            // Per workspace quota.
+            $orgPublicId = trim((string)($user['organization_public_id'] ?? ''));
+            if ($orgPublicId === '') {
+                $orgId = (int)($user['organization_id'] ?? 0);
+                if ($orgId > 0) {
+                    $orgPublicId = 'org_id:' . $orgId;
+                }
+            }
+            if ($orgPublicId !== '' && $this->container->has('security.mcp_workspace_rate_limiter')) {
+                $checks[] = [
+                    'scope' => 'workspace',
+                    'limiter' => $this->container->get('security.mcp_workspace_rate_limiter'),
+                    'key' => 'mcp_ws:' . hash('sha256', $orgPublicId),
+                ];
+            }
+
+            // Existing per-user per-tool quota.
+            $checks[] = [
+                'scope' => 'user_tool',
+                'limiter' => $this->container->get('security.mcp_tool_rate_limiter'),
+                'key' => 'mcp_tool:' . $userId . ':' . $toolName,
+            ];
+
+            foreach ($checks as $check) {
+                $limiter = $check['limiter'];
+                if (!is_object($limiter) || !method_exists($limiter, 'check') || !method_exists($limiter, 'hit')) {
+                    continue;
+                }
+                $state = $limiter->check((string)$check['key']);
+                if (($state['blocked'] ?? false) === true) {
+                    return [
+                        'blocked' => true,
+                        'scope' => (string)$check['scope'],
+                        'retry_after' => max(1, (int)($state['retry_after'] ?? 1)),
+                    ];
+                }
+                $limiter->hit((string)$check['key']);
+            }
 
             return ['blocked' => false];
         } catch (\Throwable $e) {
             // Fail open if rate limiter is unavailable
             return ['blocked' => false];
         }
+    }
+
+    private function mcpPolicy(): McpSafetyPolicyService
+    {
+        if ($this->mcpPolicyService === null) {
+            if ($this->container->has('service.mcp_policy')) {
+                $service = $this->container->get('service.mcp_policy');
+                if ($service instanceof McpSafetyPolicyService) {
+                    $this->mcpPolicyService = $service;
+                }
+            }
+            if ($this->mcpPolicyService === null) {
+                $this->mcpPolicyService = new McpSafetyPolicyService();
+            }
+        }
+        return $this->mcpPolicyService;
+    }
+
+    private function mcpApprovalService(): ?ApprovalService
+    {
+        try {
+            if (!$this->container->has('service.approval')) {
+                return null;
+            }
+            $service = $this->container->get('service.approval');
+            return $service instanceof ApprovalService ? $service : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @param array<string,mixed> $decision */
+    private function policyToolError(array $decision): array
+    {
+        $payload = [
+            'error' => (string)($decision['error'] ?? 'MCP policy rejected the call.'),
+            'code' => (string)($decision['code'] ?? 'POLICY_REJECTED'),
+        ];
+        foreach (['status', 'tool', 'entity', 'required'] as $key) {
+            if (isset($decision[$key])) {
+                $payload[$key] = $decision[$key];
+            }
+        }
+        return $this->toolResult($payload);
+    }
+
+    /** @param array<string,mixed> $arguments */
+    private function approvalRequiredPayload(string $toolName, array $arguments, string $argumentsHash): array
+    {
+        $policy = $this->mcpPolicy();
+        return [
+            'error' => 'Human approval is required before executing this destructive MCP action.',
+            'code' => 'APPROVAL_REQUIRED',
+            'status' => 428,
+            'tool' => $toolName,
+            'action' => is_string($arguments['action'] ?? null) ? (string)$arguments['action'] : null,
+            'arguments_sha256' => $argumentsHash,
+            'approval_ttl_seconds' => $policy->approvalTtlSeconds(),
+            'dry_run_available' => true,
+            'next_step' => 'Call crm_action_approval with action=request, tool, the exact arguments and reviewer_public_ids; after a reviewer approves, retry this call with the same arguments and approval_public_id (or X-Approval-Id header).',
+        ];
+    }
+
+    /** @param array<string,mixed> $check */
+    private function approvalInvalidPayload(string $toolName, string $approvalPublicId, array $check): array
+    {
+        $code = (string)($check['code'] ?? 'APPROVAL_INVALID');
+        $status = match ($code) {
+            'APPROVAL_NOT_FOUND' => 404,
+            'APPROVAL_ACTOR_MISMATCH', 'APPROVAL_SELF_REVIEW_FORBIDDEN', 'APPROVAL_ACTION_MISMATCH' => 403,
+            'APPROVAL_ARGUMENTS_MISMATCH', 'APPROVAL_NOT_APPROVED', 'APPROVAL_ALREADY_USED' => 409,
+            'APPROVAL_EXPIRED' => 410,
+            default => 400,
+        };
+        $messages = [
+            'APPROVAL_NOT_FOUND' => 'Approval request was not found in the current workspace.',
+            'APPROVAL_ACTOR_MISMATCH' => 'Approval request belongs to a different actor.',
+            'APPROVAL_SELF_REVIEW_FORBIDDEN' => 'Destructive actions must be approved by another user.',
+            'APPROVAL_ACTION_MISMATCH' => 'Approval request was issued for a different tool or action.',
+            'APPROVAL_ARGUMENTS_MISMATCH' => 'Approval request does not match these exact arguments.',
+            'APPROVAL_NOT_APPROVED' => 'Approval request has not been approved yet.',
+            'APPROVAL_ALREADY_USED' => 'Approval request was already used by a previous call.',
+            'APPROVAL_EXPIRED' => 'Approval request has expired; request a new one.',
+        ];
+        $payload = [
+            'error' => $messages[$code] ?? 'Approval is invalid.',
+            'code' => $code,
+            'status' => $status,
+            'tool' => $toolName,
+            'approval_public_id' => $approvalPublicId,
+        ];
+        if (isset($check['approval_status'])) {
+            $payload['approval_status'] = (string)$check['approval_status'];
+        }
+        return $payload;
+    }
+
+    /**
+     * Add the current row_version to optimistic-concurrency conflicts and
+     * normalize the error envelope for clients (ROW_VERSION_CONFLICT / 409).
+     *
+     * @param array<string,mixed> $arguments
+     * @param array<string,mixed> $result
+     * @return array<string,mixed>
+     */
+    private function enrichPolicyErrors(string $toolName, array $arguments, array $result): array
+    {
+        $structured = $result['structuredContent'] ?? null;
+        if (!is_array($structured)) {
+            return $result;
+        }
+        $code = is_string($structured['code'] ?? null) ? (string)$structured['code'] : '';
+        if ($code === '' || !$this->mcpPolicy()->isConflictCode($code)) {
+            return $result;
+        }
+        $policy = $this->mcpPolicy()->concurrencyPolicy($toolName);
+        if ($policy === null) {
+            return $result;
+        }
+        $entity = (string)($policy['entity'] ?? '');
+        $idKeys = array_values(array_map('strval', (array)($policy['id_keys'] ?? ['public_id'])));
+        $publicId = $this->argumentPublicId($arguments, $idKeys);
+        $current = $publicId !== '' ? $this->currentRowVersion($entity, $publicId, $this->actor()) : null;
+        if ($current !== null) {
+            $structured['current_row_version'] = $current;
+        }
+        $structured['status'] = 409;
+        $structured['tool'] = $toolName;
+        $result['structuredContent'] = $structured;
+        $result['content'] = [[
+            'type' => 'text',
+            'text' => json_encode($structured, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) ?: '{}',
+        ]];
+        return $result;
+    }
+
+    /** @param array<string,mixed> $actor */
+    private function currentRowVersion(string $entity, string $publicId, array $actor): ?int
+    {
+        try {
+            $row = match ($entity) {
+                'task' => $this->container->get('service.task')->get($publicId, $actor),
+                'project' => $this->container->get('service.project')->get($publicId, $actor),
+                'intake_item' => $this->container->get('service.intake_item')->get($publicId, $actor),
+                'knowledge_page' => $this->knowledgeRepositoryForPolicy()->page($publicId, $actor),
+                'knowledge_space' => $this->knowledgeRepositoryForPolicy()->space($publicId, $actor),
+                'spec' => $this->specService()->getSpec($publicId, $actor)['spec'] ?? null,
+                'spec_change' => $this->specService()->getChange($publicId, $actor)['change'] ?? null,
+                default => null,
+            };
+            return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function knowledgeRepositoryForPolicy(): KnowledgeRepository
+    {
+        if ($this->container->has('repository.knowledge')) {
+            $repository = $this->container->get('repository.knowledge');
+            if ($repository instanceof KnowledgeRepository) {
+                return $repository;
+            }
+        }
+        return new KnowledgeRepository($this->pdo());
     }
 
     private function methodNotFound(string $method): array

@@ -138,6 +138,25 @@ final class McpIdempotencyService
     }
 
     /**
+     * Release a claim that was never executed (policy/approval refusal) so the
+     * same idempotency key is not stuck in_flight for the stale timeout.
+     *
+     * @param array<string,mixed> $claim
+     */
+    public function abort(array $claim): void
+    {
+        $publicId = (string)($claim['public_id'] ?? '');
+        if ($publicId === '') {
+            return;
+        }
+        try {
+            $this->repository->releaseClaim($publicId);
+        } catch (\Throwable) {
+            // Non-fatal: an abandoned in_flight claim is taken over once stale.
+        }
+    }
+
+    /**
      * Persist a completed tool result for replay.
      *
      * @param array<string,mixed> $claim

@@ -27,6 +27,7 @@ return [
     'crm_update_organization_member_role' => ['mode' => 'all', 'permissions' => ['organization.manage']],
     'crm_add_project_module_link' => ['mode' => 'all', 'permissions' => ['project.manage']],
     'crm_add_reaction' => ['mode' => 'self', 'permissions' => []],
+    'crm_action_approval' => ['mode' => 'self', 'permissions' => []],
     'crm_add_task_comment' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_add_tasks_to_cycle' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_add_tasks_to_project_module' => ['mode' => 'all', 'permissions' => ['project.manage']],

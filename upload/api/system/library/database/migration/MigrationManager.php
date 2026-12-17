@@ -144,6 +144,7 @@ final class MigrationManager
             new TaskEstimatesUpdatedAtIndexMigration(),
             new SpecificationsMigration(),
             new ReadViewPermissionsMigration(),
+            new McpActionApprovalMigration(),
         ];
     }
 
