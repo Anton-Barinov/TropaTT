@@ -26,6 +26,8 @@ final class OAuthService
     private readonly int $accessTtl;
     private readonly int $refreshTtl;
     private readonly int $codeTtl;
+    private readonly mixed $cimdFetcher;
+    private readonly int $cimdCacheTtl;
     private ?array $knownScopes = null;
 
     public function __construct(
@@ -33,11 +35,15 @@ final class OAuthService
         private readonly ?JsonLogger $logger = null,
         ?int $accessTtl = null,
         ?int $refreshTtl = null,
-        ?int $codeTtl = null
+        ?int $codeTtl = null,
+        ?callable $cimdFetcher = null,
+        ?int $cimdCacheTtl = null
     ) {
         $this->accessTtl = $this->clamp($accessTtl ?? (int)(getenv('CRM_OAUTH_ACCESS_TTL') ?: 3600), 300, 86400);
         $this->refreshTtl = $this->clamp($refreshTtl ?? (int)(getenv('CRM_OAUTH_REFRESH_TTL') ?: 2592000), 3600, 7776000);
         $this->codeTtl = $this->clamp($codeTtl ?? (int)(getenv('CRM_OAUTH_CODE_TTL') ?: 600), 60, 1800);
+        $this->cimdFetcher = $cimdFetcher;
+        $this->cimdCacheTtl = $this->clamp($cimdCacheTtl ?? (int)(getenv('CRM_OAUTH_CIMD_CACHE_TTL') ?: 3600), 300, 86400);
     }
 
     private function clamp(int $value, int $min, int $max): int
@@ -143,6 +149,7 @@ final class OAuthService
         return [
             'issuer' => $base,
             'authorization_endpoint' => $base . '/web/index.php?route=oauth-authorize',
+            'client_id_metadata_document_supported' => true,
             'token_endpoint' => $base . '/api/index.php?route=oauth/token',
             'registration_endpoint' => $base . '/api/index.php?route=oauth/register',
             'revocation_endpoint' => $base . '/api/index.php?route=oauth/revoke',
@@ -298,20 +305,359 @@ final class OAuthService
     /** @return array<string,mixed>|null */
     public function getClient(string $clientId): ?array
     {
-        if ($clientId === '' || strlen($clientId) > 128) {
+        if ($clientId === '' || strlen($clientId) > 512) {
             return null;
         }
-        $stmt = $this->pdo->prepare('SELECT * FROM oauth_clients WHERE client_id = :client_id AND is_active = 1 LIMIT 1');
+        $stmt = $this->pdo->prepare('SELECT * FROM oauth_clients WHERE client_id = :client_id LIMIT 1');
         $stmt->execute([':client_id' => $clientId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!is_array($row)) {
+            if (!self::isCimdClientId($clientId)) {
+                return null;
+            }
+            return $this->resolveCimdClient($clientId);
+        }
+        if ((int)($row['is_active'] ?? 0) !== 1) {
+            // Explicitly revoked/deactivated clients (including CIMD URLs) stay revoked.
             return null;
         }
+        if (str_starts_with($clientId, 'https://') && $this->isCimdCacheExpired($row)) {
+            return $this->resolveCimdClient($clientId, $row);
+        }
+        return $this->decodeClientRow($row);
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function decodeClientRow(array $row): array
+    {
         $row['redirect_uris'] = json_decode((string)($row['redirect_uris'] ?? '[]'), true) ?: [];
         $row['scopes'] = isset($row['scopes']) && $row['scopes'] !== null
             ? (json_decode((string)$row['scopes'], true) ?: [])
             : null;
         return $row;
+    }
+
+    /** @param array<string,mixed> $row */
+    private function isCimdCacheExpired(array $row): bool
+    {
+        $updated = strtotime((string)($row['updated_at'] ?? '') . ' UTC');
+        if ($updated === false) {
+            return true;
+        }
+        return (time() - $updated) >= $this->cimdCacheTtl;
+    }
+
+    /**
+     * Syntactic validation for Client ID Metadata Document URLs: HTTPS with a
+     * path component, no fragment/userinfo, no dot segments, no localhost/IP
+     * literals (SSRF defense happens again at fetch time).
+     */
+    public static function isCimdClientId(string $clientId): bool
+    {
+        if ($clientId === '' || trim($clientId) !== $clientId || strlen($clientId) > 512
+            || !str_starts_with($clientId, 'https://')) {
+            return false;
+        }
+        $parts = parse_url($clientId);
+        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https') {
+            return false;
+        }
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
+            return false;
+        }
+        $host = strtolower(trim((string)($parts['host'] ?? '')));
+        if ($host === '' || $host === 'localhost' || str_ends_with($host, '.localhost')
+            || preg_match('/\A[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z/', $host) !== 1
+            || filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            return false;
+        }
+        $path = (string)($parts['path'] ?? '');
+        if ($path === '' || $path === '/' || str_contains($path, '\\')) {
+            return false;
+        }
+        $decodedPath = rawurldecode($path);
+        if (str_contains($decodedPath, '\\')) {
+            return false;
+        }
+        foreach (explode('/', $decodedPath) as $segment) {
+            if ($segment === '.' || $segment === '..') {
+                return false;
+            }
+        }
+        if (isset($parts['port']) && ((int)$parts['port'] < 1 || (int)$parts['port'] > 65535)) {
+            return false;
+        }
+        return true;
+    }
+
+    public static function isPublicIp(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return false;
+        }
+        $lower = strtolower($ip);
+        if ($lower === '::1' || $lower === '::' || str_starts_with($lower, '127.')
+            || str_starts_with($lower, '169.254.') || str_starts_with($lower, '0.')) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Fetch and cache CIMD client metadata. Existing revoked/inactive rows are
+     * never reactivated; fetch or validation failures fail closed (null).
+     *
+     * @param array<string,mixed>|null $existingRow
+     * @return array<string,mixed>|null
+     */
+    private function resolveCimdClient(string $url, ?array $existingRow = null): ?array
+    {
+        $metadata = $this->fetchCimdMetadata($url);
+        if ($metadata === null) {
+            return null;
+        }
+        $now = gmdate('Y-m-d H:i:s');
+        try {
+            if ($existingRow !== null) {
+                $update = $this->pdo->prepare(
+                    'UPDATE oauth_clients
+                     SET client_name = :client_name, redirect_uris = :redirect_uris, grant_types = :grant_types,
+                         scopes = :scopes, token_endpoint_auth_method = :auth_method, updated_at = :updated_at
+                     WHERE id = :id AND is_active = 1'
+                );
+                $update->execute([
+                    ':client_name' => $metadata['client_name'],
+                    ':redirect_uris' => json_encode($metadata['redirect_uris'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':grant_types' => implode(' ', $metadata['grant_types']),
+                    ':scopes' => $metadata['scopes'] !== null ? json_encode($metadata['scopes'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                    ':auth_method' => 'none',
+                    ':updated_at' => $now,
+                    ':id' => (int)$existingRow['id'],
+                ]);
+                $rowId = (int)$existingRow['id'];
+            } else {
+                $insert = $this->pdo->prepare(
+                    'INSERT INTO oauth_clients
+                     (public_id, client_id, client_name, redirect_uris, grant_types, scopes, token_endpoint_auth_method, is_active, created_at, updated_at)
+                     VALUES (:public_id, :client_id, :client_name, :redirect_uris, :grant_types, :scopes, :auth_method, 1, :created_at, :updated_at)'
+                );
+                $insert->execute([
+                    ':public_id' => 'oau_' . bin2hex(random_bytes(8)),
+                    ':client_id' => $url,
+                    ':client_name' => $metadata['client_name'],
+                    ':redirect_uris' => json_encode($metadata['redirect_uris'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':grant_types' => implode(' ', $metadata['grant_types']),
+                    ':scopes' => $metadata['scopes'] !== null ? json_encode($metadata['scopes'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                    ':auth_method' => 'none',
+                    ':created_at' => $now,
+                    ':updated_at' => $now,
+                ]);
+                $rowId = (int)$this->pdo->lastInsertId();
+            }
+            $fetch = $this->pdo->prepare('SELECT * FROM oauth_clients WHERE id = :id LIMIT 1');
+            $fetch->execute([':id' => $rowId]);
+            $row = $fetch->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row) || (int)($row['is_active'] ?? 0) !== 1) {
+                return null;
+            }
+            $this->log('oauth_cimd_client_resolved', ['client_host' => (string)(parse_url($url, PHP_URL_HOST) ?? ''), 'fetched' => true]);
+            return $this->decodeClientRow($row);
+        } catch (Throwable) {
+            // Possible unique-race with a concurrent resolve: reuse the active row.
+            try {
+                $stmt = $this->pdo->prepare('SELECT * FROM oauth_clients WHERE client_id = :client_id AND is_active = 1 LIMIT 1');
+                $stmt->execute([':client_id' => $url]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                return is_array($row) ? $this->decodeClientRow($row) : null;
+            } catch (Throwable) {
+                return null;
+            }
+        }
+    }
+
+    /** @return array<string,mixed>|null */
+    private function fetchCimdMetadata(string $url): ?array
+    {
+        if ($this->cimdFetcher !== null) {
+            try {
+                $raw = ($this->cimdFetcher)($url);
+            } catch (Throwable) {
+                return null;
+            }
+        } else {
+            $raw = $this->fetchCimdDocument($url);
+        }
+        if (!is_string($raw) || $raw === '' || strlen($raw) > 5120) {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            return null;
+        }
+        if (($data['client_id'] ?? null) !== $url) {
+            return null;
+        }
+        $name = is_string($data['client_name'] ?? null) ? trim($data['client_name']) : '';
+        if ($name === '' || mb_strlen($name) > 255) {
+            return null;
+        }
+        $redirectUris = $data['redirect_uris'] ?? null;
+        if (!is_array($redirectUris) || $redirectUris === []) {
+            return null;
+        }
+        $redirectUris = array_values(array_unique(array_map(static fn($u): string => trim((string)$u), $redirectUris)));
+        if (count($redirectUris) > 10) {
+            return null;
+        }
+        foreach ($redirectUris as $redirectUri) {
+            if (!$this->isAllowedRedirectUri($redirectUri)) {
+                return null;
+            }
+        }
+        $authMethod = $data['token_endpoint_auth_method'] ?? 'none';
+        if (!is_string($authMethod) || $authMethod !== 'none') {
+            return null;
+        }
+        $grantTypes = $data['grant_types'] ?? ['authorization_code', 'refresh_token'];
+        if (!is_array($grantTypes)) {
+            return null;
+        }
+        $grantTypes = array_values(array_unique(array_map(static fn($g): string => trim((string)$g), $grantTypes)));
+        if ($grantTypes === [] || array_diff($grantTypes, ['authorization_code', 'refresh_token']) !== []
+            || !in_array('authorization_code', $grantTypes, true)) {
+            return null;
+        }
+        if (array_key_exists('response_types', $data)) {
+            $responseTypes = is_array($data['response_types']) ? $data['response_types'] : null;
+            if ($responseTypes === null) {
+                return null;
+            }
+            foreach ($responseTypes as $rt) {
+                if ((string)$rt !== 'code') {
+                    return null;
+                }
+            }
+        }
+        $scopes = null;
+        $known = array_flip($this->knownScopes());
+        $rawScopes = $data['scopes'] ?? $data['scope'] ?? null;
+        if (is_string($rawScopes)) {
+            $rawScopes = preg_split('/\s+/', trim($rawScopes)) ?: [];
+        }
+        if (is_array($rawScopes)) {
+            $clean = [];
+            foreach ($rawScopes as $scope) {
+                $scope = trim((string)$scope);
+                if ($scope !== '' && isset($known[$scope])) {
+                    $clean[] = $scope;
+                }
+            }
+            $scopes = $clean === [] ? null : array_values(array_unique($clean));
+        }
+        return [
+            'client_id' => $url,
+            'client_name' => mb_substr($name, 0, 255),
+            'redirect_uris' => $redirectUris,
+            'grant_types' => $grantTypes,
+            'scopes' => $scopes,
+            'token_endpoint_auth_method' => 'none',
+        ];
+    }
+
+    private function fetchCimdDocument(string $url): ?string
+    {
+        if (!self::isCimdClientId($url) || !function_exists('curl_init')) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts)) {
+            return null;
+        }
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $port = isset($parts['port']) ? (int)$parts['port'] : 443;
+        $resolved = $this->resolvePublicIp($host);
+        if ($resolved === null) {
+            return null;
+        }
+        $resolveTarget = str_contains($resolved, ':') ? '[' . $resolved . ']' : $resolved;
+        $body = '';
+        $tooBig = false;
+        $write = static function ($ch, string $chunk) use (&$body, &$tooBig): int {
+            if (strlen($body) + strlen($chunk) > 5120) {
+                $tooBig = true;
+                return 0;
+            }
+            $body .= $chunk;
+            return strlen($chunk);
+        };
+        $ch = curl_init($url);
+        if ($ch === false) {
+            return null;
+        }
+        $options = [
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_WRITEFUNCTION => $write,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 4,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_USERAGENT => 'TropaTT-CRM/1.0',
+            CURLOPT_RESOLVE => [$host . ':' . $port . ':' . $resolveTarget],
+        ];
+        if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+            $options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+        }
+        curl_setopt_array($ch, $options);
+        curl_exec($ch);
+        $errno = curl_errno($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($errno !== 0 || $status !== 200 || $tooBig || $body === '') {
+            return null;
+        }
+        return $body;
+    }
+
+    private function resolvePublicIp(string $host): ?string
+    {
+        if ($host === '' || self::isCimdClientId('https://' . $host . '/x') === false) {
+            return null;
+        }
+        $ips = [];
+        if (function_exists('dns_get_record')) {
+            $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+            if (is_array($records)) {
+                foreach ($records as $record) {
+                    if (is_string($record['ip'] ?? null)) {
+                        $ips[] = $record['ip'];
+                    }
+                    if (is_string($record['ipv6'] ?? null)) {
+                        $ips[] = $record['ipv6'];
+                    }
+                }
+            }
+        }
+        if ($ips === []) {
+            $v4 = @gethostbynamel($host);
+            if (is_array($v4)) {
+                $ips = $v4;
+            }
+        }
+        $ips = array_values(array_unique($ips));
+        if ($ips === []) {
+            return null;
+        }
+        foreach ($ips as $ip) {
+            if (!self::isPublicIp($ip)) {
+                return null;
+            }
+        }
+        return $ips[0];
     }
 
     /**
@@ -515,6 +861,9 @@ final class OAuthService
             'client' => $client,
             'client_id' => (string)$client['client_id'],
             'client_name' => (string)$client['client_name'],
+            'client_host' => str_starts_with((string)$client['client_id'], 'https://')
+                ? (string)(parse_url((string)$client['client_id'], PHP_URL_HOST) ?? '')
+                : '',
             'issuer' => $base,
             'redirect_uri' => $redirectUri,
             'state' => $state,
@@ -999,7 +1348,9 @@ final class OAuthService
                 ':refresh_cutoff' => gmdate('Y-m-d H:i:s', time() - 86400),
                 ':access_cutoff' => gmdate('Y-m-d H:i:s', time() - 86400),
             ]);
-            $this->pdo->prepare('DELETE FROM oauth_clients WHERE is_active = 0 AND updated_at < :inactive_cutoff')
+            // Keep inactive CIMD URL clients so an explicit revocation cannot
+            // be bypassed by re-registering the same HTTPS metadata URL.
+            $this->pdo->prepare("DELETE FROM oauth_clients WHERE is_active = 0 AND updated_at < :inactive_cutoff AND client_id NOT LIKE 'https://%'")
                 ->execute([':inactive_cutoff' => gmdate('Y-m-d H:i:s', time() - 30 * 86400)]);
         } catch (\Throwable) {
             // Opportunistic cleanup only.
