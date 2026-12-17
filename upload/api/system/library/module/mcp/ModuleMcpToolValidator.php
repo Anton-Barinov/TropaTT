@@ -92,6 +92,13 @@ final class ModuleMcpToolValidator
         $this->validateHandlerNamespace($handler, $moduleName);
 
         $workspaceRequired = (bool)($raw['workspace_required'] ?? true);
+        $outputSchema = $raw['output_schema'] ?? ['type' => 'object'];
+        if (!is_array($outputSchema) || $outputSchema === []) {
+            throw new InvalidArgumentException("Tool '{$name}' output_schema must be a non-empty JSON schema object");
+        }
+        if (!isset($outputSchema['type'])) {
+            throw new InvalidArgumentException("Tool '{$name}' output_schema must declare a type");
+        }
 
         $annotations = is_array($raw['annotations'] ?? null) ? $raw['annotations'] : [];
         $readFlag = static function (string $longKey, string $shortKey, bool $default) use ($raw, $annotations): bool {
@@ -136,7 +143,8 @@ final class ModuleMcpToolValidator
             destructive: $destructive,
             idempotent: $idempotent,
             openWorld: $openWorld,
-            requiresApproval: $requiresApproval
+            requiresApproval: $requiresApproval,
+            outputSchema: $outputSchema
         );
     }
 

@@ -22,6 +22,7 @@ final class ModuleMcpToolDefinition
      * @param bool $idempotent Declared idempotent behavior hint
      * @param bool $openWorld Declared open-world behavior hint
      * @param bool $requiresApproval Require human approval + dry-run before execution
+     * @param array<string,mixed> $outputSchema JSON Schema for structuredContent
      */
     public function __construct(
         public readonly string $name,
@@ -37,6 +38,7 @@ final class ModuleMcpToolDefinition
         public readonly bool $idempotent = false,
         public readonly bool $openWorld = true,
         public readonly bool $requiresApproval = false,
+        public readonly array $outputSchema = ['type' => 'object'],
     ) {
     }
 
@@ -66,9 +68,7 @@ final class ModuleMcpToolDefinition
             'name' => $this->name,
             'description' => $this->description,
             'inputSchema' => $schema,
-            'outputSchema' => [
-                'type' => 'object',
-            ],
+            'outputSchema' => $this->outputSchema,
             'module' => $this->moduleName,
             'annotations' => [
                 'readOnlyHint' => $this->readOnly,

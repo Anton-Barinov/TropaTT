@@ -303,6 +303,7 @@ final class PingTool implements ModuleMcpToolInterface
 - **敏感数据脱敏**: 返回内容经由 `redactSensitiveOutput` 自动过滤 Token、密钥与密码。
 - **安全熔断 (`fail-closed`)**: 停用模块时其工具立即从目录移除并拒绝执行。
 - **治理提示**：可选 `annotations`（`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`）或简写布尔字段 `read_only`、`destructive`、`idempotent`、`open_world`；默认采用保守值（非只读、破坏性、非幂等、开放世界）。
+- **输出契约**：可选 `output_schema`（带 `type` 的对象 JSON schema）用于校验模块 MCP 的结构化输出；违反时 fail-closed 返回 `INVALID_OUTPUT`。顶层列表会包装为 `{"items": [...]}` 以保证 `structuredContent` 为对象。
 - **审批与幂等**：变更类模块工具支持 `Idempotency-Key` 重放；设置 `requires_approval: true` 可启用 `dry_run` 预览和共享的单次 MCP 审批流程。全局开关 `CRM_MCP_MODULES_ENABLED=0` 可禁用所有模块工具。
 
 > 💡 **参考集成连接器 (`crm.fixture-connector`):**  
