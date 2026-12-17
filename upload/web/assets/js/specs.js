@@ -994,8 +994,8 @@ window.CRM.specs = (function () {
     });
   }
 
-  function loadProjects() {
-    if (state.projectsLoaded) return;
+  function loadProjects(force) {
+    if (state.projectsLoaded && !force) return;
     state.projectsLoaded = true;
     if (!window.CRM || !window.CRM.api || !window.CRM.api.hasPermission('project.manage')) return;
     request('api/v1/projects', { query: { limit: 100 } })
@@ -1999,7 +1999,6 @@ window.CRM.specs = (function () {
     if (!dom.view) return;
 
     applyPermissions();
-    loadProjects();
 
     var refreshBtn = qs('#specsRefreshBtn');
     if (refreshBtn) refreshBtn.addEventListener('click', refresh);
@@ -2078,8 +2077,20 @@ window.CRM.specs = (function () {
     });
 
     window.addEventListener('hashchange', applyRoute);
-    loadOverview();
-    applyRoute();
+
+    var boot = function () {
+      applyPermissions();
+      loadProjects();
+      loadOverview();
+      applyRoute();
+    };
+    var api = getApi();
+    if (api && typeof api.me === 'function') {
+      renderLoading();
+      api.me().catch(function () {}).then(boot);
+    } else {
+      boot();
+    }
   }
 
   if (document.readyState === 'loading') {
