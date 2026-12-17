@@ -15,7 +15,12 @@
           <p class="crm-subtitle" data-i18n="oauth.authorize_subtitle"><?= htmlspecialchars($t('oauth.authorize_subtitle', 'Приложение запрашивает доступ к вашему аккаунту через OAuth. Проверьте права перед подтверждением.'), ENT_QUOTES, 'UTF-8') ?></p>
           <dl class="row mb-3">
             <dt class="col-sm-3" data-i18n="oauth.label_client"><?= htmlspecialchars($t('oauth.label_client', 'Приложение'), ENT_QUOTES, 'UTF-8') ?></dt>
-            <dd class="col-sm-9"><strong><?= htmlspecialchars((string)($oauthData['client_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></dd>
+            <dd class="col-sm-9">
+              <strong><?= htmlspecialchars((string)($oauthData['client_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+              <?php if ((string)($oauthData['client_host'] ?? '') !== ''): ?>
+                <div class="small text-muted">client_id: <code><?= htmlspecialchars((string)$oauthData['client_host'], ENT_QUOTES, 'UTF-8') ?></code></div>
+              <?php endif; ?>
+            </dd>
             <dt class="col-sm-3" data-i18n="oauth.label_user"><?= htmlspecialchars($t('oauth.label_user', 'Аккаунт'), ENT_QUOTES, 'UTF-8') ?></dt>
             <dd class="col-sm-9"><?= htmlspecialchars((string)($oauth_user['full_name'] ?? $oauth_user['login'] ?? ''), ENT_QUOTES, 'UTF-8') ?></dd>
             <dt class="col-sm-3" data-i18n="oauth.label_redirect"><?= htmlspecialchars($t('oauth.label_redirect', 'Возврат в'), ENT_QUOTES, 'UTF-8') ?></dt>

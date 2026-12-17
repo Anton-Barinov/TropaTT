@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
 CREATE TABLE IF NOT EXISTS `oauth_clients` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) NOT NULL,
-  `client_id` varchar(128) NOT NULL,
+  `client_id` varchar(512) NOT NULL,
   `client_name` varchar(255) NOT NULL,
   `redirect_uris` longtext NOT NULL,
   `grant_types` varchar(255) NOT NULL DEFAULT 'authorization_code refresh_token',
@@ -339,7 +339,7 @@ CREATE TABLE IF NOT EXISTS `oauth_authorization_codes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) NOT NULL,
   `code_hash` varchar(128) NOT NULL,
-  `client_id` varchar(128) NOT NULL,
+  `client_id` varchar(512) NOT NULL,
   `user_id` bigint(20) unsigned NOT NULL,
   `redirect_uri` varchar(1000) NOT NULL,
   `scope` text NOT NULL,
@@ -361,7 +361,7 @@ CREATE TABLE IF NOT EXISTS `oauth_authorization_codes` (
 CREATE TABLE IF NOT EXISTS `oauth_tokens` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) NOT NULL,
-  `client_id` varchar(128) NOT NULL,
+  `client_id` varchar(512) NOT NULL,
   `user_id` bigint(20) unsigned NOT NULL,
   `access_token_hash` varchar(128) NOT NULL,
   `refresh_token_hash` varchar(128) DEFAULT NULL,
@@ -4097,7 +4097,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW()),
 ('20261217_000008_mcp_action_ledger', 'Create indexed MCP action ledger table for audit, quotas and observability', NOW()),
 ('20261217_000009_mcp_concurrency_leases', 'Create MCP concurrency lease table for bounded in-flight workspace and credential calls', NOW()),
-('20261217_000010_mcp_tasks', 'Create durable MCP Tasks table for asynchronous task-augmented tool calls', NOW());
+('20261217_000010_mcp_tasks', 'Create durable MCP Tasks table for asynchronous task-augmented tool calls', NOW()),
+('20261217_000011_oauth_cimd_clients', 'Widen OAuth client_id columns to support HTTPS Client ID Metadata Document identifiers', NOW());
 
 
 -- Baseline core permissions
