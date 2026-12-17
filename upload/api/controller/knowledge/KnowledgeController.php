@@ -217,9 +217,18 @@ final class KnowledgeController extends BaseController
 
     public function updateSpace(array $params): JsonResponse
     {
-        $result = $this->repo()->updateSpace((string)$params['public_id'], $this->request()->allInput(), $this->actor());
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $this->actor(), 'knowledge_space');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        $result = $this->repo()->updateSpace((string)$params['public_id'], $input, $this->actor());
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('knowledge/messages.row_version_conflict', 'The record was changed by another user'), 409);
+            $current = $this->repo()->space((string)$params['public_id'], $this->actor());
+            return $this->rowVersionConflict(
+                $this->t('knowledge/messages.row_version_conflict', 'The record was changed by another user'),
+                is_array($current) ? $current : null
+            );
         }
         if ($result === 'CYCLE_DETECTED') {
             return $this->error('KNOWLEDGE_SPACE_CYCLE_DETECTED', $this->t('knowledge/messages.cycle_detected', 'Cannot set a space or its descendant as parent'), 422);
@@ -514,6 +523,10 @@ final class KnowledgeController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $this->actor(), 'knowledge_page');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'title', 255, 'Title is too long')
             ->maxLen($input, 'content_html', 2000000, 'Content is too long')
@@ -525,7 +538,11 @@ final class KnowledgeController extends BaseController
         $auth = $this->user();
         $result = $this->repo()->updatePage((string)$params['public_id'], $input, $this->actorUserId() ?: null, $this->actor());
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('knowledge/messages.row_version_conflict', 'The record was changed by another user'), 409);
+            $current = $this->repo()->page((string)$params['public_id'], $this->actor());
+            return $this->rowVersionConflict(
+                $this->t('knowledge/messages.row_version_conflict', 'The record was changed by another user'),
+                is_array($current) ? $current : null
+            );
         }
         if (!$result) {
             return $this->error('KNOWLEDGE_PAGE_NOT_FOUND', $this->t('knowledge/messages.page_not_found', 'Knowledge page not found'), 404);

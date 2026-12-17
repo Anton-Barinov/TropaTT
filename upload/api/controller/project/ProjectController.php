@@ -186,6 +186,10 @@ final class ProjectController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'project');
+        if ($precondition !== null) {
+            return $precondition;
+        }
 
         // SEC-003: Sanitize HTML from user input to prevent stored XSS
         if (isset($input['title']) && is_string($input['title'])) {
@@ -229,7 +233,8 @@ final class ProjectController extends BaseController
         /** @var ProjectService $service */
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
         if ($item === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('project/messages.row_version_conflict'), 409);
+            $currentProject = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('project/messages.row_version_conflict'), is_array($currentProject) ? $currentProject : null);
         }
         if ($item === 'INVALID_PLANNED_DATES') {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [

@@ -164,10 +164,11 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对核心实体（`tasks`, `projects`, `clients` 等）的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
-- 检索实体时记录其当前的 `row_version`。
-- 提交更新（`PATCH` / `PUT`）时传入预期的 `row_version`。
-- 若此期间实体已被其他用户或代理修改，服务端将返回 `409 Conflict`（错误码 `DATA_CONFLICT`）及最新服务端状态，避免静默覆盖。
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案）的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+- 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
+- 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
+- 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。
+- **通过 API 密钥认证的变更默认要求版本前置条件**；缺失时返回 `428 ROW_VERSION_REQUIRED` 及 `meta.required`。Cookie 认证的 Web UI 请求保持前置条件可选。可通过 `CRM_REST_REQUIRE_ROW_VERSION=0` 关闭 API 密钥的强制要求。
 
 ### 任务状态别名与快速过滤
 

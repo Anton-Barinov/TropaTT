@@ -166,10 +166,11 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on core entities (`tasks`, `projects`, `clients`, etc.) support optimistic concurrency control via the integer field `row_version`:
-- When retrieving an entity, note its current `row_version`.
-- When submitting `PATCH` or `PUT`, supply the expected `row_version`.
-- If another actor or agent modified the entity concurrently, the API returns `409 Conflict` (code `DATA_CONFLICT`) along with the latest server state, preventing lost update anomalies.
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`) support optimistic concurrency control via the integer field `row_version`:
+- When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
+- When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
+- Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
+- **API-key authenticated mutations require a row-version precondition by default**; omitting it returns `428 ROW_VERSION_REQUIRED` with `meta.required`. Cookie-authenticated web UI requests keep the precondition optional. Set `CRM_REST_REQUIRE_ROW_VERSION=0` to disable the strict API-key requirement.
 
 ### Task Status Aliasing and Fast Filters
 

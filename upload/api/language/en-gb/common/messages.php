@@ -21,6 +21,8 @@ return [
     'updated' => 'Updated',
     'configuration_error' => 'Configuration error',
     'conflict' => 'This data was changed by another user. Refresh the page and try again.',
+    'row_version_required' => 'Optimistic concurrency is required: pass row_version, expected_row_version or the If-Match HTTP header.',
+    'invalid_row_version' => 'The row version precondition is invalid; use a positive integer row_version or If-Match value.',
     'row_version_conflict' => 'This data was changed by another user. Refresh the page and try again.',
     'rate_limited' => 'Too many requests. Please try again later.',
     'payload_too_large' => 'The request body exceeds the allowed size.',

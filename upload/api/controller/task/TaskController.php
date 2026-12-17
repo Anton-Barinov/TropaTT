@@ -356,6 +356,10 @@ final class TaskController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'task');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         if (!isset($input['status']) && isset($input['status_code']) && is_string($input['status_code'])) {
             $input['status'] = trim($input['status_code']);
         }
@@ -419,7 +423,8 @@ final class TaskController extends BaseController
             return $this->error((string)$item, $this->t('task/messages.lease_conflict'), 409);
         }
         if ($item === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('task/messages.row_version_conflict'), 409);
+            $currentTask = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('task/messages.row_version_conflict'), is_array($currentTask) ? $currentTask : null);
         }
         if ($item === 'DESCRIPTION_TOO_LONG') {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
@@ -878,6 +883,10 @@ final class TaskController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'task');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $errors = [];
         if (empty($input['to_status']) && empty($input['to_status_public_id'])) {
             $errors['to_status'][] = $this->t('task/messages.to_status_required');
@@ -893,7 +902,8 @@ final class TaskController extends BaseController
             return $this->error('TASK_NOT_FOUND', $this->t('common/messages.task_not_found'), 404);
         }
         if ($item === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('task/messages.row_version_conflict'), 409);
+            $currentTask = $this->container->get('service.task')->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('task/messages.row_version_conflict'), is_array($currentTask) ? $currentTask : null);
         }
         if ($item === 'STATUS_REQUIRED') {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [

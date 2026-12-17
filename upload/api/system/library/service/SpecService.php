@@ -492,7 +492,8 @@ final class SpecService
                 'SPEC_VERSION_CONFLICT',
                 'This record was changed by another user. Reload and try again.',
                 409,
-                ['row_version' => ['row_version does not match the current record version.']]
+                ['row_version' => ['row_version does not match the current record version.']],
+                (int)($row['row_version'] ?? 0)
             );
         }
     }
@@ -1338,7 +1339,7 @@ final class SpecService
             );
             $stmt->execute($params);
             if ($stmt->rowCount() !== 1) {
-                throw new SpecException('SPEC_VERSION_CONFLICT', 'This specification was changed by another user. Reload and try again.', 409);
+                throw new SpecException('SPEC_VERSION_CONFLICT', 'This specification was changed by another user. Reload and try again.', 409, [], (int)($row['row_version'] ?? 0));
             }
             $this->appendEvent(null, (int)$row['id'], $actorId, 'spec_updated', ['title' => (string)($params['title'] ?? $row['title'])], $org);
         });
@@ -1753,7 +1754,7 @@ final class SpecService
             );
             $stmt->execute($params);
             if ($stmt->rowCount() !== 1) {
-                throw new SpecException('SPEC_VERSION_CONFLICT', 'This change was modified by another user. Reload and try again.', 409);
+                throw new SpecException('SPEC_VERSION_CONFLICT', 'This change was modified by another user. Reload and try again.', 409, [], (int)($row['row_version'] ?? 0));
             }
             if ($changedFields !== []) {
                 $this->appendEvent((int)$row['id'], null, $actorId, 'change_updated', ['fields' => $changedFields], $org);
@@ -2646,7 +2647,7 @@ final class SpecService
             if ($expectedRowVersion !== (int)$change['row_version']) {
                 throw new SpecException('SPEC_VERSION_CONFLICT', 'This change was modified by another user. Reload and try again.', 409, [
                     'row_version' => ['row_version does not match the current change version.'],
-                ]);
+                ], (int)($change['row_version'] ?? 0));
             }
             $force = !empty($input['force']) || !empty($input['allow_incomplete_tasks']);
             $tasks = $this->loadTasks((int)$change['id'], $org);
@@ -3021,7 +3022,7 @@ final class SpecService
                 'expected_row_version' => $expectedRowVersion,
             ]);
             if ($finalize->rowCount() !== 1) {
-                throw new SpecException('SPEC_VERSION_CONFLICT', 'This change was modified while archiving. Reload and try again.', 409);
+                throw new SpecException('SPEC_VERSION_CONFLICT', 'This change was modified while archiving. Reload and try again.', 409, [], (int)($change['row_version'] ?? 0));
             }
             $this->appendEvent((int)$change['id'], null, $actorId, 'change_archived', [
                 'applied' => $applied,

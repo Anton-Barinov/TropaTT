@@ -21,6 +21,8 @@ return [
     'updated' => '已更新',
     'configuration_error' => '配置错误',
     'conflict' => '数据已被其他用户修改。请刷新页面后重试。',
+    'row_version_required' => '需要乐观并发前置条件：请传入 row_version、expected_row_version 或 If-Match 请求头。',
+    'invalid_row_version' => '记录版本前置条件无效；请使用正整数 row_version 或 If-Match 值。',
     'row_version_conflict' => '数据已被其他用户修改。请刷新页面后重试。',
     'rate_limited' => '请求过多，请稍后重试。',
     'payload_too_large' => '请求内容超过允许的大小。',
