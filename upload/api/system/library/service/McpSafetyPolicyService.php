@@ -162,6 +162,21 @@ final class McpSafetyPolicyService
     }
 
     /**
+     * crm_action_approval itself owns the approval_public_id argument (used by
+     * action=get), so its own payload must reach the handler intact.
+     *
+     * @param array<string,mixed> $arguments
+     * @return array<string,mixed>
+     */
+    public function stripControlArgsForDispatch(string $toolName, array $arguments): array
+    {
+        if ($toolName === 'crm_action_approval') {
+            return $arguments;
+        }
+        return $this->stripControlArgs($arguments);
+    }
+
+    /**
      * Parse a strong or weak HTTP If-Match version precondition.
      *
      * @return array{present:bool,valid:bool,value:?int}

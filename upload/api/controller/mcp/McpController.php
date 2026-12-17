@@ -5347,7 +5347,7 @@ $tools[] = $this->tool(
             $approvalHeader = $this->request()->header('X-MCP-Approval-Id', $this->request()->header('X-Approval-Id', ''));
             $approvalPublicId = is_string($approvalHeader) ? trim($approvalHeader) : '';
         }
-        $arguments = $policy->stripControlArgs($arguments);
+        $arguments = $policy->stripControlArgsForDispatch($name, $arguments);
         $this->activeMcpArguments = $arguments;
 
         // Strict optimistic concurrency for critical entity mutations.
