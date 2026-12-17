@@ -35,6 +35,7 @@ return [
         'tools' => [
             // Profile and navigation
             'crm_get_current_user',
+            'crm_get_agent_updates',
             'crm_get_health_status',
             'crm_get_profile',
             'crm_update_profile',

@@ -126,13 +126,17 @@ START WITH THE DOCUMENTATION (do not scan the source tree to learn the contract)
 - Modules SDK: {$rawModules}
 - Browsable docs: {$htmlDocs}
 
+WHAT'S NEW FOR AGENTS:
+- Call `crm_get_agent_updates` (default `core` profile) and/or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates. It lists recent agent-facing capabilities, required workflows, permissions and related tools.
+- Current highlight: the default `core` profile includes the native spec-driven development workflow (living specifications, change proposals, requirement deltas and tasks). Reconnect or re-request `tools/list` after a CRM update so your client refreshes the catalog.
+
 Recommended flow:
 1. `tools/list` — the default `core` profile returns a small curated set of mega-tools. For one domain append `?toolset=<tasks|projects|kb|people|time|admin|all>` to the endpoint URL, or pass `"params":{"toolset":"<name>"}`.
 2. `resources/read` on `tropatt://server/about` for the full usage guide, `tropatt://server/api-map` for the REST capability map and `tropatt://server/api-endpoints` for the route inventory.
 3. Use the mega-tools (`crm_task`, `crm_project`, `crm_people`, `crm_crm`, `crm_time`, `crm_knowledge`, `crm_ai`, `crm_admin`) with an `action` argument.
 4. Identifiers are public ids: task `tsk_...`, project `prj_...`, user `usr_...`. Confirm destructive actions before running them.
 
-SPEC-DRIVEN DEVELOPMENT (use this for any product behaviour change or requirement confirmation):
+SPEC-DRIVEN DEVELOPMENT (MANDATORY for any product behaviour, requirement or design change or confirmation):
 - The default `core` toolset includes the specification workflow: `crm_get_spec_overview`, `crm_list_specs`, `crm_get_spec`, `crm_list_spec_changes`, `crm_get_spec_change`, `crm_create_spec_change`, `crm_update_spec_change`, `crm_save_spec_target`, `crm_save_spec_delta`, `crm_add_spec_task`, `crm_update_spec_task`, `crm_archive_spec_change`, plus import/export helpers.
 - Before changing specified behaviour, read the living specification and active change proposals. Do not invent or silently change requirements: describe the work as a change proposal with ADDED/MODIFIED/REMOVED requirement deltas and implementation tasks.
 - Flow: `crm_get_spec_overview` / `crm_list_specs` / `crm_list_spec_changes` -> `crm_create_spec_change` or `crm_update_spec_change` -> `crm_save_spec_target` -> `crm_save_spec_delta` -> `crm_add_spec_task` / `crm_update_spec_task` -> `crm_archive_spec_change`.

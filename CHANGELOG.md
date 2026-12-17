@@ -7,6 +7,8 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 ## Unreleased
 
 ### Added
+- **Native Spec-Driven Development Workspace**: Added living specifications (requirements with RFC 2119 strength and Given/When/Then scenarios), change proposals with `ADDED`/`MODIFIED`/`REMOVED` requirement deltas, target linking, implementation task checklists, conflict-safe atomic archive, audit events, and portable Markdown export/import. Includes web UI (`route=specs`), REST API under `/api/v1/specs*` and `/api/v1/spec-changes*`, `spec.view`/`spec.manage` permissions, workspace scoping, installer/snapshot parity, localized UI/API messages (ru/en/zh), and 20 MCP tools.
+- **MCP Onboarding & Updates Feed**: The default MCP `core` profile now includes the specification workflow; MCP session instructions and `crm_get_current_user` advertise the SDD workflow and permission requirements. Added `crm_get_agent_updates`, resource `tropatt://server/whats-new`, and `tropatt://server/spec-workflow` so clients discover new capabilities, required workflows and permission availability after updates.
 - **Counterparties CSV Export**: Added zero-dependency CSV export button (`Экспорт CSV`) in the Counterparties directory (`counterparties.php`, `page-api-bindings.js`) respecting active filters and sorting, with UTF-8 BOM and formula-injection protection (`=`, `+`, `-`, `@`).
 
 ### Fixed

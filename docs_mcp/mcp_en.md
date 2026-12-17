@@ -179,20 +179,20 @@ The catalog size affects every request: agent clients that register MCP tools in
 
 | Toolset | Tools | Schema size |
 |---------|------:|------------:|
-| `core` (default) | 58 | ~7.5K tokens |
+| `core` (default) | 59 | ~7.6K tokens |
 | `tasks` | 110 | ~11.0K tokens |
 | `projects` | 66 | ~6.0K tokens |
 | `kb` | 85 | ~6.8K tokens |
 | `people` | 83 | ~7.2K tokens |
 | `time` | 53 | ~4.1K tokens |
 | `admin` | 195 | ~16.0K tokens |
-| `all` | 742 core tools + module tools (permission-filtered) | ~62K tokens |
+| `all` | 743 core tools + module tools (permission-filtered) | ~62K tokens |
 
 The full catalog is ~8× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 
 Client loading modes and what they mean for cost:
 
-- **Global mode** (tools registered once at startup): schemas are sent with every request. With the `core` default this is ~8.2K tokens per request instead of ~52K — tolerable even without lazy loading. Append `?toolset=<domain>` to the server URL to cut it further.
+- **Global mode** (tools registered once at startup): schemas are sent with every request. With the `core` default this is ~8.3K tokens per request instead of ~52K — tolerable even without lazy loading. Append `?toolset=<domain>` to the server URL to cut it further.
 - **Preset + lazy mode** (tools loaded on demand via `mcp_load`/`mcp_call`): schemas arrive as a normal tool result, which is append-only and never invalidates the request-cache prefix; the tool list itself stays constant (a few control tools). With server-side toolsets the `mcp_load` result is compact too. Recommended when the CRM is used rarely but deliberately.
 - **Preset + dynamic mode** (tools registered when the server loads): the tool-definition block changes on every load, breaking the cache prefix and forcing a full re-evaluation of the prompt. Server-side toolsets shrink both the registered set and the loaded schemas, but lazy mode remains strictly better for short sessions.
 
@@ -1452,3 +1452,5 @@ Living specifications (`specifications`, requirements, scenarios) and change pro
 | `crm_add_spec_task` | Add implementation task to change | spec.manage |
 | `crm_update_spec_task` | Update or toggle implementation task | spec.manage |
 | `crm_delete_spec_task` | Delete implementation task | spec.manage |
+
+Agent updates: call `crm_get_agent_updates` (default `core` toolset) or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates for new capabilities, required workflows and permission availability.

@@ -62,7 +62,7 @@ final class SpecService
         }
         throw new SpecException(
             'SPEC_WORKSPACE_REQUIRED',
-            'An active workspace is required to access specifications.',
+            'An active workspace is required to access specifications. Select a workspace in the CRM or pass organization_public_id (list options with crm_list_available_organizations).',
             403
         );
     }
@@ -75,7 +75,7 @@ final class SpecService
         }
         throw new SpecException(
             'SPEC_WORKSPACE_REQUIRED',
-            'Select a workspace before modifying specifications.',
+            'Select a workspace before modifying specifications: pass organization_public_id (list options with crm_list_available_organizations) or select a workspace in the CRM.',
             403
         );
     }
