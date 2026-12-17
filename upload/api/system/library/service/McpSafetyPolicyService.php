@@ -329,33 +329,66 @@ final class McpSafetyPolicyService
         return hash('sha256', $this->canonicalJson(['tool' => $toolName, 'arguments' => $clean]));
     }
 
-    /** @param array<string,mixed> $arguments */
-    public function dryRunPreview(string $toolName, array $arguments): array
+    /**
+     * Safe, reviewer-visible summary of a destructive action: tool, mega
+     * action, target ids, argument names and canonical hash. Never includes
+     * arbitrary argument values, so secrets and free-form text stay out of
+     * approval records.
+     *
+     * @param array<string,mixed> $arguments
+     * @return array<string,mixed>
+     */
+    public function approvalPreview(string $toolName, array $arguments): array
     {
         $clean = $this->stripControlArgs($arguments);
         $action = is_string($clean['action'] ?? null) ? trim((string)$clean['action']) : null;
         $target = [];
-        foreach (['public_id', 'task_public_id', 'project_public_id', 'client_public_id', 'spec_public_id', 'spec_change_public_id', 'change_public_id', 'user_public_id', 'role_public_id', 'webhook_public_id'] as $key) {
-            if (isset($clean[$key]) && is_scalar($clean[$key])) {
-                $value = (string)$clean[$key];
-                $target[$key] = mb_substr($value, 0, 120);
+        foreach ([
+            'public_id', 'task_public_id', 'project_public_id', 'client_public_id',
+            'spec_public_id', 'spec_change_public_id', 'change_public_id',
+            'user_public_id', 'role_public_id', 'webhook_public_id', 'key_public_id',
+            'module', 'module_name', 'code', 'slug',
+        ] as $key) {
+            if (isset($clean[$key]) && is_scalar($clean[$key]) && !is_bool($clean[$key])) {
+                $target[$key] = mb_substr((string)$clean[$key], 0, 120);
+            }
+        }
+        foreach (['public_ids', 'task_public_ids', 'entity_public_ids'] as $listKey) {
+            if (isset($clean[$listKey]) && is_array($clean[$listKey])) {
+                $items = [];
+                foreach (array_slice($clean[$listKey], 0, 20) as $value) {
+                    if (is_scalar($value) && !is_bool($value)) {
+                        $items[] = mb_substr((string)$value, 0, 64);
+                    }
+                }
+                $target[$listKey] = $items;
+                $target[$listKey . '_count'] = count($clean[$listKey]);
             }
         }
         $keys = array_map('strval', array_keys($clean));
         sort($keys);
         return [
-            'dry_run' => true,
-            'executed' => false,
-            'would_execute' => true,
-            'requires_approval' => $this->approvalEnabled() && $this->requiresApproval($toolName, $clean),
             'tool' => $toolName,
             'action' => $action,
             'target' => $target === [] ? null : $target,
             'argument_keys' => $keys,
             'arguments_sha256' => $this->actionArgumentsHash($toolName, $clean),
+        ];
+    }
+
+    /** @param array<string,mixed> $arguments */
+    public function dryRunPreview(string $toolName, array $arguments): array
+    {
+        $clean = $this->stripControlArgs($arguments);
+        $preview = $this->approvalPreview($toolName, $clean);
+        return array_merge($preview, [
+            'dry_run' => true,
+            'executed' => false,
+            'would_execute' => true,
+            'requires_approval' => $this->approvalEnabled() && $this->requiresApproval($toolName, $clean),
             'approval_ttl_seconds' => $this->approvalTtlSeconds(),
             'message' => 'Dry run only: no changes were made. Request human approval with crm_action_approval (action=request) using the same tool and arguments, then retry with approval_public_id.',
-        ];
+        ]);
     }
 
     public function isConflictCode(string $code): bool

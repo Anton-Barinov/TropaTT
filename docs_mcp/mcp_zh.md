@@ -131,7 +131,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 幂等写入
 
-核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录最多保留 7 天用于重放。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。
+核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录默认保留 1 小时用于重放（`CRM_MCP_IDEMPOTENCY_TTL`，60–604800 秒，最长 7 天）。保存的重放响应在配置 `APP_KEY` 时使用 `AES-256-GCM` 加密存储，大小上限 2 MiB（超大结果不缓存），无法解密的记录返回 `IDEMPOTENCY_REPLAY_UNAVAILABLE` 而不是数据。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。
 
 ### 严格乐观并发
 
@@ -139,7 +139,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 破坏性操作审批
 
-破坏性工具（`crm_delete_*`、`crm_purge_*`、`crm_remove_*`、模块安装/卸载/配置、令牌与密钥吊销，以及 mega-tool 的 `delete`、`delete_*`、`remove_*`、`purge_*` 操作）需要通过现有 Approvals 工作流获得人工确认。缺少确认时返回 `APPROVAL_REQUIRED`（428）及 `arguments_sha256` 与有效期信息。`dry_run: true` 返回预览（`dry_run`、`executed: false`、`would_execute: true`、`target`、`argument_keys`、`arguments_sha256`）且不修改数据。调用 `crm_action_approval`（`action: "request"`）并传入目标 `tool`、精确 `arguments` 和 `reviewer_public_ids`（同一工作空间内的其他活跃用户；禁止自审）。审批人通过普通 Approvals UI/API（`crm_approve_request` / `crm_reject_request` / REST `/api/v1/approvals/{id}/approve`）批准或拒绝。之后使用相同参数并附带 `approval_public_id`（或 `X-Approval-Id` / `X-MCP-Approval-Id` 头）重试破坏性调用。审批一次性使用，在 `CRM_MCP_APPROVAL_TTL` 秒后过期（默认 900，范围 60–86400），并绑定到 actor、工作空间、工具和规范化参数哈希；不匹配时返回 `APPROVAL_ACTOR_MISMATCH`、`APPROVAL_ACTION_MISMATCH`、`APPROVAL_ARGUMENTS_MISMATCH`、`APPROVAL_NOT_APPROVED`、`APPROVAL_ALREADY_USED` 或 `APPROVAL_EXPIRED`。使用 `crm_action_approval` 的 `action: "get"` 查询状态。可通过 `CRM_MCP_APPROVAL_REQUIRED=0` 关闭该策略。
+破坏性工具（`crm_delete_*`、`crm_purge_*`、`crm_remove_*`、模块安装/卸载/配置、令牌与密钥吊销，以及 mega-tool 的 `delete`、`delete_*`、`remove_*`、`purge_*` 操作）需要通过现有 Approvals 工作流获得人工确认。缺少确认时返回 `APPROVAL_REQUIRED`（428）及 `arguments_sha256` 与有效期信息。`dry_run: true` 返回预览（`dry_run`、`executed: false`、`would_execute: true`、`target`、`argument_keys`、`arguments_sha256`）且不修改数据。调用 `crm_action_approval`（`action: "request"`）并传入目标 `tool`、精确 `arguments` 和 `reviewer_public_ids`（同一工作空间内的其他活跃用户；禁止自审）。审批人通过普通 Approvals UI/API（`crm_approve_request` / `crm_reject_request` / REST `/api/v1/approvals/{id}/approve`）批准或拒绝。之后使用相同参数并附带 `approval_public_id`（或 `X-Approval-Id` / `X-MCP-Approval-Id` 头）重试破坏性调用。审批请求会预先校验 actor 对目标工具/操作的权限和参数模式，并保存不含敏感信息的 `action_preview`（工具、mega 操作、目标 id/数量、参数名、规范化哈希），审批人可在 Approvals UI/API 中查看；任意参数值和密钥不会写入预览。审批一次性使用，在 `CRM_MCP_APPROVAL_TTL` 秒后过期（默认 900，范围 60–86400），并绑定到 actor、工作空间、工具、请求凭证指纹和规范化参数哈希；不匹配时返回 `APPROVAL_ACTOR_MISMATCH`、`APPROVAL_CREDENTIAL_MISMATCH`、`APPROVAL_ACTION_MISMATCH`、`APPROVAL_ARGUMENTS_MISMATCH`、`APPROVAL_NOT_APPROVED`、`APPROVAL_ALREADY_USED` 或 `APPROVAL_EXPIRED`。使用 `crm_action_approval` 的 `action: "get"` 查询状态（含安全预览）。可通过 `CRM_MCP_APPROVAL_REQUIRED=0` 关闭该策略。
 
 ### 代理记忆隔离
 
@@ -147,7 +147,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 审计与错误处理
 
-包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`）以便审计。绝不记录参数原始值或密钥。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
+包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`）以便审计。绝不记录参数原始值或密钥。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
 
 ### Prompt 注入处理
 
@@ -155,7 +155,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 速率限制
 
-工具调用按认证用户和工具、API 密钥以及工作空间执行限流（另有全局路由限制）。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示；全局路由限流返回 HTTP 429 和 `Retry-After`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。
+MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
 
 ---
 

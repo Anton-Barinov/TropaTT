@@ -9795,6 +9795,11 @@ return array (
   array (
     'entity_task' => 'Задача',
     'entity_project' => 'Проект',
+    'entity_mcp_action' => 'MCP-действие',
+    'label_action_tool' => 'Инструмент',
+    'label_action_preview' => 'Аргументы действия',
+    'label_expires_at' => 'Действует до',
+    'label_used_at' => 'Использовано',
     'status_approved' => 'Одобрено',
     'status_rejected' => 'Отклонено',
     'status_pending' => 'Ожидает',

@@ -32489,7 +32489,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
 
   async function renderApprovalsPage() {
     var _t = window.CRM.i18n ? window.CRM.i18n.t.bind(window.CRM.i18n) : function (k, f) { return f; };
-    var approvalEntityLabels = { task: _t('approval.entity_task', 'Задача'), project: _t('approval.entity_project', 'Проект') };
+    var approvalEntityLabels = { task: _t('approval.entity_task', 'Задача'), project: _t('approval.entity_project', 'Проект'), mcp_action: _t('approval.entity_mcp_action', 'MCP-действие') };
     var approvalData = []; // cached items
     var activeFilter = 'all';
     var approvalUsers = [];
@@ -32530,9 +32530,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
               + '</div>';
           }).join('')
           + '</div>' : '<div class="crm-empty-state crm-empty-state-compact">' + _t('approval.no_steps', 'Шаги согласования пока не найдены.') + '</div>';
+        var actionHtml = '';
+        if (String(item.entity_type) === 'mcp_action') {
+          var actionPreview = item.action_preview ? JSON.stringify(item.action_preview, null, 2) : '—';
+          actionHtml = '<dt class="col-sm-3">' + _t('approval.label_action_tool', 'Инструмент') + '</dt><dd class="col-sm-9"><code>' + safeText(item.action_tool || '—') + '</code></dd>'
+            + '<dt class="col-sm-3">' + _t('approval.label_action_preview', 'Аргументы действия') + '</dt><dd class="col-sm-9"><pre class="mb-0 small" style="white-space:pre-wrap">' + safeText(String(actionPreview)) + '</pre></dd>'
+            + (item.expires_at ? '<dt class="col-sm-3">' + _t('approval.label_expires_at', 'Действует до') + '</dt><dd class="col-sm-9">' + safeText(formatDate(item.expires_at)) + '</dd>' : '')
+            + (item.used_at ? '<dt class="col-sm-3">' + _t('approval.label_used_at', 'Использовано') + '</dt><dd class="col-sm-9">' + safeText(formatDate(item.used_at)) + '</dd>' : '');
+        }
         bodyEl.innerHTML = '<dl class="row mb-0"><dt class="col-sm-3">' + _t('approval.label_name', 'Название') + '</dt><dd class="col-sm-9 fw-bold">' + safeText(item.title || item.subject || item.public_id || '—') + '</dd>'
           + '<dt class="col-sm-3">' + _t('approval.label_requested_by', 'Запросил') + '</dt><dd class="col-sm-9">' + safeText(reqName) + '</dd>'
           + '<dt class="col-sm-3">' + _t('approval.label_entity', 'Сущность') + '</dt><dd class="col-sm-9">' + safeText(approvalEntityLabel(item.entity_type)) + ' <code>' + safeText(item.entity_public_id || '—') + '</code></dd>'
+          + actionHtml
           + '<dt class="col-sm-3">' + _t('approval.label_comment', 'Комментарий') + '</dt><dd class="col-sm-9">' + safeText(item.comment || '—') + '</dd>'
           + '<dt class="col-sm-3">' + _t('approval.label_date', 'Дата') + '</dt><dd class="col-sm-9">' + safeText(formatDate(item.created_at || '')) + '</dd>'
           + '<dt class="col-sm-3">' + _t('approval.label_status', 'Статус') + '</dt><dd class="col-sm-9">' + safeText(String(item.status) === 'approved' ? _t('approval.status_approved', 'Одобрено') : String(item.status) === 'rejected' ? _t('approval.status_rejected', 'Отклонено') : _t('approval.status_pending', 'Ожидает')) + '</dd>'

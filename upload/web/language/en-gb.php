@@ -9675,6 +9675,11 @@ return array (
   array (
     'entity_task' => 'Task',
     'entity_project' => 'Project',
+    'entity_mcp_action' => 'MCP action',
+    'label_action_tool' => 'Action tool',
+    'label_action_preview' => 'Action arguments',
+    'label_expires_at' => 'Valid until',
+    'label_used_at' => 'Used at',
     'status_approved' => 'Approved',
     'status_rejected' => 'Rejected',
     'status_pending' => 'Pending',

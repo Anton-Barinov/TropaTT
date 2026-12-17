@@ -263,7 +263,7 @@ final class ApprovalRepository
     {
         $sql = 'SELECT ar.id, ar.public_id, ar.entity_type, ar.entity_public_id, ar.title, ar.comment,
                        ar.requester_user_id, ar.status, ar.created_at, ar.updated_at, ar.organization_id,
-                       ar.action_tool, ar.action_hash, ar.expires_at, ar.used_at,
+                       ar.action_tool, ar.action_hash, ar.action_preview_json, ar.action_credential_hash, ar.expires_at, ar.used_at,
                        ru.public_id AS requester_public_id, ru.login AS requester_login, ru.full_name AS requester_full_name
                 FROM approval_requests ar
                 INNER JOIN users ru ON ru.id = ar.requester_user_id
