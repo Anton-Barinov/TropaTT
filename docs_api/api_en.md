@@ -55,7 +55,6 @@ Browser sessions use a `session_id` cookie together with the `X-CSRF-Token` head
 | Method | Endpoint | Purpose | Auth |
 |--------|----------|---------|------|
 | GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | No |
-| GET | `/.well-known/oauth-protected-resource/api/index.php` | Path-specific Protected Resource Metadata | No |
 | GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | No |
 | POST | `/api/index.php?route=oauth/register` | Dynamic public-client registration (PKCE, rate-limited) | No |
 | POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 exchange / refresh rotation | Client ID + PKCE |

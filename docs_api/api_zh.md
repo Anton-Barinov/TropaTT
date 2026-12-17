@@ -53,7 +53,6 @@ Authorization: Bearer <token>
 | 方法 | 端点 | 用途 | 认证 |
 |------|------|------|------|
 | GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | 无 |
-| GET | `/.well-known/oauth-protected-resource/api/index.php` | 路径特定的 Protected Resource Metadata | 无 |
 | GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | 无 |
 | POST | `/api/index.php?route=oauth/register` | 公共客户端动态注册（PKCE，限流） | 无 |
 | POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 交换 / refresh 轮换 | Client ID + PKCE |

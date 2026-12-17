@@ -53,7 +53,6 @@ Authorization: Bearer <token>
 | Метод | Эндпоинт | Назначение | Авторизация |
 |------|----------|------------|-------------|
 | GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | Нет |
-| GET | `/.well-known/oauth-protected-resource/api/index.php` | Path-специфичные Protected Resource Metadata | Нет |
 | GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | Нет |
 | POST | `/api/index.php?route=oauth/register` | Динамическая регистрация публичных клиентов (PKCE, rate-limited) | Нет |
 | POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 / ротация refresh | Client ID + PKCE |

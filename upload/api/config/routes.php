@@ -34,7 +34,6 @@ return [
 
     // OAuth 2.1 for MCP clients (RFC 9728 PRM, RFC 8414 AS metadata, DCR/PKCE/refresh/revoke)
     ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-protected-resource', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'protectedResourceMetadata', 'auth' => false, 'authz_note' => 'public OAuth Protected Resource Metadata'],
-    ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-protected-resource/api/index.php', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'protectedResourceMetadata', 'auth' => false, 'authz_note' => 'public path-specific OAuth Protected Resource Metadata'],
     ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-authorization-server', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'authorizationServerMetadata', 'auth' => false, 'authz_note' => 'public OAuth Authorization Server Metadata'],
     ['methods' => ['POST'], 'pattern' => '/oauth/register', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'register', 'auth' => false, 'authz_note' => 'public dynamic client registration (rate-limited)'],
     ['methods' => ['POST'], 'pattern' => '/oauth/token', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'token', 'auth' => false, 'authz_note' => 'public OAuth token endpoint with PKCE'],
