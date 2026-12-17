@@ -180,6 +180,8 @@ Every MCP tool result and resource content item includes `_meta["io.tropatt/prov
 
 MCP calls are rate limited by layered MCP limiters per authenticated user and tool, per API key and per workspace; the generic per-user route window is not applied to `/api/v1/mcp` so multi-agent swarms are bounded by the MCP quotas instead of a 120/min shared route cap. Rate-limit tool errors return a structured `RATE_LIMITED` error with `scope` (`user_tool`, `api_key` or `workspace`) and a `retry_after` hint. If a limiter backend fails, MCP fails closed with `scope: "rate_limiter_unavailable"` and `retry_after: 5`. Per-tool limit: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (default 180/min); per API key: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (default 300/min); per workspace: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (default 600/min). Other API routes still use the global route limiter (HTTP 429 + `Retry-After`).
 
+In-flight concurrency is bounded separately from request rate with short-lived database leases per workspace and per credential. When a limit is reached, tool calls return structured `CONCURRENCY_LIMITED` with `scope` (`workspace` or `credential`), `limit`, `in_flight` and `retry_after`; stale leases expire automatically (`CRM_MCP_CONCURRENCY_TTL`, default 120s, range 30–600). Limits: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (default 8, range 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (default 4, range 1–32). If lease storage fails, MCP fails closed with `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` disables the budgets.
+
 ---
 
 ## Toolsets (profiles)

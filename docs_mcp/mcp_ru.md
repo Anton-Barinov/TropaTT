@@ -180,6 +180,8 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 MCP-вызовы ограничиваются многослойными лимитерами по текущему пользователю и инструменту, по API-ключу и по рабочему пространству; общий per-user route-лимит не применяется к `/api/v1/mcp`, чтобы рой агентов ограничивался квотами MCP, а не общим лимитом 120/мин на маршрут. Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`. При сбое backend-лимитера MCP работает fail-closed: `scope: "rate_limiter_unavailable"`, `retry_after: 5`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин). Остальные API-маршруты по-прежнему используют глобальный route-лимит (HTTP 429 + `Retry-After`).
 
+Одновременные выполнения (in-flight) ограничиваются отдельно от частоты запросов короткоживущими lease-записями в БД на рабочее пространство и на credential. При достижении лимита вызов возвращает структурированный `CONCURRENCY_LIMITED` с `scope` (`workspace` или `credential`), `limit`, `in_flight` и `retry_after`; просроченные lease автоматически освобождаются (`CRM_MCP_CONCURRENCY_TTL`, по умолчанию 120 с, диапазон 30–600). Лимиты: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (по умолчанию 8, диапазон 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (по умолчанию 4, диапазон 1–32). При недоступности хранилища lease MCP работает fail-closed: `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` отключает бюджеты.
+
 ---
 
 ## Toolsets (профили)

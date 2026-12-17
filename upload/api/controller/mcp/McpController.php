@@ -5264,7 +5264,54 @@ $tools[] = $this->tool(
         ];
     }
 
+    private function mcpConcurrencyService(): ?\Api\System\Library\Service\McpConcurrencyService
+    {
+        if (!$this->container->has('service.mcp_concurrency')) {
+            return null;
+        }
+        try {
+            $service = $this->container->get('service.mcp_concurrency');
+            return $service instanceof \Api\System\Library\Service\McpConcurrencyService ? $service : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Bounded execution wrapper: acquire workspace + credential concurrency
+     * leases before running a tool and always release them afterwards.
+     *
+     * @param array<string,mixed> $params
+     * @return array<string,mixed>
+     */
     private function callTool(array $params, ?\stdClass $rawArguments = null): array
+    {
+        $concurrency = $this->mcpConcurrencyService();
+        $leases = [];
+        if ($concurrency !== null) {
+            $toolName = is_string($params['name'] ?? null) ? trim((string)$params['name']) : '';
+            $acquired = $concurrency->acquire($this->actor(), $toolName);
+            if (!($acquired['ok'] ?? false)) {
+                $error = is_array($acquired['error'] ?? null) ? $acquired['error'] : [
+                    'error' => 'CONCURRENCY_UNAVAILABLE',
+                    'code' => 'CONCURRENCY_UNAVAILABLE',
+                    'scope' => 'concurrency_budget',
+                    'retry_after' => 5,
+                ];
+                return $this->toolResult($error);
+            }
+            $leases = is_array($acquired['leases'] ?? null) ? $acquired['leases'] : [];
+        }
+        try {
+            return $this->callToolInner($params, $rawArguments);
+        } finally {
+            if ($concurrency !== null && $leases !== []) {
+                $concurrency->release($leases);
+            }
+        }
+    }
+
+    private function callToolInner(array $params, ?\stdClass $rawArguments = null): array
     {
         $name = is_string($params['name'] ?? null) ? (string)$params['name'] : '';
         $arguments = is_array($params['arguments'] ?? null) ? (array)$params['arguments'] : [];

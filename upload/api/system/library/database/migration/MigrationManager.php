@@ -149,6 +149,7 @@ final class MigrationManager
             new McpActionApprovalPreviewMigration(),
             new OAuthServerMigration(),
             new McpActionLedgerMigration(),
+            new McpConcurrencyLeasesMigration(),
         ];
     }
 
