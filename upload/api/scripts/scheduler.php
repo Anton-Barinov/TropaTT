@@ -200,6 +200,45 @@ switch ($command) {
             AppLog::error('[scheduler] Recurring processor failed: ' . $e->getMessage());
         }
 
+        // Background queues (import, export, push, webhook deliveries). Web
+        // cron already does this for HTTP-only hosts; CLI schedulers get the
+        // same bounded work so one cron entry covers every periodic queue.
+        try {
+            if (isset($container) && $container instanceof \Api\System\Library\Container) {
+                $queueLimit = max(1, min(20, (int)(getenv('CRM_CRON_QUEUE_LIMIT') ?: 5)));
+                $queueSummaries = [];
+                foreach ([
+                    'import' => 'service.import',
+                    'export' => 'service.export',
+                    'push' => 'service.notification_push',
+                    'webhook' => 'service.webhook',
+                ] as $queueName => $queueServiceKey) {
+                    if (!$container->has($queueServiceKey)) {
+                        $queueSummaries[] = $queueName . '=unavailable';
+                        continue;
+                    }
+                    try {
+                        $queueService = $container->get($queueServiceKey);
+                        if (!is_object($queueService) || !method_exists($queueService, 'runQueued')) {
+                            $queueSummaries[] = $queueName . '=unavailable';
+                            continue;
+                        }
+                        $queueResult = $queueService->runQueued($queueLimit);
+                        $queueSummaries[] = $queueName . '='
+                            . (int)($queueResult['completed'] ?? 0) . '/'
+                            . (int)($queueResult['processed'] ?? 0)
+                            . ' failed=' . (int)($queueResult['failed'] ?? 0);
+                    } catch (\Throwable $e) {
+                        $queueSummaries[] = $queueName . '=error';
+                        AppLog::error('[scheduler] Queue ' . $queueName . ' failed: ' . $e->getMessage());
+                    }
+                }
+                out('Background queues: ' . implode(', ', $queueSummaries));
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[scheduler] Background queues failed: ' . $e->getMessage());
+        }
+
         // Cleanup old update backups, staging extractions, and abandoned updater jobs
         $runUpdaterRetention($projectRoot);
         break;
