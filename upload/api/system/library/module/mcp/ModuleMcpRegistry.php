@@ -225,6 +225,19 @@ final class ModuleMcpRegistry
             ];
         }
 
+        // Policy control arguments are handled by McpController before
+        // dispatch; strip them here when the module schema does not declare
+        // them so strict additionalProperties=false validation stays intact.
+        foreach (['dry_run', 'approval_public_id'] as $controlKey) {
+            if (!isset($tool->inputSchema['properties'][$controlKey])) {
+                unset($arguments[$controlKey]);
+                if ($rawArguments !== null && property_exists($rawArguments, $controlKey)) {
+                    $rawArguments = clone $rawArguments;
+                    unset($rawArguments->{$controlKey});
+                }
+            }
+        }
+
         $argumentError = (new \Api\System\Library\Validation\McpArgumentValidator())->validate(
             $rawArguments ?? $arguments,
             $tool->inputSchema,
@@ -474,6 +487,17 @@ final class ModuleMcpRegistry
                 }
             }
         }
+    }
+
+    /**
+     * Public permission check for approval validation and tests.
+     *
+     * @param callable(string):bool $canCheck
+     */
+    public function canUseTool(string $name, callable $canCheck): bool
+    {
+        $tool = $this->getTool($name);
+        return $tool !== null && $this->checkPermissions($tool, $canCheck);
     }
 
     private function checkPermissions(ModuleMcpToolDefinition $tool, callable $canCheck): bool

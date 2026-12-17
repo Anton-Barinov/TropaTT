@@ -5174,12 +5174,16 @@ $tools[] = $this->tool(
         $canCheck = fn(string $p): bool => $this->can($p);
 
         if ($toolset === 'all') {
-            $moduleTools = $moduleRegistry->getToolsForProfile('all', $actor, $canCheck);
+            $moduleTools = $this->moduleMcpEnabled()
+                ? $moduleRegistry->getToolsForProfile('all', $actor, $canCheck)
+                : [];
             return array_merge($all, $moduleTools);
         }
 
         if (str_starts_with($toolset, 'module:') || $toolset === 'modules') {
-            return $moduleRegistry->getToolsForProfile($toolset, $actor, $canCheck);
+            return $this->moduleMcpEnabled()
+                ? $moduleRegistry->getToolsForProfile($toolset, $actor, $canCheck)
+                : [];
         }
 
         $config = $this->toolsetConfig();
@@ -5225,7 +5229,7 @@ $tools[] = $this->tool(
         }
 
         $canCheck = fn(string $p): bool => $this->can($p);
-        $moduleToolsets = $this->getModuleMcpRegistry()->getModuleToolsets($canCheck);
+        $moduleToolsets = $this->moduleMcpEnabled() ? $this->getModuleMcpRegistry()->getModuleToolsets($canCheck) : [];
         $moduleToolCount = 0;
         foreach ($moduleToolsets as $modKey => $modProfile) {
             $moduleToolCount += count((array)($modProfile['tools'] ?? []));
@@ -5289,15 +5293,13 @@ $tools[] = $this->tool(
         // SEC-003: Fail-closed MCP permission registry
         $mcpPermissions = require __DIR__ . '/../../config/mcp_permissions.php';
         if (!isset($mcpPermissions[$name])) {
+            if (!$this->moduleMcpEnabled()) {
+                return $this->toolError('Module MCP tools are disabled for this installation.');
+            }
             $moduleRegistry = $this->getModuleMcpRegistry();
-            if ($moduleRegistry->hasTool($name)) {
-                $actor = $this->actor();
-                $canCheck = fn(string $p): bool => $this->can($p);
-                $result = $moduleRegistry->executeTool($name, $arguments, $actor, $this->container, $canCheck, rawArguments: $rawArguments);
-                if ($rawArguments !== null && ($result['structuredContent']['code'] ?? '') === 'INVALID_ARGUMENTS') {
-                    return ['jsonrpc_error' => true, 'code' => -32602, 'message' => (string)$result['structuredContent']['error']];
-                }
-                return $result;
+            $moduleTool = $moduleRegistry->getTool($name);
+            if ($moduleTool !== null) {
+                return $this->callModuleTool($moduleTool, $name, $arguments, $rawArguments, $params);
             }
             return $this->toolError('Unknown tool: ' . $name . '. Not in permission registry.');
         }
@@ -12293,70 +12295,78 @@ $tools[] = $this->tool(
     private function validateActionApprovalTarget(string $tool, array $targetArguments): ?array
     {
         $permissions = require __DIR__ . '/../../config/mcp_permissions.php';
-        if (!isset($permissions[$tool])) {
-            return [
-                'error' => 'Tool is not eligible for action approval: ' . $tool,
-                'code' => 'UNKNOWN_TOOL',
-                'status' => 404,
-                'tool' => $tool,
-            ];
-        }
-        $entry = $permissions[$tool];
-        if (!empty($entry['root_only']) && !$this->isRootActor()) {
-            return ['error' => 'Root/platform access required for tool: ' . $tool, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
-        }
-        $mode = (string)($entry['mode'] ?? 'all');
-        if ($mode === 'all' || $mode === 'any') {
-            $entryPermissions = array_values(array_filter(
-                array_map(static fn($perm): string => (string)$perm, (array)($entry['permissions'] ?? [])),
-                static fn(string $perm): bool => $perm !== ''
-            ));
-            if ($entryPermissions === []) {
-                return ['error' => 'Tool has empty permissions in registry.', 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
-            }
-            $granted = $mode === 'any' ? $this->canAny($entryPermissions) : $this->hasAllPermissions($entryPermissions);
-            if (!$granted) {
-                return [
-                    'error' => 'Insufficient permissions for tool: ' . $tool,
-                    'code' => 'INSUFFICIENT_PERMISSION',
-                    'status' => 403,
-                    'tool' => $tool,
-                ];
-            }
-        }
-
-        if ($this->mcpPolicy()->isMegaTool($tool)) {
-            $action = is_string($targetArguments['action'] ?? null) ? trim((string)$targetArguments['action']) : '';
-            if ($action === '') {
-                return ['error' => 'action is required for ' . $tool . '.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
-            }
-            $action = self::normalizeMegaAction($tool, $action);
-            $registry = $this->megaActionPermissions();
-            $actionEntry = $registry[$tool][$action] ?? null;
-            if (!is_array($actionEntry)) {
-                return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
-            }
-            $actionPermissions = array_values(array_filter(
-                array_map(static fn($perm): string => (string)$perm, (array)($actionEntry['permissions'] ?? [])),
-                static fn(string $perm): bool => $perm !== ''
-            ));
-            if ($actionPermissions === []) {
-                return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
-            }
-            $actionMode = (string)($actionEntry['mode'] ?? 'all');
-            $actionGranted = $actionMode === 'any' ? $this->canAny($actionPermissions) : $this->hasAllPermissions($actionPermissions);
-            if (!$actionGranted) {
-                return ['error' => 'Insufficient permissions for ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
-            }
-        }
-
+        $moduleTool = null;
         $schema = null;
-        foreach ($this->toolDefinitions() as $definition) {
-            if (($definition['name'] ?? '') === $tool) {
-                $schema = $definition['inputSchema'] ?? null;
-                break;
+        if (!isset($permissions[$tool])) {
+            if (!$this->moduleMcpEnabled()) {
+                return ['error' => 'Tool is not eligible for action approval: ' . $tool, 'code' => 'UNKNOWN_TOOL', 'status' => 404, 'tool' => $tool];
+            }
+            $moduleTool = $this->getModuleMcpRegistry()->getTool($tool);
+            if ($moduleTool === null) {
+                return ['error' => 'Tool is not eligible for action approval: ' . $tool, 'code' => 'UNKNOWN_TOOL', 'status' => 404, 'tool' => $tool];
+            }
+            if (!$this->getModuleMcpRegistry()->canUseTool($tool, fn(string $p): bool => $this->can($p))) {
+                return ['error' => 'Insufficient permissions for module tool: ' . $tool, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+            $schema = $moduleTool->inputSchema;
+        } else {
+            $entry = $permissions[$tool];
+            if (!empty($entry['root_only']) && !$this->isRootActor()) {
+                return ['error' => 'Root/platform access required for tool: ' . $tool, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+            }
+            $mode = (string)($entry['mode'] ?? 'all');
+            if ($mode === 'all' || $mode === 'any') {
+                $entryPermissions = array_values(array_filter(
+                    array_map(static fn($perm): string => (string)$perm, (array)($entry['permissions'] ?? [])),
+                    static fn(string $perm): bool => $perm !== ''
+                ));
+                if ($entryPermissions === []) {
+                    return ['error' => 'Tool has empty permissions in registry.', 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+                }
+                $granted = $mode === 'any' ? $this->canAny($entryPermissions) : $this->hasAllPermissions($entryPermissions);
+                if (!$granted) {
+                    return [
+                        'error' => 'Insufficient permissions for tool: ' . $tool,
+                        'code' => 'INSUFFICIENT_PERMISSION',
+                        'status' => 403,
+                        'tool' => $tool,
+                    ];
+                }
+            }
+
+            if ($this->mcpPolicy()->isMegaTool($tool)) {
+                $action = is_string($targetArguments['action'] ?? null) ? trim((string)$targetArguments['action']) : '';
+                if ($action === '') {
+                    return ['error' => 'action is required for ' . $tool . '.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
+                }
+                $action = self::normalizeMegaAction($tool, $action);
+                $registry = $this->megaActionPermissions();
+                $actionEntry = $registry[$tool][$action] ?? null;
+                if (!is_array($actionEntry)) {
+                    return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+                }
+                $actionPermissions = array_values(array_filter(
+                    array_map(static fn($perm): string => (string)$perm, (array)($actionEntry['permissions'] ?? [])),
+                    static fn(string $perm): bool => $perm !== ''
+                ));
+                if ($actionPermissions === []) {
+                    return ['error' => 'Action not permitted: ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+                }
+                $actionMode = (string)($actionEntry['mode'] ?? 'all');
+                $actionGranted = $actionMode === 'any' ? $this->canAny($actionPermissions) : $this->hasAllPermissions($actionPermissions);
+                if (!$actionGranted) {
+                    return ['error' => 'Insufficient permissions for ' . $tool . '/' . $action, 'code' => 'INSUFFICIENT_PERMISSION', 'status' => 403, 'tool' => $tool];
+                }
+            }
+
+            foreach ($this->toolDefinitions() as $definition) {
+                if (($definition['name'] ?? '') === $tool) {
+                    $schema = $definition['inputSchema'] ?? null;
+                    break;
+                }
             }
         }
+
         if (!is_array($schema)) {
             return ['error' => 'Tool input schema is unavailable.', 'code' => 'INVALID_ARGUMENTS', 'status' => 422, 'tool' => $tool];
         }
@@ -12405,13 +12415,19 @@ $tools[] = $this->tool(
         $policy = $this->mcpPolicy();
         $targetArguments = is_array($arguments['arguments'] ?? null) ? (array)$arguments['arguments'] : [];
         $targetArguments = $policy->stripControlArgs($targetArguments);
+        $moduleTool = null;
         if (!$policy->requiresApproval($tool, $targetArguments)) {
-            return [
-                'error' => 'This tool/action does not require human approval.',
-                'code' => 'TOOL_NOT_DESTRUCTIVE',
-                'status' => 422,
-                'tool' => $tool,
-            ];
+            if ($this->moduleMcpEnabled()) {
+                $moduleTool = $this->getModuleMcpRegistry()->getTool($tool);
+            }
+            if ($moduleTool === null || !$moduleTool->requiresApproval) {
+                return [
+                    'error' => 'This tool/action does not require human approval.',
+                    'code' => 'TOOL_NOT_DESTRUCTIVE',
+                    'status' => 422,
+                    'tool' => $tool,
+                ];
+            }
         }
         $targetError = $this->validateActionApprovalTarget($tool, $targetArguments);
         if ($targetError !== null) {
@@ -12420,6 +12436,9 @@ $tools[] = $this->tool(
         $tmpPolicy = $policy;
         $hash = $tmpPolicy->actionArgumentsHash($tool, $targetArguments);
         $preview = $policy->approvalPreview($tool, $targetArguments);
+        if ($moduleTool !== null) {
+            $preview['module'] = $moduleTool->moduleName;
+        }
         $credentialHash = $this->mcpCredentialFingerprint();
         $result = $service->requestActionApproval(
             $tool,
@@ -20116,6 +20135,150 @@ $tools[] = $this->tool(
                 'scope' => 'rate_limiter_unavailable',
                 'retry_after' => 5,
             ];
+        }
+    }
+
+    private function moduleMcpEnabled(): bool
+    {
+        $raw = getenv('CRM_MCP_MODULES_ENABLED');
+        if ($raw === false || trim((string)$raw) === '') {
+            return true;
+        }
+        return !in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true);
+    }
+
+    /**
+     * Governed execution path for module-owned MCP tools: annotations are
+     * manifest-declared, mutating calls support idempotency, and tools marked
+     * requires_approval get dry-run previews + the same single-use approval
+     * flow as core destructive actions.
+     *
+     * @param array<string,mixed> $arguments
+     * @param array<string,mixed> $params
+     * @return array<string,mixed>
+     */
+    private function callModuleTool(
+        \Api\System\Library\Module\Mcp\ModuleMcpToolDefinition $moduleTool,
+        string $name,
+        array $arguments,
+        ?\stdClass $rawArguments,
+        array $params
+    ): array {
+        try {
+            $policy = $this->mcpPolicy();
+            $dryRun = filter_var($arguments['dry_run'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $approvalPublicId = trim((string)($arguments['approval_public_id'] ?? ''));
+            if ($approvalPublicId === '') {
+                $approvalHeader = $this->request()->header('X-MCP-Approval-Id', $this->request()->header('X-Approval-Id', ''));
+                $approvalPublicId = is_string($approvalHeader) ? trim($approvalHeader) : '';
+            }
+            $cleanArguments = $policy->stripControlArgs($arguments);
+            $this->activeMcpArguments = $cleanArguments;
+
+            $approvalPending = null;
+            if ($moduleTool->requiresApproval) {
+                $argumentsHash = $policy->actionArgumentsHash($name, $cleanArguments);
+                if ($dryRun) {
+                    $preview = $policy->dryRunPreview($name, $cleanArguments);
+                    $preview['requires_approval'] = true;
+                    $preview['module'] = $moduleTool->moduleName;
+                    return $this->toolResult($preview);
+                }
+                if ($approvalPublicId === '') {
+                    return $this->toolResult($this->approvalRequiredPayload($name, $cleanArguments, $argumentsHash));
+                }
+                $approvalService = $this->mcpApprovalService();
+                if ($approvalService === null) {
+                    return $this->toolResult([
+                        'error' => 'Approval service is unavailable.',
+                        'code' => 'APPROVAL_UNAVAILABLE',
+                        'status' => 503,
+                        'tool' => $name,
+                    ]);
+                }
+                $credentialHash = $this->mcpCredentialFingerprint();
+                $approvalCheck = $approvalService->validateActionApproval(
+                    $approvalPublicId,
+                    $name,
+                    $argumentsHash,
+                    $this->actor(),
+                    $credentialHash !== '' ? $credentialHash : null
+                );
+                if (!(bool)($approvalCheck['ok'] ?? false)) {
+                    return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
+                }
+                $approvalPending = [
+                    'public_id' => $approvalPublicId,
+                    'hash' => $argumentsHash,
+                    'credential_hash' => $credentialHash !== '' ? $credentialHash : null,
+                    'service' => $approvalService,
+                ];
+            }
+
+            $idempotencyService = null;
+            $idempotencyClaim = null;
+            if (!$moduleTool->readOnly && $this->hasMcpIdempotencyKey($params)) {
+                $idempotencyService = $this->mcpIdempotencyService();
+                if ($idempotencyService === null) {
+                    return $this->toolResult([
+                        'error' => 'Idempotency storage is unavailable.',
+                        'code' => 'IDEMPOTENCY_UNAVAILABLE',
+                    ]);
+                }
+                $idempotency = $idempotencyService->begin($name, $params, $cleanArguments, $this->request(), $this->actor());
+                $idempotencyStatus = (string)($idempotency['status'] ?? 'no_key');
+                if ($idempotencyStatus === 'replay') {
+                    return (array)($idempotency['result'] ?? []);
+                }
+                if ($idempotencyStatus === 'conflict') {
+                    return $this->toolResult([
+                        'error' => (string)($idempotency['message'] ?? 'Idempotency conflict.'),
+                        'code' => (string)($idempotency['code'] ?? 'IDEMPOTENCY_CONFLICT'),
+                    ]);
+                }
+                if ($idempotencyStatus === 'claimed') {
+                    $idempotencyClaim = is_array($idempotency['claim'] ?? null) ? $idempotency['claim'] : null;
+                }
+            }
+
+            if ($approvalPending !== null) {
+                $consumed = $approvalPending['service']->consumeActionApproval(
+                    (string)$approvalPending['public_id'],
+                    $name,
+                    (string)$approvalPending['hash'],
+                    $this->actor(),
+                    $approvalPending['credential_hash'] ?? null
+                );
+                if (!(bool)($consumed['ok'] ?? false)) {
+                    if ($idempotencyService !== null && $idempotencyClaim !== null) {
+                        $idempotencyService->abort($idempotencyClaim);
+                    }
+                    return $this->toolResult($this->approvalInvalidPayload($name, (string)$approvalPending['public_id'], $consumed));
+                }
+            }
+
+            $moduleRegistry = $this->getModuleMcpRegistry();
+            $canCheck = fn(string $p): bool => $this->can($p);
+            $result = $moduleRegistry->executeTool($name, $cleanArguments, $this->actor(), $this->container, $canCheck, null, $rawArguments);
+            if ($rawArguments !== null && ($result['structuredContent']['code'] ?? '') === 'INVALID_ARGUMENTS') {
+                if ($idempotencyService !== null && $idempotencyClaim !== null) {
+                    $idempotencyService->abort($idempotencyClaim);
+                }
+                return ['jsonrpc_error' => true, 'code' => -32602, 'message' => (string)$result['structuredContent']['error']];
+            }
+            $this->completeMcpIdempotency($idempotencyService, $idempotencyClaim, $result);
+            return $result;
+        } catch (\Throwable $e) {
+            $this->logError('mcp_module_tool_failed', [
+                'tool' => $name,
+                'error' => $e->getMessage(),
+                'request_id' => $this->request()->requestId,
+            ]);
+            return $this->toolResult([
+                'error' => 'TOOL_EXECUTION_FAILED',
+                'message' => 'Tool "' . $name . '" failed.',
+                'request_id' => $this->request()->requestId,
+            ]);
         }
     }
 

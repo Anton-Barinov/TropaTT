@@ -1035,6 +1035,8 @@ final class PingTool implements ModuleMcpToolInterface
 - **Очистка вывода (`redactSensitiveOutput`)**: Токены, пароли, ключи API и заголовки авторизации автоматически заменяются на `[REDACTED]` перед возвратом AI-агенту.
 - **Fail-Closed**: При отключении или удалении модуля его инструменты немедленно перестают отображаться в каталоге и отклоняют любые вызовы.
 
+- **Подсказки governance**: необязательные `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) или краткие булевы `read_only`, `destructive`, `idempotent`, `open_world`; значения по умолчанию консервативные (не read-only, destructive, не idempotent, open-world).
+- **Approvals и идемпотентность**: мутирующие инструменты модулей поддерживают replay по `Idempotency-Key`; `requires_approval: true` добавляет preview `dry_run` и общий одноразовый MCP approval flow. Глобальный переключатель `CRM_MCP_MODULES_ENABLED=0` отключает все инструменты модулей.
 ---
 
 *Документация актуальна для ядра TropaTT CRM релизной серии 2026 года.*

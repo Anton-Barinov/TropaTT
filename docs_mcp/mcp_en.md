@@ -209,7 +209,9 @@ Active modules can register their own MCP tools for AI agents via the `mcp_tools
 - **Strict schema**: Argument schemas are strictly validated with `additionalProperties: false`.
 - **Workspace scoping**: Tools declaring `workspace_required: true` are guaranteed to run with an authorized `ModuleExecutionContext` for the active organization.
 - **Sensitive data redaction**: Return values are automatically sanitized to strip credentials, API keys, passwords, and tokens via `redactSensitiveOutput`.
-- **Fail-closed security**: Deactivating or removing a module immediately revokes discovery and execution of its MCP tools.
+- **Fail-closed security**: Deactivating or removing a module immediately revokes discovery and execution of its MCP tools; the installation-wide kill switch `CRM_MCP_MODULES_ENABLED=0` hides all module tools and rejects calls.
+- **Annotations**: module tools expose MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) from manifest fields `annotations` (or shorthand `read_only`, `destructive`, `idempotent`, `open_world`). Defaults are conservative: non-read-only, destructive, non-idempotent, open-world; contradictory read-only/destructive manifests are rejected.
+- **Idempotency & approvals**: mutating module tools support `Idempotency-Key` replay (read-only tools skip replay storage). A module can set `requires_approval: true`: the tool then advertises `dry_run` and `approval_public_id`, supports previews and uses the same single-use human approval flow as core destructive actions (including `crm_action_approval`).
 
 ## Client configuration and token budget
 

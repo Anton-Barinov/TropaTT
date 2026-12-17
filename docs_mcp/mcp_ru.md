@@ -211,7 +211,9 @@ MCP-вызовы ограничиваются многослойными лим�
 - **Строгая схема**: JSON-схема аргументов валидируется ядром с требованием `additionalProperties: false`.
 - **Контекст воркспейса**: Инструменты с `workspace_required: true` гарантированно получают авторизованный `ModuleExecutionContext` текущей организации.
 - **Маскирование секретов**: Вывод инструментов автоматически фильтруется ядром от конфиденциальных данных (токены, пароли, ключи API) через `redactSensitiveOutput`.
-- **Отказоустойчивость (`fail-closed`)**: При отключении или удалении модуля его инструменты немедленно исчезают из каталога и блокируются для вызова.
+- **Отказоустойчивость (`fail-closed`)**: При отключении или удалении модуля его инструменты немедленно исчезают из каталога и блокируются для вызова; общий kill switch установки `CRM_MCP_MODULES_ENABLED=0` скрывает все модульные инструменты и отклоняет вызовы.
+- **Аннотации**: модульные инструменты отдают MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) из полей manifest `annotations` (или кратких `read_only`, `destructive`, `idempotent`, `open_world`). По умолчанию действуют консервативные значения: не read-only, destructive, не idempotent, open-world; противоречивые read-only/destructive манифесты отклоняются.
+- **Идемпотентность и approvals**: мутирующие модульные инструменты поддерживают replay по `Idempotency-Key` (read-only инструменты не сохраняют replay). Модуль может включить `requires_approval: true`: инструмент получает `dry_run` и `approval_public_id`, поддерживает preview и использует тот же одноразовый human approval flow, что и core destructive-действия (включая `crm_action_approval`).
 
 ## Настройка клиента и бюджет токенов
 

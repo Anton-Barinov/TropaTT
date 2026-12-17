@@ -192,7 +192,9 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 - **严格架构校验**: 参数架构严格执行 `additionalProperties: false` 校验。
 - **工作区上下文安全**: 声明 `workspace_required: true` 的工具在执行时强制绑定当前组织的合法 `ModuleExecutionContext`。
 - **敏感数据脱敏**: 工具返回值由核心层自动执行 `redactSensitiveOutput` 脱敏过滤，防止凭据、Token、密钥泄露。
-- **安全熔断 (`fail-closed`)**: 当模块被停用或卸载时，其所有 MCP 工具立即在目录中下线并禁止调用。
+- **安全熔断 (`fail-closed`)**: 当模块被停用或卸载时，其所有 MCP 工具立即在目录中下线并禁止调用；安装级开关 `CRM_MCP_MODULES_ENABLED=0` 会隐藏所有模块工具并拒绝调用。
+- **工具注解**: 模块工具会输出 MCP `annotations`（`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`），来自 manifest 的 `annotations` 字段（或简写 `read_only`、`destructive`、`idempotent`、`open_world`）。默认保守：非只读、破坏性、非幂等、开放世界；矛盾的只读/破坏性声明会被拒绝。
+- **幂等与审批**: 变更类模块工具支持 `Idempotency-Key` 重放（只读工具不保存重放）。模块可声明 `requires_approval: true`：工具将暴露 `dry_run` 与 `approval_public_id`，支持预览并复用与核心破坏性操作相同的单次人工审批流程（包括 `crm_action_approval`）。
 
 ## 客户端配置与 Token 预算
 

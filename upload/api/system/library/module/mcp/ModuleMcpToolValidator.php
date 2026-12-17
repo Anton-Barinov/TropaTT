@@ -93,6 +93,36 @@ final class ModuleMcpToolValidator
 
         $workspaceRequired = (bool)($raw['workspace_required'] ?? true);
 
+        $annotations = is_array($raw['annotations'] ?? null) ? $raw['annotations'] : [];
+        $readFlag = static function (string $longKey, string $shortKey, bool $default) use ($raw, $annotations): bool {
+            foreach ([$longKey, $shortKey] as $key) {
+                if (array_key_exists($key, $annotations)) {
+                    if (!is_bool($annotations[$key])) {
+                        throw new InvalidArgumentException("Tool annotation '{$key}' must be boolean");
+                    }
+                    return $annotations[$key];
+                }
+                if (array_key_exists($key, $raw)) {
+                    if (!is_bool($raw[$key])) {
+                        throw new InvalidArgumentException("Tool annotation '{$key}' must be boolean");
+                    }
+                    return $raw[$key];
+                }
+            }
+            return $default;
+        };
+        $readOnly = $readFlag('readOnlyHint', 'read_only', false);
+        $destructive = $readFlag('destructiveHint', 'destructive', $readOnly ? false : true);
+        $idempotent = $readFlag('idempotentHint', 'idempotent', $readOnly);
+        $openWorld = $readFlag('openWorldHint', 'open_world', true);
+        $requiresApproval = $readFlag('requires_approval', 'requires_approval', false);
+        if ($readOnly && $destructive) {
+            throw new InvalidArgumentException("Tool '{$name}' cannot be both read-only and destructive");
+        }
+        if ($readOnly && $requiresApproval) {
+            throw new InvalidArgumentException("Tool '{$name}' is read-only and cannot require approval");
+        }
+
         return new ModuleMcpToolDefinition(
             name: $name,
             moduleName: $moduleName,
@@ -101,7 +131,12 @@ final class ModuleMcpToolValidator
             permissions: $permissions,
             permissionMode: $mode,
             handler: $handler,
-            workspaceRequired: $workspaceRequired
+            workspaceRequired: $workspaceRequired,
+            readOnly: $readOnly,
+            destructive: $destructive,
+            idempotent: $idempotent,
+            openWorld: $openWorld,
+            requiresApproval: $requiresApproval
         );
     }
 
