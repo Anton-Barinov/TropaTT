@@ -3159,6 +3159,15 @@ final class App
             if ($action !== '') {
                 $entry['action'] = substr($action, 0, 64);
             }
+            if (($arguments['dry_run'] ?? false) === true) {
+                $entry['dry_run'] = true;
+            }
+            $approvalPublicId = is_string($arguments['approval_public_id'] ?? null)
+                ? trim((string)$arguments['approval_public_id'])
+                : '';
+            if ($approvalPublicId !== '') {
+                $entry['approval_public_id'] = substr($approvalPublicId, 0, 64);
+            }
             $entry['arguments_sha256'] = hash('sha256', $this->canonicalAuditJson(
                 ['tool' => $tool, 'arguments' => $arguments]
             ));
@@ -3186,7 +3195,39 @@ final class App
             $calls[] = $entry;
         }
 
-        return ['rpc_count' => count($calls), 'calls' => $calls];
+        $summary = ['rpc_count' => count($calls), 'calls' => $calls];
+        // Actor/credential/workspace identity for the central ledger. Values
+        // come from the already-resolved auth envelope; secrets are never
+        // stored (only public ids and the transport label).
+        try {
+            if ($this->container->has('auth_user')) {
+                $auth = $this->container->get('auth_user');
+                if (is_array($auth)) {
+                    $authSummary = [];
+                    $transport = trim((string)($auth['auth_transport'] ?? ''));
+                    if ($transport !== '') {
+                        $authSummary['transport'] = substr($transport, 0, 32);
+                    }
+                    $user = is_array($auth['user'] ?? null) ? $auth['user'] : [];
+                    foreach ([
+                        'public_id' => 'actor_public_id',
+                        'api_key_public_id' => 'api_key_public_id',
+                        'organization_public_id' => 'organization_public_id',
+                    ] as $sourceKey => $targetKey) {
+                        $value = trim((string)($user[$sourceKey] ?? ''));
+                        if ($value !== '') {
+                            $authSummary[$targetKey] = substr($value, 0, 64);
+                        }
+                    }
+                    if ($authSummary !== []) {
+                        $summary['auth'] = $authSummary;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Request logging must never fail because identity metadata is absent.
+        }
+        return $summary;
     }
 
     /** @param mixed $value */
