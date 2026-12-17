@@ -75,7 +75,7 @@ Mcp-Method: server/discover
 {"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
 ```
 
-Для `Mcp-Name` с не-ASCII символами или пробелами по краям используйте кодирование `=?base64?{base64-utf8}?=`. Несовпадающие или отсутствующие обязательные заголовки возвращают HTTP 400 и JSON-RPC `-32020`; неподдерживаемая версия возвращает `-32022` со списком поддерживаемых версий.
+Для `Mcp-Name` с не-ASCII символами или пробелами по краям используйте кодирование `=?base64?{base64-utf8}?=`. Несовпадающие или отсутствующие обязательные заголовки возвращают HTTP 400 и JSON-RPC `-32020`; неподдерживаемая версия возвращает `-32022` со списком поддерживаемых версий. Поддерживается W3C Trace Context: при отсутствии `X-Request-Id`/`X-Correlation-Id` валидный `traceparent` задаёт request id (span id) и correlation id (trace id); ответы возвращают `X-Request-Id` и `X-Correlation-Id`, а `traceparent`/`tracestate` разрешены в CORS preflight.
 
 ### Запрос
 
@@ -160,7 +160,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Строгая оптимистическая блокировка
 
-Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`, `crm_knowledge` `update_page`/`update_space`. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, а также для `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set` и `crm_update_estimate_option`. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Подтверждение деструктивных действий
 
@@ -220,7 +220,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `module:<vendor.name>` | Инструменты конкретного активного модуля (например, `module:crm.fixture-connector`) |
 | `all` | Полный каталог по правам пользователя, включая инструменты активных модулей (opt-in) |
 
-Запросить профиль можно, добавив `?toolset=tasks` к URL MCP-эндпоинта или передав `"params": {"toolset": "tasks"}` в `tools/list`; значения через запятую объединяются (`?toolset=tasks,projects` или `?toolset=core,modules`). Вызовите `tools/listToolsets` (или прочитайте `tropatt://server/toolsets`) для машиночитаемого каталога с количеством по профилям, включая динамические профили активных модулей (`module:<name>`). Инструменты, не отнесённые ни к одному профилю, остаются вызываемыми по имени и перечислены в `all`.
+Запросить профиль можно, добавив `?toolset=tasks` к URL MCP-эндпоинта или передав `"params": {"toolset": "tasks"}` в `tools/list`; значения через запятую объединяются (`?toolset=tasks,projects` или `?toolset=core,modules`). Вызовите `tools/listToolsets` (или прочитайте `tropatt://server/toolsets`) для машиночитаемого каталога с количеством по профилям, включая динамические профили активных модулей (`module:<name>`). Инструменты, не отнесённые ни к одному профилю, остаются вызываемыми по имени и перечислены в `all`. `tools/list` поддерживает стандартную cursor-пагинацию MCP: страница по умолчанию содержит до 100 инструментов (переопределяется `limit` 1–200 в `params` или query), при наличии продолжения возвращается `nextCursor` (привязан к toolset; невалидный cursor → JSON-RPC `-32602`), а `_meta` содержит `io.tropatt/toolCount`, `io.tropatt/offset` и `io.tropatt/limit`. Профиль `core` (~60 инструментов) обычно приходит одной страницей.
 
 ### Инструменты модулей расширения (Module MCP Tools)
 

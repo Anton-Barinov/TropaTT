@@ -32,6 +32,8 @@ final class McpSafetyPolicyService
         ],
         'crm_project' => [
             'update' => 'crm_update_project',
+            'update_cycle' => 'crm_update_cycle',
+            'update_module' => 'crm_update_project_module',
         ],
         'crm_knowledge' => [
             'update_page' => 'crm_update_knowledge_page',

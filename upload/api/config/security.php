@@ -146,7 +146,7 @@ return [
     'cors' => [
         'allow_origin' => (string)(getenv('CORS_ALLOW_ORIGIN') ?: ($isProduction ? '' : 'https://localhost,http://localhost,https://127.0.0.1,http://127.0.0.1')),
         'allow_methods' => 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
-        'allow_headers' => 'Content-Type, Authorization, X-CSRF-Token, X-Request-Id, X-Correlation-Id, X-Idempotency-Key, X-Locale',
+        'allow_headers' => 'Content-Type, Authorization, X-CSRF-Token, X-Request-Id, X-Correlation-Id, X-Idempotency-Key, X-Locale, X-Organization-Id, X-Organization-Public-Id, X-MCP-Approval-Id, traceparent, tracestate',
     ],
     'uploads' => [
         'max_size_bytes' => (int)(getenv('CRM_MAX_UPLOAD_SIZE_BYTES') ?: (100 * 1024 * 1024)),

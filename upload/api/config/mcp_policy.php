@@ -38,6 +38,10 @@ return [
             'crm_update_knowledge_space' => ['entity' => 'knowledge_space', 'id_keys' => ['public_id', 'space_public_id']],
             'crm_update_spec' => ['entity' => 'spec', 'id_keys' => ['public_id', 'spec_public_id']],
             'crm_update_spec_change' => ['entity' => 'spec_change', 'id_keys' => ['public_id', 'spec_change_public_id', 'change_public_id']],
+            'crm_update_cycle' => ['entity' => 'cycle', 'id_keys' => ['public_id']],
+            'crm_update_project_module' => ['entity' => 'project_module', 'id_keys' => ['public_id']],
+            'crm_update_estimate_set' => ['entity' => 'estimate_set', 'id_keys' => ['public_id']],
+            'crm_update_estimate_option' => ['entity' => 'estimate_option', 'id_keys' => ['public_id']],
         ],
     ],
 
