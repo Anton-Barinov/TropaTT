@@ -11290,6 +11290,7 @@ return array (
     'event_spec_updated' => '规范已更新',
     'event_spec_imported' => '规范已导入',
     'event_spec_updated_from_change' => '规范已根据变更更新',
+    'load_error_text' => '请检查网络连接后重试。',
   ),
 
 );

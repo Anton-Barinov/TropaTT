@@ -11275,6 +11275,7 @@ return array (
     'event_spec_updated' => 'Спецификация обновлена',
     'event_spec_imported' => 'Спецификация импортирована',
     'event_spec_updated_from_change' => 'Спецификация обновлена из изменения',
+    'load_error_text' => 'Проверьте соединение и попробуйте снова.',
   ),
 
 );

@@ -11275,6 +11275,7 @@ return array (
     'event_spec_updated' => 'Specification updated',
     'event_spec_imported' => 'Specification imported',
     'event_spec_updated_from_change' => 'Specification updated from change',
+    'load_error_text' => 'Check your connection and try again.',
   ),
 
 );

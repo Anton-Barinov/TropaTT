@@ -1476,4 +1476,4 @@ MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 2
 | `crm_update_spec_task` | Обновить или переключить задачу реализации | spec.manage |
 | `crm_delete_spec_task` | Удалить задачу реализации | spec.manage |
 
-Agent updates: call `crm_get_agent_updates` (default `core` toolset) or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates for new capabilities, required workflows and permission availability.
+Обновления для агентов: вызывайте `crm_get_agent_updates` (профиль `core` по умолчанию) или читайте ресурс `tropatt://server/whats-new` в начале сессии и после обновлений CRM — там новые возможности, обязательные workflow и доступность прав.

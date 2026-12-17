@@ -1436,4 +1436,4 @@ MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 2
 | `crm_update_spec_task` | 更新或切换实施任务 | spec.manage |
 | `crm_delete_spec_task` | 删除实施任务 | spec.manage |
 
-Agent updates: call `crm_get_agent_updates` (default `core` toolset) or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates for new capabilities, required workflows and permission availability.
+代理更新：在会话开始时以及 CRM 更新后，调用 `crm_get_agent_updates`（默认 `core` 工具集）或读取资源 `tropatt://server/whats-new`，查看新功能、必需工作流与权限可用性。
