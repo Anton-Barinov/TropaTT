@@ -135,7 +135,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 代理记忆隔离
 
-`crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
+`crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
 
 ### 审计与错误处理
 

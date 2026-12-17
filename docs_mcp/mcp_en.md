@@ -152,7 +152,7 @@ Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `
 
 ### Agent memory isolation
 
-`crm_agent_memory` is isolated to the authenticated user and active workspace (`organization_id`, `owner_user_id`, `scope`, `key`). `search` with `scope: "all"` searches only the caller's own memory. Cross-user/workspace reads, overwrites, deletes and graph exports are rejected. Scopes accept `A-Za-z0-9._:-` (max 64 chars), keys up to 190 chars and values up to 1 MiB. Legacy rows are backfilled from workspace membership where possible; orphan rows without workspace/owner are quarantined and invisible.
+`crm_agent_memory` is isolated to the authenticated user and active workspace (`organization_id`, `owner_user_id`, `scope`, `key`). In multi-workspace installations select the workspace via `X-Organization-Id` or `organization_public_id`. `search` with `scope: "all"` searches only the caller's own memory. Cross-user/workspace reads, overwrites, deletes and graph exports are rejected. Scopes accept `A-Za-z0-9._:-` (max 64 chars), keys up to 190 chars and values up to 1 MiB. Legacy rows are backfilled from workspace membership where possible; orphan rows without workspace/owner are quarantined and invisible.
 
 ### Audit and error handling
 

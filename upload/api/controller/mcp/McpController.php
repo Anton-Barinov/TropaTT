@@ -4590,6 +4590,7 @@ $tools[] = $this->tool(
             'crm_agent_memory',
             'Persistent governed memory store for AI agents across sessions, isolated to the authenticated user and active workspace. Supports get, set, list, delete, search (across the caller\'s own keys/values/entity links), and export_graph actions. Values are limited to 1 MiB; keys to 190 characters.',
             [
+                'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
                 'action' => ['type' => 'string', 'enum' => ['get', 'set', 'list', 'delete', 'search', 'export_graph']],
                 'scope' => ['type' => 'string', 'description' => 'Memory scope or namespace owned by the caller (default: "global"). Pass "all" in search to search across the caller\'s own scopes only.'],
                 'key' => ['type' => 'string', 'description' => 'Key name.'],
