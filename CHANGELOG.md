@@ -4,7 +4,7 @@ All notable public changes to TropaTT should be documented here.
 
 This project follows a lightweight Keep a Changelog style. Dates are added when a release is actually created.
 
-## Unreleased
+## [v0.2.0.22] - 2026-12-17
 
 ### Added
 - **Native Spec-Driven Development Workspace**: Added living specifications (requirements with RFC 2119 strength and Given/When/Then scenarios), change proposals with `ADDED`/`MODIFIED`/`REMOVED` requirement deltas, target linking, implementation task checklists, conflict-safe atomic archive, audit events, and portable Markdown export/import. Includes web UI (`route=specs`), REST API under `/api/v1/specs*` and `/api/v1/spec-changes*`, `spec.view`/`spec.manage` permissions, workspace scoping, installer/snapshot parity, localized UI/API messages (ru/en/zh), and 20 MCP tools.
@@ -12,6 +12,7 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 - **Counterparties CSV Export**: Added zero-dependency CSV export button (`Экспорт CSV`) in the Counterparties directory (`counterparties.php`, `page-api-bindings.js`) respecting active filters and sorting, with UTF-8 BOM and formula-injection protection (`=`, `+`, `-`, `@`).
 
 ### Fixed
+- **Spec-Driven Development Localization**: Included the `specs` namespace in the client i18n payload so dynamic UI labels (statuses, cards, modals, toasts) translate on every page; localized the `specs.title` document title; added the missing `specs.load_error_text` key; localized REST API success/error messages via `spec/messages.error_*` keys in ru/en/zh; translated the new MCP update-feed notes in Russian and Chinese documentation.
 - **Module Static Assets & Shared Hosting Resilience**:
   - Routed module CSS/JS assets (`$module_css_files`, `$module_css_routes`, `$module_js_routes`) through `web/module-asset.php` with strict path validation and MIME types to prevent `403 Forbidden` on Apache/shared hosting.
   - Normalized extracted archive permissions (`0755` for directories, `0644` for files) and added guarded `opcache_reset()` after module extraction in `ModuleRemoteInstaller`.
