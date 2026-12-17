@@ -699,7 +699,7 @@ window.CRM.specs = (function () {
       ? '<div class="crm-specs-tasks">' + tasks.map(renderTaskHtml).join('') + '</div>'
       : '<div class="crm-specs-column-empty">' + esc(specT('no_tasks', 'Задач пока нет.')) + '</div>';
 
-    dom.view.innerHTML = heading
+    dom.view.innerHTML = heading + actions
       + '<div class="crm-specs-detail-grid">'
       + '<div class="crm-specs-detail-main">'
       + conflictBanner
