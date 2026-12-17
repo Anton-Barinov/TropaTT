@@ -4342,7 +4342,7 @@ $tools[] = $this->tool(
                     'list_api_clients', 'get_api_client', 'create_api_client', 'update_api_client', 'delete_api_client',
                     'list_api_client_keys', 'issue_api_client_key', 'revoke_api_key', 'rotate_api_key', 'get_api_key_usage',
                     'list_webhooks', 'get_webhook', 'create_webhook', 'update_webhook', 'delete_webhook', 'test_webhook',
-                    'list_audit_log', 'list_security_log', 'list_request_logs',
+                    'list_audit_log', 'list_security_log', 'list_request_logs', 'list_mcp_activity',
                     'list_custom_fields', 'get_custom_field', 'create_custom_field', 'update_custom_field', 'delete_custom_field',
                     'get_custom_field_values', 'set_custom_field_values',
                     'list_statuses', 'create_status', 'update_status', 'delete_status',
@@ -4427,6 +4427,9 @@ $tools[] = $this->tool(
                 'search' => ['type' => 'string', 'description' => 'Log search query.'],
                 'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Pagination offset.'],
                 'task' => ['type' => 'string', 'description' => 'Cron task name filter.'],
+                'tool' => ['type' => 'string', 'description' => 'MCP tool name filter for list_mcp_activity.'],
+                'actor_public_id' => ['type' => 'string', 'description' => 'Actor user public id filter for list_mcp_activity.'],
+                'result_code' => ['type' => 'string', 'description' => 'Result/error code filter for list_mcp_activity.'],
                 'module' => ['type' => 'string', 'description' => 'Module name filter.'],
                 'module_name' => ['type' => 'string', 'description' => 'Module name filter for module error logs.'],
                 'max_seconds' => ['type' => 'number', 'minimum' => 0.5, 'maximum' => 20, 'description' => 'Module queue tick time budget.'],
@@ -7048,6 +7051,7 @@ $tools[] = $this->tool(
             'list_audit_log' => $this->withPermissionAny(['logs.view', 'settings.manage'], fn() => $this->crmListAuditLog($args)),
             'list_security_log' => $this->withPermissionAny(['logs.view', 'settings.manage'], fn() => $this->crmListSecurityLog($args)),
             'list_request_logs' => $this->withPermissionAny(['logs.view', 'settings.manage'], fn() => $this->crmListRequestLogs($args)),
+            'list_mcp_activity' => $this->withPermission('logs.view', fn() => $this->crmListMcpActivity($args)),
             'list_custom_fields' => $this->withPermission('task.manage', fn() => $this->crmListCustomFields($args)),
             'get_custom_field' => $this->withPermission('task.manage', fn() => $this->crmGetCustomField($args)),
             'create_custom_field' => $this->withPermission('task.manage', fn() => $this->crmCreateCustomField($args)),
@@ -11014,6 +11018,24 @@ $tools[] = $this->tool(
         /** @var LogsService $service */
         $service = $this->container->get('service.logs');
         return $service->requestList($filters);
+    }
+
+    private function crmListMcpActivity(array $arguments): array
+    {
+        if (!$this->isRootActor()) {
+            return ['error' => 'FORBIDDEN: root/platform access required for system-wide MCP activity.'];
+        }
+        $filters = [];
+        foreach (['tool', 'actor_public_id', 'organization_public_id', 'status', 'result_code', 'from', 'to'] as $key) {
+            if (isset($arguments[$key]) && is_scalar($arguments[$key])) {
+                $filters[$key] = (string)$arguments[$key];
+            }
+        }
+        $filters['limit'] = max(1, min(100, (int)($arguments['limit'] ?? 50)));
+        $filters['page'] = max(1, (int)($arguments['page'] ?? 1));
+        /** @var \Api\System\Library\Service\McpLedgerService $service */
+        $service = $this->container->get('service.mcp_ledger');
+        return $service->listActivity($filters);
     }
 
     private function crmGetAdminSummaryWidget(): array

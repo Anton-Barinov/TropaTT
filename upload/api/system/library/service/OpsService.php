@@ -7,7 +7,8 @@ final class OpsService
 {
     public function __construct(
         private readonly AdminWidgetService $adminWidget,
-        private readonly WebhookService $webhooks
+        private readonly WebhookService $webhooks,
+        private readonly ?McpLedgerService $mcpLedger = null
     ) {
     }
 
@@ -34,6 +35,7 @@ final class OpsService
                 'ai_24h' => (array)($summary['ai_metrics'] ?? []),
                 'queues' => (array)($summary['queues'] ?? []),
                 'migrations' => (array)($summary['migrations'] ?? []),
+                'mcp_24h' => $this->mcpLedger !== null ? $this->mcpLedger->metrics(24) : null,
             ],
             'webhooks' => $this->webhooks->summary(),
             'generated_at' => gmdate('c'),

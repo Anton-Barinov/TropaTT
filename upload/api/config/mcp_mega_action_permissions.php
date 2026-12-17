@@ -70,6 +70,7 @@ return [
         'list_modules' => ['mode' => 'all', 'permissions' => ['settings.manage']],
         'list_priorities' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'list_recycle_bin' => ['mode' => 'all', 'permissions' => ['recycle_bin.manage']],
+        'list_mcp_activity' => ['mode' => 'all', 'permissions' => ['logs.view']],
         'list_request_logs' => ['mode' => 'all', 'permissions' => ['logs.view']],
         'list_security_log' => ['mode' => 'any', 'permissions' => ['logs.view', 'settings.manage']],
         'list_settings' => ['mode' => 'all', 'permissions' => ['settings.manage']],

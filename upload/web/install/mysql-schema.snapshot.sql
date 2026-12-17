@@ -383,6 +383,40 @@ CREATE TABLE IF NOT EXISTS `oauth_tokens` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `mcp_action_ledger` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `request_id` varchar(64) DEFAULT NULL,
+  `correlation_id` varchar(64) DEFAULT NULL,
+  `actor_public_id` varchar(64) DEFAULT NULL,
+  `credential_public_id` varchar(80) DEFAULT NULL,
+  `organization_public_id` varchar(64) DEFAULT NULL,
+  `oauth_client_id` varchar(128) DEFAULT NULL,
+  `transport` varchar(32) DEFAULT NULL,
+  `tool` varchar(128) NOT NULL,
+  `action` varchar(64) DEFAULT NULL,
+  `method` varchar(64) NOT NULL DEFAULT 'tools/call',
+  `arguments_sha256` varchar(64) DEFAULT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'ok',
+  `is_error` tinyint(1) NOT NULL DEFAULT 0,
+  `result_code` varchar(64) DEFAULT NULL,
+  `error_code` varchar(64) DEFAULT NULL,
+  `dry_run` tinyint(1) NOT NULL DEFAULT 0,
+  `approval_public_id` varchar(64) DEFAULT NULL,
+  `duration_ms` int(11) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_mcp_ledger_public_id` (`public_id`),
+  KEY `idx_mcp_ledger_created` (`created_at`),
+  KEY `idx_mcp_ledger_tool_created` (`tool`,`created_at`),
+  KEY `idx_mcp_ledger_actor_created` (`actor_public_id`,`created_at`),
+  KEY `idx_mcp_ledger_org_created` (`organization_public_id`,`created_at`),
+  KEY `idx_mcp_ledger_status_created` (`status`,`created_at`),
+  KEY `idx_mcp_ledger_request` (`request_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 CREATE TABLE IF NOT EXISTS `approval_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) DEFAULT NULL,
@@ -4014,7 +4048,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000004_mcp_action_approval', 'Add action tool/hash, expiry and single-use marker columns to approval_requests for MCP destructive action approvals', NOW()),
 ('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW()),
 ('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW()),
-('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW());
+('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW()),
+('20261217_000008_mcp_action_ledger', 'Create indexed MCP action ledger table for audit, quotas and observability', NOW());
 
 
 -- Baseline core permissions
