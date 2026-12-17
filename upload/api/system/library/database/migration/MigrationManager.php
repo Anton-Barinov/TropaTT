@@ -150,6 +150,7 @@ final class MigrationManager
             new OAuthServerMigration(),
             new McpActionLedgerMigration(),
             new McpConcurrencyLeasesMigration(),
+            new McpTasksMigration(),
         ];
     }
 

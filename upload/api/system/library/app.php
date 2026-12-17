@@ -1995,6 +1995,12 @@ final class App
             $c->get('service.mcp_ledger'),
             $c->get('db.pdo')
         ));
+        $this->container->factory('service.mcp_tasks', fn(Container $c) => new \Api\System\Library\Service\McpTaskService(
+            $c->get('db.pdo')
+        ));
+        $this->container->factory('service.mcp_task_runner', fn(Container $c) => new \Api\System\Library\Service\McpTaskRunner(
+            $c->get('service.mcp_tasks')
+        ));
         $this->container->factory('service.webhook', fn(Container $c) => new WebhookService(
             $c->get('repository.webhook'),
             $c->get('logger'),

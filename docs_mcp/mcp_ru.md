@@ -188,6 +188,17 @@ MCP-вызовы ограничиваются многослойными лим�
 
 ---
 
+### Расширение Tasks (долгие вызовы инструментов)
+
+Сервер объявляет расширение `io.modelcontextprotocol/tasks` в возможностях `server/discover`. Клиент, заявивший его в per-request capabilities (`params._meta["io.modelcontextprotocol/clientCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"] = {}`), для поддерживаемых долгих операций (`crm_run_ops_jobs`, `crm_run_due_cron`) может получить `resultType: "task"` вместо синхронного результата. Без capability (или при недоступном шифрованном хранилище) вызов выполняется синхронно, как раньше.
+
+- `CreateTaskResult`: `{resultType: "task", taskId: "tsk_...", status: "working", createdAt, lastUpdatedAt, ttlMs, pollIntervalMs}`. Task ID случайный; аргументы шифруются at rest ключом `APP_KEY` (AES-256-GCM); TTL по умолчанию 3600 с (`CRM_MCP_TASK_TTL`, диапазон 300–86400), интервал опроса — 2000 мс (`CRM_MCP_TASK_POLL_INTERVAL_MS`, диапазон 500–10000).
+- `tasks/get` `{taskId}` возвращает `{resultType: "complete", taskId, status, ...}`: `working`, `completed` (с `result` — финальным результатом инструмента, включая tool-ошибки `isError: true`), `failed` (с JSON-RPC `error`) или `cancelled`.
+- `tasks/update` `{taskId, inputResponses}` подтверждает запрос (`resultType: "complete"`); поддерживаемые задачи не переходят в `input_required`, неизвестные ключи игнорируются.
+- `tasks/cancel` `{taskId}` подтверждает и кооперативно отменяет ожидающие задачи (выполняющиеся задачи завершаются как отменённые, если отмена запрошена).
+- Методы Tasks требуют capability клиента, иначе возвращают `-32021` с `requiredCapabilities`; по современному Streamable HTTP `Mcp-Name` должен совпадать с `taskId` для `tasks/get|update|cancel`. Неизвестные, просроченные или чужие задачи возвращают `-32602` без раскрытия существования.
+- Задачи привязаны к отправившему актору и workspace. Cron-воркер (`web/cron.php`, `api/scripts/scheduler.php run`) перепроверяет активность актора и актуальные права ролей перед in-process выполнением инструмента (с сохранённым workspace-контекстом), затем сохраняет зашифрованный результат. Просроченные задачи лениво удаляются.
+
 ## Toolsets (профили)
 
 Полный каталог MCP велик и зависит от прав и установленных модулей. Чтобы не загружать его целиком в каждую сессию агента, `tools/list` по умолчанию возвращает курируемый профиль **`core`**.

@@ -275,6 +275,23 @@ switch ($command) {
             AppLog::error('[scheduler] MCP anomaly evaluation failed: ' . $e->getMessage());
         }
 
+        // Durable MCP Tasks worker (same bounded execution as web/cron.php).
+        try {
+            if (isset($container) && $container instanceof \Api\System\Library\Container
+                && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
+                $taskRunner = $container->get('service.mcp_task_runner');
+                if ($taskRunner instanceof \Api\System\Library\Service\McpTaskRunner) {
+                    $taskResult = $taskRunner->runBatch($container, 3, 15.0);
+                    out('MCP tasks: processed=' . (int)($taskResult['processed'] ?? 0)
+                        . ' completed=' . (int)($taskResult['completed'] ?? 0)
+                        . ' failed=' . (int)($taskResult['failed'] ?? 0)
+                        . ' cancelled=' . (int)($taskResult['cancelled'] ?? 0));
+                }
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[scheduler] MCP task runner failed: ' . $e->getMessage());
+        }
+
         // Cleanup old update backups, staging extractions, and abandoned updater jobs
         $runUpdaterRetention($projectRoot);
         break;

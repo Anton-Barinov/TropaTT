@@ -280,6 +280,21 @@ if (isset($container) && $container instanceof \Api\System\Library\Container && 
     }
 }
 
+// Durable MCP Tasks background execution (io.modelcontextprotocol/tasks).
+// Bounded so a queued admin maintenance call cannot exceed the HTTP cron budget.
+$mcpTasksSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
+if (isset($container) && $container instanceof \Api\System\Library\Container
+    && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
+    try {
+        $taskRunner = $container->get('service.mcp_task_runner');
+        if ($taskRunner instanceof \Api\System\Library\Service\McpTaskRunner) {
+            $mcpTasksSummary = $taskRunner->runBatch($container, 2, 8.0);
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] MCP task runner failed: ' . $e->getMessage());
+    }
+}
+
 // Module scheduled tasks (knowledge freshness, cycle snapshots, finance period
 // auto-close, push queue). Without this, hosting without CLI cron never runs
 // them: api/scripts/scheduler.php refuses to run outside the CLI SAPI.
@@ -392,6 +407,7 @@ $response = [
     'recurring' => $recurringSummary,
     'jobs' => $jobQueuesSummary,
     'mcp_anomaly' => $mcpAnomalySummary,
+    'mcp_tasks' => $mcpTasksSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
 ];

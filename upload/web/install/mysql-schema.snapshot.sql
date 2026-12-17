@@ -433,6 +433,36 @@ CREATE TABLE IF NOT EXISTS `mcp_concurrency_leases` (
   KEY `idx_mcp_concurrency_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `mcp_tasks` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` varchar(80) NOT NULL,
+  `tool` varchar(128) NOT NULL,
+  `arguments_payload` mediumtext NOT NULL,
+  `result_payload` mediumtext DEFAULT NULL,
+  `error_payload` mediumtext DEFAULT NULL,
+  `status` varchar(24) NOT NULL DEFAULT 'pending',
+  `status_message` varchar(255) DEFAULT NULL,
+  `actor_user_id` bigint(20) unsigned DEFAULT NULL,
+  `actor_public_id` varchar(64) DEFAULT NULL,
+  `organization_id` bigint(20) unsigned DEFAULT NULL,
+  `organization_public_id` varchar(64) DEFAULT NULL,
+  `cancel_requested` tinyint(1) NOT NULL DEFAULT 0,
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `claim_token` varchar(64) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `started_at` datetime DEFAULT NULL,
+  `finished_at` datetime DEFAULT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_mcp_tasks_task_id` (`task_id`),
+  KEY `idx_mcp_tasks_status_created` (`status`,`created_at`),
+  KEY `idx_mcp_tasks_expires` (`expires_at`),
+  KEY `idx_mcp_tasks_actor` (`actor_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 CREATE TABLE IF NOT EXISTS `approval_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) DEFAULT NULL,
@@ -4066,7 +4096,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW()),
 ('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW()),
 ('20261217_000008_mcp_action_ledger', 'Create indexed MCP action ledger table for audit, quotas and observability', NOW()),
-('20261217_000009_mcp_concurrency_leases', 'Create MCP concurrency lease table for bounded in-flight workspace and credential calls', NOW());
+('20261217_000009_mcp_concurrency_leases', 'Create MCP concurrency lease table for bounded in-flight workspace and credential calls', NOW()),
+('20261217_000010_mcp_tasks', 'Create durable MCP Tasks table for asynchronous task-augmented tool calls', NOW());
 
 
 -- Baseline core permissions

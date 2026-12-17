@@ -20,6 +20,17 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 
 ---
 
+### Tasks 扩展（长时间工具调用）
+
+服务器在 `server/discover` capabilities 中声明 `io.modelcontextprotocol/tasks` 扩展。客户端在每请求 capabilities 中声明该扩展（`params._meta["io.modelcontextprotocol/clientCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"] = {}`）时，对于受支持的慢操作（`crm_run_ops_jobs`、`crm_run_due_cron`）可收到 `resultType: "task"` 而非同步结果。未声明 capability（或加密存储不可用）时按原方式同步执行。
+
+- `CreateTaskResult`：`{resultType: "task", taskId: "tsk_...", status: "working", createdAt, lastUpdatedAt, ttlMs, pollIntervalMs}`。taskId 随机生成；参数使用 `APP_KEY` 进行 AES-256-GCM 静态加密；TTL 默认 3600 秒（`CRM_MCP_TASK_TTL`，范围 300–86400），轮询间隔默认 2000 毫秒（`CRM_MCP_TASK_POLL_INTERVAL_MS`，范围 500–10000）。
+- `tasks/get` `{taskId}` 返回 `{resultType: "complete", taskId, status, ...}`：`working`、`completed`（`result` 为最终工具结果，包括 `isError: true` 的工具错误）、`failed`（JSON-RPC `error`）或 `cancelled`。
+- `tasks/update` `{taskId, inputResponses}` 返回确认（`resultType: "complete"`）；受支持任务不会进入 `input_required`，未知输入键被忽略。
+- `tasks/cancel` `{taskId}` 返回确认并协作式取消等待中的任务（请求取消的运行中任务最终以 cancelled 结束）。
+- Tasks 方法要求客户端 capability，否则返回 `-32021` 及 `requiredCapabilities`；现代 Streamable HTTP 下 `tasks/get|update|cancel` 的 `Mcp-Name` 必须等于 `taskId`。未知、过期或他人的任务返回 `-32602`，不泄露其存在。
+- 任务绑定提交 actor 与工作空间。cron worker（`web/cron.php`、`api/scripts/scheduler.php run`）在执行前重新检查 actor 是否仍活跃并重新评估当前角色权限，在保存的 workspace 上下文中进程内执行工具并保存加密结果；过期任务惰性清理。
+
 ## Mega-tools 与 AgentOS 编排工具（按意图合并的统一工具）
 
 Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并工具，通过 `action` 参数覆盖整个领域或工作流，替代数百个细粒度 CRUD 工具，大幅节省上下文 token。

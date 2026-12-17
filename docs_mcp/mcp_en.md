@@ -188,6 +188,17 @@ The periodic cron tick (`web/cron.php` and `api/scripts/scheduler.php run`) eval
 
 ---
 
+### Tasks extension (long-running tool calls)
+
+The server advertises the `io.modelcontextprotocol/tasks` extension in `server/discover` capabilities. A client that declares it in the per-request capabilities (`params._meta["io.modelcontextprotocol/clientCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"] = {}`) may receive `resultType: "task"` instead of a synchronous result for supported slow operations (`crm_run_ops_jobs`, `crm_run_due_cron`). Without the capability (or when encryption storage is unavailable) calls execute synchronously as before.
+
+- `CreateTaskResult`: `{resultType: "task", taskId: "tsk_...", status: "working", createdAt, lastUpdatedAt, ttlMs, pollIntervalMs}`. Task IDs are random; arguments are encrypted at rest with `APP_KEY` (AES-256-GCM), TTL defaults to 3600s (`CRM_MCP_TASK_TTL`, range 300–86400) and poll interval to 2000ms (`CRM_MCP_TASK_POLL_INTERVAL_MS`, range 500–10000).
+- `tasks/get` `{taskId}` returns `{resultType: "complete", taskId, status, ...}`: `working`, `completed` (with `result` equal to the final tool result, including `isError: true` tool errors), `failed` (with JSON-RPC `error`), or `cancelled`.
+- `tasks/update` `{taskId, inputResponses}` acknowledges (`resultType: "complete"`); supported tasks never enter `input_required`, unknown input keys are ignored.
+- `tasks/cancel` `{taskId}` acknowledges and cooperatively cancels pending tasks (working tasks finish as cancelled if cancellation is requested).
+- Task methods require the client capability, otherwise they return `-32021` with `requiredCapabilities`; over modern Streamable HTTP `Mcp-Name` must equal `taskId` for `tasks/get|update|cancel`. Unknown, expired or other-actor tasks return `-32602` without leaking existence.
+- Tasks are bound to the submitting actor and workspace. The cron worker (`web/cron.php`, `api/scripts/scheduler.php run`) re-checks that the actor is still active and re-evaluates current role permissions before executing the tool in-process (with the stored workspace context), then stores the encrypted result. Expired tasks are pruned lazily.
+
 ## Toolsets (profiles)
 
 The full MCP catalog is large and may vary by permissions and installed modules. To avoid loading it all into every agent session, `tools/list` returns a curated **`core`** profile by default. Domain profiles are available:
