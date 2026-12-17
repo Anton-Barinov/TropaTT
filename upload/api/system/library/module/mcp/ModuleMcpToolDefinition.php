@@ -66,6 +66,9 @@ final class ModuleMcpToolDefinition
             'name' => $this->name,
             'description' => $this->description,
             'inputSchema' => $schema,
+            'outputSchema' => [
+                'type' => 'object',
+            ],
             'module' => $this->moduleName,
             'annotations' => [
                 'readOnlyHint' => $this->readOnly,

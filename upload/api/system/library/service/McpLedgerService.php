@@ -240,14 +240,28 @@ final class McpLedgerService
     public function metrics(int $hours = 24): array
     {
         $hours = max(1, min(168, $hours));
-        $since = gmdate('Y-m-d H:i:s', time() - ($hours * 3600));
+        $result = $this->metricsWindow($hours * 3600);
+        $result['window_hours'] = $hours;
+        return $result;
+    }
+
+    /**
+     * Metrics for an arbitrary short window (used by anomaly alerting).
+     *
+     * @return array<string,mixed>
+     */
+    public function metricsWindow(int $seconds): array
+    {
+        $seconds = max(60, min(604800, $seconds));
+        $since = gmdate('Y-m-d H:i:s', time() - $seconds);
         $empty = [
             'table_exists' => false,
-            'window_hours' => $hours,
+            'window_seconds' => $seconds,
             'calls' => 0,
             'errors' => 0,
             'error_rate' => 0.0,
             'rate_limited' => 0,
+            'concurrency_limited' => 0,
             'approvals' => 0,
             'dry_runs' => 0,
             'avg_duration_ms' => 0,
@@ -261,11 +275,16 @@ final class McpLedgerService
                 'SELECT COUNT(*) AS calls,
                         SUM(CASE WHEN is_error = 1 THEN 1 ELSE 0 END) AS errors,
                         SUM(CASE WHEN result_code = :rate_code THEN 1 ELSE 0 END) AS rate_limited,
+                        SUM(CASE WHEN result_code = :concurrency_code THEN 1 ELSE 0 END) AS concurrency_limited,
                         SUM(CASE WHEN approval_public_id IS NOT NULL THEN 1 ELSE 0 END) AS approvals,
                         SUM(CASE WHEN dry_run = 1 THEN 1 ELSE 0 END) AS dry_runs
                  FROM mcp_action_ledger WHERE created_at >= :since'
             );
-            $stmt->execute([':rate_code' => 'RATE_LIMITED', ':since' => $since]);
+            $stmt->execute([
+                ':rate_code' => 'RATE_LIMITED',
+                ':concurrency_code' => 'CONCURRENCY_LIMITED',
+                ':since' => $since,
+            ]);
             $agg = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
             $calls = (int)($agg['calls'] ?? 0);
             $errors = (int)($agg['errors'] ?? 0);
@@ -322,6 +341,7 @@ final class McpLedgerService
                 'errors' => $errors,
                 'error_rate' => $calls > 0 ? round($errors / $calls, 4) : 0.0,
                 'rate_limited' => (int)($agg['rate_limited'] ?? 0),
+                'concurrency_limited' => (int)($agg['concurrency_limited'] ?? 0),
                 'approvals' => (int)($agg['approvals'] ?? 0),
                 'dry_runs' => (int)($agg['dry_runs'] ?? 0),
                 'avg_duration_ms' => $avg,

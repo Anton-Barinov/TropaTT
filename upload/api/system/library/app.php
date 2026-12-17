@@ -1991,6 +1991,10 @@ final class App
         $this->container->factory('service.mcp_concurrency', fn(Container $c) => new \Api\System\Library\Service\McpConcurrencyService(
             $c->get('db.pdo')
         ));
+        $this->container->factory('service.mcp_anomaly', fn(Container $c) => new \Api\System\Library\Service\McpAnomalyService(
+            $c->get('service.mcp_ledger'),
+            $c->get('db.pdo')
+        ));
         $this->container->factory('service.webhook', fn(Container $c) => new WebhookService(
             $c->get('repository.webhook'),
             $c->get('logger'),

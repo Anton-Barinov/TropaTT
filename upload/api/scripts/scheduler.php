@@ -239,6 +239,42 @@ switch ($command) {
             AppLog::error('[scheduler] Background queues failed: ' . $e->getMessage());
         }
 
+        // MCP anomaly alerting (same logic as web/cron.php).
+        try {
+            if (isset($container) && $container instanceof \Api\System\Library\Container && $container->has('service.mcp_anomaly')) {
+                $anomalyResult = $container->get('service.mcp_anomaly')->evaluate();
+                $notified = 0;
+                if (!empty($anomalyResult['should_notify']) && is_array($anomalyResult['notification'] ?? null)) {
+                    if ($container->has('repository.user') && $container->has('service.notification')) {
+                        $adminIds = [];
+                        $admins = $container->get('repository.user')->findAdmins();
+                        foreach ((is_array($admins) ? $admins : []) as $admin) {
+                            $adminId = (int)($admin['id'] ?? 0);
+                            if ($adminId > 0) {
+                                $adminIds[] = $adminId;
+                            }
+                        }
+                        if ($adminIds !== []) {
+                            $notified = (int)$container->get('service.notification')->notifyUsers($adminIds, $anomalyResult['notification']);
+                        }
+                    }
+                    if ($container->has('logger')) {
+                        try {
+                            $container->get('logger')->security([
+                                'event' => 'mcp_anomaly_' . (string)($anomalyResult['kind'] ?? 'incident'),
+                                'reasons' => (array)($anomalyResult['reasons'] ?? []),
+                                'metrics' => is_array($anomalyResult['metrics'] ?? null) ? $anomalyResult['metrics'] : [],
+                            ]);
+                        } catch (\Throwable) {
+                        }
+                    }
+                }
+                out('MCP anomaly: kind=' . (string)($anomalyResult['kind'] ?? 'ok') . ', notified=' . $notified);
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[scheduler] MCP anomaly evaluation failed: ' . $e->getMessage());
+        }
+
         // Cleanup old update backups, staging extractions, and abandoned updater jobs
         $runUpdaterRetention($projectRoot);
         break;

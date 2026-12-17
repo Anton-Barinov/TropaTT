@@ -17425,6 +17425,12 @@ $tools[] = $this->tool(
                 'required' => $required,
                 'additionalProperties' => false,
             ],
+            // Every tool result carries a JSON object in structuredContent via
+            // toolResult(); declare it explicitly so MCP 2026-07-28 clients
+            // can rely on structured output without guessing per tool.
+            'outputSchema' => [
+                'type' => 'object',
+            ],
             'annotations' => $this->toolAnnotations($name, $description),
         ];
         foreach ($requiredAlternatives as $alternatives) {
