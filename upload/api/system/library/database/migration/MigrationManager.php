@@ -107,6 +107,7 @@ final class MigrationManager
             new ApiKeysNameMigration(),
             new ApiKeyPreviewMigration(),
             new AgentMemoryMigration(),
+            new AgentMemoryScopeMigration(),
             new AgentLeasesMigration(),
             new AgentJournalMigration(),
             new AgentSwarmCoordinationMigration(),
@@ -142,6 +143,7 @@ final class MigrationManager
             new ModuleEventJournalMicrosecondsMigration(),
             new TaskEstimatesUpdatedAtIndexMigration(),
             new SpecificationsMigration(),
+            new ReadViewPermissionsMigration(),
         ];
     }
 

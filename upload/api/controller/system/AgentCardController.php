@@ -96,8 +96,8 @@ final class AgentCardController extends BaseController
                 ],
                 [
                     'id' => 'governed-memory',
-                    'name' => 'Governed Shared Memory',
-                    'description' => 'Persistent key-value, entity-linked semantic memory, substring search, and knowledge graph export for multi-agent workflows.',
+                    'name' => 'Workspace-Isolated Agent Memory',
+                    'description' => 'Owner- and workspace-isolated persistent key-value memory with entity linking, bounded search, and knowledge graph export for multi-agent workflows.',
                     'tool' => 'crm_agent_memory',
                 ],
                 [

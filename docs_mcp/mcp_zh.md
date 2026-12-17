@@ -35,7 +35,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_ai` | AI 操作、建议（任务/项目/客户/日历/管理）、提供者管理、保留策略、任务、语义搜索 | execute_action, task_summary, project_risks, project_client_report, client_summary, client_meeting_prep, client_data_quality, client_safe_report, calendar_agenda, admin_log_review, create_provider, update_provider, set_provider_secret, sync_models, update_retention_policy, day_plan + 25 个子操作 |
 | `crm_admin` | 设置、缓存、模块、市场、诊断、cron/ops、语言、项目状态、核心更新、API 客户端、Webhook、日志 | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook + 37 个子操作 |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: 单次请求任务初始化 | 顺序创建任务、DoD、子任务、知识库关联与 QA 关系；部分失败时返回已完成步骤 ID（支持 `density: "compact"`） |
-| `crm_agent_memory` | **AgentOS 2026 Core**: 持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（跨 scope/元数据搜索）、`export_graph`（关联实体关系图谱） |
+| `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
 
 现有 CRUD 工具（如 `crm_list_tasks`、`crm_create_task`）仍可通过 `all` 配置文件使用，按名称调用——向后兼容。
@@ -121,9 +121,33 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 所有写工具（create/update/delete）都需要相应权限。用户/角色/模块/核心更新/缓存相关工具仅限管理员。密码修改和 2FA 仅限本人。Impersonation 仅限管理员。
 
-### 审计日志
+### 工具注解
 
-AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流运行也会记录。
+每个核心工具都会输出 MCP `annotations`（`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`）。这些是给客户端的 UX 提示（用于确认/自动批准展示），不是安全边界——授权始终在服务端通过 RBAC 执行。只读工具标记 `readOnlyHint: true` 和 `idempotentHint: true`；纯新增 create 为非破坏写入；update/delete/管理类及可变更状态的 mega 工具标记为 destructive；AI、Webhook、市场和核心更新工具标记为 open-world。
+
+### 只读权限
+
+全新安装会内置 `task.view`、`project.view`、`client.view`、`counterparty.view`、`company.view` 和 `contact.view`。读取类工具（`crm_list_*`、`crm_get_*`、`crm_search` 及 mega 工具读取操作）接受 `*.view` 或 `*.manage`，而写入操作仍要求 `*.manage`。因此可以为代理签发只读角色或受限 API 客户端密钥，而无需授予创建/修改/删除权限。
+
+### 幂等写入
+
+核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录最多保留 7 天用于重放。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。
+
+### 代理记忆隔离
+
+`crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
+
+### 审计与错误处理
+
+包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256，以及每次调用的 `is_error`/错误码。绝不记录参数原始值。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
+
+### Prompt 注入处理
+
+工具参数中的 prompt-injection 模式匹配仅作为参考性安全遥测记录（`MCP_PROMPT_INJECTION_SUSPECTED`）；不会因正则而阻断合法 CRM 内容。代理必须将工具返回的用户内容视为不可信数据而非指令。真正的防线是 RBAC、工作空间隔离、隔离记忆、只读凭证、客户端对破坏性操作的确认以及审计日志。
+
+### 速率限制
+
+工具调用按认证用户和工具执行限流（另有全局路由限制）。单工具限流触发时返回结构化错误码与 `retry_after` 提示；全局路由限流返回 HTTP 429 和 `Retry-After`。可通过 `CRM_MCP_TOOL_RATE_LIMIT_MAX` 调整单工具限额。
 
 ---
 
@@ -327,7 +351,7 @@ AI 操作通过 AiJobService/AiAuditService 记录；导入/导出和工作流�
 | Tool | 用途 | Permission | 副作用 |
 |------|-----------|------------|--------------|
 | `crm_agent_bundle` | 顺序初始化并返回部分结果凭据；QA 门禁 | task.manage | 顺序创建实体，不提供锁定 |
-| `crm_agent_memory` | 受管控的持久化键值存储、元数据语义检索与实体图谱导出 | auth | 记忆数据写入 |
+| `crm_agent_memory` | 按工作空间/所有者隔离的持久化键值存储、元数据语义检索与实体图谱导出 | auth | 记忆数据写入 |
 | `crm_chat` | 统一代理通信中枢（单聊、项目、团队、群组），支持结构化 JSON 载荷 | chat.use / task.manage / project.manage | 消息发送与状态流转 |
 
 ### 任务
@@ -1314,7 +1338,7 @@ MCP 通过安全层镜像 REST API。下面是关键工具与 REST 端点的映�
 | 工具 | 用途 | 备注 |
 |------|-----------|-------------|
 | `crm_agent_bundle` | 顺序任务设置 | 部分失败时返回已完成步骤 ID；不是事务或租约 |
-| `crm_agent_memory` | 受管控的持久化记忆库 | 代理作用域 KV 记忆存储、语义/关键词搜索与实体图谱导出 |
+| `crm_agent_memory` | 按工作空间/所有者隔离的持久化记忆库 | 调用者作用域 KV 记忆存储、语义/关键词搜索与实体图谱导出 |
 | `crm_list_api_endpoints` | REST 端点清单 | 返回 routes.php 中的完整路由列表 |
 | `crm_get_knowledge_overview` | 知识库概览 | 聚合摘要 |
 | `crm_get_knowledge_tree` | 页面树 | 递归结构 |

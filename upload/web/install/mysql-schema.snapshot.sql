@@ -31,19 +31,21 @@ CREATE TABLE IF NOT EXISTS `activity_feed` (
 CREATE TABLE IF NOT EXISTS `agent_memory` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) NOT NULL,
+  `organization_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `owner_user_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `scope` varchar(64) NOT NULL DEFAULT 'global',
   `key_name` varchar(190) NOT NULL,
   `value_text` longtext NOT NULL,
   `value_type` varchar(32) NOT NULL DEFAULT 'string',
-  `owner_user_id` bigint(20) unsigned DEFAULT NULL,
   `metadata_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`metadata_json`)),
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_agent_memory_public_id` (`public_id`),
-  UNIQUE KEY `uq_agent_memory_scope_key` (`scope`,`key_name`),
+  UNIQUE KEY `uq_agent_memory_owner_scope_key` (`organization_id`,`owner_user_id`,`scope`,`key_name`),
   KEY `idx_agent_memory_scope` (`scope`),
   KEY `idx_agent_memory_owner` (`owner_user_id`),
+  KEY `idx_agent_memory_org_owner_scope` (`organization_id`,`owner_user_id`,`scope`),
   KEY `idx_agent_memory_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -3930,7 +3932,9 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261212_000001_notification_organization_backfill', 'Backfill notifications.organization_id from the related task or the recipient user workspace', NOW()),
 ('20261212_000002_knowledge_space_organization_backfill', 'Backfill knowledge_spaces.organization_id from the default workspace', NOW()),
 ('20261213_000003_task_estimates_updated_at_index', 'Index task estimate update timestamps for delta task sync', NOW()),
-('20261217_000001_specifications', 'Create specifications, requirements, changes, delta specs, tasks and events tables', NOW());
+('20261217_000001_specifications', 'Create specifications, requirements, changes, delta specs, tasks and events tables', NOW()),
+('20261217_000002_agent_memory_scope', 'Scope agent_memory by organization and owner; replace global scope/key uniqueness', NOW()),
+('20261217_000003_read_view_permissions', 'Seed read-only *.view permissions for tasks, projects, clients, counterparties, companies and contacts', NOW());
 
 
 -- Baseline core permissions
@@ -3947,6 +3951,10 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_approval_manage', 'approval.manage', 'Управление согласованиями', NOW()),
 ('prm_chat_use', 'chat.use', 'Чат: использование командного чата', NOW()),
 ('prm_client_manage', 'client.manage', 'Управление клиентами', NOW()),
+('prm_client_view', 'client.view', 'Клиенты: просмотр', NOW()),
+('prm_counterparty_view', 'counterparty.view', 'Контрагенты: просмотр', NOW()),
+('prm_company_view', 'company.view', 'Компании: просмотр', NOW()),
+('prm_contact_view', 'contact.view', 'Контакты: просмотр', NOW()),
 ('prm_company_manage', 'company.manage', 'Управление компаниями', NOW()),
 ('prm_contact_manage', 'contact.manage', 'Управление контактами', NOW()),
 ('prm_counterparty_manage', 'counterparty.manage', 'Управление контрагентами', NOW()),
@@ -3985,6 +3993,7 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_logs_view', 'logs.view', 'Просмотр логов', NOW()),
 ('prm_organization_manage', 'organization.manage', 'Управление организациями/рабочими пространствами', NOW()),
 ('prm_project_manage', 'project.manage', 'Управление проектами', NOW()),
+('prm_project_view', 'project.view', 'Проекты: просмотр', NOW()),
 ('prm_project_own_only', 'project.own_only', 'Проекты: ограничить видимость своими проектами', NOW()),
 ('prm_recycle_bin_manage', 'recycle_bin.manage', 'Управление корзиной и восстановлением', NOW()),
 ('prm_role_manage', 'role.manage', 'Управление ролями', NOW()),
@@ -3994,6 +4003,7 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_spec_view', 'spec.view', 'Спецификации: просмотр', NOW()),
 ('prm_system_update', 'system.update', 'System: manage core updates', NOW()),
 ('prm_task_manage', 'task.manage', 'Управление задачами', NOW()),
+('prm_task_view', 'task.view', 'Задачи: просмотр', NOW()),
 ('prm_task_own_only', 'task.own_only', 'Задачи: ограничить видимость своими задачами', NOW()),
 ('prm_team_manage', 'team.manage', 'Управление командами', NOW()),
 ('prm_user_manage', 'user.manage', 'Управление пользователями', NOW()),
