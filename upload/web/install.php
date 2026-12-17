@@ -3050,6 +3050,31 @@ function seedDictionaries(PDO $pdo): void
             'spec.view', 'spec.manage',
         ],
         'external_guest' => ['task.manage', 'project.manage', 'chat.use', 'finance.rate.view_own_payout'],
+        'manager' => [
+            'task.manage', 'task.view',
+            'project.manage', 'project.view',
+            'client.manage', 'client.view',
+            'counterparty.manage', 'counterparty.view',
+            'company.manage', 'company.view',
+            'contact.manage', 'contact.view',
+            'team.manage', 'department.manage',
+            'user.view',
+            'chat.use',
+            'idea.view', 'idea.manage',
+            'knowledge.view', 'knowledge.create', 'knowledge.edit', 'knowledge.comment', 'knowledge.export',
+            'approval.manage',
+            'intake.view',
+            'spec.view',
+        ],
+        'user' => [
+            'task.manage', 'task.view',
+            'project.view',
+            'client.view', 'counterparty.view', 'company.view', 'contact.view',
+            'user.view',
+            'chat.use',
+            'idea.view',
+            'knowledge.view', 'knowledge.create', 'knowledge.edit', 'knowledge.comment',
+        ],
     ];
     foreach ($roleGrants as $roleCode => $grantCodes) {
         $roleRow = $pdo->prepare('SELECT id FROM roles WHERE code = :code LIMIT 1');

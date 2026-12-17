@@ -152,6 +152,7 @@ final class TaskEstimateService
 
         $publicId = Ulid::generate('est');
         $now = gmdate('Y-m-d H:i:s');
+        $setOrganizationId = $scopeType === 'global' ? null : $this->organizationId($actor);
 
         $set = $this->estimateSetRepository->create([
             'public_id' => $publicId,
@@ -169,14 +170,14 @@ final class TaskEstimateService
             'active_key' => $activeKey,
             'sort_order' => (int)($input['sort_order'] ?? 65535),
             'created_by_user_id' => (int)($actor['id'] ?? 0),
-            'organization_id' => $this->organizationId($actor),
+            'organization_id' => $setOrganizationId,
         ]);
 
         // If nested options provided, create them
         if (!empty($input['options']) && is_array($input['options'])) {
             $setId = (int)($set['id'] ?? 0);
             foreach ($input['options'] as $opt) {
-                $this->createOptionInternal($setId, $opt, $actor);
+                $this->createOptionInternal($setId, $opt, $actor, $setOrganizationId);
             }
             $set = $this->estimateSetRepository->findByPublicId($publicId, $this->organizationId($actor));
         }
@@ -200,7 +201,11 @@ final class TaskEstimateService
             return null;
         }
 
-        if ((int)($set['is_locked'] ?? 0) === 1 && !(bool)($actor['is_root'] ?? false)) {
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($set['organization_id'] ?? null) === null && !$isRootActor) {
+            return self::ERROR_CODES['SET_FORBIDDEN'];
+        }
+        if ((int)($set['is_locked'] ?? 0) === 1 && !$isRootActor) {
             return self::ERROR_CODES['SET_LOCKED'];
         }
 
@@ -247,7 +252,7 @@ final class TaskEstimateService
         }
 
         $setUpdate['row_version'] = (int)($set['row_version'] ?? 0) + 1;
-        $this->estimateSetRepository->updateByPublicId($setPublicId, $setUpdate, $this->organizationId($actor));
+        $this->estimateSetRepository->updateByPublicId($setPublicId, $setUpdate, $this->organizationId($actor), $isRootActor);
 
         return $this->estimateSetRepository->findByPublicId($setPublicId, $this->organizationId($actor));
     }
@@ -258,8 +263,12 @@ final class TaskEstimateService
         if (!$set || ($set['deleted_at'] ?? null) !== null) {
             return false;
         }
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($set['organization_id'] ?? null) === null && !$isRootActor) {
+            return false;
+        }
         $now = gmdate('Y-m-d H:i:s');
-        return $this->estimateSetRepository->archiveByPublicId($setPublicId, $now, $this->organizationId($actor));
+        return $this->estimateSetRepository->archiveByPublicId($setPublicId, $now, $this->organizationId($actor), $isRootActor);
     }
 
     public function deleteSet(string $setPublicId, array $actor): bool|string
@@ -268,8 +277,12 @@ final class TaskEstimateService
         if (!$set || ($set['deleted_at'] ?? null) !== null) {
             return false;
         }
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($set['organization_id'] ?? null) === null && !$isRootActor) {
+            return false;
+        }
         $now = gmdate('Y-m-d H:i:s');
-        return $this->estimateSetRepository->softDeleteByPublicId($setPublicId, $now, $this->organizationId($actor));
+        return $this->estimateSetRepository->softDeleteByPublicId($setPublicId, $now, $this->organizationId($actor), $isRootActor);
     }
 
     // ========== Estimate Options ==========
@@ -289,10 +302,14 @@ final class TaskEstimateService
         if (!$set || ($set['deleted_at'] ?? null) !== null) {
             return null;
         }
-        return $this->createOptionInternal((int)$set['id'], $input, $actor);
+        if ((string)($set['scope_type'] ?? '') === 'global' && !(bool)($actor['is_root'] ?? false)) {
+            return null;
+        }
+        $setOrganizationId = (string)($set['scope_type'] ?? '') === 'global' ? null : $this->organizationId($actor);
+        return $this->createOptionInternal((int)$set['id'], $input, $actor, $setOrganizationId);
     }
 
-    private function createOptionInternal(int $setId, array $input, array $actor): array|string
+    private function createOptionInternal(int $setId, array $input, array $actor, ?int $organizationId = null): array|string
     {
         $label = trim((string)($input['label'] ?? ''));
         if ($label === '') {
@@ -339,7 +356,7 @@ final class TaskEstimateService
             'active_key' => $activeKey,
             'sort_order' => (int)($input['sort_order'] ?? 65535),
             'created_by_user_id' => (int)($actor['id'] ?? 0),
-            'organization_id' => $this->organizationId($actor),
+            'organization_id' => $organizationId,
         ]);
     }
 
@@ -347,6 +364,10 @@ final class TaskEstimateService
     {
         $option = $this->estimateOptionRepository->findByPublicId($optionPublicId, $this->organizationId($actor));
         if (!$option) {
+            return null;
+        }
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($option['organization_id'] ?? null) === null && !$isRootActor) {
             return null;
         }
 
@@ -409,7 +430,7 @@ final class TaskEstimateService
         }
 
         $update['row_version'] = (int)($option['row_version'] ?? 0) + 1;
-        $this->estimateOptionRepository->updateByPublicId($optionPublicId, $update, $this->organizationId($actor));
+        $this->estimateOptionRepository->updateByPublicId($optionPublicId, $update, $this->organizationId($actor), $isRootActor);
 
         return $this->estimateOptionRepository->findByPublicId($optionPublicId, $this->organizationId($actor));
     }
@@ -420,8 +441,12 @@ final class TaskEstimateService
         if (!$option) {
             return false;
         }
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($option['organization_id'] ?? null) === null && !$isRootActor) {
+            return false;
+        }
         $now = gmdate('Y-m-d H:i:s');
-        return $this->estimateOptionRepository->archiveByPublicId($optionPublicId, $now, $this->organizationId($actor));
+        return $this->estimateOptionRepository->archiveByPublicId($optionPublicId, $now, $this->organizationId($actor), $isRootActor);
     }
 
     public function deleteOption(string $optionPublicId, array $actor): bool|string
@@ -430,8 +455,12 @@ final class TaskEstimateService
         if (!$option) {
             return false;
         }
+        $isRootActor = (bool)($actor['is_root'] ?? false);
+        if (($option['organization_id'] ?? null) === null && !$isRootActor) {
+            return false;
+        }
         $now = gmdate('Y-m-d H:i:s');
-        return $this->estimateOptionRepository->softDeleteByPublicId($optionPublicId, $now, $this->organizationId($actor));
+        return $this->estimateOptionRepository->softDeleteByPublicId($optionPublicId, $now, $this->organizationId($actor), $isRootActor);
     }
 
     // ========== Task Estimates ==========

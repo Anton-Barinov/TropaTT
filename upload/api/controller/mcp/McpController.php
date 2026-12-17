@@ -3957,6 +3957,31 @@ $tools[] = $this->tool(
                 ],
                 'active' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Ordered task detail sidebar block keys for save_sidebar.'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
+                'is_active' => ['type' => 'boolean', 'description' => 'Active flag for recurring rules.'],
+                'estimate_option_public_id' => ['type' => 'string', 'description' => 'Estimate option public_id.'],
+                'numeric_value' => ['type' => 'number', 'description' => 'Numeric estimate value.'],
+                'currency_code' => ['type' => 'string', 'description' => 'Currency code (ISO 4217).'],
+                'note' => ['type' => 'string', 'description' => 'Note text.'],
+                'access_level' => ['type' => 'string', 'description' => 'Saved view access level.'],
+                'is_pinned' => ['type' => 'boolean', 'description' => 'Pinned filter for saved views.'],
+                'is_system' => ['type' => 'boolean', 'description' => 'System saved view flag.'],
+                'is_locked' => ['type' => 'boolean', 'description' => 'Locked saved view flag.'],
+                'layout' => ['type' => 'string', 'description' => 'Saved view layout.'],
+                'search' => ['type' => 'string', 'description' => 'Search query.'],
+                'group_by' => ['type' => 'string', 'description' => 'Group-by field for saved views.'],
+                'order_by' => ['type' => 'string', 'description' => 'Order-by field for saved views.'],
+                'order_dir' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction for saved views.'],
+                'filters' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Saved view filters object.'],
+                'display_filters' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Saved view display filters.'],
+                'display_properties' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Saved view display properties.'],
+                'rich_filters' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Saved view rich filters.'],
+                'escalation_payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'SLA escalation payload.'],
+                'payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Workflow rule payload.'],
+                'is_enabled' => ['type' => 'boolean', 'description' => 'Enabled flag for workflow rules.'],
+                'sort' => ['type' => 'string', 'description' => 'Sort field.'],
+                'order' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction.'],
+                'space_public_id' => ['type' => 'string', 'description' => 'Knowledge space public id filter.'],
+                'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
             ],
             ['action']
         );
@@ -3981,7 +4006,7 @@ $tools[] = $this->tool(
                 'public_id' => ['type' => 'string', 'description' => 'Project/milestone/cycle/module/template public_id.'],
                 'title' => ['type' => 'string', 'description' => 'Project title. Required for create.'],
                 'description' => ['type' => 'string'],
-                'status' => ['type' => 'string', 'enum' => ['active', 'new', 'in_progress', 'completed', 'archived']],
+                'status' => ['type' => 'string', 'description' => 'Project or milestone status (projects: active/new/in_progress/completed/archived; milestones: planned/active/completed).'],
                 'client_public_id' => ['type' => 'string'],
                 'start_date' => ['type' => 'string'],
                 'end_date' => ['type' => 'string'],
@@ -4013,6 +4038,28 @@ $tools[] = $this->tool(
                 'file_public_id' => ['type' => 'string', 'description' => 'File public_id (fil_...) for delete_file.'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
                 'code' => ['type' => 'string', 'description' => 'Status code.'],
+                'due_at' => ['type' => 'string', 'description' => 'Milestone due date (ISO 8601).'],
+                'payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Template payload.'],
+                'estimate_set_public_id' => ['type' => 'string', 'description' => 'Estimate set public_id filter.'],
+                'start_at' => ['type' => 'string', 'description' => 'Cycle/task start date (ISO 8601).'],
+                'end_at' => ['type' => 'string', 'description' => 'Cycle/task end date (ISO 8601).'],
+                'goal' => ['type' => 'string', 'description' => 'Cycle goal.'],
+                'owner_user_public_id' => ['type' => 'string', 'description' => 'Cycle owner user public_id.'],
+                'timezone' => ['type' => 'string', 'description' => 'IANA timezone.'],
+                'search' => ['type' => 'string', 'description' => 'Search query.'],
+                'priority' => ['type' => 'string', 'description' => 'Priority filter.'],
+                'sort' => ['type' => 'string', 'description' => 'Sort field.'],
+                'order' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction.'],
+                'assignee_public_id' => ['type' => 'string', 'description' => 'Assignee user public id (alias).'],
+                'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee user public id.'],
+                'assigned_user_id' => ['type' => 'string', 'description' => 'Assigned user filter.'],
+                'include_ancestors' => ['type' => 'boolean', 'description' => 'Include parent records of matching children.'],
+                'include_archived_projects' => ['type' => 'boolean', 'description' => 'Include tasks/projects from archived projects.'],
+                'space_public_id' => ['type' => 'string', 'description' => 'Knowledge space public id filter.'],
+                'start_at_from' => ['type' => 'string', 'description' => 'Scheduled start range start.'],
+                'start_at_to' => ['type' => 'string', 'description' => 'Scheduled start range end.'],
+                'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
+                'q' => ['type' => 'string', 'description' => 'Search query.'],
             ],
             ['action']
         );
@@ -4063,6 +4110,27 @@ $tools[] = $this->tool(
                 'title' => ['type' => 'string', 'description' => 'Display title.'],
                 'token' => ['type' => 'string', 'description' => 'Login token factor value.'],
                 'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Ordered menu items.'],
+                'team_type' => ['type' => 'string', 'description' => 'Team type: team or department.'],
+                'parent_public_id' => ['type' => 'string', 'description' => 'Parent team public_id.'],
+                'manager_user_public_id' => ['type' => 'string', 'description' => 'Team manager user public_id.'],
+                'member_user_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Team member user public_ids.'],
+                'manager_user_id' => ['type' => 'integer', 'description' => 'Department manager numeric user id.'],
+                'q' => ['type' => 'string', 'description' => 'Search query for users.'],
+                'created_since' => ['type' => 'string', 'description' => 'Only records created since this timestamp.'],
+                'status' => ['type' => 'string', 'description' => 'Status filter.'],
+                'priority' => ['type' => 'string', 'description' => 'Priority filter.'],
+                'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee user public id.'],
+                'assignee_public_id' => ['type' => 'string', 'description' => 'Assignee user public id alias.'],
+                'project_public_id' => ['type' => 'string', 'description' => 'Project public id filter.'],
+                'assigned_user_id' => ['type' => 'string', 'description' => 'Assigned user filter.'],
+                'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
+                'space_public_id' => ['type' => 'string', 'description' => 'Knowledge space public id filter.'],
+                'sort' => ['type' => 'string', 'description' => 'Sort field.'],
+                'order' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction.'],
+                'include_archived_projects' => ['type' => 'boolean', 'description' => 'Include archived projects.'],
+                'include_ancestors' => ['type' => 'boolean', 'description' => 'Include parent records of matching children.'],
+                'start_at_from' => ['type' => 'string', 'description' => 'Start range start.'],
+                'start_at_to' => ['type' => 'string', 'description' => 'Start range end.'],
             ],
             ['action']
         );
@@ -4103,7 +4171,7 @@ $tools[] = $this->tool(
                 'client_public_id' => ['type' => 'string', 'description' => 'Alias for counterparty_public_id.'],
                 'contact_public_id' => ['type' => 'string', 'description' => 'Contact public ID alias for public_id.'],
                 'company_public_id' => ['type' => 'string', 'description' => 'Alias for company counterparty public_id.'],
-                'client_type' => ['type' => 'string', 'enum' => ['individual', 'legal', 'entrepreneur'], 'description' => 'Client type.'],
+                'client_type' => ['type' => 'string', 'enum' => ['individual', 'sole_proprietor', 'legal_entity'], 'description' => 'Client type.'],
                 'legal_name' => ['type' => 'string', 'description' => 'Official legal entity name.'],
                 'address_legal' => ['type' => 'string', 'description' => 'Registered legal address.'],
                 'website' => ['type' => 'string', 'description' => 'Official website URL.'],
@@ -4118,6 +4186,22 @@ $tools[] = $this->tool(
                 'file_public_id' => ['type' => 'string', 'description' => 'File public_id (fil_...) for delete_file.'],
                 'role_public_id' => ['type' => 'string', 'description' => 'Role public_id for organization invitations.'],
                 'project_public_id' => ['type' => 'string', 'description' => 'Project public_id for external user grants.'],
+                'counterparty_type' => ['type' => 'string', 'enum' => ['organization', 'individual', 'sole_proprietor', 'legal_entity'], 'description' => 'Counterparty/client type.'],
+                'person_last_name' => ['type' => 'string', 'description' => 'Person last name.'],
+                'person_first_name' => ['type' => 'string', 'description' => 'Person first name.'],
+                'person_middle_name' => ['type' => 'string', 'description' => 'Person middle name.'],
+                'person_birth_date' => ['type' => 'string', 'description' => 'Person birth date (YYYY-MM-DD).'],
+                'tax_ogrn' => ['type' => 'string', 'description' => 'Russian OGRN.'],
+                'tax_ogrnip' => ['type' => 'string', 'description' => 'Russian OGRNIP.'],
+                'bank_account' => ['type' => 'string', 'description' => 'Bank account number.'],
+                'bank_name' => ['type' => 'string', 'description' => 'Bank name.'],
+                'bank_bik' => ['type' => 'string', 'description' => 'Bank BIK.'],
+                'bank_corr_account' => ['type' => 'string', 'description' => 'Bank correspondent account.'],
+                'messenger' => ['type' => 'string', 'description' => 'Messenger contact.'],
+                'notes' => ['type' => 'string', 'description' => 'Free-form notes.'],
+                'address_postal' => ['type' => 'string', 'description' => 'Postal address.'],
+                'extra_attributes' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Extra attributes map.'],
+                'search' => ['type' => 'string', 'description' => 'Search query.'],
             ],
             ['action']
         );
@@ -4162,7 +4246,7 @@ $tools[] = $this->tool(
                 'end_time' => ['type' => 'string', 'description' => 'Working-hours end (HH:MM).'],
                 'ends_at' => ['type' => 'string', 'description' => 'Event end (ISO 8601).'],
                 'holiday_date' => ['type' => 'string', 'description' => 'Holiday date (YYYY-MM-DD).'],
-                'minutes_spent' => ['type' => 'string', 'description' => 'Time spent, in minutes.'],
+                'minutes_spent' => ['type' => ['integer', 'string'], 'description' => 'Time spent, in minutes.'],
                 'period' => ['type' => 'string', 'description' => 'Value.'],
                 'start_time' => ['type' => 'string', 'description' => 'Working-hours start (HH:MM).'],
                 'starts_at' => ['type' => 'string', 'description' => 'Event start (ISO 8601).'],
@@ -4184,6 +4268,11 @@ $tools[] = $this->tool(
                 'dry_run' => ['type' => 'boolean', 'description' => 'Preview without writing.'],
                 'is_default' => ['type' => 'boolean', 'description' => 'Default rate card flag.'],
                 'client_public_id' => ['type' => 'string', 'description' => 'Client/counterparty public_id for rate preview.'],
+                'logged_at' => ['type' => 'string', 'description' => 'Worklog date/time (ISO 8601 or YYYY-MM-DD); alias date is accepted.'],
+                'task_id' => ['type' => 'string', 'description' => 'Alias for task_public_id.'],
+                'team_public_id' => ['type' => 'string', 'description' => 'Team public_id filter for worklog summary.'],
+                'starts_from' => ['type' => 'string', 'description' => 'Calendar events range start (ISO 8601 or YYYY-MM-DD).'],
+                'starts_to' => ['type' => 'string', 'description' => 'Calendar events range end (ISO 8601 or YYYY-MM-DD).'],
             ],
             ['action']
         );
@@ -4269,6 +4358,17 @@ $tools[] = $this->tool(
                 'project_public_id' => ['type' => 'string', 'description' => 'Project public_id for list_client_pages.'],
                 'settings' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Knowledge admin settings object (default_review_days, trash_retention_days).'],
                 'density' => ['type' => 'string', 'enum' => ['rich', 'compact'], 'description' => 'Response density mode. "compact" returns minimal token-efficient envelope.'],
+                'sort' => ['type' => 'string', 'description' => 'Sort field.'],
+                'order' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction.'],
+                'assignee_public_id' => ['type' => 'string', 'description' => 'Assignee user public id (alias).'],
+                'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee user public id.'],
+                'assigned_user_id' => ['type' => 'string', 'description' => 'Assigned user filter.'],
+                'include_ancestors' => ['type' => 'boolean', 'description' => 'Include parent records of matching children.'],
+                'include_archived_projects' => ['type' => 'boolean', 'description' => 'Include tasks/projects from archived projects.'],
+                'start_at_from' => ['type' => 'string', 'description' => 'Scheduled start range start.'],
+                'start_at_to' => ['type' => 'string', 'description' => 'Scheduled start range end.'],
+                'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
+                'priority' => ['type' => 'string', 'description' => 'Priority filter.'],
             ],
             ['action']
         );
@@ -4310,7 +4410,7 @@ $tools[] = $this->tool(
                 'feature_flag' => ['type' => 'string', 'description' => 'Feature flag key.'],
                 'input' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Structured object.'],
                 'is_active' => ['type' => 'boolean', 'description' => 'Boolean flag.'],
-                'is_enabled' => ['type' => 'string', 'description' => 'Whether the record is enabled.'],
+                'is_enabled' => ['type' => ['boolean', 'string'], 'description' => 'Whether the record is enabled.'],
                 'job_code' => ['type' => 'string', 'description' => 'AI job code.'],
                 'locale' => ['type' => 'string', 'description' => 'Locale code, e.g. ru-ru.'],
                 'preferences' => ['type' => 'string', 'description' => 'Preference key/value map.'],
@@ -4338,6 +4438,18 @@ $tools[] = $this->tool(
                 'extra_headers' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Extra HTTP headers.'],
                 'provider_payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Provider-specific payload options.'],
                 'is_default' => ['type' => 'boolean', 'description' => 'Mark as default provider.'],
+                'template_text' => ['type' => 'string', 'description' => 'Prompt template text.'],
+                'date_from' => ['type' => 'string', 'description' => 'Range start date/time.'],
+                'date_to' => ['type' => 'string', 'description' => 'Range end date/time.'],
+                'error_code' => ['type' => 'string', 'description' => 'Error code filter.'],
+                'status' => ['type' => 'string', 'description' => 'Status filter.'],
+                'user_id' => ['type' => 'integer', 'description' => 'User id filter.'],
+                'is_sensitive_context' => ['type' => 'boolean', 'description' => 'Sensitive context filter.'],
+                'job_type' => ['type' => 'string', 'description' => 'AI job type filter.'],
+                'requested_by_user_id' => ['type' => 'integer', 'description' => 'Requested-by user id filter.'],
+                'scope_public_id' => ['type' => 'string', 'description' => 'Scope public id filter.'],
+                'scope_type' => ['type' => 'string', 'description' => 'Scope type filter.'],
+                'created_by_user_id' => ['type' => 'integer', 'description' => 'Created-by user id filter.'],
             ],
             ['action']
         );
@@ -4417,7 +4529,7 @@ $tools[] = $this->tool(
                 'filters' => ['type' => 'string', 'description' => 'Filter map.'],
                 'has_header' => ['type' => 'boolean', 'description' => 'Boolean flag.'],
                 'is_active' => ['type' => 'boolean', 'description' => 'Boolean flag.'],
-                'is_enabled' => ['type' => 'string', 'description' => 'Whether the record is enabled.'],
+                'is_enabled' => ['type' => ['boolean', 'string'], 'description' => 'Whether the record is enabled.'],
                 'key_expires_at' => ['type' => 'string', 'description' => 'Date/time value (ISO 8601 or YYYY-MM-DD).'],
                 'label' => ['type' => 'string', 'description' => 'Value.'],
                 'payload' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Structured object.'],
@@ -4429,7 +4541,7 @@ $tools[] = $this->tool(
                 'row_version' => ['type' => 'integer', 'description' => 'Numeric value (integer).'],
                 'rows' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of values.'],
                 'scope' => ['type' => 'string', 'description' => 'Value.'],
-                'scopes' => ['type' => 'string', 'description' => 'Requested permission scopes; a key can never exceed the creator\'s own permissions.'],
+                'scopes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Requested permission scope codes; a key can never exceed the creator\'s own permissions.'],
                 'secret' => ['type' => 'string', 'description' => 'Shared secret used to sign webhook deliveries.'],
                 'source_email' => ['type' => 'string', 'description' => 'Value.'],
                 'source_ref' => ['type' => 'string', 'description' => 'Value.'],
@@ -4458,6 +4570,23 @@ $tools[] = $this->tool(
                 'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Project workflow items.'],
                 'category' => ['type' => 'string', 'description' => 'Marketplace category filter.'],
                 'sort_order' => ['type' => 'integer', 'description' => 'Project status sort order.'],
+                'is_required' => ['type' => 'boolean', 'description' => 'Required custom field flag.'],
+                'options' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Custom field options.'],
+                'content_base64' => ['type' => 'string', 'description' => 'Base64-encoded upload payload.'],
+                'deleted_by_user_public_id' => ['type' => 'string', 'description' => 'Filter recycle bin by deleting user public id.'],
+                'webhook_public_id' => ['type' => 'string', 'description' => 'Webhook public id filter.'],
+                'sort' => ['type' => 'string', 'description' => 'Sort field.'],
+                'order' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction.'],
+                'assignee_public_id' => ['type' => 'string', 'description' => 'Assignee user public id (alias).'],
+                'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee user public id.'],
+                'assigned_user_id' => ['type' => 'string', 'description' => 'Assigned user filter.'],
+                'include_ancestors' => ['type' => 'boolean', 'description' => 'Include parent records of matching children.'],
+                'include_archived_projects' => ['type' => 'boolean', 'description' => 'Include tasks/projects from archived projects.'],
+                'space_public_id' => ['type' => 'string', 'description' => 'Knowledge space public id filter.'],
+                'start_at_from' => ['type' => 'string', 'description' => 'Scheduled start range start.'],
+                'start_at_to' => ['type' => 'string', 'description' => 'Scheduled start range end.'],
+                'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
+                'created_since' => ['type' => 'string', 'description' => 'Only records created since this timestamp.'],
             ],
             ['action']
         );
@@ -4691,6 +4820,8 @@ $tools[] = $this->tool(
                     'enum' => ['rich', 'compact'],
                     'description' => 'Response density mode. "compact" strips heavy markup and returns concise summaries.',
                 ],
+                'run_command' => ['type' => 'string', 'description' => 'AI chat run command.'],
+                'step_action' => ['type' => 'string', 'description' => 'AI chat step action.'],
             ],
             ['action']
         );
@@ -10816,9 +10947,8 @@ $tools[] = $this->tool(
     {
         /** @var PriorityService $service */
         $service = $this->container->get('service.priority');
-        $items = $service->list([]);
 
-        return ['items' => $items];
+        return $service->list([]);
     }
 
     private function crmCreatePriority(array $arguments): array
@@ -11733,8 +11863,28 @@ $tools[] = $this->tool(
         return $ok ? ['deleted' => true] : ['error' => 'Working hours not found.'];
     }
 
+    private function validateApiClientScopesArgument(array $arguments): ?string
+    {
+        if (!array_key_exists('scopes', $arguments) || $arguments['scopes'] === null) {
+            return null;
+        }
+        if (!is_array($arguments['scopes']) || !array_is_list($arguments['scopes'])) {
+            return 'scopes must be an array of permission codes.';
+        }
+        foreach ($arguments['scopes'] as $scope) {
+            if (!is_string($scope) || trim($scope) === '') {
+                return 'scopes must contain non-empty permission code strings.';
+            }
+        }
+        return null;
+    }
+
     private function crmCreateApiClient(array $arguments): array
     {
+        $scopeError = $this->validateApiClientScopesArgument($arguments);
+        if ($scopeError !== null) {
+            return ['error' => $scopeError];
+        }
         $name = trim((string)($arguments['name'] ?? ''));
         if ($name === '') {
             return ['error' => 'name is required.'];
@@ -11769,6 +11919,10 @@ $tools[] = $this->tool(
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
+        }
+        $scopeError = $this->validateApiClientScopesArgument($arguments);
+        if ($scopeError !== null) {
+            return ['error' => $scopeError];
         }
         $input = [];
         if (array_key_exists('name', $arguments) && $arguments['name'] !== null) {
@@ -11806,6 +11960,10 @@ $tools[] = $this->tool(
         $clientPubId = trim((string)($arguments['client_public_id'] ?? ''));
         if ($clientPubId === '') {
             return ['error' => 'client_public_id is required.'];
+        }
+        $scopeError = $this->validateApiClientScopesArgument($arguments);
+        if ($scopeError !== null) {
+            return ['error' => $scopeError];
         }
         $input = [];
         // 'label' was the pre-scope-era argument name; keep it as an alias so
@@ -18840,6 +18998,12 @@ $tools[] = $this->tool(
         $filters = $this->pick($arguments, [
             'page', 'project_public_id', 'task_public_id', 'starts_from', 'starts_to',
         ]);
+        if (!isset($filters['starts_from']) && !empty($arguments['date_from'])) {
+            $filters['starts_from'] = (string)$arguments['date_from'];
+        }
+        if (!isset($filters['starts_to']) && !empty($arguments['date_to'])) {
+            $filters['starts_to'] = (string)$arguments['date_to'];
+        }
         $filters['limit'] = $this->limit($arguments, 20, 50);
 
         return $filters;
@@ -19029,7 +19193,7 @@ $tools[] = $this->tool(
             'title', 'client_type', 'legal_name', 'person_last_name', 'person_first_name',
             'person_middle_name', 'person_birth_date', 'tax_inn', 'tax_kpp', 'tax_ogrn', 'tax_ogrnip',
             'bank_account', 'bank_name', 'bank_bik', 'bank_corr_account', 'website', 'messenger',
-            'address_legal', 'address_postal', 'notes', 'email', 'phone', 'status',
+            'address_legal', 'address_postal', 'notes', 'email', 'phone', 'status', 'extra_attributes',
         ]);
     }
 
@@ -19107,6 +19271,9 @@ $tools[] = $this->tool(
         }
         if (!isset($arguments['task_public_id']) && isset($arguments['task_id'])) {
             $arguments['task_public_id'] = trim((string)$arguments['task_id']);
+        }
+        if (!isset($arguments['logged_at']) && isset($arguments['date']) && trim((string)$arguments['date']) !== '') {
+            $arguments['logged_at'] = trim((string)$arguments['date']);
         }
         return $this->pick($arguments, [
             'minutes_spent', 'task_public_id', 'note', 'logged_at', 'user_public_id',

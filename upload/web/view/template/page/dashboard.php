@@ -153,7 +153,7 @@
             <div>
               <strong class="d-block text-body" data-i18n="dashboard.ai_digest_empty"><?= htmlspecialchars($t('dashboard.ai_digest_empty', 'AI-сводка не сформирована'), ENT_QUOTES, 'UTF-8') ?></strong>
               <p class="text-muted small mb-2 crm-dashboard-ai-text" data-i18n="dashboard.ai_digest_hint"><?= htmlspecialchars($t('dashboard.ai_digest_hint', 'Нажмите кнопку «Обновить AI-сводку», чтобы получить рекомендацию.'), ENT_QUOTES, 'UTF-8') ?></p>
-              <button type="button" class="btn btn-sm crm-btn-primary" onclick="var b=document.getElementById('dashboardAiDigestRefreshBtn');if(b)b.click();">
+              <button type="button" class="btn btn-sm crm-btn-primary js-dashboard-ai-refresh">
                 <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i> <span data-i18n="dashboard.ai_digest_refresh"><?= htmlspecialchars($t('dashboard.ai_digest_refresh', 'Обновить AI-сводку'), ENT_QUOTES, 'UTF-8') ?></span>
               </button>
             </div>

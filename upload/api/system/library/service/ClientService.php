@@ -70,6 +70,7 @@ final class ClientService
 
         $organizationId = (int)($actor['organization_id'] ?? 0);
         [$items, $total, $page, $limit] = $this->counterparties->list($filters, $typeFilter, $organizationId > 0 ? $organizationId : null);
+        $items = array_map(fn(array $item): array => $this->hydrateClient($item), $items);
 
         return [
             'items' => $items,

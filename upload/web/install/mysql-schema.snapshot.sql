@@ -4103,7 +4103,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000010_mcp_tasks', 'Create durable MCP Tasks table for asynchronous task-augmented tool calls', NOW()),
 ('20261217_000011_oauth_cimd_clients', 'Widen OAuth client_id columns to support HTTPS Client ID Metadata Document identifiers', NOW()),
 ('20261217_000012_mcp_task_progress', 'Add progress counters to MCP Tasks for status updates on long-running operations', NOW()),
-('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW());
+('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW()),
+('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW());
 
 
 -- Baseline core permissions

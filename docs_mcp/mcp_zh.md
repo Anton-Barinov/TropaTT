@@ -146,6 +146,8 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 全新安装会内置 `task.view`、`project.view`、`client.view`、`counterparty.view`、`company.view` 和 `contact.view`。读取类工具（`crm_list_*`、`crm_get_*`、`crm_search` 及 mega 工具读取操作）接受 `*.view` 或 `*.manage`，而写入操作仍要求 `*.manage`。因此可以为代理签发只读角色或受限 API 客户端密钥，而无需授予创建/修改/删除权限。
 
+全新安装还会为内置角色 `manager`（任务、项目、客户/往来单位/公司/联系人、团队和部门、用户目录查看、知识库、聊天、想法、审批、收件箱、规格）和 `user`（任务、只读项目及 CRM 目录、用户目录查看、知识库创建/编辑/评论、聊天、想法）写入基础权限；迁移 `20261218_000001_default_role_permissions` 仅在角色权限为空时填充，不覆盖已配置的权限矩阵。安装级共享参考数据（`organization_id IS NULL` 的状态、默认团队、估算集合及其选项）对所有工作区可见，但只有 root 可以修改；工作区自有记录保持严格隔离。被拒绝的多余参数现在会返回具体键名（`arguments.<key>: an undeclared argument was supplied.`）。
+
 ### 幂等写入
 
 核心变更类工具支持通过 HTTP 头 `Idempotency-Key` / `X-Idempotency-Key` 或 `params._meta["io.tropatt/idempotencyKey"]` 传入幂等键。该键绑定执行者 + 工作空间 + 工具 + 规范化参数。已完成调用在相同键和参数下重放；相同键搭配不同参数返回 `IDEMPOTENCY_PAYLOAD_MISMATCH`；并发进行中的重复请求返回 `IDEMPOTENCY_IN_PROGRESS`；超长键返回 `INVALID_IDEMPOTENCY_KEY`。完成记录默认保留 1 小时用于重放（`CRM_MCP_IDEMPOTENCY_TTL`，60–604800 秒，最长 7 天）。保存的重放响应在配置 `APP_KEY` 时使用 `AES-256-GCM` 加密存储，大小上限 2 MiB（超大结果不缓存），无法解密的记录返回 `IDEMPOTENCY_REPLAY_UNAVAILABLE` 而不是数据。发生意外异常的调用不会写入幂等缓存，以便核对实际结果。

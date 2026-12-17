@@ -99,10 +99,13 @@ final class StatusService
         return $this->statuses->saveProjectWorkflow($projectId, $items, $normalizedMode, $organizationId);
     }
 
-    public function update(string $publicId, array $input, ?int $organizationId = null)
+    public function update(string $publicId, array $input, ?int $organizationId = null, bool $allowGlobal = false)
     {
         $current = $this->statuses->findByPublicId($publicId, $organizationId);
         if (!$current) {
+            return null;
+        }
+        if (($current['organization_id'] ?? null) === null && !$allowGlobal) {
             return null;
         }
 
@@ -146,15 +149,18 @@ final class StatusService
         }
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
-        $this->statuses->updateByPublicId($publicId, $set, $organizationId);
+        $this->statuses->updateByPublicId($publicId, $set, $organizationId, $allowGlobal);
 
         return $this->statuses->findByPublicId($publicId, $organizationId);
     }
 
-    public function delete(string $publicId, ?string $remapToPublicId = null, ?int $organizationId = null): array
+    public function delete(string $publicId, ?string $remapToPublicId = null, ?int $organizationId = null, bool $allowGlobal = false): array
     {
         $current = $this->statuses->findByPublicId($publicId, $organizationId);
         if (!$current) {
+            return ['ok' => false, 'code' => 'STATUS_NOT_FOUND'];
+        }
+        if (($current['organization_id'] ?? null) === null && !$allowGlobal) {
             return ['ok' => false, 'code' => 'STATUS_NOT_FOUND'];
         }
 
@@ -187,7 +193,7 @@ final class StatusService
             $this->statuses->remapUsage($scope, $code, (string)$target['code'], $organizationId);
         }
 
-        $ok = $this->statuses->deleteByPublicId($publicId, $organizationId);
+        $ok = $this->statuses->deleteByPublicId($publicId, $organizationId, $allowGlobal);
         if (!$ok) {
             return ['ok' => false, 'code' => 'STATUS_NOT_FOUND'];
         }

@@ -61,7 +61,7 @@ final class EstimateOptionRepository
             WHERE eo.public_id = :public_id";
         $params = ['public_id' => $publicId];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND eo.organization_id = :organization_id";
+            $sql .= " AND (eo.organization_id = :organization_id OR eo.organization_id IS NULL)";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -123,7 +123,7 @@ final class EstimateOptionRepository
         return $this->findByPublicId($publicId, $organizationId) ?? $payload;
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         if ($set === []) {
             return false;
@@ -143,7 +143,9 @@ final class EstimateOptionRepository
         $params = $set;
         $params['public_id'] = $publicId;
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -151,7 +153,7 @@ final class EstimateOptionRepository
         return $stmt->rowCount() > 0;
     }
 
-    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null): bool
+    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $sql = "UPDATE estimate_options SET archived_at = :archived_at, active_key = NULL, updated_at = :updated_at WHERE public_id = :public_id AND archived_at IS NULL";
         $params = [
@@ -160,7 +162,9 @@ final class EstimateOptionRepository
             'public_id' => $publicId,
         ];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
@@ -168,7 +172,7 @@ final class EstimateOptionRepository
         return $stmt->rowCount() > 0;
     }
 
-    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null): bool
+    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null, bool $allowGlobal = false): bool
     {
         $sql = "UPDATE estimate_options SET deleted_at = :deleted_at, active_key = NULL, updated_at = :updated_at WHERE public_id = :public_id AND deleted_at IS NULL";
         $params = [
@@ -177,7 +181,9 @@ final class EstimateOptionRepository
             'public_id' => $publicId,
         ];
         if ($organizationId !== null && $organizationId > 0) {
-            $sql .= " AND organization_id = :organization_id";
+            $sql .= $allowGlobal
+                ? " AND (organization_id = :organization_id OR organization_id IS NULL)"
+                : " AND organization_id = :organization_id";
             $params['organization_id'] = $organizationId;
         }
         $stmt = $this->db->prepare($sql);
