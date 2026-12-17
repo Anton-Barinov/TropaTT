@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Contact;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -43,6 +44,7 @@ final class ContactRepository
                 'ct.created_by_user_id',
                 'ct.created_at',
                 'ct.updated_at',
+                'ct.row_version',
                 'co.public_id AS company_public_id',
                 'co.title AS company_title',
                 'cl.public_id AS client_public_id',
@@ -161,23 +163,30 @@ final class ContactRepository
         if ($organizationId !== null && $organizationId > 0) {
             $payload['organization_id'] = $organizationId;
         }
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         (new QueryBuilder($this->pdo))
             ->from('contacts')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('contacts')
             ->where('public_id', '=', $publicId);
 
         if ($organizationId !== null) {
             $query->where('organization_id', '=', $organizationId);
+        }
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
         }
 
         return $query->update($set) > 0;

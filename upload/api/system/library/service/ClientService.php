@@ -123,7 +123,8 @@ final class ClientService
         return $created ? $this->hydrateClient($created) : ['public_id' => $publicId];
     }
 
-    public function update(string $publicId, array $input, array $actor): ?array
+    /** @return array<string,mixed>|string|null */
+    public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $item = $this->counterparties->findByPublicId($publicId, $this->organizationId($actor));
         if (!$item || !$this->canAccess($item, $actor)) {
@@ -134,6 +135,14 @@ final class ClientService
             return null;
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($item['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = $this->extractClientSet($input, false);
 
         if (array_key_exists('client_type', $input)) {
@@ -142,7 +151,10 @@ final class ClientService
         }
 
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
-        $this->counterparties->updateByPublicId($publicId, $set, $this->organizationId($actor));
+        $updatedRow = $this->counterparties->updateByPublicId($publicId, $set, $this->organizationId($actor), $expectedRowVersion);
+        if (!$updatedRow && $expectedRowVersion !== null) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         $this->semanticIndex?->removeEntityDocument('client', $publicId);
 
         $updated = $this->counterparties->findByPublicId($publicId, $this->organizationId($actor));

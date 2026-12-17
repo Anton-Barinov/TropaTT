@@ -79,11 +79,20 @@ final class ContactService
         return $this->contacts->findByPublicId($publicId, $this->organizationId($actor)) ?: ['public_id' => $publicId];
     }
 
-    public function update(string $publicId, array $input, array $actor): ?array
+    /** @return array<string,mixed>|string|null */
+    public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $item = $this->contacts->findByPublicId($publicId, $this->organizationId($actor));
         if (!$item || !$this->canAccess($item, $actor)) {
             return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($item['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $set = [];
@@ -111,7 +120,10 @@ final class ContactService
         }
 
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
-        $this->contacts->updateByPublicId($publicId, $set, $this->organizationId($actor));
+        $updatedRow = $this->contacts->updateByPublicId($publicId, $set, $this->organizationId($actor), $expectedRowVersion);
+        if (!$updatedRow && $expectedRowVersion !== null) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         $this->semanticIndex?->removeEntityDocument('contact', $publicId);
 
         return $this->contacts->findByPublicId($publicId, $this->organizationId($actor));

@@ -2736,7 +2736,7 @@ MD;
             $tools[] = $this->tool('crm_create_counterparty', 'Create a counterparty visible to the authenticated CRM user.', array_merge($this->counterpartySchema(), [
                 'name' => ['type' => 'string'],
             ]), ['title'], [[['title'], ['name']]]);
-            $tools[] = $this->tool('crm_update_counterparty', 'Update safe counterparty fields by public id.', ['public_id' => ['type' => 'string']] + $this->counterpartySchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_counterparty', 'Update safe counterparty fields by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->counterpartySchema() + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -2754,11 +2754,11 @@ MD;
                 'status' => ['type' => 'string', 'default' => 'active'],
                 'name' => ['type' => 'string'],
             ], ['title'], [[['title'], ['name']]]);
-            $tools[] = $this->tool('crm_update_company', 'Update a company by public id.', [
+            $tools[] = $this->tool('crm_update_company', 'Update a company by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
                 'status' => ['type' => 'string'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -2775,7 +2775,7 @@ MD;
             $tools[] = $this->tool('crm_create_client', 'Create a client.', array_merge($this->clientSchema(), [
                 'name' => ['type' => 'string'],
             ]), ['title'], [[['title'], ['name']]]);
-            $tools[] = $this->tool('crm_update_client', 'Update safe client fields by public id.', ['public_id' => ['type' => 'string']] + $this->clientSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_client', 'Update safe client fields by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->clientSchema() + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -2794,7 +2794,7 @@ MD;
                 'name' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
             ]), ['full_name'], [[['full_name'], ['name'], ['title']]]);
-            $tools[] = $this->tool('crm_update_contact', 'Update safe contact fields by public id.', ['public_id' => ['type' => 'string']] + $this->contactSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_contact', 'Update safe contact fields by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->contactSchema() + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -4352,6 +4352,8 @@ $tools[] = $this->tool(
                 'notes' => ['type' => 'string', 'description' => 'Free-form notes.'],
                 'address_postal' => ['type' => 'string', 'description' => 'Postal address.'],
                 'extra_attributes' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Extra attributes map.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update_client/update_counterparty/update_company/update_contact.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on CRM record updates.'],
                 'search' => ['type' => 'string', 'description' => 'Search query.'],
             ],
             ['action']
@@ -13006,7 +13008,7 @@ $tools[] = $this->tool(
 
         // Delegated to the controller so the CRM-record events (module hooks / webhook
         // subscriptions) and cache invalidation run exactly like on the REST/UI path.
-        $arguments = $this->pick($arguments, ['title', 'status']);
+        $arguments = $this->pick($arguments, ['title', 'status', 'row_version', 'expected_row_version']);
         $arguments['public_id'] = $publicId;
 
         return $this->invokeControllerTool(CompanyController::class, 'update', $arguments, 'PATCH', ['public_id']);
@@ -19581,6 +19583,7 @@ $tools[] = $this->tool(
             'person_middle_name', 'person_birth_date', 'tax_inn', 'tax_kpp', 'tax_ogrn', 'tax_ogrnip',
             'bank_account', 'bank_name', 'bank_bik', 'bank_corr_account', 'website', 'messenger',
             'address_legal', 'address_postal', 'notes', 'email', 'phone', 'status', 'extra_attributes',
+            'row_version', 'expected_row_version',
         ]);
     }
 
@@ -19591,6 +19594,7 @@ $tools[] = $this->tool(
             'person_middle_name', 'person_birth_date', 'tax_inn', 'tax_kpp', 'tax_ogrn', 'tax_ogrnip',
             'bank_account', 'bank_name', 'bank_bik', 'bank_corr_account', 'website', 'messenger',
             'address_legal', 'address_postal', 'notes', 'email', 'phone', 'status', 'extra_attributes',
+            'row_version', 'expected_row_version',
         ]);
     }
 
@@ -19598,7 +19602,7 @@ $tools[] = $this->tool(
     {
         return $this->pick($arguments, [
             'full_name', 'email', 'phone', 'role', 'is_primary', 'counterparty_public_id',
-            'company_public_id', 'client_public_id',
+            'company_public_id', 'client_public_id', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -20199,6 +20203,14 @@ $tools[] = $this->tool(
         unset($schema['counterparty_type'], $schema['extra_attributes']);
         $schema['client_type'] = ['type' => 'string', 'enum' => ['individual', 'sole_proprietor', 'legal_entity'], 'default' => 'individual'];
         return $schema;
+    }
+
+    private function rowVersionSchema(): array
+    {
+        return [
+            'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for optimistic concurrency control.'],
+            'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version.'],
+        ];
     }
 
     private function contactSchema(): array
@@ -21454,6 +21466,10 @@ $tools[] = $this->tool(
                 'project_module' => $this->container->get('service.project_module')->get($publicId, $actor),
                 'estimate_set' => $this->container->get('service.task_estimate')->getSet($publicId, $actor),
                 'estimate_option' => $this->currentRowVersionFromTable('estimate_options', $publicId, $actor),
+                'client' => $this->container->get('service.client')->get($publicId, $actor),
+                'counterparty' => $this->container->get('service.counterparty')->get($publicId, $actor),
+                'company' => $this->container->get('service.company')->get($publicId, $actor),
+                'contact' => $this->container->get('service.contact')->get($publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;

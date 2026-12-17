@@ -42,6 +42,10 @@ return [
             'crm_update_project_module' => ['entity' => 'project_module', 'id_keys' => ['public_id']],
             'crm_update_estimate_set' => ['entity' => 'estimate_set', 'id_keys' => ['public_id']],
             'crm_update_estimate_option' => ['entity' => 'estimate_option', 'id_keys' => ['public_id']],
+            'crm_update_client' => ['entity' => 'client', 'id_keys' => ['public_id', 'client_public_id']],
+            'crm_update_counterparty' => ['entity' => 'counterparty', 'id_keys' => ['public_id', 'counterparty_public_id']],
+            'crm_update_company' => ['entity' => 'company', 'id_keys' => ['public_id', 'company_public_id']],
+            'crm_update_contact' => ['entity' => 'contact', 'id_keys' => ['public_id', 'contact_public_id']],
         ],
     ],
 

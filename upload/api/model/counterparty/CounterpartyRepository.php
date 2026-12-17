@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Counterparty;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -182,21 +183,28 @@ final class CounterpartyRepository
     public function create(array $payload, ?int $organizationId = null): void
     {
         if ($organizationId !== null && $organizationId > 0) $payload['organization_id'] = $organizationId;
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         (new QueryBuilder($this->pdo))
             ->from('counterparties')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('counterparties')
             ->where('public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
         return $query->update($set) > 0;
     }
 
