@@ -889,11 +889,18 @@ final class IntakeItemService
      * @param array<string,mixed> $actor
      * @return array<string,mixed>|string|null
      */
-    public function reopen(string $publicId, array $actor): array|string|null
+    public function reopen(string $publicId, array $actor, array $input = []): array|string|null
     {
         $item = $this->repository->findByPublicId($publicId, $this->organizationId($actor));
         if (!$item || ($item['deleted_at'] ?? null) !== null) {
             return null;
+        }
+        if (array_key_exists('row_version', $input)) {
+            $expected = (int)$input['row_version'];
+            $current = (int)($item['row_version'] ?? 0);
+            if ($expected > 0 && $expected !== $current) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $currentStatus = (string)($item['status'] ?? 'pending');

@@ -136,6 +136,99 @@ abstract class BaseController
     }
 
     /**
+     * REST optimistic-concurrency precondition shared by critical mutation
+     * routes. Accepts row_version / expected_row_version in the body or an
+     * If-Match header (integer or quoted ETag version). API-key callers must
+     * supply a precondition by default (disable with
+     * CRM_REST_REQUIRE_ROW_VERSION=0); cookie-authenticated web UI requests
+     * keep the existing optional behavior for backward compatibility.
+     *
+     * @param array<string,mixed> $input
+     * @param array<string,mixed> $actor
+     */
+    protected function enforceRowVersionPrecondition(array &$input, array $actor, string $entity = 'record'): ?JsonResponse
+    {
+        $provided = null;
+        foreach (['row_version', 'expected_row_version'] as $key) {
+            if (!array_key_exists($key, $input) || $input[$key] === null || $input[$key] === '') {
+                continue;
+            }
+            $raw = $input[$key];
+            if (!is_int($raw) && !(is_string($raw) && ctype_digit(trim($raw)))) {
+                return $this->invalidRowVersionResponse('row_version must be a positive integer row version.');
+            }
+            $value = (int)$raw;
+            if ($value < 1) {
+                return $this->invalidRowVersionResponse('row_version must be a positive integer row version.');
+            }
+            if ($provided !== null && $provided !== $value) {
+                return $this->invalidRowVersionResponse('row_version and expected_row_version must match.');
+            }
+            $provided = $value;
+        }
+
+        $header = $this->request()->header('If-Match', null);
+        $headerVersion = null;
+        if (is_string($header) && trim($header) !== '') {
+            $rawHeader = trim($header);
+            if (strcasecmp($rawHeader, '*') !== 0) {
+                $value = preg_replace('/^W\//i', '', $rawHeader) ?? $rawHeader;
+                $value = trim($value, "\" \t\n\r\0\x0B");
+                if ($value === '' || !ctype_digit($value) || (int)$value < 1) {
+                    return $this->invalidRowVersionResponse('If-Match must contain a positive integer row version.');
+                }
+                $headerVersion = (int)$value;
+            }
+        }
+        if ($headerVersion !== null && $provided !== null && $headerVersion !== $provided) {
+            return $this->invalidRowVersionResponse('If-Match does not match row_version.');
+        }
+        $resolved = $provided ?? $headerVersion;
+        if ($resolved !== null) {
+            $input['row_version'] = $resolved;
+        }
+
+        $apiKeyAuth = trim((string)($actor['api_key_public_id'] ?? '')) !== '';
+        if ($apiKeyAuth && $resolved === null && $this->restRequiresRowVersion()) {
+            return $this->error(
+                'ROW_VERSION_REQUIRED',
+                'Optimistic concurrency is required: pass row_version, expected_row_version or the If-Match HTTP header.',
+                428,
+                ['row_version' => ['A positive row version precondition is required for API-key mutations.']],
+                ['entity' => $entity, 'required' => ['row_version', 'expected_row_version', 'If-Match']]
+            );
+        }
+
+        return null;
+    }
+
+    private function invalidRowVersionResponse(string $message): JsonResponse
+    {
+        return $this->error('INVALID_ROW_VERSION', $message, 400, [
+            'row_version' => [$message],
+        ]);
+    }
+
+    private function restRequiresRowVersion(): bool
+    {
+        $raw = getenv('CRM_REST_REQUIRE_ROW_VERSION');
+        if ($raw === false || trim((string)$raw) === '') {
+            return true;
+        }
+        return !in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true);
+    }
+
+    /** @param array<string,mixed>|null $current */
+    protected function rowVersionConflict(string $message, ?array $current = null): JsonResponse
+    {
+        $meta = [];
+        if (is_array($current) && isset($current['row_version'])) {
+            $meta['current_row_version'] = (int)$current['row_version'];
+        }
+        return $this->error('ROW_VERSION_CONFLICT', $message, 409, [], $meta);
+    }
+
+    /**
      * @param callable():JsonResponse $producer
      */
     protected function withIdempotency(callable $producer): JsonResponse

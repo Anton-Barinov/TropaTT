@@ -10,7 +10,8 @@ final class SpecException extends \RuntimeException
         public readonly string $errorCode,
         string $message,
         public readonly int $status = 400,
-        public readonly array $errors = []
+        public readonly array $errors = [],
+        public readonly ?int $currentRowVersion = null
     ) {
         parent::__construct($message);
     }

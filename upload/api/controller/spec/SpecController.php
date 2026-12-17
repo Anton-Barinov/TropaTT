@@ -38,7 +38,8 @@ final class SpecController extends BaseController
         try {
             return $producer($this->actor());
         } catch (SpecException $e) {
-            return $this->error($e->errorCode, $this->specErrorMessage($e), $e->status, $e->errors);
+            $meta = $e->currentRowVersion !== null ? ['current_row_version' => $e->currentRowVersion] : [];
+            return $this->error($e->errorCode, $this->specErrorMessage($e), $e->status, $e->errors, $meta);
         } catch (Throwable $e) {
             $this->logError('[SpecController] ' . $e->getMessage());
             return $this->error('SPEC_FAILED', $this->t('spec/messages.operation_failed', 'Specification operation failed.'), 500);
@@ -141,7 +142,12 @@ final class SpecController extends BaseController
     public function updateSpec(array $params): JsonResponse
     {
         return $this->guarded(function (array $actor) use ($params): JsonResponse {
-            $result = $this->service()->updateSpec((string)$params['public_id'], $this->request()->allInput(), $actor);
+            $input = $this->request()->allInput();
+            $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'spec');
+            if ($precondition !== null) {
+                return $precondition;
+            }
+            $result = $this->service()->updateSpec((string)$params['public_id'], $input, $actor);
             $this->audit('specification', (string)$params['public_id'], 'spec_updated');
             return $this->success('SPEC_UPDATED', $this->t('spec/messages.spec_updated', 'Specification updated'), $result, 200, [
                 'row_version' => (int)($result['spec']['row_version'] ?? 1),
@@ -189,7 +195,12 @@ final class SpecController extends BaseController
     public function updateChange(array $params): JsonResponse
     {
         return $this->guarded(function (array $actor) use ($params): JsonResponse {
-            $result = $this->service()->updateChange((string)$params['public_id'], $this->request()->allInput(), $actor);
+            $input = $this->request()->allInput();
+            $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'spec_change');
+            if ($precondition !== null) {
+                return $precondition;
+            }
+            $result = $this->service()->updateChange((string)$params['public_id'], $input, $actor);
             $this->audit('spec_change', (string)$params['public_id'], 'change_updated');
             return $this->success('SPEC_CHANGE_UPDATED', $this->t('spec/messages.change_updated', 'Change updated'), $result, 200, [
                 'row_version' => (int)($result['change']['row_version'] ?? 1),

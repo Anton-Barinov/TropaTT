@@ -106,12 +106,16 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
 
         if ($item === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'), 409);
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
         }
         if (is_string($item)) {
             $httpStatus = match ($item) {
@@ -169,12 +173,16 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
         $result = $service->accept((string)$params['public_id'], $input, $authUser['user']);
 
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'), 409);
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
         }
         if (is_string($result)) {
             $httpStatus = match ($result) {
@@ -210,12 +218,16 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
         $result = $service->reject((string)$params['public_id'], $input, $authUser['user']);
 
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'), 409);
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
         }
         if (is_string($result)) {
             $httpStatus = match ($result) {
@@ -248,12 +260,16 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
         $result = $service->snooze((string)$params['public_id'], $input, $authUser['user']);
 
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'), 409);
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
         }
         if (is_string($result)) {
             $httpStatus = match ($result) {
@@ -286,12 +302,16 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
         $result = $service->markDuplicate((string)$params['public_id'], $input, $authUser['user']);
 
         if ($result === 'ROW_VERSION_CONFLICT') {
-            return $this->error('ROW_VERSION_CONFLICT', $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'), 409);
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
         }
         if (is_string($result)) {
             $httpStatus = match ($result) {
@@ -325,10 +345,17 @@ final class IntakeItemController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'intake_item');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
-        $result = $service->reopen((string)$params['public_id'], $authUser['user']);
+        $result = $service->reopen((string)$params['public_id'], $authUser['user'], $input);
 
+        if ($result === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflictFor((string)$params['public_id'], $authUser['user'], $service);
+        }
         if (is_string($result)) {
             $httpStatus = match ($result) {
                 'INTAKE_NOT_FOUND' => 404,
@@ -432,5 +459,15 @@ final class IntakeItemController extends BaseController
         return $this->success('INTAKE_ACTIVITIES', $this->t('intake/messages.activities', 'Intake item activities'), [
             'items' => $result['items'],
         ]);
+    }
+
+    /** @param array<string,mixed> $actor */
+    private function rowVersionConflictFor(string $publicId, array $actor, IntakeItemService $service): \Api\System\Library\Http\JsonResponse
+    {
+        $current = $service->get($publicId, $actor);
+        return $this->rowVersionConflict(
+            $this->t('intake/messages.row_version_conflict', 'Item was modified by another user'),
+            is_array($current) ? $current : null
+        );
     }
 }

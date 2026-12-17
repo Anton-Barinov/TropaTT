@@ -10262,7 +10262,7 @@ $tools[] = $this->tool(
 
         /** @var IntakeItemService $service */
         $service = $this->container->get('service.intake_item');
-        $item = $service->reopen($publicId, $this->actor());
+        $item = $service->reopen($publicId, $this->actor(), $this->pick($arguments, ['row_version']));
 
         return is_array($item) ? ['intake_item' => $this->publicData($item)] : ['error' => (string)$item];
     }
@@ -20435,7 +20435,11 @@ $tools[] = $this->tool(
             $result = $callback();
             return is_array($result) ? $result : ['result' => $result];
         } catch (SpecException $e) {
-            return ['error' => $e->getMessage(), 'code' => $e->errorCode, 'errors' => $e->errors];
+            $payload = ['error' => $e->getMessage(), 'code' => $e->errorCode, 'errors' => $e->errors];
+            if ($e->currentRowVersion !== null) {
+                $payload['current_row_version'] = $e->currentRowVersion;
+            }
+            return $payload;
         }
     }
 
