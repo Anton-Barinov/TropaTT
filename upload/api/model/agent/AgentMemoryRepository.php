@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Api\Model\Agent;
 
-use Api\System\Library\Support\LikeEscaper;
 use PDO;
 use PDOException;
 
@@ -176,8 +175,8 @@ final class AgentMemoryRepository
             $params[':scope'] = $scope;
         }
         if ($prefix !== null && $prefix !== '') {
-            $conditions[] = "key_name LIKE :prefix ESCAPE '\\'";
-            $params[':prefix'] = LikeEscaper::escape($prefix) . '%';
+            $conditions[] = "key_name LIKE :prefix ESCAPE '!'";
+            $params[':prefix'] = $this->escapeLike($prefix) . '%';
         }
 
         $where = implode(' AND ', $conditions);
@@ -251,21 +250,21 @@ final class AgentMemoryRepository
         }
 
         if ($query !== null && trim($query) !== '') {
-            $like = '%' . LikeEscaper::escape(trim($query)) . '%';
-            $conditions[] = "(key_name LIKE :q1 ESCAPE '\\' OR value_text LIKE :q2 ESCAPE '\\' OR metadata_json LIKE :q3 ESCAPE '\\')";
+            $like = '%' . $this->escapeLike(trim($query)) . '%';
+            $conditions[] = "(key_name LIKE :q1 ESCAPE '!' OR value_text LIKE :q2 ESCAPE '!' OR metadata_json LIKE :q3 ESCAPE '!')";
             $params[':q1'] = $like;
             $params[':q2'] = $like;
             $params[':q3'] = $like;
         }
 
         if ($entityType !== null && trim($entityType) !== '') {
-            $conditions[] = "metadata_json LIKE :ent_type ESCAPE '\\'";
-            $params[':ent_type'] = '%' . LikeEscaper::escape('"entity_type":"' . trim($entityType) . '"') . '%';
+            $conditions[] = "metadata_json LIKE :ent_type ESCAPE '!'";
+            $params[':ent_type'] = '%' . $this->escapeLike('"entity_type":"' . trim($entityType) . '"') . '%';
         }
 
         if ($entityPublicId !== null && trim($entityPublicId) !== '') {
-            $conditions[] = "metadata_json LIKE :ent_id ESCAPE '\\'";
-            $params[':ent_id'] = '%' . LikeEscaper::escape('"entity_public_id":"' . trim($entityPublicId) . '"') . '%';
+            $conditions[] = "metadata_json LIKE :ent_id ESCAPE '!'";
+            $params[':ent_id'] = '%' . $this->escapeLike('"entity_public_id":"' . trim($entityPublicId) . '"') . '%';
         }
 
         $where = implode(' AND ', $conditions);
@@ -293,16 +292,16 @@ final class AgentMemoryRepository
         if ($organizationId <= 0 || $ownerUserId <= 0) {
             return [];
         }
-        $pattern1 = '%' . LikeEscaper::escape('"entity_type":"' . trim($entityType) . '"') . '%';
-        $pattern2 = '%' . LikeEscaper::escape('"entity_public_id":"' . trim($entityPublicId) . '"') . '%';
+        $pattern1 = '%' . $this->escapeLike('"entity_type":"' . trim($entityType) . '"') . '%';
+        $pattern2 = '%' . $this->escapeLike('"entity_public_id":"' . trim($entityPublicId) . '"') . '%';
 
         $sql = "SELECT public_id, scope, key_name, value_text, value_type, metadata_json, expires_at, created_at, updated_at
                 FROM agent_memory
                 WHERE organization_id = :organization_id
                   AND owner_user_id = :owner_user_id
                   AND (expires_at IS NULL OR expires_at > :now_expires)
-                  AND metadata_json LIKE :p1 ESCAPE '\\'
-                  AND metadata_json LIKE :p2 ESCAPE '\\'
+                  AND metadata_json LIKE :p1 ESCAPE '!'
+                  AND metadata_json LIKE :p2 ESCAPE '!'
                 ORDER BY updated_at ASC, id ASC
                 LIMIT :limit";
         $stmt = $this->pdo->prepare($sql);
@@ -315,6 +314,16 @@ final class AgentMemoryRepository
         $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Escape LIKE wildcards using `!` as the explicit escape character. The
+     * single-character `ESCAPE '!'` clause works identically on MySQL and
+     * SQLite (a backslash literal is not portable across both parsers).
+     */
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 
     /** Remove expired memory rows (bounded batch; used opportunistically). */
