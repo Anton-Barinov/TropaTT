@@ -139,10 +139,6 @@ final class TaskController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
-        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'task');
-        if ($precondition !== null) {
-            return $precondition;
-        }
         if (!isset($input['status']) && isset($input['status_code']) && is_string($input['status_code'])) {
             $input['status'] = trim($input['status_code']);
         }
@@ -360,6 +356,10 @@ final class TaskController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'task');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         if (!isset($input['status']) && isset($input['status_code']) && is_string($input['status_code'])) {
             $input['status'] = trim($input['status_code']);
         }

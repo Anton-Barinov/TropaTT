@@ -74,10 +74,6 @@ final class ProjectController extends BaseController
         /** @var ProjectService $service */
         $service = $this->container->get('service.project');
         $input = $this->request()->allInput();
-        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'project');
-        if ($precondition !== null) {
-            return $precondition;
-        }
 
         // SEC-003: Sanitize HTML from user input to prevent stored XSS
         if (isset($input['title']) && is_string($input['title'])) {
@@ -190,6 +186,10 @@ final class ProjectController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'project');
+        if ($precondition !== null) {
+            return $precondition;
+        }
 
         // SEC-003: Sanitize HTML from user input to prevent stored XSS
         if (isset($input['title']) && is_string($input['title'])) {
