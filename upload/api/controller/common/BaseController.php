@@ -155,14 +155,14 @@ abstract class BaseController
             }
             $raw = $input[$key];
             if (!is_int($raw) && !(is_string($raw) && ctype_digit(trim($raw)))) {
-                return $this->invalidRowVersionResponse('row_version must be a positive integer row version.');
+                return $this->invalidRowVersionResponse();
             }
             $value = (int)$raw;
             if ($value < 1) {
-                return $this->invalidRowVersionResponse('row_version must be a positive integer row version.');
+                return $this->invalidRowVersionResponse();
             }
             if ($provided !== null && $provided !== $value) {
-                return $this->invalidRowVersionResponse('row_version and expected_row_version must match.');
+                return $this->invalidRowVersionResponse();
             }
             $provided = $value;
         }
@@ -175,13 +175,13 @@ abstract class BaseController
                 $value = preg_replace('/^W\//i', '', $rawHeader) ?? $rawHeader;
                 $value = trim($value, "\" \t\n\r\0\x0B");
                 if ($value === '' || !ctype_digit($value) || (int)$value < 1) {
-                    return $this->invalidRowVersionResponse('If-Match must contain a positive integer row version.');
+                    return $this->invalidRowVersionResponse();
                 }
                 $headerVersion = (int)$value;
             }
         }
         if ($headerVersion !== null && $provided !== null && $headerVersion !== $provided) {
-            return $this->invalidRowVersionResponse('If-Match does not match row_version.');
+            return $this->invalidRowVersionResponse();
         }
         $resolved = $provided ?? $headerVersion;
         if ($resolved !== null) {
@@ -190,11 +190,12 @@ abstract class BaseController
 
         $apiKeyAuth = trim((string)($actor['api_key_public_id'] ?? '')) !== '';
         if ($apiKeyAuth && $resolved === null && $this->restRequiresRowVersion()) {
+            $requiredMessage = $this->t('common/messages.row_version_required');
             return $this->error(
                 'ROW_VERSION_REQUIRED',
-                'Optimistic concurrency is required: pass row_version, expected_row_version or the If-Match HTTP header.',
+                $requiredMessage,
                 428,
-                ['row_version' => ['A positive row version precondition is required for API-key mutations.']],
+                ['row_version' => [$requiredMessage]],
                 ['entity' => $entity, 'required' => ['row_version', 'expected_row_version', 'If-Match']]
             );
         }
@@ -202,8 +203,9 @@ abstract class BaseController
         return null;
     }
 
-    private function invalidRowVersionResponse(string $message): JsonResponse
+    private function invalidRowVersionResponse(): JsonResponse
     {
+        $message = $this->t('common/messages.invalid_row_version');
         return $this->error('INVALID_ROW_VERSION', $message, 400, [
             'row_version' => [$message],
         ]);
