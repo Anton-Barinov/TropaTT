@@ -21,6 +21,8 @@ final class AgentMemoryService
     private const MAX_KEY_LENGTH = 190;
     private const MAX_VALUE_BYTES = 1048576;
     private const MAX_METADATA_BYTES = 65536;
+    private const MAX_TTL_SECONDS = 2592000; // 30 days
+    private const PURGE_PROBABILITY = 64;
 
     public function __construct(
         private readonly AgentMemoryRepository $repo,
@@ -59,7 +61,8 @@ final class AgentMemoryService
         mixed $value,
         ?array $metadata = null,
         ?string $entityType = null,
-        ?string $entityPublicId = null
+        ?string $entityPublicId = null,
+        ?int $ttlSeconds = null
     ): array {
         if ($organizationId <= 0 || $ownerUserId <= 0) {
             return ['error' => 'MEMORY_ACCESS_DENIED'];
@@ -114,6 +117,10 @@ final class AgentMemoryService
         if (strlen($valueText) > self::MAX_VALUE_BYTES) {
             return ['error' => 'MEMORY_VALUE_TOO_LARGE'];
         }
+        if ($ttlSeconds !== null && ($ttlSeconds < 1 || $ttlSeconds > self::MAX_TTL_SECONDS)) {
+            return ['error' => 'INVALID_MEMORY_TTL'];
+        }
+        $expiresAt = $ttlSeconds !== null ? gmdate('Y-m-d H:i:s', time() + $ttlSeconds) : null;
         if ($metadata !== null) {
             try {
                 $metadataJsonProbe = json_encode($metadata, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -132,15 +139,24 @@ final class AgentMemoryService
             $key,
             $valueText,
             $valueType,
-            $metadata
+            $metadata,
+            $expiresAt
         );
         $this->logger->info('agent_memory_set', [
             'organization_id' => $organizationId,
             'scope' => $normalizedScope,
             'key' => $key,
             'actor_user_id' => $ownerUserId,
+            'expires_at' => $expiresAt,
             'request_id' => $this->requestId,
         ]);
+        if (random_int(1, self::PURGE_PROBABILITY) === 1) {
+            try {
+                $this->purgeExpired(100);
+            } catch (\Throwable) {
+                // Opportunistic cleanup must never fail a successful set.
+            }
+        }
 
         return ['memory' => $this->formatMemory($item)];
     }
@@ -179,6 +195,7 @@ final class AgentMemoryService
                 'key' => $item['key_name'],
                 'value_type' => $item['value_type'],
                 'metadata' => $meta,
+                'expires_at' => $item['expires_at'] ?? null,
                 'created_at' => $item['created_at'],
                 'updated_at' => $item['updated_at'],
             ];
@@ -281,6 +298,7 @@ final class AgentMemoryService
                 'type' => $formatted['value_type'],
                 'scope' => $formatted['scope'],
                 'value' => $formatted['value'],
+                'expires_at' => $formatted['expires_at'],
             ];
             $edges[] = [
                 'source' => $formatted['public_id'],
@@ -299,6 +317,19 @@ final class AgentMemoryService
                 'count' => count($nodes),
             ],
         ];
+    }
+
+    /** Remove expired memory rows (bounded batch) across all owners. */
+    public function purgeExpired(int $limit = 100): int
+    {
+        $deleted = $this->repo->deleteExpired(gmdate('Y-m-d H:i:s'), $limit);
+        if ($deleted > 0) {
+            $this->logger->info('agent_memory_expired_purged', [
+                'deleted' => $deleted,
+                'request_id' => $this->requestId,
+            ]);
+        }
+        return $deleted;
     }
 
     private function normalizeScope(string $scope): ?string
@@ -350,6 +381,7 @@ final class AgentMemoryService
             'value' => $val,
             'value_type' => $type,
             'metadata' => $meta,
+            'expires_at' => $item['expires_at'] ?? null,
             'created_at' => $item['created_at'],
             'updated_at' => $item['updated_at'],
         ];

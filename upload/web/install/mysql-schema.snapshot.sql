@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS `agent_memory` (
   `value_text` longtext NOT NULL,
   `value_type` varchar(32) NOT NULL DEFAULT 'string',
   `metadata_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`metadata_json`)),
+  `expires_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
@@ -46,7 +47,8 @@ CREATE TABLE IF NOT EXISTS `agent_memory` (
   KEY `idx_agent_memory_scope` (`scope`),
   KEY `idx_agent_memory_owner` (`owner_user_id`),
   KEY `idx_agent_memory_org_owner_scope` (`organization_id`,`owner_user_id`,`scope`),
-  KEY `idx_agent_memory_updated` (`updated_at`)
+  KEY `idx_agent_memory_updated` (`updated_at`),
+  KEY `idx_agent_memory_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3940,7 +3942,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000001_specifications', 'Create specifications, requirements, changes, delta specs, tasks and events tables', NOW()),
 ('20261217_000002_agent_memory_scope', 'Scope agent_memory by organization and owner; replace global scope/key uniqueness', NOW()),
 ('20261217_000003_read_view_permissions', 'Seed read-only *.view permissions for tasks, projects, clients, counterparties, companies and contacts', NOW()),
-('20261217_000004_mcp_action_approval', 'Add action tool/hash, expiry and single-use marker columns to approval_requests for MCP destructive action approvals', NOW());
+('20261217_000004_mcp_action_approval', 'Add action tool/hash, expiry and single-use marker columns to approval_requests for MCP destructive action approvals', NOW()),
+('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW());
 
 
 -- Baseline core permissions

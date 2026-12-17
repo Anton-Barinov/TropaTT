@@ -4599,7 +4599,7 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_memory',
-            'Persistent governed memory store for AI agents across sessions, isolated to the authenticated user and active workspace. Supports get, set, list, delete, search (across the caller\'s own keys/values/entity links), and export_graph actions. Values are limited to 1 MiB; keys to 190 characters.',
+            'Persistent governed memory store for AI agents across sessions, isolated to the authenticated user and active workspace. Supports get, set, list, delete, search (across the caller\'s own keys/values/entity links), and export_graph actions. Values are limited to 1 MiB; keys to 190 characters. set accepts optional ttl_seconds (1-2592000, max 30 days); expired entries are hidden and lazily purged.',
             [
                 'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
                 'action' => ['type' => 'string', 'enum' => ['get', 'set', 'list', 'delete', 'search', 'export_graph']],
@@ -4611,6 +4611,7 @@ $tools[] = $this->tool(
                 'entity_type' => ['type' => 'string', 'description' => 'CRM entity type (e.g. task, project, client) for linking, search or export_graph.'],
                 'entity_public_id' => ['type' => 'string', 'description' => 'CRM entity public ID (tsk_..., prj_...) for linking, search or export_graph.'],
                 'metadata' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Optional metadata object for set action.'],
+                'ttl_seconds' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 2592000, 'description' => 'Optional time-to-live in seconds (1-2592000, max 30 days) for set action. Omit for no expiry; expired entries are hidden and lazily purged.'],
                 'limit' => ['type' => 'integer', 'default' => 50],
                 'page' => ['type' => 'integer', 'default' => 1],
             ],
@@ -9113,7 +9114,10 @@ $tools[] = $this->tool(
                 if ($entityType !== null && $entityPublicId !== null && !$this->checkEntityAccess($entityType, $entityPublicId)) {
                     return ['error' => 'Entity not found or access denied.'];
                 }
-                return $service->set($organizationId, $actorId, $scope, $key, $value, $metadata, $entityType, $entityPublicId);
+                $ttlSeconds = array_key_exists('ttl_seconds', $arguments) && $arguments['ttl_seconds'] !== null
+                    ? (int)$arguments['ttl_seconds']
+                    : null;
+                return $service->set($organizationId, $actorId, $scope, $key, $value, $metadata, $entityType, $entityPublicId, $ttlSeconds);
             })(),
             'list' => (function() use ($service, $organizationId, $actorId, $scope, $arguments) {
                 $prefix = isset($arguments['prefix']) ? (string)$arguments['prefix'] : null;

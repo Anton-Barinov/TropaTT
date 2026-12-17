@@ -35,7 +35,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_ai` | AI 操作、建议（任务/项目/客户/日历/管理）、提供者管理、保留策略、任务、语义搜索 | execute_action, task_summary, project_risks, project_client_report, client_summary, client_meeting_prep, client_data_quality, client_safe_report, calendar_agenda, admin_log_review, create_provider, update_provider, set_provider_secret, sync_models, update_retention_policy, day_plan + 25 个子操作 |
 | `crm_admin` | 设置、缓存、模块、市场、诊断、cron/ops、语言、项目状态、核心更新、API 客户端、Webhook、日志 | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook + 37 个子操作 |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: 单次请求任务初始化 | 顺序创建任务、DoD、子任务、知识库关联与 QA 关系；部分失败时返回已完成步骤 ID（支持 `density: "compact"`） |
-| `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB |
+| `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB；可选 `ttl_seconds`（最长 30 天） |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
 
 现有 CRUD 工具（如 `crm_list_tasks`、`crm_create_task`）仍可通过 `all` 配置文件使用，按名称调用——向后兼容。
@@ -143,11 +143,11 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 ### 代理记忆隔离
 
-`crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
+`crm_agent_memory` 按认证用户与当前工作空间隔离（`organization_id`、`owner_user_id`、`scope`、`key`）。在多工作空间安装中，请通过 `X-Organization-Id` 或 `organization_public_id` 选择工作空间。`search` 使用 `scope: "all"` 时也只搜索调用者自己的记忆。跨用户/跨工作空间的读取、覆盖、删除和图谱导出都会被拒绝。Scope 仅允许 `A-Za-z0-9._:-`（最多 64 字符），键最多 190 字符，值最多 1 MiB。`set` 支持可选 `ttl_seconds`（1–2592000，最长 30 天）：过期条目会立即从 `get`/`list`/`search`/`export_graph` 隐藏并惰性清理；省略 TTL 则永久保存。旧数据会尽可能根据工作空间成员关系回填；无工作空间/所有者的孤立记录会被隔离并不可见。
 
 ### 审计与错误处理
 
-包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256，以及每次调用的 `is_error`/错误码。绝不记录参数原始值。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
+包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`）以便审计。绝不记录参数原始值或密钥。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
 
 ### Prompt 注入处理
 
