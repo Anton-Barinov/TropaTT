@@ -11307,4 +11307,19 @@ return array (
     'load_error_text' => '请检查网络连接后重试。',
   ),
 
+  'oauth' =>
+  array (
+    'error_title' => '授权请求被拒绝',
+    'back_dashboard' => '返回 CRM',
+    'authorize_title' => '允许访问 CRM',
+    'authorize_subtitle' => '应用请求通过 OAuth 访问您的账户。请在批准前检查权限。',
+    'label_client' => '应用',
+    'label_user' => '账户',
+    'label_redirect' => '返回到',
+    'label_resource' => '资源',
+    'scopes_heading' => '请求的权限',
+    'token_notice' => '访问权限仅用于 MCP 服务器并限制在所选权限范围内。令牌可以撤销。',
+    'btn_approve' => '允许访问',
+    'btn_deny' => '拒绝',
+  ),
 );

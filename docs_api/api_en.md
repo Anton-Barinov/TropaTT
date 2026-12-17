@@ -50,6 +50,18 @@ Browser sessions use a `session_id` cookie together with the `X-CSRF-Token` head
 
 `GET /api/v1/version`, `POST /api/v1/auth/login`, `POST /api/v1/security/password-reset`, `POST /api/v1/security/password-reset/confirm`, `POST /api/v1/security/invitations/accept`, and installer endpoints.
 
+### OAuth 2.1 for MCP clients
+
+| Method | Endpoint | Purpose | Auth |
+|--------|----------|---------|------|
+| GET | `/.well-known/oauth-protected-resource` | Protected Resource Metadata (RFC 9728) | No |
+| GET | `/.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414) | No |
+| POST | `/api/index.php?route=oauth/register` | Dynamic public-client registration (PKCE, rate-limited) | No |
+| POST | `/api/index.php?route=oauth/token` | Authorization Code + PKCE S256 exchange / refresh rotation | Client ID + PKCE |
+| POST | `/api/index.php?route=oauth/revoke` | Revoke access or refresh token | Client ID optional |
+
+Consent UI: `GET/POST /web/index.php?route=oauth-authorize` (requires a logged-in CRM session and CSRF token). Scopes are CRM permission codes from `scopes_supported`; OAuth tokens are scope-restricted, never root, accepted only on `/api/v1/mcp`, and stored hashed. Static bearer tokens and `apk_` API keys remain supported.
+
 ### RBAC permissions
 
 Each protected endpoint declares required permissions (for example `task.manage`, `user.view`). A valid token without the required permission returns `403`, an invalid or missing token returns `401`.

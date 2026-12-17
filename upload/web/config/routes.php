@@ -12,6 +12,7 @@ return [
     'password-reset-confirm' => [Web\Controller\Page\PasswordResetConfirmController::class, 'index'],
     'invitation-accept' => [Web\Controller\Page\InvitationAcceptController::class, 'index'],
     'external-accept' => [Web\Controller\Page\ExternalAcceptController::class, 'index'],
+    'oauth-authorize' => [Web\Controller\Page\OAuthAuthorizeController::class, 'index'],
 
     // Public static-ish asset route: the owner-uploaded sidebar/login logo.
     // Listed in $publicRoutes (web/index.php) so it renders before login.

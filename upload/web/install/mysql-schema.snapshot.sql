@@ -316,6 +316,73 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `oauth_clients` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `client_id` varchar(128) NOT NULL,
+  `client_name` varchar(255) NOT NULL,
+  `redirect_uris` longtext NOT NULL,
+  `grant_types` varchar(255) NOT NULL DEFAULT 'authorization_code refresh_token',
+  `scopes` longtext DEFAULT NULL,
+  `token_endpoint_auth_method` varchar(32) NOT NULL DEFAULT 'none',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_oauth_clients_public_id` (`public_id`),
+  UNIQUE KEY `uq_oauth_clients_client_id` (`client_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `oauth_authorization_codes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `code_hash` varchar(128) NOT NULL,
+  `client_id` varchar(128) NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `redirect_uri` varchar(1000) NOT NULL,
+  `scope` text NOT NULL,
+  `code_challenge` varchar(128) NOT NULL,
+  `code_challenge_method` varchar(16) NOT NULL DEFAULT 'S256',
+  `resource` varchar(255) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `consumed_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_oauth_codes_public_id` (`public_id`),
+  UNIQUE KEY `uq_oauth_codes_hash` (`code_hash`),
+  KEY `idx_oauth_codes_client` (`client_id`),
+  KEY `idx_oauth_codes_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `oauth_tokens` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `client_id` varchar(128) NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `access_token_hash` varchar(128) NOT NULL,
+  `refresh_token_hash` varchar(128) DEFAULT NULL,
+  `scope` text NOT NULL,
+  `resource` varchar(255) NOT NULL,
+  `access_expires_at` datetime NOT NULL,
+  `refresh_expires_at` datetime DEFAULT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_oauth_tokens_public_id` (`public_id`),
+  UNIQUE KEY `uq_oauth_tokens_access` (`access_token_hash`),
+  UNIQUE KEY `uq_oauth_tokens_refresh` (`refresh_token_hash`),
+  KEY `idx_oauth_tokens_user` (`user_id`),
+  KEY `idx_oauth_tokens_client` (`client_id`),
+  KEY `idx_oauth_tokens_access_expires` (`access_expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `approval_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) DEFAULT NULL,
@@ -3946,7 +4013,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000003_read_view_permissions', 'Seed read-only *.view permissions for tasks, projects, clients, counterparties, companies and contacts', NOW()),
 ('20261217_000004_mcp_action_approval', 'Add action tool/hash, expiry and single-use marker columns to approval_requests for MCP destructive action approvals', NOW()),
 ('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW()),
-('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW());
+('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW()),
+('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW());
 
 
 -- Baseline core permissions

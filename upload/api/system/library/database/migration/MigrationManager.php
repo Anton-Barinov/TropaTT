@@ -147,6 +147,7 @@ final class MigrationManager
             new McpActionApprovalMigration(),
             new AgentMemoryTtlMigration(),
             new McpActionApprovalPreviewMigration(),
+            new OAuthServerMigration(),
         ];
     }
 

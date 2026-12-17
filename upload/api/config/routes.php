@@ -32,6 +32,13 @@ return [
     ['methods' => ['GET'], 'pattern' => '/.well-known/agent-card.json', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false],
     ['methods' => ['GET'], 'pattern' => '/api/v1/agent-card', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false],
 
+    // OAuth 2.1 for MCP clients (RFC 9728 PRM, RFC 8414 AS metadata, DCR/PKCE/refresh/revoke)
+    ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-protected-resource', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'protectedResourceMetadata', 'auth' => false, 'authz_note' => 'public OAuth Protected Resource Metadata'],
+    ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-authorization-server', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'authorizationServerMetadata', 'auth' => false, 'authz_note' => 'public OAuth Authorization Server Metadata'],
+    ['methods' => ['POST'], 'pattern' => '/oauth/register', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'register', 'auth' => false, 'authz_note' => 'public dynamic client registration (rate-limited)'],
+    ['methods' => ['POST'], 'pattern' => '/oauth/token', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'token', 'auth' => false, 'authz_note' => 'public OAuth token endpoint with PKCE'],
+    ['methods' => ['POST'], 'pattern' => '/oauth/revoke', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'revoke', 'auth' => false, 'authz_note' => 'public OAuth token revocation endpoint'],
+
     // Model Context Protocol endpoint for AI agents (Claude, Cursor, Codex, etc.).
     // Returns raw JSON-RPC, not the regular CRM API envelope.
     ['methods' => ['POST'], 'pattern' => '/api/v1/mcp', 'controller' => Api\Controller\Mcp\McpController::class, 'action' => 'handle', 'auth' => true, 'authz_note' => 'delegated: per-tool RBAC via withPermission()'],

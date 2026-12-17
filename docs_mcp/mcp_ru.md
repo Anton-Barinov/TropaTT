@@ -124,9 +124,15 @@ Mcp-Method: server/discover
 
 - **Authorization: Bearer `<access_token>`**
 - Используется тот же токен, что и для REST API
-- Поддерживаются пользовательские токены и ключи API-клиентов
+- Поддерживаются пользовательские токены, ключи API-клиентов и OAuth 2.1 access-токены (только на MCP-маршруте)
 - Отсутствие заголовка `Authorization` и неверный ключ различаются: в 401-ответе поле `data.auth_status` равно `missing`, если креды не отправлены, и `invalid`, если отправленный токен/ключ не принят
 - Только для legacy-запросов заголовок `MCP-Protocol-Version` можно не передавать; сервер подразумевает `2025-06-18`. Современный запрос требует заголовок и совпадающую версию в `_meta`.
+
+### Авторизация OAuth 2.1
+
+MCP-эндпоинт работает как OAuth 2.1 resource server. Неаутентифицированный MCP-запрос возвращает `401` с заголовком `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`; документ Protected Resource Metadata указывает origin CRM как `authorization_servers`, `bearer_methods_supported: ["header"]` и все установленные permission-коды в `scopes_supported`. Метаданные Authorization Server публикуются по `/.well-known/oauth-authorization-server`.
+
+Поток: публичные клиенты регистрируются через `POST /api/index.php?route=oauth/register` (совместимость с RFC 7591; `token_endpoint_auth_method: "none"`, redirect URI только HTTPS или loopback HTTP без fragment), браузер открывает `/web/index.php?route=oauth-authorize` (требуется авторизованная сессия CRM; страница согласия показывает клиент, redirect URI, ресурс и запрошенные permission-scope), после одобрения клиент обменивает одноразовый код в `POST /api/index.php?route=oauth/token` с PKCE `S256` `code_verifier`. Обновление — `grant_type=refresh_token` с ротацией; отзыв — `POST /api/index.php?route=oauth/revoke`. Коды авторизации живут `CRM_OAUTH_CODE_TTL` (по умолчанию 600 с), access-токены — `CRM_OAUTH_ACCESS_TTL` (по умолчанию 3600 с), refresh-токены — `CRM_OAUTH_REFRESH_TTL` (по умолчанию 30 дней). Необязательный параметр `resource` (RFC 8707) должен соответствовать origin/пути этого сервера; токены проверяются по сохранённому resource и принимаются только на MCP-маршруте. OAuth access-токены (`oat_...`) всегда ограничены scope, никогда не root, содержат только запрошенные permission-коды CRM и хранятся в виде SHA-256 хэшей; коды и refresh-токены также хранятся хэшами. Если `scope` не передан, по умолчанию выдаются read-only `*.view` права пользователя. Статические bearer-сессии и API-ключи `apk_` продолжают работать.
 
 ### RBAC
 
