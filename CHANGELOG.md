@@ -4,6 +4,11 @@ All notable public changes to TropaTT should be documented here.
 
 This project follows a lightweight Keep a Changelog style. Dates are added when a release is actually created.
 
+## Unreleased
+
+### Fixed
+- **Custom Fields Admin UI**: The custom field creation and edit dialogs now send the REST API contract fields (`scope`, `code`, `type`, `options`, `is_required`) and use the controller's allowlists for entity scopes and field types; the list shows the actual `scope`/`code`/`type` values, select/multiselect options can be entered comma-separated, and the previously inactive edit action now updates fields via `PATCH`. Added localized dialog/validation strings (ru/en/zh).
+
 ## [v0.2.0.22] - 2026-12-17
 
 ### Added
