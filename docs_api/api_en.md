@@ -689,7 +689,22 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 | GET | `/api/v1/pages/kanban` | Kanban data | Yes | `task.manage` | SPA page data |
 | GET | `/api/v1/pages/my-week` | My Week data | Yes | `task.manage` | SPA page data |
 
+### Agent experience
+
+Self-scoped structured experience episodes, isolated to the active workspace and owner (external client-portal users are rejected). `PATCH`/`PUT` and `feedback` require `row_version` or `expected_row_version` / `If-Match`; stale versions return `409 EXPERIENCE_VERSION_CONFLICT` with `meta.current_row_version`.
+
+| Method | Endpoint | Purpose | Auth | Permissions | Description |
+|--------|----------|---------|:---:|-------------|-------------|
+| GET | `/api/v1/agent-experience/overview` | Experience summary | Yes | self | Total episodes, `outcome` breakdown, applicability aggregates and used `context_type` values |
+| GET | `/api/v1/agent-experience` | List/search | Yes | self | Filters: `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
+| POST | `/api/v1/agent-experience` | Record episode | Yes | self | Fields: `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; project/task links require matching permissions and object access |
+| GET | `/api/v1/agent-experience/{public_id}` | Episode details | Yes | self | Own episode only in the active workspace |
+| PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Update episode | Yes | self | Optimistic precondition via `row_version` (or `If-Match`) |
+| POST | `/api/v1/agent-experience/{public_id}/feedback` | Applicability feedback | Yes | self | `row_version`, `applied` (`true`/`false`), optional `note`; updates `applicability` counters |
+| DELETE | `/api/v1/agent-experience/{public_id}` | Delete episode | Yes | self | Irreversible |
+
 ### Worklogs
+
 
 | Method | Endpoint | Description | Auth | Permissions | Notes |
 |-------|----------|------------|:---:|-------------|----------|

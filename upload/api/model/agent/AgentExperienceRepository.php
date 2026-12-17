@@ -15,6 +15,64 @@ final class AgentExperienceRepository
     {
     }
 
+    /**
+     * Aggregate counters for the caller's own experience workspace.
+     *
+     * @return array{total:int,applied_success:int,applied_failure:int,outcomes:array<string,int>,contexts:list<array{context_type:string,count:int}>}
+     */
+    public function overviewStats(int $organizationId, int $ownerUserId): array
+    {
+        $empty = ['total' => 0, 'applied_success' => 0, 'applied_failure' => 0, 'outcomes' => [], 'contexts' => []];
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return $empty;
+        }
+        $params = [':organization_id' => $organizationId, ':owner_user_id' => $ownerUserId];
+
+        $totals = $this->pdo->prepare(
+            'SELECT COUNT(*) AS total,
+                    COALESCE(SUM(applications_success), 0) AS applied_success,
+                    COALESCE(SUM(applications_failure), 0) AS applied_failure
+             FROM agent_experience
+             WHERE organization_id = :organization_id AND owner_user_id = :owner_user_id'
+        );
+        $totals->execute($params);
+        $row = $totals->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $outcomesStmt = $this->pdo->prepare(
+            'SELECT outcome, COUNT(*) AS cnt
+             FROM agent_experience
+             WHERE organization_id = :organization_id AND owner_user_id = :owner_user_id
+             GROUP BY outcome'
+        );
+        $outcomesStmt->execute($params);
+        $outcomes = [];
+        foreach ($outcomesStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $item) {
+            $outcomes[(string)$item['outcome']] = (int)$item['cnt'];
+        }
+
+        $contextsStmt = $this->pdo->prepare(
+            'SELECT context_type, COUNT(*) AS cnt
+             FROM agent_experience
+             WHERE organization_id = :organization_id AND owner_user_id = :owner_user_id
+             GROUP BY context_type
+             ORDER BY cnt DESC, context_type ASC
+             LIMIT 50'
+        );
+        $contextsStmt->execute($params);
+        $contexts = [];
+        foreach ($contextsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $item) {
+            $contexts[] = ['context_type' => (string)$item['context_type'], 'count' => (int)$item['cnt']];
+        }
+
+        return [
+            'total' => (int)($row['total'] ?? 0),
+            'applied_success' => (int)($row['applied_success'] ?? 0),
+            'applied_failure' => (int)($row['applied_failure'] ?? 0),
+            'outcomes' => $outcomes,
+            'contexts' => $contexts,
+        ];
+    }
+
     /** @param array<string,mixed> $data */
     public function insert(array $data): string
     {
