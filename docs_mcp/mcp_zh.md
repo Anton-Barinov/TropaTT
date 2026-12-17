@@ -71,6 +71,10 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 - **Content-Type**: `application/json`
 - **Accept**: `application/json, text/event-stream`
 
+### 现代 stateless 协议与追踪
+
+现代 `2026-07-28` 请求在 `MCP-Protocol-Version` 与 `params._meta` 中携带版本，`Mcp-Method` 必须匹配 `method`；`tools/call`、`resources/read`、`prompts/get` 还需匹配的 `Mcp-Name`，`tasks/get|update|cancel` 的 `Mcp-Name` 必须等于 `taskId`。服务器提供 `server/discover`，不使用 legacy `initialize`/通知/批量请求；头不匹配返回 HTTP 400 和 `-32020`，不支持的版本返回 `-32022`。支持 W3C Trace Context：未提供 `X-Request-Id`/`X-Correlation-Id` 时，有效的 `traceparent` 提供请求 id（span id）与关联 id（trace id）；响应返回 `X-Request-Id`/`X-Correlation-Id`，CORS 预检允许 `traceparent`/`tracestate`。
+
 ### 请求
 
 ```json
@@ -154,7 +158,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 严格乐观并发
 
-针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`、`crm_knowledge` 的 `update_page`/`update_space`。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，以及 `crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set` 和 `crm_update_estimate_option`。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
 
 ### 破坏性操作审批
 
@@ -201,7 +205,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
 | `all` | 完整的权限可见目录：744 个核心工具 + 所有已启用模块工具（可选） |
 
-通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。
+通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（约 60 个工具）通常在一页内返回。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 

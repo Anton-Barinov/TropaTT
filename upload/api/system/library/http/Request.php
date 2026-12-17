@@ -54,11 +54,18 @@ final class Request
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
         $headers = self::collectHeaders();
 
+        $traceparent = self::parseTraceparent((string)($headers['traceparent'] ?? $headers['Traceparent'] ?? $headers['TRACEPARENT'] ?? ''));
         $requestId = self::normalizeTraceId((string)($headers['X-Request-Id'] ?? $headers['x-request-id'] ?? ''), 64);
+        if ($requestId === '' && $traceparent !== null) {
+            $requestId = $traceparent['span_id'];
+        }
         if ($requestId === '') {
             $requestId = bin2hex(random_bytes(8));
         }
         $correlationId = self::normalizeTraceId((string)($headers['X-Correlation-Id'] ?? $headers['x-correlation-id'] ?? ''), 64);
+        if ($correlationId === '' && $traceparent !== null) {
+            $correlationId = $traceparent['trace_id'];
+        }
         if ($correlationId === '') {
             $correlationId = $requestId;
         }
@@ -344,6 +351,32 @@ final class Request
         }
 
         return $headers;
+    }
+
+    /**
+     * Parse a W3C Trace Context `traceparent` header (version-traceid-spanid-flags).
+     * Explicit X-Request-Id / X-Correlation-Id headers still take precedence;
+     * when absent, the span id becomes request id and the trace id becomes
+     * correlation id so existing logs and audit fields inherit distributed tracing.
+     *
+     * @return array{trace_id:string,span_id:string,flags:string}|null
+     */
+    private static function parseTraceparent(string $raw): ?array
+    {
+        $value = trim($raw);
+        if ($value === '' || strlen($value) > 512) {
+            return null;
+        }
+        $value = strtolower($value);
+        if (preg_match('/^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(?:-.+)?$/', $value, $m) !== 1) {
+            return null;
+        }
+        if ($m[1] === 'ff'
+            || $m[2] === str_repeat('0', 32)
+            || $m[3] === str_repeat('0', 16)) {
+            return null;
+        }
+        return ['trace_id' => $m[2], 'span_id' => $m[3], 'flags' => $m[4]];
     }
 
     private static function normalizeTraceId(string $raw, int $maxLen): string

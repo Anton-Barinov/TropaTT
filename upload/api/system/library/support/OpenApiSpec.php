@@ -262,6 +262,7 @@ final class OpenApiSpec
                     'parameters' => [
                         ['name' => 'X-Request-Id', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'maxLength' => 64]],
                         ['name' => 'X-Correlation-Id', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'maxLength' => 64]],
+                        ['name' => 'traceparent', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'maxLength' => 512], 'description' => 'W3C Trace Context header; used as fallback for X-Request-Id (span id) and X-Correlation-Id (trace id).'],
                         ['name' => 'X-Locale', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'enum' => ['ru-ru', 'en-gb']]],
                     ],
                     'responses' => [

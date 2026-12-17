@@ -1964,6 +1964,7 @@ MD;
                 'timezone' => ['type' => 'string'],
                 'owner_user_public_id' => ['type' => 'string'],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_list_cycle_tasks', 'List tasks assigned to a visible work cycle/sprint.', [
                 'cycle_public_id' => ['type' => 'string'],
@@ -5419,7 +5420,84 @@ $tools[] = $this->tool(
             ];
         }
 
-        return ['tools' => $this->toolsForToolset($toolset)];
+        $tools = $this->toolsForToolset($toolset);
+        $total = count($tools);
+        $offset = 0;
+        $cursor = is_string($params['cursor'] ?? null) ? trim((string)$params['cursor']) : '';
+        if ($cursor === '') {
+            $queryCursor = $this->request()->input('cursor', '');
+            $cursor = is_string($queryCursor) ? trim($queryCursor) : '';
+        }
+        if ($cursor !== '') {
+            $decodedOffset = $this->decodeToolsCursor($cursor, $toolset);
+            if ($decodedOffset === null) {
+                return [
+                    'jsonrpc_error' => true,
+                    'code' => -32602,
+                    'message' => 'Invalid cursor.',
+                ];
+            }
+            $offset = $decodedOffset;
+        }
+        $limit = self::TOOLS_LIST_PAGE_SIZE;
+        if (isset($params['limit'])) {
+            $limit = max(1, min(self::TOOLS_LIST_PAGE_MAX, (int)$params['limit']));
+        } else {
+            $queryLimit = $this->request()->input('limit', '');
+            if (is_string($queryLimit) && ctype_digit(trim($queryLimit))) {
+                $limit = max(1, min(self::TOOLS_LIST_PAGE_MAX, (int)$queryLimit));
+            }
+        }
+        $page = array_slice($tools, $offset, $limit);
+        $result = ['tools' => $page];
+        if ($offset + $limit < $total) {
+            $result['nextCursor'] = $this->encodeToolsCursor($offset + $limit, $toolset);
+        }
+        $result['_meta'] = [
+            'io.tropatt/toolCount' => $total,
+            'io.tropatt/offset' => $offset,
+            'io.tropatt/limit' => $limit,
+        ];
+        return $result;
+    }
+
+    private const TOOLS_LIST_PAGE_SIZE = 100;
+    private const TOOLS_LIST_PAGE_MAX = 200;
+
+    private function encodeToolsCursor(int $offset, string $toolset): string
+    {
+        $payload = json_encode(
+            ['o' => $offset, 't' => hash('sha256', $toolset)],
+            JSON_UNESCAPED_SLASHES
+        );
+        return rtrim(strtr(base64_encode((string)$payload), '+/', '-_'), '=');
+    }
+
+    private function decodeToolsCursor(string $cursor, string $toolset): ?int
+    {
+        if (strlen($cursor) > 256) {
+            return null;
+        }
+        $normalized = strtr($cursor, '-_', '+/');
+        $remainder = strlen($normalized) % 4;
+        if ($remainder !== 0) {
+            $normalized .= str_repeat('=', 4 - $remainder);
+        }
+        $decoded = base64_decode($normalized, true);
+        if ($decoded === false) {
+            return null;
+        }
+        $data = json_decode($decoded, true);
+        if (!is_array($data)
+            || !isset($data['o'])
+            || !is_int($data['o'])
+            || $data['o'] < 0
+            || !isset($data['t'])
+            || !is_string($data['t'])
+            || !hash_equals(hash('sha256', $toolset), $data['t'])) {
+            return null;
+        }
+        return (int)$data['o'];
     }
 
     /**
@@ -19662,6 +19740,7 @@ $tools[] = $this->tool(
             'is_active' => ['type' => 'boolean'],
             'sort_order' => ['type' => 'integer'],
             'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
             'options' => [
                 'type' => 'array',
                 'items' => ['type' => 'object', 'additionalProperties' => true],
@@ -19681,6 +19760,7 @@ $tools[] = $this->tool(
             'is_active' => ['type' => 'boolean'],
             'sort_order' => ['type' => 'integer'],
             'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
         ];
     }
 
@@ -19972,6 +20052,8 @@ $tools[] = $this->tool(
             'icon' => ['type' => 'string'],
             'sort_order' => ['type' => 'integer'],
             'meta_json' => ['type' => 'object', 'additionalProperties' => true],
+            'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
         ];
     }
 
@@ -21160,9 +21242,37 @@ $tools[] = $this->tool(
                 'knowledge_space' => $this->knowledgeRepositoryForPolicy()->space($publicId, $actor),
                 'spec' => $this->specService()->getSpec($publicId, $actor)['spec'] ?? null,
                 'spec_change' => $this->specService()->getChange($publicId, $actor)['change'] ?? null,
+                'cycle' => $this->container->get('service.work_cycle')->get($publicId, $actor),
+                'project_module' => $this->container->get('service.project_module')->get($publicId, $actor),
+                'estimate_set' => $this->container->get('service.task_estimate')->getSet($publicId, $actor),
+                'estimate_option' => $this->currentRowVersionFromTable('estimate_options', $publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @param array<string,mixed> $actor */
+    private function currentRowVersionFromTable(string $table, string $publicId, array $actor): ?array
+    {
+        if (!in_array($table, ['estimate_options'], true) || $publicId === '') {
+            return null;
+        }
+        try {
+            $sql = 'SELECT row_version FROM ' . $table . ' WHERE public_id = :public_id AND deleted_at IS NULL';
+            $params = [':public_id' => $publicId];
+            $orgId = (int)($actor['organization_id'] ?? 0);
+            if ($orgId > 0) {
+                $sql .= ' AND (organization_id = :org_id OR organization_id IS NULL)';
+                $params[':org_id'] = $orgId;
+            }
+            $sql .= ' LIMIT 1';
+            $stmt = $this->pdo()->prepare($sql);
+            $stmt->execute($params);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return is_array($row) ? $row : null;
         } catch (\Throwable) {
             return null;
         }
