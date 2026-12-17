@@ -3261,6 +3261,14 @@ final class App
             $entry['arguments_sha256'] = hash('sha256', $this->canonicalAuditJson(
                 ['tool' => $tool, 'arguments' => $arguments]
             ));
+            $resourceUri = is_string($params['uri'] ?? null) ? trim((string)$params['uri']) : '';
+            if ($resourceUri !== '') {
+                $entry['resource_uri'] = substr($resourceUri, 0, 512);
+            }
+            $taskId = is_string($params['taskId'] ?? null) ? trim((string)$params['taskId']) : '';
+            if ($taskId !== '') {
+                $entry['task_id'] = substr($taskId, 0, 64);
+            }
 
             $response = null;
             $id = $message['id'] ?? null;

@@ -22,11 +22,22 @@ final class DatabaseRateLimiter implements RateLimiterInterface
         $this->driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     }
 
+    /**
+     * The storage table uses VARCHAR(64). Hash longer caller keys so a long
+     * identifier (tool name, workspace hash, login/IPv6) cannot overflow the
+     * column and silently disable counting.
+     */
+    private function storageKey(string $key): string
+    {
+        return strlen($key) <= 64 ? $key : hash('sha256', $key);
+    }
+
     public function check(string $key): array
     {
         if (!$this->ensureSchema()) {
             return ['blocked' => true, 'retry_after' => 5];
         }
+        $key = $this->storageKey($key);
 
         try {
             $row = $this->fetch($key);
@@ -59,6 +70,7 @@ final class DatabaseRateLimiter implements RateLimiterInterface
             // Fail-closed: if schema is not ready, block with minimal retry
             return ['blocked' => true, 'retry_after' => 5];
         }
+        $key = $this->storageKey($key);
 
         // Lazy garbage collection: on ~1% of writes, delete rows that haven't
         // been updated in over an hour (safely beyond any lock period).
@@ -212,7 +224,7 @@ final class DatabaseRateLimiter implements RateLimiterInterface
         }
 
         $stmt = $this->pdo->prepare('DELETE FROM rate_limits WHERE `key` = ?');
-        $stmt->execute([$key]);
+        $stmt->execute([$this->storageKey($key)]);
     }
 
     private function tryInsert(string $key, int $windowStart): bool
@@ -230,11 +242,13 @@ final class DatabaseRateLimiter implements RateLimiterInterface
             if ((string)$e->getCode() === '23000' && (int)($e->errorInfo[1] ?? 0) === 1062) {
                 return false;
             }
+            // Real storage errors must fail closed (hit() catches and blocks),
+            // not look like "row missing" and turn the limiter into allow-all.
             AppLog::error('[DatabaseRateLimiter::tryInsert] ' . $e->getMessage());
-            return false;
+            throw $e;
         } catch (\Throwable $e) {
             AppLog::error('[DatabaseRateLimiter::tryInsert] ' . $e->getMessage());
-            return false;
+            throw $e;
         }
     }
 

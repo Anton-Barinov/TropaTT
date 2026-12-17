@@ -2,8 +2,22 @@
 declare(strict_types=1);
 
 return [
-    'updated_at' => '2026-12-17',
+    'updated_at' => '2026-12-18',
     'items' => [
+        [
+            'id' => 'entity-resources-and-retry-safety',
+            'since' => '2026-12-18',
+            'title' => 'Entity resource templates, mega-action optimistic locking and safe retries',
+            'summary' => 'resources/templates/list exposes task, project, client and knowledge-page URI templates readable via resources/read with RBAC, workspace scope and untrusted provenance. Default mega-tool updates (crm_task update/move, crm_project update, crm_knowledge update_page/update_space) now enforce strict row_version/expected_row_version or If-Match. Retrying an approved destructive call with the same Idempotency-Key replays the stored result instead of failing with APPROVAL_ALREADY_USED. Non-tool MCP methods share API-key/workspace quotas plus a per-user quota.',
+            'for_agents' => 'Attach entity resources via resources/templates/list and resources/read when a record is needed as context. Pass row_version or expected_row_version to mega-tool update/move actions; reuse the same Idempotency-Key when retrying an approved destructive call; budget non-tool requests (tools/list, resources/read, tasks/*) under the shared MCP quotas.',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_task',
+                'crm_project',
+                'crm_knowledge',
+                'crm_action_approval',
+            ],
+        ],
         [
             'id' => 'spec-driven-development',
             'since' => '2026-12-17',
@@ -33,6 +47,12 @@ return [
         ],
     ],
     'policies' => [
+        [
+            'code' => 'idempotent_retry',
+            'statement' => 'Retry a mutating MCP call with the same Idempotency-Key and arguments; for approved destructive actions this replays the original result without reusing the approval. Do not retry a destructive call without its idempotency key after approval consumption.',
+            'required_permission' => '',
+            'resource' => 'tropatt://server/about',
+        ],
         [
             'code' => 'spec_change_workflow',
             'statement' => 'Product behaviour, requirement or design changes must be recorded as a change proposal through the spec workflow before implementation, with ADDED/MODIFIED/REMOVED deltas and implementation tasks. Archive applies deltas atomically after verification; open tasks need explicit force and conflicts must be rebased.',

@@ -425,12 +425,27 @@ final class McpController extends BaseController
             return $isNotification ? null : $this->errorPayload($id, -32601, 'Method not found: ' . $method);
         }
 
+        if ($method !== 'tools/call' && !str_starts_with($method, 'notifications/')) {
+            $methodRateLimit = $this->checkMcpNonToolRateLimit($method);
+            if (($methodRateLimit['blocked'] ?? false) === true) {
+                if ($isNotification) {
+                    return null;
+                }
+                return $this->errorPayload($id, -32000, 'Rate limited', [
+                    'scope' => (string)($methodRateLimit['scope'] ?? 'user_method'),
+                    'retry_after' => max(1, (int)($methodRateLimit['retry_after'] ?? 1)),
+                    'method' => $method,
+                ]);
+            }
+        }
+
         try {
             $result = match ($method) {
                 'server/discover' => $this->discoverResult(),
                 'initialize' => $this->initializeResult($params),
                 'ping' => new \stdClass(),
                 'resources/list' => ['resources' => $this->resources()],
+                'resources/templates/list' => ['resourceTemplates' => $this->resourceTemplates()],
                 'resources/read' => $this->readResource($params),
                 'tools/list' => $this->listTools($params),
                 'tools/listToolsets' => $this->listToolsets(),
@@ -643,6 +658,88 @@ final class McpController extends BaseController
         ];
     }
 
+    /**
+     * Standard MCP resource templates for workspace entities. Reading one of
+     * these URIs uses the same RBAC, workspace scope and public API payload
+     * as the matching fine-grained get action.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function resourceTemplates(): array
+    {
+        return [
+            [
+                'uriTemplate' => 'tropatt://task/{task_public_id}',
+                'name' => 'task',
+                'title' => 'CRM Task',
+                'description' => 'Task card by public id (tsk_...), including description, status, priority, project, assignee and attached files metadata.',
+                'mimeType' => 'application/json',
+                'annotations' => ['audience' => ['assistant'], 'priority' => 0.85],
+            ],
+            [
+                'uriTemplate' => 'tropatt://project/{project_public_id}',
+                'name' => 'project',
+                'title' => 'CRM Project',
+                'description' => 'Project card by public id (prj_...), including status, client, dates and progress metadata.',
+                'mimeType' => 'application/json',
+                'annotations' => ['audience' => ['assistant'], 'priority' => 0.85],
+            ],
+            [
+                'uriTemplate' => 'tropatt://client/{client_public_id}',
+                'name' => 'client',
+                'title' => 'CRM Client',
+                'description' => 'Client/counterparty card by public id (cli_...), including type, requisites and contact details available to the actor.',
+                'mimeType' => 'application/json',
+                'annotations' => ['audience' => ['assistant'], 'priority' => 0.8],
+            ],
+            [
+                'uriTemplate' => 'tropatt://knowledge-page/{page_public_id}',
+                'name' => 'knowledge-page',
+                'title' => 'Knowledge Base Page',
+                'description' => 'Knowledge base page by public id (kbp_...), including title, type, status and content available to the actor.',
+                'mimeType' => 'application/json',
+                'annotations' => ['audience' => ['assistant'], 'priority' => 0.8],
+            ],
+        ];
+    }
+
+    /** @return array<string,mixed>|null */
+    private function readEntityResource(string $uri): ?array
+    {
+        $idPattern = '([A-Za-z0-9_\-]{1,80})';
+        $map = [
+            'task' => ['regex' => '#^tropatt://task/' . $idPattern . '$#', 'permissions' => ['task.view', 'task.manage']],
+            'project' => ['regex' => '#^tropatt://project/' . $idPattern . '$#', 'permissions' => ['project.view', 'project.manage']],
+            'client' => ['regex' => '#^tropatt://client/' . $idPattern . '$#', 'permissions' => ['client.view', 'client.manage']],
+            'knowledge-page' => ['regex' => '#^tropatt://knowledge-page/' . $idPattern . '$#', 'permissions' => ['knowledge.view', 'knowledge.manage']],
+        ];
+        foreach ($map as $kind => $spec) {
+            if (preg_match($spec['regex'], $uri, $m) !== 1) {
+                continue;
+            }
+            if (!$this->canAny($spec['permissions'])) {
+                return null;
+            }
+            $id = $m[1];
+            $payload = match ($kind) {
+                'task' => $this->crmGetTask(['public_id' => $id]),
+                'project' => $this->crmGetProject(['public_id' => $id]),
+                'client' => $this->crmGetClient(['public_id' => $id]),
+                'knowledge-page' => $this->crmGetKnowledgePage(['public_id' => $id]),
+                default => ['error' => 'Resource not found.'],
+            };
+            if (!is_array($payload) || isset($payload['error'])) {
+                return null;
+            }
+            $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($json === false) {
+                return null;
+            }
+            return $this->textResource($uri, 'application/json', $json);
+        }
+        return null;
+    }
+
     private function readResource(array $params): array
     {
         $uri = trim((string)($params['uri'] ?? ''));
@@ -652,6 +749,14 @@ final class McpController extends BaseController
                 'code' => -32602,
                 'message' => 'Resource uri is required.',
             ];
+        }
+
+        // Resolve the active workspace for entity reads exactly like tool calls
+        // (single-membership default or explicit X-Organization-Id header).
+        $this->activeMcpArguments = ['resource_uri' => $uri];
+        $entityContent = $this->readEntityResource($uri);
+        if ($entityContent !== null) {
+            return ['contents' => [$entityContent]];
         }
 
         $content = match ($uri) {
@@ -5787,16 +5892,9 @@ $tools[] = $this->tool(
                 ]);
             }
             $credentialHash = $this->mcpCredentialFingerprint();
-            $approvalCheck = $approvalService->validateActionApproval(
-                $approvalPublicId,
-                $name,
-                $argumentsHash,
-                $this->actor(),
-                $credentialHash !== '' ? $credentialHash : null
-            );
-            if (!(bool)($approvalCheck['ok'] ?? false)) {
-                return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
-            }
+            // Validation and consumption happen after the idempotency replay
+            // check: a retry with the same Idempotency-Key must return the
+            // original successful result instead of APPROVAL_ALREADY_USED.
             $approvalPending = [
                 'public_id' => $approvalPublicId,
                 'hash' => $argumentsHash,
@@ -5832,6 +5930,19 @@ $tools[] = $this->tool(
         }
 
         if ($approvalPending !== null) {
+            $approvalCheck = $approvalPending['service']->validateActionApproval(
+                (string)$approvalPending['public_id'],
+                $name,
+                (string)$approvalPending['hash'],
+                $this->actor(),
+                $approvalPending['credential_hash'] ?? null
+            );
+            if (!(bool)($approvalCheck['ok'] ?? false)) {
+                if ($idempotencyService !== null && $idempotencyClaim !== null) {
+                    $idempotencyService->abort($idempotencyClaim);
+                }
+                return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
+            }
             $consumed = $approvalPending['service']->consumeActionApproval(
                 (string)$approvalPending['public_id'],
                 $name,
@@ -5843,7 +5954,7 @@ $tools[] = $this->tool(
                 if ($idempotencyService !== null && $idempotencyClaim !== null) {
                     $idempotencyService->abort($idempotencyClaim);
                 }
-                return $this->toolResult($this->approvalInvalidPayload($name, (string)$approvalPending['public_id'], $consumed));
+                return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $consumed));
             }
         }
 
@@ -20571,7 +20682,82 @@ $tools[] = $this->tool(
         $this->moduleMcpRegistry = $registry;
     }
 
-        private function checkMcpToolRateLimit(string $toolName): array
+        /**
+     * Bound non-tool MCP methods (tools/list, resources/list|read|templates/list,
+     * tasks/*, discovery) with the same API-key and workspace quotas used for
+     * tool calls plus one shared per-actor non-tool quota. Without this an
+     * authenticated caller could scrape the catalog or entity resources without
+     * hitting any MCP quota.
+     */
+    private function checkMcpNonToolRateLimit(string $method): array
+    {
+        try {
+            $user = $this->actor();
+            $userId = (int)($user['id'] ?? 0);
+            $checks = [];
+            $keyPublicId = trim((string)($user['api_key_public_id'] ?? ''));
+            if ($keyPublicId !== '' && $this->container->has('security.mcp_api_key_rate_limiter')) {
+                $checks[] = [
+                    'scope' => 'api_key',
+                    'limiter' => $this->container->get('security.mcp_api_key_rate_limiter'),
+                    'key' => 'mcp_key:' . $keyPublicId,
+                ];
+            }
+            $orgPublicId = trim((string)($user['organization_public_id'] ?? ''));
+            if ($orgPublicId === '') {
+                $orgId = (int)($user['organization_id'] ?? 0);
+                if ($orgId > 0) {
+                    $orgPublicId = 'org_id:' . $orgId;
+                }
+            }
+            if ($orgPublicId !== '' && $this->container->has('security.mcp_workspace_rate_limiter')) {
+                $checks[] = [
+                    'scope' => 'workspace',
+                    'limiter' => $this->container->get('security.mcp_workspace_rate_limiter'),
+                    'key' => 'mcp_ws:' . hash('sha256', $orgPublicId),
+                ];
+            }
+            if ($this->container->has('security.mcp_tool_rate_limiter')) {
+                $credentialKey = trim((string)($user['api_key_public_id'] ?? ''));
+                if ($credentialKey === '') {
+                    $credentialKey = 'user:' . $userId;
+                }
+                $checks[] = [
+                    'scope' => 'user_method',
+                    'limiter' => $this->container->get('security.mcp_tool_rate_limiter'),
+                    'key' => 'mcp_requests:' . hash('sha256', $credentialKey),
+                ];
+            }
+            if ($checks === []) {
+                return ['blocked' => false];
+            }
+            foreach ($checks as $check) {
+                $limiter = $check['limiter'];
+                if (!is_object($limiter) || !method_exists($limiter, 'check') || !method_exists($limiter, 'hit')) {
+                    continue;
+                }
+                $state = $limiter->check((string)$check['key']);
+                if (($state['blocked'] ?? false) === true) {
+                    return [
+                        'blocked' => true,
+                        'scope' => (string)$check['scope'],
+                        'retry_after' => max(1, (int)($state['retry_after'] ?? 1)),
+                    ];
+                }
+                $limiter->hit((string)$check['key']);
+            }
+            return ['blocked' => false];
+        } catch (\Throwable $e) {
+            $this->logError('mcp_rate_limiter_unavailable', [
+                'scope' => 'rate_limiter_unavailable',
+                'method' => $method,
+                'error' => $e->getMessage(),
+            ]);
+            return ['blocked' => true, 'scope' => 'rate_limiter_unavailable', 'retry_after' => 5];
+        }
+    }
+
+    private function checkMcpToolRateLimit(string $toolName): array
     {
         try {
             $user = $this->actor();
@@ -20712,7 +20898,7 @@ $tools[] = $this->tool(
             $cleanArguments = $policy->stripControlArgs($arguments);
             $this->activeMcpArguments = $cleanArguments;
 
-            $approvalPending = null;
+                $approvalPending = null;
             if ($moduleTool->requiresApproval) {
                 $argumentsHash = $policy->actionArgumentsHash($name, $cleanArguments);
                 if ($dryRun) {
@@ -20734,22 +20920,18 @@ $tools[] = $this->tool(
                     ]);
                 }
                 $credentialHash = $this->mcpCredentialFingerprint();
-                $approvalCheck = $approvalService->validateActionApproval(
-                    $approvalPublicId,
-                    $name,
-                    $argumentsHash,
-                    $this->actor(),
-                    $credentialHash !== '' ? $credentialHash : null
-                );
-                if (!(bool)($approvalCheck['ok'] ?? false)) {
-                    return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
-                }
                 $approvalPending = [
                     'public_id' => $approvalPublicId,
                     'hash' => $argumentsHash,
                     'credential_hash' => $credentialHash !== '' ? $credentialHash : null,
                     'service' => $approvalService,
                 ];
+            }
+
+            $canCheck = fn(string $p): bool => $this->can($p);
+            $preflightError = $this->getModuleMcpRegistry()->preflight($name, $cleanArguments, $rawArguments, $this->actor(), $canCheck);
+            if ($preflightError !== null) {
+                return $preflightError;
             }
 
             $idempotencyService = null;
@@ -20779,6 +20961,19 @@ $tools[] = $this->tool(
             }
 
             if ($approvalPending !== null) {
+                $approvalCheck = $approvalPending['service']->validateActionApproval(
+                    (string)$approvalPending['public_id'],
+                    $name,
+                    (string)$approvalPending['hash'],
+                    $this->actor(),
+                    $approvalPending['credential_hash'] ?? null
+                );
+                if (!(bool)($approvalCheck['ok'] ?? false)) {
+                    if ($idempotencyService !== null && $idempotencyClaim !== null) {
+                        $idempotencyService->abort($idempotencyClaim);
+                    }
+                    return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $approvalCheck));
+                }
                 $consumed = $approvalPending['service']->consumeActionApproval(
                     (string)$approvalPending['public_id'],
                     $name,
@@ -20790,12 +20985,11 @@ $tools[] = $this->tool(
                     if ($idempotencyService !== null && $idempotencyClaim !== null) {
                         $idempotencyService->abort($idempotencyClaim);
                     }
-                    return $this->toolResult($this->approvalInvalidPayload($name, (string)$approvalPending['public_id'], $consumed));
+                    return $this->toolResult($this->approvalInvalidPayload($name, $approvalPublicId, $consumed));
                 }
             }
 
             $moduleRegistry = $this->getModuleMcpRegistry();
-            $canCheck = fn(string $p): bool => $this->can($p);
             $result = $moduleRegistry->executeTool($name, $cleanArguments, $this->actor(), $this->container, $canCheck, null, $rawArguments);
             if ($rawArguments !== null && ($result['structuredContent']['code'] ?? '') === 'INVALID_ARGUMENTS') {
                 if ($idempotencyService !== null && $idempotencyClaim !== null) {
@@ -20933,7 +21127,7 @@ $tools[] = $this->tool(
         if ($code === '' || !$this->mcpPolicy()->isConflictCode($code)) {
             return $result;
         }
-        $policy = $this->mcpPolicy()->concurrencyPolicy($toolName);
+        $policy = $this->mcpPolicy()->concurrencyPolicy($toolName, $arguments);
         if ($policy === null) {
             return $result;
         }

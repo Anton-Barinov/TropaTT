@@ -15,7 +15,7 @@ TropaTT CRM включает встроенный MCP-сервер — инте�
 | Batch-запросы | Только legacy (`2025-11-25`, `2025-06-18`) |
 | Notifications | Только legacy |
 | MCP tools | Зависят от прав и установленных модулей; актуальные счётчики доступны в `tools/listToolsets` |
-| MCP resources | 7 (с учётом прав доступа) |
+| MCP resources | 9 (с учётом прав доступа) + 4 URI-шаблона сущностей (`resources/templates/list`) |
 | MCP prompts | 0 |
 
 ---
@@ -156,11 +156,11 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Идемпотентная запись
 
-Мутирующие core-инструменты принимают ключ идемпотентности через HTTP-заголовок `Idempotency-Key` / `X-Idempotency-Key` или `params._meta["io.tropatt/idempotencyKey"]`. Ключ привязан к actor + workspace + tool + каноническим аргументам. Завершённый вызов воспроизводится для того же ключа/аргументов; повтор ключа с другими аргументами возвращает `IDEMPOTENCY_PAYLOAD_MISMATCH`; параллельный дубль в полёте — `IDEMPOTENCY_IN_PROGRESS`; слишком длинный ключ — `INVALID_IDEMPOTENCY_KEY`. Завершённые записи хранятся для replay 1 час по умолчанию (`CRM_MCP_IDEMPOTENCY_TTL`, 60–604800 секунд, максимум 7 дней). Сохранённые ответы шифруются в БД через `AES-256-GCM` на ключе из `APP_KEY` (если он задан), ограничены 2 МиБ (более крупные результаты не кэшируются), а нерасшифровываемый replay возвращает `IDEMPOTENCY_REPLAY_UNAVAILABLE` вместо данных. Вызов, упавший с неожиданным исключением, не кэшируется, чтобы можно было сверить фактический результат.
+Мутирующие core-инструменты принимают ключ идемпотентности через HTTP-заголовок `Idempotency-Key` / `X-Idempotency-Key` или `params._meta["io.tropatt/idempotencyKey"]`. Ключ привязан к actor + workspace + tool + каноническим аргументам. Завершённый вызов воспроизводится для того же ключа/аргументов; повтор ключа с другими аргументами возвращает `IDEMPOTENCY_PAYLOAD_MISMATCH`; параллельный дубль в полёте — `IDEMPOTENCY_IN_PROGRESS`; слишком длинный ключ — `INVALID_IDEMPOTENCY_KEY`. Завершённые записи хранятся для replay 1 час по умолчанию (`CRM_MCP_IDEMPOTENCY_TTL`, 60–604800 секунд, максимум 7 дней). Сохранённые ответы шифруются в БД через `AES-256-GCM` на ключе из `APP_KEY` (если он задан), ограничены 2 МиБ (более крупные результаты не кэшируются), а нерасшифровываемый replay возвращает `IDEMPOTENCY_REPLAY_UNAVAILABLE` вместо данных. Вызов, упавший с неожиданным исключением, не кэшируется, чтобы можно было сверить фактический результат. Повтор одобренного деструктивного вызова с тем же `Idempotency-Key` и аргументами возвращает сохранённый успешный результат, даже если подтверждение уже использовано (replay проверяется до повторной проверки/списания approval); без ключа идемпотентности повтор с использованным approval отклоняется `APPROVAL_ALREADY_USED`. Перед replay для модульных инструментов заново проверяются права, workspace-контекст и схема аргументов.
 
 ### Строгая оптимистическая блокировка
 
-Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`, `crm_knowledge` `update_page`/`update_space`. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Подтверждение деструктивных действий
 
@@ -180,7 +180,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Лимиты
 
-MCP-вызовы ограничиваются многослойными лимитерами по текущему пользователю и инструменту, по API-ключу и по рабочему пространству; общий per-user route-лимит не применяется к `/api/v1/mcp`, чтобы рой агентов ограничивался квотами MCP, а не общим лимитом 120/мин на маршрут. Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`. При сбое backend-лимитера MCP работает fail-closed: `scope: "rate_limiter_unavailable"`, `retry_after: 5`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин). Остальные API-маршруты по-прежнему используют глобальный route-лимит (HTTP 429 + `Retry-After`).
+MCP-вызовы ограничиваются многослойными лимитерами по текущему пользователю и инструменту, по API-ключу и по рабочему пространству; общий per-user route-лимит не применяется к `/api/v1/mcp`, чтобы рой агентов ограничивался квотами MCP, а не общим лимитом 120/мин на маршрут. Ошибка лимита возвращает структурированный `RATE_LIMITED` с `scope` (`user_tool`, `api_key` или `workspace`) и подсказкой `retry_after`. Нетулинговые методы (`tools/list`, `resources/list`, `resources/templates/list`, `resources/read`, `tasks/*`, discovery) используют те же квоты API-ключа и workspace плюс отдельную общую квоту на credential (`mcp_requests:<hash(credential)>`, для cookie-сессии — на пользователя; лимит `CRM_MCP_TOOL_RATE_LIMIT_MAX`); при превышении возвращается JSON-RPC ошибка `-32000` с `scope` и `retry_after` (fail-closed при недоступности лимитера). При сбое backend-лимитера MCP работает fail-closed: `scope: "rate_limiter_unavailable"`, `retry_after: 5`. Лимит на инструмент: `CRM_MCP_TOOL_RATE_LIMIT_MAX` (по умолчанию 180/мин); на API-ключ: `CRM_MCP_API_KEY_RATE_LIMIT_MAX` (по умолчанию 300/мин); на рабочее пространство: `CRM_MCP_WORKSPACE_RATE_LIMIT_MAX` (по умолчанию 600/мин). Остальные API-маршруты по-прежнему используют глобальный route-лимит (HTTP 429 + `Retry-After`).
 
 Одновременные выполнения (in-flight) ограничиваются отдельно от частоты запросов короткоживущими lease-записями в БД на рабочее пространство и на credential. При достижении лимита вызов возвращает структурированный `CONCURRENCY_LIMITED` с `scope` (`workspace` или `credential`), `limit`, `in_flight` и `retry_after`; просроченные lease автоматически освобождаются (`CRM_MCP_CONCURRENCY_TTL`, по умолчанию 120 с, диапазон 30–600). Лимиты: `CRM_MCP_WORKSPACE_CONCURRENCY_MAX` (по умолчанию 8, диапазон 1–64), `CRM_MCP_CREDENTIAL_CONCURRENCY_MAX` (по умолчанию 4, диапазон 1–32). При недоступности хранилища lease MCP работает fail-closed: `CONCURRENCY_UNAVAILABLE` (`retry_after: 5`); `CRM_MCP_CONCURRENCY_ENABLED=0` отключает бюджеты.
 
@@ -1276,11 +1276,27 @@ MCP-вызовы ограничиваются многослойными лим�
 | Resource URI | Назначение | MIME | Auth | Приоритет |
 |-------------|-----------|------|------|-----------|
 | ``tropatt://server/about`` | Описание MCP-сервера | text/markdown | auth | 1.0 |
+| ``tropatt://server/whats-new`` | Что нового для агентов, политики и обязательные workflow | text/markdown | auth | 0.99 |
 | ``tropatt://server/tools`` | Список доступных tools | application/json | auth | 0.95 |
+| ``tropatt://server/spec-workflow`` | Spec-driven development workflow | text/markdown | auth | 0.95 |
 | ``tropatt://server/toolsets`` | Профили toolset и счетчики инструментов | application/json | auth | 0.9 |
 | ``tropatt://user/current`` | Текущий пользователь и права | application/json | auth | 0.9 |
+| ``tropatt://server/docs`` | Ссылки на публичную документацию API/MCP/SDK | application/json | auth | 0.85 |
 | ``tropatt://server/api-map`` | Карта API-доменов | text/markdown | auth | 0.8 |
 | ``tropatt://server/api-endpoints`` | Инвентарь REST endpoints ядра (из routes.php) | application/json | auth (settings.manage) | 0.75 |
+
+### Шаблоны ресурсов сущностей (`resources/templates/list`)
+
+Клиент может получить контекст конкретной записи как MCP-ресурс (и прикреплять его к сессии/упоминаниям), не вызывая инструмент:
+
+| URI-шаблон | Содержимое | MIME | Права |
+|------------|------------|------|-------|
+| `tropatt://task/{task_public_id}` | Карточка задачи (`task`) с описанием, статусом, проектом, исполнителем и метаданными файлов | application/json | `task.view` или `task.manage` + object-level доступ |
+| `tropatt://project/{project_public_id}` | Карточка проекта (`project`) | application/json | `project.view` или `project.manage` + object-level доступ |
+| `tropatt://client/{client_public_id}` | Карточка клиента/контрагента (`client`) | application/json | `client.view` или `client.manage` + object-level доступ |
+| `tropatt://knowledge-page/{page_public_id}` | Страница базы знаний (`page`) | application/json | `knowledge.view` или `knowledge.manage` + доступ к пространству |
+
+Чтение идёт через `resources/read` с тем же активным workspace (single membership или заголовок `X-Organization-Id`), RBAC и object-level проверками, что и у соответствующих действий; отсутствующий или недоступный ресурс возвращает `-32002 Resource not found`. Контент содержит `_meta["io.tropatt/provenance"]` (`trust: untrusted`). В аудит `request_logs` для `resources/read` пишется только `resource_uri`, для Tasks — `task_id` (без содержимого).
 
 ---
 
