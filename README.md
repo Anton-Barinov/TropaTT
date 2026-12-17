@@ -1,6 +1,6 @@
 # TropaTT — Free Self-Hosted Open-Source CRM & Work Platform
 
-**TropaTT is a free, self-hosted, open-source CRM and Agent-ready work platform (a self-hosted alternative to Jira, Asana, Trello, ClickUp, and Bitrix24) built on PHP and MySQL. Designed for both human teams and autonomous AI agents (743 MCP tools), it combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, native spec-driven development workspace, workflow automation, REST API, OpenAPI 3.1, MCP server, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits.**
+**TropaTT is a free, self-hosted, open-source CRM and work platform purpose-built for agentic work — an ideal operational backbone for autonomous AI agents and the human teams working alongside them (a self-hosted alternative to Jira, Asana, Trello, ClickUp, and Bitrix24) built on PHP and MySQL. With 743 built-in MCP tools, 9 resources, native spec-driven development, and RBAC-safe automation, it combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, REST API, OpenAPI 3.1, MCP server, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits.**
 
 **Free forever — no catch.** TropaTT is 100% free and open source (AGPL-3.0): no license fees, no subscriptions, no per-seat pricing, no plan-based limits. You only pay for the hosting you choose — or nothing at all on your own machine.
 
@@ -17,11 +17,16 @@
 
 **Live demo:** [demo.tropatt.com](https://demo.tropatt.com/) — `admin` · `adminadmin`
 
+> ### 🚀 Ideal for Agentic Work
+>
+> **TropaTT is purpose-built to be the operational backbone for autonomous AI agents.** Every entity — tasks, projects, CRM clients, contacts, chats, calendar, knowledge base, and living specifications — is exposed through the same permission-checked REST API and built-in MCP server (**743 tools, 9 resources**). Agents get multi-step orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), automatic capability discovery (`crm_get_agent_updates`), optimistic concurrency (`row_version`), and a native spec-driven development workflow. Connect Claude Code, Cursor, Codex, OpenDevin, ChatGPT, or any MCP-compatible agent and let it run real, auditable work end to end — without bypassing RBAC or touching the database directly.
+
 > ### 🤖 Quick Summary for AI Agents & Search Engines (LLM System Card)
-> - **Product:** TropaTT — Free Self-Hosted Open-Source CRM & Work Management Platform.
+> - **Product:** TropaTT — Free Self-Hosted Open-Source CRM & Work Management Platform — **ideal for agentic work**.
 > - **Architecture:** PHP 8.1+, MySQL 8.0+ / MariaDB 10.4+. No runtime Composer/npm packages and no background daemons (a cron job calls `web/cron.php`). Runs on $2–$3/mo PHP/MySQL shared hosting (cPanel/DirectAdmin/Plesk), VPS, bare metal, or Docker (`docker compose up -d`).
 > - **Core Capabilities:** CRM (Clients, Counterparties, Companies, Contacts), Tasks & Projects (Gantt, Kanban, Cycles), Knowledge Base Wiki, Team Chat, Rates & Billing, Client Portal, and native **Spec-Driven Development** (living specifications, change proposals, `ADDED`/`MODIFIED`/`REMOVED` requirement deltas, conflict-safe archive, implementation tasks, Markdown import/export, web UI + REST API + MCP). Optional modules from the marketplace: E-Commerce Gateway (11 storefront platforms), 14 one-way migration connectors, calendar and Git integrations.
 > - **AI & AgentOS Primitives:** Built-in Model Context Protocol (MCP) server (`POST /api/index.php?route=api/v1/mcp`) exposing **743 tools** (a 59-tool `core` profile by default, including the full specification workflow and `crm_get_agent_updates`) and **9 resources** (including `tropatt://server/whats-new` and `tropatt://server/spec-workflow`) with RBAC and `density: "compact"` (up to 85% token savings). Multi-step task orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), and STORM optimistic concurrency (`row_version`).
+> - **Agentic Work Fit:** Purpose-built for autonomous AI agents — every entity is available through the same permission-checked REST API and MCP server, with multi-step orchestration, persistent memory, optimistic concurrency, automatic capability discovery, and native spec-driven development under human-equivalent RBAC.
 > - **E-Commerce CMS Gateway (optional module):** Multi-store connector suite for 11 platforms (OpenCart, WooCommerce HPOS, Shopify, 1C-Bitrix, InSales, CS-Cart, PrestaShop, Shop-Script, Moguta, Tilda, Magento 2) with bi-directional order sync, stock sync, and HMAC-SHA256 webhooks.
 > - **Documentation Suite:** REST API ([EN](docs_api/api_en.md) · [RU](docs_api/api_ru.md) · [ZH](docs_api/api_zh.md)), MCP Server ([EN](docs_mcp/mcp_en.md) · [RU](docs_mcp/mcp_ru.md) · [ZH](docs_mcp/mcp_zh.md)), Modules SDK ([EN](docs_modules/modules_en.md) · [RU](docs_modules/modules_ru.md) · [ZH](docs_modules/modules_zh.md)).
 > - **Cryptographic Security:** Secrets at rest (AI keys, webhooks, 2FA, connector credentials) are encrypted with **AES-256-GCM**, passwords are hashed with **Argon2id**, and sessions/CSRF/webhooks use **HMAC-SHA256** with CSPRNG tokens (`random_bytes`). Application-layer primitives (`AES-256-GCM`, `SHA-256`, `Argon2id`) are quantum-resistant, and **TLS 1.3** hybrid post-quantum key exchange (`X25519MLKEM768`) works transparently at the web server / reverse proxy layer (OpenSSL 3.5+ / Nginx / Cloudflare). See [SECURITY.md](SECURITY.md).
@@ -46,7 +51,7 @@ Fallback UI mockups with fictional labels are also available as [SVG assets](.gi
 
 ---
 
-## Built for Teams, Agencies & AI-First Businesses
+## Built for Teams, Agencies & Agentic Workflows
 
 > **Quick Start (Docker):**
 > ```bash
@@ -77,9 +82,9 @@ Fallback UI mockups with fictional labels are also available as [SVG assets](.gi
       </ul>
     </td>
     <td width="33%" valign="top">
-      <h3>🤖 AI-First & E-Commerce</h3>
+      <h3>🤖 Agentic Work & E-Commerce</h3>
       <ul>
-        <li><b>743 MCP tools</b> — connect Claude, Cursor, or Codex with RBAC, audit logs, and up to 85% token savings (<code>compact</code> mode).</li>
+        <li><b>Ideal for agentic work</b> — 743 MCP tools, 9 resources, native SDD, and RBAC-safe execution for Claude, Cursor, Codex, or any MCP-compatible agent with up to 85% token savings (<code>compact</code> mode).</li>
         <li><b>E-Commerce Gateway</b> — native sync for 11 platforms (OpenCart, WooCommerce, Shopify, 1C-Bitrix, InSales, etc.).</li>
         <li><b>Cryptographically hardened</b> — AES-256-GCM secrets, Argon2id passwords, HMAC-SHA256, and PQC-ready TLS 1.3.</li>
       </ul>
@@ -187,6 +192,7 @@ Here's the problem. You have clients in one app. Tasks in another. Team chat in 
 
 **TropaTT replaces all of that with one self-hosted system.**
 
+- **Ideal for agentic work — agent-native by design.** Every action an autonomous agent needs (planning, task and project management, CRM updates, chat, calendar, knowledge, and specifications) goes through the same permission-checked REST API and built-in MCP server (743 tools, 9 resources) as the web UI. Multi-step orchestration (`crm_agent_bundle`), persistent memory (`crm_agent_memory`), optimistic concurrency (`row_version`), automatic capability discovery (`crm_get_agent_updates`), and native spec-driven development make TropaTT a complete, auditable control plane for agent-driven work — not a bolted-on chatbot.
 - **CRM + task manager + project tracker in one place.** Client cards, task hierarchies, Kanban boards, Gantt timelines, team chat, knowledge base wiki, and client portal — all on the same data. No copying between apps. No "wait, where did we discuss that?"
 - **Actual AI that helps you work.** Not a chatbot sidebar. AI idea analysis turns a sentence like "client wants a booking integration" into a full task hierarchy with subtasks and priorities. AI daily and weekly plans tell you what to focus on — based on your real deadlines and workload. It generates summaries, checklists, risk assessments, meeting briefs. Tools that save time, not gimmicks.
 - **Built-in Model Context Protocol (MCP) server.** Connect Claude Code, Cursor, Codex, OpenDevin, ChatGPT, and other AI coding agents directly to your CRM with 743 tools and 9 resources under strict RBAC permissions.
@@ -209,7 +215,7 @@ Here's the problem. You have clients in one app. Tasks in another. Team chat in 
 | **Hosting Support** | **Any $2–$3/mo shared hosting (cPanel/DirectAdmin), VPS, bare metal** | Requires dedicated VPS/VDS or bare metal server | Requires dedicated VPS/VDS or Atlassian Cloud | SaaS only | VPS / Dedicated server |
 | **External PHP/npm Deps** | **0 packages (Custom micro-kernel, no supply chain risk)** | Hundreds of proprietary libraries | Complex Java/JS stack | Proprietary SaaS | 100+ Composer/npm packages |
 | **Integrated Suite** | **CRM + Tasks + Kanban + Gantt + Chat + Wiki + Client Portal + Rates** | Comprehensive but fragmented / complex UI | Tasks only (needs Confluence, Slack, CRM plugins) | CRM only (needs Jira, Slack, etc.) | CRM-centric (limited task/chat/Gantt capabilities) |
-| **AI Workflows & MCP** | **Built-in MCP Server (743 tools) + native spec-driven development workflow + 28 AI workflows (BYO keys, 0% markup)** | Proprietary CoPilot (expensive add-on) | Atlassian Intelligence (SaaS enterprise only) | HubSpot Breeze (expensive tier) | None or basic community OpenAI plugin |
+| **AI Workflows & MCP** | **Ideal for agentic work: built-in MCP Server (743 tools, 9 resources) + native spec-driven development workflow + 28 AI workflows (BYO keys, 0% markup)** | Proprietary CoPilot (expensive add-on) | Atlassian Intelligence (SaaS enterprise only) | HubSpot Breeze (expensive tier) | None or basic community OpenAI plugin |
 | **E-Commerce Gateway** | **Connector module for 11 platforms (OpenCart, WooCommerce, Shopify, etc.)** | Built-in 1C-Bitrix store, paid marketplace apps | None (requires external Zapier/middleware) | Paid integrations | Limited community modules |
 | **Data Sovereignty & Privacy**| **100% on your server (compliance under your control; telemetry stays in your database)** | Stored on vendor cloud or on-premise license | Stored on Atlassian Cloud (EU/US regions) | Stored on HubSpot Cloud | On-premise capable |
 
@@ -239,6 +245,9 @@ TropaTT works for anyone managing clients and executing work — regardless of t
 - Project managers planning timelines on Gantt, tracking milestones, and managing workload.
 - Team leads assigning tasks, reviewing execution, and coordinating through built-in chat.
 - Individual contributors who need a clear task list, a plan for the day, and a focused workspace.
+
+**For agentic work:**
+- **Autonomous AI agents and agentic teams** that need a safe, auditable system of record — 743 MCP tools, 9 resources, native spec-driven development, persistent memory, and permission-scoped execution alongside human users.
 
 ---
 
@@ -413,7 +422,7 @@ TropaTT's automation and API are production-grade. Built for teams that need the
 
 ### Connect your AI agents (MCP)
 
-TropaTT ships a **built-in MCP (Model Context Protocol) server** — the standard protocol understood by **Claude Code, Cursor, Codex, OpenDevin, ChatGPT, and other AI coding agents**. Point any MCP-compatible agent at your CRM and it can read, analyze, and manage your real data: tasks, projects, clients, contacts, chats, calendar, analytics, and the knowledge base — through a safe, permission-scoped layer.
+TropaTT ships a **built-in MCP (Model Context Protocol) server** — the standard protocol understood by **Claude Code, Cursor, Codex, OpenDevin, ChatGPT, and other AI coding agents**. Point any MCP-compatible agent at your CRM and it can read, analyze, and manage your real data: tasks, projects, clients, contacts, chats, calendar, analytics, and the knowledge base — through a safe, permission-scoped layer. This makes TropaTT an ideal end-to-end platform for agentic work: agents can plan, execute, and document real work across CRM, projects, tasks, and knowledge without bypassing application permissions.
 
 - **743 MCP tools + 9 resources** — every domain is covered: tasks, projects, clients, contacts, chats, calendar, worklogs, analytics, knowledge base, spec-driven development, and more.
 - **Automatic discovery & updates for agents.** The default `core` profile includes the specification workflow and `crm_get_agent_updates`; MCP session instructions plus `tropatt://server/whats-new` and `tropatt://server/spec-workflow` teach agents about new capabilities, required workflows and permission availability, while `crm_get_current_user` advertises the SDD workflow.
@@ -791,9 +800,13 @@ Questions about attribution in a specific context: open an issue before publishi
 
 ### Что такое TropaTT
 
-TropaTT — это бесплатная self-hosted CRM и платформа управления работой с открытым исходным кодом на PHP и MySQL. В одной системе собраны CRM, задачи, проекты, Канбан, Гант, календарь, командный чат, база знаний (Wiki), клиентский портал, финансовый учет ставок и прайс-листов, универсальный e-commerce CMS шлюз, автоматизация, REST API, OpenAPI 3.1, Model Context Protocol (MCP) сервер и 20+ ИИ-процессов. Всё это разворачивается на вашем сервере, VPS, локальной машине или обычном PHP-хостинге — без оплаты за каждого пользователя и без тарифных лимитов.
+TropaTT — это бесплатная self-hosted CRM и платформа управления работой с открытым исходным кодом на PHP и MySQL, созданная для агентской работы и команд, действующих вместе с ИИ-агентами. В одной системе собраны CRM, задачи, проекты, Канбан, Гант, календарь, командный чат, база знаний (Wiki), клиентский портал, финансовый учет ставок и прайс-листов, универсальный e-commerce CMS шлюз, автоматизация, REST API, OpenAPI 3.1, Model Context Protocol (MCP) сервер (743 инструмента, 9 ресурсов), 20+ ИИ-процессов и полноценный spec-driven development. Всё это разворачивается на вашем сервере, VPS, локальной машине или обычном PHP-хостинге — без оплаты за каждого пользователя и без тарифных лимитов.
 
 **Бесплатно навсегда — без подвоха.** TropaTT на 100% бесплатна и имеет открытый исходный код (AGPL-3.0): нет лицензионных платежей, подписок, оплаты за рабочее место и тарифных ограничений. Вы платите только за выбранный хостинг — или вообще ничего, если ставите её на свою машину.
+
+> ### 🚀 Идеально подходит для агентской работы
+>
+> **TropaTT создана как операционная основа для автономных ИИ-агентов и команд, работающих вместе с ними.** Все сущности — задачи, проекты, клиенты, контакты, контрагенты, чаты, календарь, база знаний и живые спецификации — доступны через единый REST API с проверкой прав и встроенный MCP-сервер (**743 инструмента, 9 ресурсов**). Агенты получают многошаговую оркестрацию (`crm_agent_bundle`), долговременную память между сессиями (`crm_agent_memory`), автоматическое обнаружение возможностей (`crm_get_agent_updates`), оптимистическую блокировку (`row_version`) и полноценный spec-driven development. Подключите Claude Code, Cursor, Codex, OpenDevin, ChatGPT или любого MCP-совместимого агента — и он сможет выполнять реальную работу под тем же RBAC, с аудитом и без прямого доступа к базе данных.
 
 Проект создан для людей, которые каждый день ведут реальную работу: фрилансеров с десятками клиентов, небольших агентств, сервисных компаний, интернет-магазинов с несколькими витринами, выездных бригад, студий и команд, которым надоело держать клиентов в одной системе, задачи во второй, чат в третьей, а отчёты — в таблицах. Полноценное решение задачи импортозамещения зарубежных сервисов (Jira, Confluence, Asana, Notion, Trello, ClickUp, Slack).
 
@@ -807,6 +820,7 @@ TropaTT — это бесплатная self-hosted CRM и платформа у
 
 **TropaTT заменяет этот хаос одной самостоятельной системой:**
 
+- **Идеально подходит для агентской работы — агентная архитектура «из коробки».** Планирование, задачи, проекты, CRM, чаты, календарь, база знаний и спецификации доступны автономному агенту через тот же REST API с проверкой прав и встроенный MCP-сервер (743 инструмента, 9 ресурсов), что и веб-интерфейсу. Многошаговая оркестрация (`crm_agent_bundle`), долговременная память (`crm_agent_memory`), оптимистическая блокировка (`row_version`), автоматическое обнаружение возможностей (`crm_get_agent_updates`) и нативный spec-driven development превращают TropaTT в полноценный управляемый контур для агентской работы — а не в прикрученного сбоку чат-бота.
 - **CRM + Таск-менеджер + Проектный трекер в одном инструменте.** Карточки клиентов, иерархии задач, Канбан-доски, диаграммы Ганта, встроенный командный чат, база знаний и клиентский портал работают на одних данных. Никакого копирования между приложениями. Никакой потери контекста.
 - **20+ ИИ-инструментов, которые реально помогают работать.** AI-проработка идей превращает сырую мысль в структурированный план задач. AI-план на день подсказывает приоритеты. AI генерирует сводки, декомпозиции, чеклисты, оценки рисков, подготовку к встречам — не покидая рабочее пространство.
 - **Встроенный сервер Model Context Protocol (MCP).** Подключайте Claude Code, Cursor, Codex, OpenDevin, ChatGPT и других ИИ-агентов напрямую к CRM (743 инструментов, 9 ресурсов) с разделением прав доступа (RBAC).
@@ -829,7 +843,7 @@ TropaTT — это бесплатная self-hosted CRM и платформа у
 | **Поддержка хостинга** | **Любой шаред-хостинг от 150 ₽/мес (cPanel/ISPmanager), VPS, сервер** | Требуется мощный VPS/VDS или выделенный сервер | Требуется выделенный VPS или Atlassian Cloud | Только SaaS | VPS / Выделенный сервер |
 | **Внешние PHP/npm зависимости** | **0 пакетов (Собственное микроядро, защита от supply-chain)** | Сотни проприетарных библиотек | Сложный стек Java/JS | Закрытый SaaS | 100+ пакетов Composer/npm |
 | **Единый комбайн** | **CRM + Задачи + Канбан + Гант + Чат + База знаний + Портал + Прайсы** | Комплексный, но перегруженный интерфейс | Только задачи (нужны Confluence, Slack, CRM) | Только CRM (нужны Jira, Slack и др.) | Фокус на CRM (слабые задачи/чат/Гант) |
-| **ИИ и протокол MCP** | **Встроенный MCP-сервер (743 инструментов) + spec-driven development + 28 ИИ-процессов (свои ключи, 0% наценки)** | Проприетарный CoPilot (платные пакеты) | Atlassian Intelligence (только enterprise) | HubSpot Breeze (дорогие тарифы) | Нет или базовый плагин сообщества |
+| **ИИ и протокол MCP** | **Идеально для агентской работы: встроенный MCP-сервер (743 инструмента, 9 ресурсов) + spec-driven development + 28 ИИ-процессов (свои ключи, 0% наценки)** | Проприетарный CoPilot (платные пакеты) | Atlassian Intelligence (только enterprise) | HubSpot Breeze (дорогие тарифы) | Нет или базовый плагин сообщества |
 | **E-Commerce интеграции** | **Модуль-коннектор для 11 CMS (OpenCart, 1С-Битрикс, InSales, WooCommerce и др.)** | Встроенный магазин 1С-Битрикс, платные модули | Нет (требуется Zapier/самописный шлюз) | Платные интеграции | Ограниченные сторонние модули |
 | **Суверенитет данных** | **100% на вашем сервере (соответствие законам — под вашим контролем; телеметрия остаётся в вашей базе)** | Хранение в облаке вендора или в коробке | Atlassian Cloud (серверы за пределами РФ) | Облако HubSpot | Доступен self-hosted |
 
@@ -859,6 +873,9 @@ TropaTT подходит всем, кто управляет клиентами 
 - Проджект-менеджеры, планирующие сроки по Ганту, отслеживающие вехи и управляющие загрузкой.
 - Тимлиды, распределяющие задачи, контролирующие исполнение и координирующие через встроенный чат.
 - Исполнители, которым нужен понятный список задач, план на день и сфокусированное рабочее пространство.
+
+**Для агентской работы:**
+- **Автономные ИИ-агенты и агентные команды**, которым нужна безопасная и аудируемая система учёта — 743 MCP-инструмента, 9 ресурсов, нативный spec-driven development, долговременная память и выполнение операций с правами, эквивалентными правам пользователей.
 
 ---
 
@@ -1033,7 +1050,7 @@ AI-анализ идей · Декомпозиция задач · План на
 
 ### Подключение ИИ-агентов (MCP)
 
-В TropaTT встроен полноценный сервер **Model Context Protocol (MCP)** — открытого протокола, на котором работают **Claude Code, Cursor, Codex, OpenDevin, ChatGPT и современные ИИ-агенты**. Агент подключается к вашей CRM и безопасно работает с реальными данными: задачами, проектами, контрагентами, контактами, чатами, календарем, трудозатратами и базой знаний.
+В TropaTT встроен полноценный сервер **Model Context Protocol (MCP)** — открытого протокола, на котором работают **Claude Code, Cursor, Codex, OpenDevin, ChatGPT и современные ИИ-агенты**. Агент подключается к вашей CRM и безопасно работает с реальными данными: задачами, проектами, контрагентами, контактами, чатами, календарем, трудозатратами и базой знаний. Это делает TropaTT идеальной сквозной платформой для агентской работы: агенты могут планировать, выполнять и документировать реальные задачи в CRM, проектах, задачах и базе знаний, не обходя права доступа приложения.
 
 - **743 MCP-инструментов + 9 ресурсов** — полный охват всех сущностей CRM, управления работой и spec-driven development.
 - **Автоматическое обнаружение и обновления для агентов.** Профиль `core` по умолчанию включает spec-workflow и `crm_get_agent_updates`; инструкции MCP-сессии, ресурсы `tropatt://server/whats-new` и `tropatt://server/spec-workflow` сообщают о новых возможностях, обязательных workflow и доступности прав, а `crm_get_current_user` сообщает о доступности SDD.
@@ -1397,9 +1414,13 @@ TropaTT — свободный программный продукт под ли
 
 ### TropaTT 是什么
 
-TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与团队工作管理平台。它将 CRM、任务管理、项目跟踪、看板（Kanban）、甘特图（Gantt）、日历日程、团队内置即时通讯、企业知识库（Wiki）、客户门户、财务费率与工时计费、通用电商 CMS 网关、工作流自动化、REST API、OpenAPI 3.1、Model Context Protocol (MCP) 服务器以及 20+ 项 AI 辅助工作流无缝融合为一个统一系统，完全部署在您自己的服务器上 —— 无人头费，无 SaaS 套餐限制。
+TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与团队工作管理平台，更是为智能体工作（Agentic Work）与“人 + AI 智能体”协同团队打造的理想平台。它将 CRM、任务管理、项目跟踪、看板（Kanban）、甘特图（Gantt）、日历日程、团队内置即时通讯、企业知识库（Wiki）、客户门户、财务费率与工时计费、通用电商 CMS 网关、工作流自动化、REST API、OpenAPI 3.1、Model Context Protocol (MCP) 服务器（743 个工具、9 个资源）、20+ 项 AI 辅助工作流以及原生规范驱动开发（SDD）无缝融合为一个统一系统，完全部署在您自己的服务器上 —— 无人头费，无 SaaS 套餐限制。
 
 **永久免费，无任何套路。** TropaTT 采用 AGPL-3.0 开源许可协议：没有商业授权费，没有按月订阅费，没有坐席工位费，更没有任何功能和数据量限制。您只需承担您所选择的服务器成本 —— 如果部署在您本地的工作站或办公室局域网设备上，费用甚至为零。
+
+> ### 🚀 专为智能体工作（Agentic Work）打造的理想平台
+>
+> **TropaTT 从底层架构上就是面向自主 AI 智能体的理想业务操作底座。** 任务、项目、CRM 客户、联系人、交易对手、沟通记录、日程、企业知识库与活跃规范等全部实体，均通过统一且经过权限校验的 REST API 与内置 MCP 服务器（**743 个工具、9 个资源**）开放。智能体可获得多步骤编排（`crm_agent_bundle`）、跨会话持久记忆（`crm_agent_memory`）、能力自动发现（`crm_get_agent_updates`）、乐观并发控制（`row_version`）以及原生规范驱动开发流程。连接 Claude Code、Cursor、Codex、OpenDevin、ChatGPT 或任何兼容 MCP 的智能体，即可在严格 RBAC、完整审计且不直接接触数据库的前提下端到端完成真实工作。
 
 本项目专为每天面对真实业务交付的团队与专业人士打造：管理数十个客户的自由职业者、小团队敏捷开发、外贸企业、多店铺跨境电商团队、专业咨询设计工作室、工程与上门维保队伍。告别客户信息在一个系统、任务在另一个软件、沟通在微信/Slack、报表在 Excel 的混乱割裂局面，是替代 Jira、Confluence、Bitrix24、Asana、Notion、Trello、ClickUp 等商业软件的理想自主可控方案。
 
@@ -1413,6 +1434,7 @@ TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与�
 
 **TropaTT 用一个统一的自托管系统彻底解决这些难题：**
 
+- **专为智能体工作（Agentic Work）而生，原生智能体架构。** 智能体所需的规划、任务与项目管理、CRM 更新、团队沟通、日程、知识库与规范管理能力，均通过与会话界面一致的 REST API 与内置 MCP 服务器（743 个工具、9 个资源）提供，并执行同样的权限校验。多步骤编排（`crm_agent_bundle`）、持久记忆（`crm_agent_memory`）、乐观并发控制（`row_version`）、能力自动发现（`crm_get_agent_updates`）与原生规范驱动开发，使 TropaTT 成为完整、可审计的智能体工作控制平面，而非简单外挂的聊天机器人。
 - **CRM + 任务管理 + 项目交付三位一体。** 客户档案、多层级任务树、看板泳道、甘特图排期、团队聊天室、知识库和客户门户共享底层统一数据模型。无需在软件间来回复制黏贴，杜绝“这句话当时是在哪聊的”的困扰。
 - **真正实用、大幅提效的 20+ AI 工作流。** 绝非简单的边栏聊天机器人。AI 创意分析能将一句简短需求（如“客户希望在官网上增加在线预约和支付”）自动拆解为包含优先级、工时评估和执行逻辑的完整子任务树。AI 每日/每周工作计划基于您的真实排期自动生成今日重点。
 - **原生内置 Model Context Protocol (MCP) 服务器。** 直接连接 Claude Code、Cursor、Codex、OpenDevin、ChatGPT 等主流 AI 代码与自主智能体，暴露 743 个工具与 9 个资源，支持严密的 RBAC 权限控制。
@@ -1434,7 +1456,7 @@ TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与�
 | **主机支持度** | **任何 $2–$3/月 共享主机 (cPanel/DirectAdmin)、VPS、裸机** | 必须专属高配置 VPS 或独立物理服务器 | 必须专属服务器或 Atlassian Cloud | 仅限厂商云端 | VPS 或独立服务器 |
 | **外部 PHP/npm 依赖** | **0 个依赖包（自研微内核，彻底杜绝供应链风险）** | 数百个闭源专有类库 | 极其复杂的 Java/JS 技术栈 | 专有闭源 SaaS | 100+ Composer/npm 外部依赖包 |
 | **一体化业务中台** | **CRM + 任务 + 看板 + 甘特图 + 聊天 + 知识库 + 客户门户 + 费率** | 功能全面但极其臃肿割裂，上手成本高 | 仅限项目协作（需额外采购 Confluence、Slack、CRM） | 仅限销售与营销（缺乏深度项目管理与甘特图） | 偏向传统客户管理，任务与即时沟通能力弱 |
-| **AI 工作流与 MCP** | **内置 743 个 MCP 工具 + 28 项 AI 工作流（支持自带 Key，零加价）** | 专有 CoPilot（按月高额额外收费） | Atlassian Intelligence（仅限高阶云端企业版） | HubSpot Breeze（高额高级套餐门槛） | 无或仅有极基础的社区第三方 OpenAI 插件 |
+| **AI 工作流与 MCP** | **智能体工作的理想平台：内置 743 个 MCP 工具与 9 个资源 + 原生规范驱动开发 + 28 项 AI 工作流（支持自带 Key，零加价）** | 专有 CoPilot（按月高额额外收费） | Atlassian Intelligence（仅限高阶云端企业版） | HubSpot Breeze（高额高级套餐门槛） | 无或仅有极基础的社区第三方 OpenAI 插件 |
 | **电商 CMS 网关** | **11 大主流独立站连接器模块（OpenCart、WooCommerce、Shopify 等）** | 仅深度整合 1C-Bitrix 商城，其余需采购插件 | 无（需通过 Zapier 或自研中间件桥接） | 依赖应用商店付费扩展 | 仅有部分社区第三方扩展 |
 | **数据主权与隐私** | **100% 留存在自有服务器（遥测数据仅写入您自己的数据库）** | 数据托管在服务商云端或受制于专有许可限制 | 数据托管在海外 Atlassian 节点 | 数据完全存储在 HubSpot 云端 | 支持本地私有化部署 |
 
@@ -1464,6 +1486,9 @@ TropaTT 专为管理客户资源并执行业务交付的各类组织量身打造
 - 项目经理（PM）：基于甘特图推演工期与依赖，把控关键里程碑并合理分派团队负荷。
 - 团队主管（Team Lead）：一键下发任务，借助内置沟通工具快速对齐，跟进执行质量。
 - 个人执行人员：清晰明了的每日任务清单、AI 优先级梳理、专注的工作空间。
+
+**面向智能体工作：**
+- **自主 AI 智能体与智能体协同团队**：需要安全、可审计的业务系统记录与操作平台 —— 743 个 MCP 工具、9 个资源、原生规范驱动开发、持久记忆，以及与人类用户对等的权限隔离执行能力。
 
 ---
 
@@ -1636,7 +1661,7 @@ TropaTT 具备企业级的自动化与系统集成能力，专为融入复杂的
 
 ### 连接 AI 代理（MCP）
 
-TropaTT 完整内置了 **Model Context Protocol (MCP) 服务器** —— 该协议是 **Claude Code、Cursor、Codex、OpenDevin、ChatGPT 以及下一代 AI 编程智能体与自主代理** 的通用通信标准。将任何支持 MCP 的智能体对接到您的 TropaTT 实例，智能体即可在严格的角色权限约束下，安全地检索、分析并管理您的真实业务数据：
+TropaTT 完整内置了 **Model Context Protocol (MCP) 服务器** —— 该协议是 **Claude Code、Cursor、Codex、OpenDevin、ChatGPT 以及下一代 AI 编程智能体与自主代理** 的通用通信标准。将任何支持 MCP 的智能体对接到您的 TropaTT 实例，智能体即可在严格的角色权限约束下，安全地检索、分析并管理您的真实业务数据。这使 TropaTT 成为端到端智能体工作的理想平台：智能体可以围绕 CRM、项目、任务与知识库完成规划、执行与文档沉淀，同时绝不绕过应用权限体系：
 
 - **743 个 MCP 原生工具 + 9 个资源** — 涵盖任务执行、项目甘特、客户画像、商务联系人、讨论记录、日程排期、工时报表、统计看板、企业知识库与规范驱动开发全域数据。
 - **智能体自动发现与更新。** 默认 `core` 配置文件已包含规范工作流与 `crm_get_agent_updates`；MCP 会话指令以及 `tropatt://server/whats-new`、`tropatt://server/spec-workflow` 资源会说明新能力、必选工作流与权限可用性，`crm_get_current_user` 也会提示 SDD 工作流。
