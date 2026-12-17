@@ -851,6 +851,7 @@ final class App
         } finally {
             $duration = (int)round((microtime(true) - $start) * 1000);
             $auth = $this->container->has('auth_user') ? $this->container->get('auth_user') : null;
+            $safeRequestPayload = $this->buildSafeRequestPayload($request, $mcpResponsePayload);
             $logger->request([
                 'request_id' => $request->requestId,
                 'correlation_id' => $request->correlationId,
@@ -862,12 +863,13 @@ final class App
                 'user_agent' => $request->userAgent(),
                 'route' => $routePath,
                 'method' => $request->method,
-                'payload' => $this->buildSafeRequestPayload($request, $mcpResponsePayload),
+                'payload' => $safeRequestPayload,
                 'response_status' => $statusCode,
                 'result_code' => $resultCode,
                 'execution_time_ms' => $duration,
                 'success' => $statusCode < 400,
             ]);
+            $this->recordMcpLedger($safeRequestPayload, $request->requestId, $request->correlationId, $duration);
 
             // Opportunistic database log rotation for shared hosting (probabilistic, non-blocking)
             if ($this->container->has('db.pdo')) {
@@ -1983,6 +1985,9 @@ final class App
             $c->get('db.pdo'),
             $c->get('logger')
         ));
+        $this->container->factory('service.mcp_ledger', fn(Container $c) => new \Api\System\Library\Service\McpLedgerService(
+            $c->get('db.pdo')
+        ));
         $this->container->factory('service.webhook', fn(Container $c) => new WebhookService(
             $c->get('repository.webhook'),
             $c->get('logger'),
@@ -1990,7 +1995,8 @@ final class App
         ));
         $this->container->factory('service.ops', fn(Container $c) => new OpsService(
             $c->get('service.admin_widget'),
-            $c->get('service.webhook')
+            $c->get('service.webhook'),
+            $c->get('service.mcp_ledger')
         ));
         $this->container->factory('service.search', fn(Container $c) => new SearchService(
             $c->get('repository.search'),
@@ -3133,6 +3139,42 @@ final class App
     }
 
     /**
+     * Persist per-call MCP metadata into the indexed action ledger. Failures
+     * are swallowed: observability must never break a completed request.
+     *
+     * @param array<string,mixed> $safePayload
+     */
+    private function recordMcpLedger(array $safePayload, string $requestId, string $correlationId, int $durationMs): void
+    {
+        $mcp = $safePayload['mcp'] ?? null;
+        if (!is_array($mcp) || !is_array($mcp['calls'] ?? null) || $mcp['calls'] === []) {
+            return;
+        }
+        try {
+            if (!$this->container->has('service.mcp_ledger')) {
+                return;
+            }
+            $ledger = $this->container->get('service.mcp_ledger');
+            if (!$ledger instanceof \Api\System\Library\Service\McpLedgerService) {
+                return;
+            }
+            $auth = is_array($mcp['auth'] ?? null) ? $mcp['auth'] : [];
+            $ledger->recordRequest($mcp, [
+                'request_id' => $requestId,
+                'correlation_id' => $correlationId,
+                'duration_ms' => $durationMs,
+                'actor_public_id' => $auth['actor_public_id'] ?? null,
+                'credential_public_id' => $auth['api_key_public_id'] ?? null,
+                'organization_public_id' => $auth['organization_public_id'] ?? null,
+                'oauth_client_id' => $auth['oauth_client_id'] ?? null,
+                'transport' => $auth['transport'] ?? null,
+            ]);
+        } catch (Throwable) {
+            // Ledger persistence is best-effort observability.
+        }
+    }
+
+    /**
      * Safe, secret-free audit summary for MCP JSON-RPC calls stored in
      * request_logs: method, tool, mega-tool action, SHA-256 of canonical
      * arguments and the per-call outcome. Argument values are never logged.
@@ -3219,8 +3261,14 @@ final class App
                 } elseif (is_array($response['result'] ?? null)) {
                     $entry['is_error'] = (bool)($response['result']['isError'] ?? false);
                     $structured = $response['result']['structuredContent'] ?? null;
-                    if (is_array($structured) && is_string($structured['code'] ?? null)) {
-                        $entry['result_code'] = substr((string)$structured['code'], 0, 64);
+                    if (is_array($structured)) {
+                        $resultCode = is_string($structured['code'] ?? null) ? trim($structured['code']) : '';
+                        if ($resultCode === '' && is_string($structured['error'] ?? null) && preg_match('/\A[A-Z][A-Z0-9_]{2,63}\z/', $structured['error']) === 1) {
+                            $resultCode = $structured['error'];
+                        }
+                        if ($resultCode !== '') {
+                            $entry['result_code'] = substr($resultCode, 0, 64);
+                        }
                     }
                 }
             }
@@ -3245,6 +3293,7 @@ final class App
                         'public_id' => 'actor_public_id',
                         'api_key_public_id' => 'api_key_public_id',
                         'organization_public_id' => 'organization_public_id',
+                        'oauth_client_id' => 'oauth_client_id',
                     ] as $sourceKey => $targetKey) {
                         $value = trim((string)($user[$sourceKey] ?? ''));
                         if ($value !== '') {

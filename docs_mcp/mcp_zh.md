@@ -115,7 +115,7 @@ MCP 镜像 REST API，但在代理与 CRM 之间提供安全层：
 
 MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，带有 `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`；Protected Resource Metadata 将 CRM origin 列为 `authorization_servers`，声明 `bearer_methods_supported: ["header"]`，并将所有已安装权限码列为 `scopes_supported`。Authorization Server Metadata 发布在 `/.well-known/oauth-authorization-server`。
 
-流程：公共客户端通过 `POST /api/index.php?route=oauth/register` 注册（兼容 RFC 7591；`token_endpoint_auth_method: "none"`，redirect URI 仅允许 HTTPS 或无 fragment 的 loopback HTTP），浏览器打开 `/web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话；同意页面展示客户端、redirect URI、资源与请求的权限 scope），批准后客户端使用 PKCE `S256` `code_verifier` 在 `POST /api/index.php?route=oauth/token` 换取一次性授权码。刷新使用 `grant_type=refresh_token` 并轮换令牌；撤销使用 `POST /api/index.php?route=oauth/revoke`。授权码有效期 `CRM_OAUTH_CODE_TTL`（默认 600 秒），访问令牌 `CRM_OAUTH_ACCESS_TTL`（默认 3600 秒），刷新令牌 `CRM_OAUTH_REFRESH_TTL`（默认 30 天）。可选 `resource` 参数（RFC 8707）必须对应本服务器 origin/路径；令牌按保存的 resource 校验且仅在 MCP 路由接受。OAuth 访问令牌（`oat_...`）始终受 scope 限制、永不为 root、仅携带请求的 CRM 权限码，并以 SHA-256 哈希存储；授权码和刷新令牌同样哈希存储。省略 `scope` 时默认授予用户只读 `*.view` 权限。静态 bearer 会话令牌与 `apk_` API 密钥继续受支持。
+流程：公共客户端通过 `POST /api/index.php?route=oauth/register` 注册（兼容 RFC 7591；`token_endpoint_auth_method: "none"`，redirect URI 仅允许 HTTPS 或无 fragment 的 loopback HTTP），浏览器打开 `/web/index.php?route=oauth-authorize`（需要已登录的 CRM 会话；同意页面展示客户端、redirect URI、资源与请求的权限 scope），批准后客户端使用 PKCE `S256` `code_verifier` 在 `POST /api/index.php?route=oauth/token` 换取一次性授权码。刷新使用 `grant_type=refresh_token` 并轮换令牌；撤销使用 `POST /api/index.php?route=oauth/revoke`。刷新要求客户端已注册 `refresh_token` grant 并提供 `client_id`，令牌轮换是原子的（并发刷新只有一个成功），停用客户端及其令牌会立即被拒绝。授权码有效期 `CRM_OAUTH_CODE_TTL`（默认 600 秒），访问令牌 `CRM_OAUTH_ACCESS_TTL`（默认 3600 秒），刷新令牌 `CRM_OAUTH_REFRESH_TTL`（默认 30 天）。可选 `resource` 参数（RFC 8707）必须对应本服务器 origin/路径；令牌按保存的 resource 校验且仅在 MCP 路由接受。OAuth 访问令牌（`oat_...`）始终受 scope 限制、永不为 root、仅携带请求的 CRM 权限码，并以 SHA-256 哈希存储；授权码和刷新令牌同样哈希存储。省略 `scope` 时默认授予用户只读 `*.view` 权限。静态 bearer 会话令牌与 `apk_` API 密钥继续受支持。
 
 ### RBAC
 
@@ -153,7 +153,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 审计与错误处理
 
-包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`）以便审计。绝不记录参数原始值或密钥。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
+包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`、`oauth_client_id`）。每次 MCP 工具调用还会写入带索引的 `mcp_action_ledger` 表（actor、credential、workspace、OAuth 客户端、transport、tool/action、参数哈希、状态、结果/错误码、`dry_run`、approval id、request/correlation id、耗时）；绝不保存原始参数值或密钥。保留期由 `CRM_MCP_LEDGER_RETENTION_DAYS`（默认 30，范围 1–365）控制，过期行会惰性清理。仅 root 可用的 `crm_list_mcp_activity`（权限 `logs.view`；过滤 `tool`、`actor_public_id`、`organization_public_id`、`status`、`result_code`、`from`、`to`、`limit`、`page`）可查询该日志，`crm_get_ops_metrics` / `GET /api/v1/ops/metrics` 包含 `metrics.mcp_24h` 摘要（调用数、错误数、错误率、限流、审批、dry-run、耗时均值/p95、热门工具、最近错误）。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
 
 ### Prompt 注入处理
 
@@ -1045,6 +1045,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_audit_log` | 列出审计日志 | logs.view/settings.manage | 无 |
 | `crm_list_security_log` | 列出安全日志 | logs.view/settings.manage | 无 |
 | `crm_list_request_logs` | 列出请求日志 | logs.view | 无 |
+| `crm_admin/list_mcp_activity` | 列出 MCP 操作日志（仅 root；可按 tool/actor/status/result_code/日期过滤） | logs.view | 无 |
 | `crm_get_frontend_errors_chart` | 前端错误图表 | logs.view | 无 |
 | `crm_get_admin_summary_widget` | 摘要小部件 | logs.view | 无 |
 | `crm_get_admin_system_widget` | 系统小部件 | logs.view | 无 |

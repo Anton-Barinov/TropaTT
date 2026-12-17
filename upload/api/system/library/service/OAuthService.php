@@ -336,6 +336,10 @@ final class OAuthService
         if (!in_array($redirectUri, (array)$client['redirect_uris'], true)) {
             return ['ok' => false, 'redirect' => null, 'error' => 'invalid_request', 'description' => 'redirect_uri is not registered for this client.'];
         }
+        $clientGrants = preg_split('/\s+/', trim((string)($client['grant_types'] ?? ''))) ?: [];
+        if (!in_array('authorization_code', $clientGrants, true)) {
+            return $this->authError($redirectUri, '', 'unauthorized_client', 'OAuth client is not allowed to use the authorization_code grant.');
+        }
         $state = isset($params['state']) && is_scalar($params['state']) ? (string)$params['state'] : '';
         if (strlen($state) > 1000) {
             return $this->authError($redirectUri, '', 'invalid_request', 'state is too long.');
@@ -355,6 +359,9 @@ final class OAuthService
 
         $base = rtrim($baseUrl, '/');
         $resource = trim((string)($params['resource'] ?? ''));
+        if (strlen($resource) > 512) {
+            return $this->authError($redirectUri, $state, 'invalid_target', 'The requested resource indicator is too long.');
+        }
         if ($resource === '') {
             $resource = $base;
         } else {
@@ -461,6 +468,10 @@ final class OAuthService
         if ($client === null) {
             return $this->oauthError('invalid_client', 'Unknown or inactive OAuth client.');
         }
+        $clientGrants = preg_split('/\s+/', trim((string)($client['grant_types'] ?? ''))) ?: [];
+        if (!in_array('authorization_code', $clientGrants, true)) {
+            return $this->oauthError('unauthorized_client', 'OAuth client is not allowed to use the authorization_code grant.');
+        }
         $stmt = $this->pdo->prepare('SELECT * FROM oauth_authorization_codes WHERE code_hash = :code_hash LIMIT 1');
         $stmt->execute([':code_hash' => hash('sha256', $code)]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -504,13 +515,17 @@ final class OAuthService
         if ($refresh === '' || !str_starts_with($refresh, self::REFRESH_PREFIX)) {
             return $this->oauthError('invalid_grant', 'refresh_token is required.');
         }
+        if ($clientId === '') {
+            return $this->oauthError('invalid_request', 'client_id is required for refresh_token grant.');
+        }
+        $refreshHash = hash('sha256', $refresh);
         $stmt = $this->pdo->prepare('SELECT * FROM oauth_tokens WHERE refresh_token_hash = :hash LIMIT 1');
-        $stmt->execute([':hash' => hash('sha256', $refresh)]);
+        $stmt->execute([':hash' => $refreshHash]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!is_array($row) || ($row['revoked_at'] ?? null) !== null) {
             return $this->oauthError('invalid_grant', 'Refresh token is invalid or revoked.');
         }
-        if ($clientId !== '' && !hash_equals((string)$row['client_id'], $clientId)) {
+        if (!hash_equals((string)$row['client_id'], $clientId)) {
             return $this->oauthError('invalid_grant', 'Refresh token does not belong to this client.');
         }
         if (empty($row['refresh_expires_at']) || (string)$row['refresh_expires_at'] <= gmdate('Y-m-d H:i:s')) {
@@ -519,6 +534,10 @@ final class OAuthService
         $client = $this->getClient((string)$row['client_id']);
         if ($client === null) {
             return $this->oauthError('invalid_client', 'OAuth client is inactive.');
+        }
+        $clientGrants = preg_split('/\s+/', trim((string)($client['grant_types'] ?? ''))) ?: [];
+        if (!in_array('refresh_token', $clientGrants, true)) {
+            return $this->oauthError('unauthorized_client', 'OAuth client is not allowed to use the refresh_token grant.');
         }
         if (!in_array((string)$row['resource'], $this->allowedResources($baseUrl), true)) {
             return $this->oauthError('invalid_target', 'Token resource is not valid for this server.');
@@ -540,7 +559,7 @@ final class OAuthService
                  access_expires_at = :access_expires,
                  refresh_expires_at = :refresh_expires,
                  updated_at = :updated_at
-             WHERE id = :id AND revoked_at IS NULL'
+             WHERE id = :id AND revoked_at IS NULL AND refresh_token_hash = :old_refresh_hash'
         );
         $update->execute([
             ':access_hash' => hash('sha256', $accessToken),
@@ -549,6 +568,7 @@ final class OAuthService
             ':refresh_expires' => $refreshExpires,
             ':updated_at' => $now,
             ':id' => (int)$row['id'],
+            ':old_refresh_hash' => $refreshHash,
         ]);
         if ($update->rowCount() !== 1) {
             return $this->oauthError('invalid_grant', 'Refresh token is no longer active.');
@@ -608,6 +628,7 @@ final class OAuthService
                     u.public_id AS user_public_id, u.login, u.email, u.full_name, u.locale, u.is_root, u.is_active, u.is_external, u.external_role
              FROM oauth_tokens t
              INNER JOIN users u ON u.id = t.user_id
+             INNER JOIN oauth_clients c ON c.client_id = t.client_id AND c.is_active = 1
              WHERE t.access_token_hash = :hash
                AND t.revoked_at IS NULL
                AND t.access_expires_at > :now
