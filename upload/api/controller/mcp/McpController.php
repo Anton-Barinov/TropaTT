@@ -11070,7 +11070,9 @@ $tools[] = $this->tool(
         $filters['page'] = max(1, (int)($arguments['page'] ?? 1));
         /** @var \Api\System\Library\Service\OAuthService $service */
         $service = $this->container->get('service.oauth');
-        return $this->publicData($service->listClients($filters));
+        // Client inventory is already a safe projection (no hashes/secrets),
+        // and publicData() would strip the legitimate active_tokens counter.
+        return $service->listClients($filters);
     }
 
     private function crmRevokeOAuthClient(array $arguments): array
@@ -11094,7 +11096,7 @@ $tools[] = $this->tool(
                 'code' => (string)($result['error'] ?? 'OAUTH_CLIENT_REVOKE_FAILED'),
             ];
         }
-        return $this->publicData($result);
+        return $result;
     }
 
     private function crmGetAdminSummaryWidget(): array
