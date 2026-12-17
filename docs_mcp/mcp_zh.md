@@ -163,6 +163,8 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限流；`/api/v1/mcp` 不套用通用 per-user 路由窗口，从而多智能体集群由 MCP 配额控制，而不是被共享的 120/分钟路由上限卡住。限流时返回结构化 `RATE_LIMITED` 错误，含 `scope`（`user_tool`、`api_key` 或 `workspace`）与 `retry_after` 提示。限流后端故障时 MCP 采用 fail-closed：`scope: "rate_limiter_unavailable"`、`retry_after: 5`。单工具限额：`CRM_MCP_TOOL_RATE_LIMIT_MAX`（默认 180/分钟）；API 密钥：`CRM_MCP_API_KEY_RATE_LIMIT_MAX`（默认 300/分钟）；工作空间：`CRM_MCP_WORKSPACE_RATE_LIMIT_MAX`（默认 600/分钟）。其他 API 路由仍使用全局路由限流（HTTP 429 + `Retry-After`）。
 
+在途并发与请求速率分开限制，按工作空间和凭据使用数据库中的短期租约。达到上限时工具调用返回结构化 `CONCURRENCY_LIMITED`，包含 `scope`（`workspace` 或 `credential`）、`limit`、`in_flight` 与 `retry_after`；过期租约会自动回收（`CRM_MCP_CONCURRENCY_TTL`，默认 120 秒，范围 30–600）。上限：`CRM_MCP_WORKSPACE_CONCURRENCY_MAX`（默认 8，范围 1–64）、`CRM_MCP_CREDENTIAL_CONCURRENCY_MAX`（默认 4，范围 1–32）。租约存储不可用时 MCP 采用 fail-closed：`CONCURRENCY_UNAVAILABLE`（`retry_after: 5`）；`CRM_MCP_CONCURRENCY_ENABLED=0` 可关闭并发预算。
+
 ---
 
 ## 工具集（配置文件）

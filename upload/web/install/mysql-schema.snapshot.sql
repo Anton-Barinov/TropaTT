@@ -417,6 +417,22 @@ CREATE TABLE IF NOT EXISTS `mcp_action_ledger` (
   KEY `idx_mcp_ledger_request` (`request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `mcp_concurrency_leases` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `scope_key` varchar(190) NOT NULL,
+  `actor_public_id` varchar(64) DEFAULT NULL,
+  `tool` varchar(128) DEFAULT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_mcp_concurrency_public_id` (`public_id`),
+  KEY `idx_mcp_concurrency_scope_expires` (`scope_key`,`expires_at`),
+  KEY `idx_mcp_concurrency_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 CREATE TABLE IF NOT EXISTS `approval_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `public_id` varchar(64) DEFAULT NULL,
@@ -4049,7 +4065,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000005_agent_memory_ttl', 'Add expires_at TTL column and index to agent_memory', NOW()),
 ('20261217_000006_mcp_action_approval_preview', 'Add action preview JSON and credential fingerprint columns to approval_requests', NOW()),
 ('20261217_000007_oauth_server', 'Create OAuth 2.1 clients, authorization codes and hashed token tables for MCP authorization', NOW()),
-('20261217_000008_mcp_action_ledger', 'Create indexed MCP action ledger table for audit, quotas and observability', NOW());
+('20261217_000008_mcp_action_ledger', 'Create indexed MCP action ledger table for audit, quotas and observability', NOW()),
+('20261217_000009_mcp_concurrency_leases', 'Create MCP concurrency lease table for bounded in-flight workspace and credential calls', NOW());
 
 
 -- Baseline core permissions
