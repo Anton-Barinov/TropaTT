@@ -2957,6 +2957,8 @@ function seedDictionaries(PDO $pdo): void
         'contact.manage' => 'Управление контактами',
         'logs.view' => 'Просмотр логов',
         'settings.manage' => 'Управление настройками',
+        'spec.view' => 'Спецификации: просмотр',
+        'spec.manage' => 'Спецификации: управление и архивирование',
         'approval.manage' => 'Управление согласованиями',
         'recycle_bin.manage' => 'Управление корзиной и восстановлением',
         'import.manage' => 'Управление импортом данных',
@@ -3045,6 +3047,7 @@ function seedDictionaries(PDO $pdo): void
             'knowledge.review', 'knowledge.delete', 'knowledge.comment', 'knowledge.manage',
             'knowledge.admin', 'knowledge.template_manage', 'knowledge.permission_manage',
             'knowledge.analytics_view', 'knowledge.export', 'knowledge.import',
+            'spec.view', 'spec.manage',
         ],
         'external_guest' => ['task.manage', 'project.manage', 'chat.use', 'finance.rate.view_own_payout'],
     ];

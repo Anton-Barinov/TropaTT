@@ -50,6 +50,7 @@ return [
     'docs' => [Web\Controller\Page\DocsController::class, 'index'],
     'knowledge' => [Web\Controller\Page\KnowledgeController::class, 'index'],
     'knowledge-page' => [Web\Controller\Page\KnowledgePageController::class, 'index'],
+    'specs' => [Web\Controller\Page\SpecsController::class, 'index'],
 
     'admin' => [Web\Controller\Page\AdminController::class, 'index'],
     'admin-users' => [Web\Controller\Page\AdminUsersController::class, 'index'],
