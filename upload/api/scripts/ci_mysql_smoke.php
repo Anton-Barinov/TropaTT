@@ -13,6 +13,7 @@ use Api\System\Library\Config;
 use Api\System\Library\Database\ConnectionManager;
 use Api\System\Library\Database\Migration\MigrationManager;
 use Api\System\Library\Database\SchemaManager;
+use Api\System\Library\Database\SqlFileExecutor;
 use Api\System\Library\Support\Autoloader;
 use Api\System\Library\Support\EnvLoader;
 
@@ -41,13 +42,39 @@ if ($driver !== 'mysql') {
     exit(1);
 }
 
+// Fresh-install path: import the baseline MySQL snapshot, verify migration
+// state is clean, then re-run one idempotent migration against MySQL to prove
+// the migration runner executes DDL/data work and records it exactly once.
+$snapshotPath = dirname($basePath) . '/web/install/mysql-schema.snapshot.sql';
+$snapshotErrors = SqlFileExecutor::execute($pdo, $snapshotPath);
+if ($snapshotErrors !== []) {
+    fwrite(STDERR, "[FAIL] MySQL snapshot import failed: " . implode('; ', $snapshotErrors) . "\n");
+    exit(1);
+}
+
 $migrations = new MigrationManager(new SchemaManager());
+$baselineRun = $migrations->migrateUp($pdo, $driver);
+if ($baselineRun !== []) {
+    fwrite(STDERR, "[FAIL] Fresh snapshot should report zero pending migrations, executed: " . implode(', ', $baselineRun) . "\n");
+    exit(1);
+}
+$baselineStatus = $migrations->status($pdo, $driver);
+if (($baselineStatus['pending'] ?? []) !== []) {
+    fwrite(STDERR, "[FAIL] Pending migrations remain after snapshot: " . implode(', ', (array)$baselineStatus['pending']) . "\n");
+    exit(1);
+}
+
+$replayKey = '20261218_000011_extended_entity_row_version';
+$pdo->prepare('DELETE FROM migrations WHERE migration_key = :key')->execute(['key' => $replayKey]);
 $firstRun = $migrations->migrateUp($pdo, $driver);
 $secondRun = $migrations->migrateUp($pdo, $driver);
 $status = $migrations->status($pdo, $driver);
-
-if (($status['pending'] ?? []) !== []) {
-    fwrite(STDERR, "[FAIL] Pending migrations remain: " . implode(', ', (array)$status['pending']) . "\n");
+if ($firstRun !== [$replayKey]) {
+    fwrite(STDERR, "[FAIL] Expected replay of {$replayKey}, executed: " . implode(', ', $firstRun) . "\n");
+    exit(1);
+}
+if ($secondRun !== [] || ($status['pending'] ?? []) !== []) {
+    fwrite(STDERR, "[FAIL] Migration runner is not idempotent after replay: second=" . implode(', ', $secondRun) . ", pending=" . implode(', ', (array)($status['pending'] ?? [])) . "\n");
     exit(1);
 }
 
@@ -64,6 +91,15 @@ $requiredColumns = [
     'import_jobs' => ['attempts', 'dead_letter'],
     'export_jobs' => ['attempts', 'dead_letter'],
     'webhook_deliveries' => ['attempts', 'dead_letter'],
+    'users' => ['row_version'],
+    'ideas' => ['row_version'],
+    'calendar_events' => ['row_version'],
+    'milestones' => ['row_version'],
+    'chat_messages' => ['row_version'],
+    'work_logs' => ['row_version'],
+    'webhook_subscriptions' => ['row_version'],
+    'automation_rules' => ['row_version'],
+    'custom_fields' => ['row_version'],
 ];
 
 $check = $pdo->prepare(
@@ -201,7 +237,10 @@ $_POST = [];
 $_COOKIE = [];
 $appResponse = (new App($basePath))->run();
 if ($appResponse->status() !== 200 || ($appResponse->payload()['success'] ?? false) !== true) {
-    fwrite(STDERR, "[FAIL] Authenticated API smoke route failed\n");
+    $failPayload = $appResponse->payload();
+    fwrite(STDERR, '[FAIL] Authenticated API smoke route failed: status=' . $appResponse->status()
+        . ' code=' . (string)($failPayload['code'] ?? '')
+        . ' error=' . mb_substr((string)($failPayload['message'] ?? ($failPayload['error'] ?? '')), 0, 200) . "\n");
     exit(1);
 }
 $appPayload = $appResponse->payload();
@@ -229,14 +268,14 @@ $fixturePage = $knowledge->createPage([
     'content_html' => '<p>Migration and API-domain smoke test.</p>',
 ], null, $rootActor);
 $fixturePagePublicId = (string)($fixturePage['public_id'] ?? '');
-$link = $knowledge->linkEntity($fixturePagePublicId, 'task', $fixtureEntityPublicId, 'related', null);
+$link = $knowledge->linkEntity($fixturePagePublicId, 'task', $fixtureEntityPublicId, 'related', null, $rootActor);
 $fixtureLinkPublicId = (string)($link['public_id'] ?? '');
-$repeatLink = $knowledge->linkEntity($fixturePagePublicId, 'task', $fixtureEntityPublicId, 'related', null);
+$repeatLink = $knowledge->linkEntity($fixturePagePublicId, 'task', $fixtureEntityPublicId, 'related', null, $rootActor);
 if ($fixtureLinkPublicId === '' || (string)($link['public_id'] ?? '') !== (string)($repeatLink['public_id'] ?? '')) {
     fwrite(STDERR, "[FAIL] Knowledge entity link idempotency check failed\n");
     exit(1);
 }
-$linkedPages = $knowledge->entityPages('task', $fixtureEntityPublicId);
+$linkedPages = $knowledge->entityPages('task', $fixtureEntityPublicId, $rootActor);
 if (count($linkedPages) !== 1 || (string)($linkedPages[0]['public_id'] ?? '') !== $fixturePagePublicId) {
     fwrite(STDERR, "[FAIL] Knowledge entity link repository flow failed\n");
     exit(1);
@@ -253,7 +292,8 @@ if ($domainResponse->status() !== 200 || ($domainPayload['success'] ?? false) !=
 }
 
 echo "[OK] MySQL schema and API-domain smoke test passed\n";
-echo "Migrations applied on first run: " . count($firstRun) . "\n";
+echo "Fresh snapshot baseline migrations applied: " . count($baselineRun) . " (pending 0)\n";
+echo "Replayed migration on MySQL: " . implode(', ', $firstRun) . "\n";
 echo "Migrations applied on idempotent second run: " . count($secondRun) . "\n";
 echo "Required tables verified: " . count($requiredTables) . "\n";
 echo "Authenticated API routes verified: GET /api/v1/auth/me and GET /api/v1/knowledge/spaces\n";
