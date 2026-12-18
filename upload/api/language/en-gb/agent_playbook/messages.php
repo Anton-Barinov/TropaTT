@@ -15,4 +15,9 @@ return [
     'name_taken' => 'A playbook with this name already exists.',
     'name_reserved' => 'This name is reserved for a built-in playbook.',
     'operation_failed' => 'Playbook operation failed.',
+    'versions' => 'Custom MCP playbook versions loaded',
+    'version_detail' => 'Custom MCP playbook version loaded',
+    'diff' => 'Custom MCP playbook version diff loaded',
+    'restored' => 'Custom MCP playbook restored',
+    'version_not_found' => 'Custom MCP playbook version not found.',
 ];

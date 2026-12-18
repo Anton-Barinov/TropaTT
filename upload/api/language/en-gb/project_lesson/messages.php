@@ -20,4 +20,11 @@ return [
     'source_experience_forbidden' => 'Only the lesson author can change its linked experience episode.',
     'invalid_state' => 'The lesson is not awaiting moderation.',
     'operation_failed' => 'Project lesson operation failed.',
+    'duplicates' => 'Project lesson duplicate candidates loaded',
+    'merged' => 'Project lesson duplicate merged',
+    'metrics' => 'Project lesson quality metrics loaded',
+    'already_superseded' => 'The lesson was already superseded by a canonical lesson.',
+    'superseded_target' => 'Cannot merge into a lesson that was itself superseded.',
+    'task_not_found' => 'Linked task was not found or is not accessible.',
+    'task_project_mismatch' => 'Linked task belongs to another project.',
 ];

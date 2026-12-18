@@ -6,7 +6,7 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1051 route entries (1207 method×route operations; 1191 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1061 route entries (1216 method×route operations; 1200 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -692,36 +692,41 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 
 ### Agent experience
 
-Self-scoped structured experience episodes, isolated to the active workspace and owner (external client-portal users are rejected). `PATCH`/`PUT` and `feedback` require `row_version` or `expected_row_version` / `If-Match`; stale versions return `409 EXPERIENCE_VERSION_CONFLICT` with `meta.current_row_version`.
+Self-scoped structured experience episodes, isolated to the active workspace and owner (external client-portal users are rejected). `PATCH`/`PUT` and `feedback` require `row_version` or `expected_row_version` / `If-Match`; stale versions return `409 EXPERIENCE_VERSION_CONFLICT` with `meta.current_row_version`. Recording returns `possible_duplicates` (normalized token similarity and matching `transfer_key`), `duplicates` lists candidate pairs, and `merge` supersedes a duplicate (duplicate `row_version`/`If-Match` required) so it is hidden from list/search unless `include_superseded=true`. Responses expose per-episode `lifecycle` (`age_days`, `decay_factor`, `quality_score`, `stale`) and `overview.quality` includes active/superseded/stale/high-quality counts, average quality, feedback coverage and duplicate pair count.
 
 | Method | Endpoint | Purpose | Auth | Permissions | Description |
 |--------|----------|---------|:---:|-------------|-------------|
-| GET | `/api/v1/agent-experience/overview` | Experience summary | Yes | self | Total episodes, `outcome` breakdown, applicability aggregates and used `context_type` values |
+| GET | `/api/v1/agent-experience/overview` | Experience summary | Yes | self | Total episodes, `outcome` breakdown, applicability aggregates, used `context_type` values and `quality` lifecycle metrics |
+| GET | `/api/v1/agent-experience/duplicates` | Duplicate candidates | Yes | self | Optional `threshold` (0.1–0.99, default 0.65); pairs across the actor's own active episodes |
 | GET | `/api/v1/agent-experience` | List/search | Yes | self | Filters: `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
 | POST | `/api/v1/agent-experience` | Record episode | Yes | self | Fields: `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; project/task links require matching permissions and object access |
 | GET | `/api/v1/agent-experience/{public_id}` | Episode details | Yes | self | Own episode only in the active workspace |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Update episode | Yes | self | Optimistic precondition via `row_version` (or `If-Match`) |
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Applicability feedback | Yes | self | `row_version`, `applied` (`true`/`false`), optional `note`; updates `applicability` counters |
+| POST | `/api/v1/agent-experience/{public_id}/merge` | Merge duplicate | Yes | self | Canonical `{public_id}`; `duplicate_public_id`, duplicate `row_version`/`If-Match`, optional `note`; marks duplicate superseded |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Delete episode | Yes | self | Irreversible |
 
 ### Project team lessons
 
-Project lessons are stored in `project_lessons` and isolated by workspace and project (object access is checked through `ProjectService::get`; external client-portal users are rejected). A project member with project access may propose a lesson (`pending`); a project moderator (project creator, manager, team manager or an actor with workspace-wide `project.manage`) approves or rejects it. Approved lessons are visible to everyone who can read the project; `pending`/`rejected` proposals are visible only to their author and moderators. Editing a rejected lesson as the author resubmits it for moderation; approved lessons can be changed only by a moderator. `PATCH`/`PUT`, `approve` and `reject` require `row_version` (stale versions return `409 LESSON_VERSION_CONFLICT` with `meta.current_row_version`), and `reject` requires a `note`. The optional `source_experience_public_id` (`exp_...`) links a lesson to its author's own experience episode in the same workspace: the server verifies episode ownership, and only the lesson author can change or clear the link (moderators cannot).
+Project lessons are stored in `project_lessons` and isolated by workspace and project (object access is checked through `ProjectService::get`; external client-portal users are rejected). A project member with project access may propose a lesson (`pending`); a project moderator (project creator, manager, team manager or an actor with workspace-wide `project.manage`) approves or rejects it. Approved lessons are visible to everyone who can read the project; `pending`/`rejected` proposals are visible only to their author and moderators. Editing a rejected lesson as the author resubmits it for moderation; approved lessons can be changed only by a moderator. `PATCH`/`PUT`, `approve` and `reject` require `row_version` (stale versions return `409 LESSON_VERSION_CONFLICT` with `meta.current_row_version`), and `reject` requires a `note`. The optional `source_experience_public_id` (`exp_...`) links a lesson to its author's own experience episode in the same workspace: the server verifies episode ownership, and only the lesson author can change or clear the link (moderators cannot). Optional `task_public_id` (`tsk_...`) links a lesson to an accessible task in the same project (verified through `TaskService`). Proposals return `possible_duplicates`; moderators can list `duplicates`, read `metrics` (statuses, approval rate, stale approved, task/source link coverage, duplicate pairs) and `merge` a duplicate (canonical `{public_id}`, `duplicate_public_id`, duplicate `row_version`/`If-Match`). Superseded lessons are hidden from lists; responses expose `lifecycle` with decay/freshness and `superseded_by_public_id`.
 
 | Method | Endpoint | Purpose | Auth | Permissions | Description |
 |--------|----------|---------|:---:|-------------|-------------|
 | GET | `/api/v1/projects/{project_public_id}/lessons` | List project lessons | Yes | `project.manage` / `project.view` | Filters: `status` (`approved` by default, `pending`, `rejected`, `all`), `query`, `tag`, `transfer_key`, `limit`, `page`; non-moderators see approved lessons plus their own proposals |
-| POST | `/api/v1/projects/{project_public_id}/lessons` | Propose a lesson | Yes | `project.manage` / `project.view` | Fields: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160), optional `source_experience_public_id` (own experience episode); created as `pending` |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | Propose a lesson | Yes | `project.manage` / `project.view` | Fields: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160), optional `source_experience_public_id` (own experience episode), optional `task_public_id` (same-project accessible task); created as `pending`, returns `possible_duplicates` |
+| GET | `/api/v1/projects/{project_public_id}/lessons/duplicates` | Lesson duplicate candidates | Yes | `project.manage` / `project.view` | Optional `threshold`; pairs across lessons visible to the actor |
+| GET | `/api/v1/projects/{project_public_id}/lessons/metrics` | Lesson quality metrics | Yes | `project.manage` / `project.view` | Active/superseded counts, status breakdown, approval rate, stale approved, task/source link coverage, duplicate pairs |
 | GET | `/api/v1/project-lessons/{public_id}` | Lesson details | Yes | `project.manage` / `project.view` | Accessible project only; `pending`/`rejected` only for author and moderators |
 | PATCH, PUT | `/api/v1/project-lessons/{public_id}` | Update lesson | Yes | `project.manage` / `project.view` | Author: only `pending`/`rejected` (editing `rejected` resubmits to `pending`); moderator: any status; required `row_version` / `If-Match` |
 | POST | `/api/v1/project-lessons/{public_id}/approve` | Approve lesson | Yes | `project.manage` | Project moderator only; `row_version`, optional `note`; transition `pending` → `approved` |
 | POST | `/api/v1/project-lessons/{public_id}/reject` | Reject lesson | Yes | `project.manage` | Project moderator only; `row_version` and required `note`; transition `pending` → `rejected` |
+| POST | `/api/v1/project-lessons/{public_id}/merge` | Merge duplicate lesson | Yes | `project.manage` | Project moderator only; canonical `{public_id}`, `duplicate_public_id`, duplicate `row_version`/`If-Match`; marks duplicate superseded |
 | DELETE | `/api/v1/project-lessons/{public_id}` | Delete lesson | Yes | `project.manage` / `project.view` | Authors may withdraw only their own `pending`/`rejected` lessons; approved lessons can be deleted only by a moderator (soft delete) |
 
 ### Custom MCP playbooks
 
 
-Workspace custom playbook prompt management (permission `settings.manage`). Built-in names (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) are reserved; `name` is immutable after creation; `PATCH`/`PUT` requires `row_version` / `expected_row_version` / `If-Match` (required for API-key callers; stale versions return `409 PLAYBOOK_VERSION_CONFLICT` with `meta.current_row_version`).
+Workspace custom playbook prompt management (permission `settings.manage`). Built-in names (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) are reserved; `name` is immutable after creation; `PATCH`/`PUT` requires `row_version` / `expected_row_version` / `If-Match` (required for API-key callers; stale versions return `409 PLAYBOOK_VERSION_CONFLICT` with `meta.current_row_version`). Every create/update snapshots an immutable version; history supports listing versions, reading a version, line diff between any two versions and restoring a version as a new revision (requires current `row_version`/`If-Match`).
 
 | Method | Endpoint | Purpose | Auth | Permissions | Description |
 |--------|----------|---------|:---:|-------------|-------------|
@@ -730,6 +735,10 @@ Workspace custom playbook prompt management (permission `settings.manage`). Buil
 | GET | `/api/v1/admin/agent-playbooks/{public_id}` | Playbook details | Yes | `settings.manage` | Own workspace only |
 | PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | Update playbook | Yes | `settings.manage` | `title`, `description`, `body_markdown`, `is_enabled`; required `row_version` / `If-Match` |
 | DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | Delete playbook | Yes | `settings.manage` | Disappears from `prompts/list` and `prompts/get` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions` | Version history | Yes | `settings.manage` | Immutable snapshots with `change_note` and `current_row_version` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions/{version}` | Version snapshot | Yes | `settings.manage` | Full snapshot at the requested version |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/diff` | Version diff | Yes | `settings.manage` | Query `from` and `to` (defaults to latest pair); per-field changed flags and line-level diff ops |
+| POST | `/api/v1/admin/agent-playbooks/{public_id}/restore` | Restore version | Yes | `settings.manage` | Body `version`, current `row_version`/`If-Match`, optional `change_note`; creates a new revision |
 
 ### Worklogs
 

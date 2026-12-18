@@ -6,7 +6,7 @@
 
 > Последнее обновление: 2026-12-18. Источник данных: `upload/api/config/routes.php` и файлы маршрутов модулей.
 >
-> **Инвентарь маршрутов (2026-12-18):** ядро API: 1051 запись маршрутов (1207 операций method×route; 1191 операций OpenAPI и 16 явных внутренних исключений). Веб: 80 маршрутов. Legacy CRUD-алиасы помечены 🔄 и описаны там, где актуальны.
+> **Инвентарь маршрутов (2026-12-18):** ядро API: 1061 запись маршрутов (1216 операций method×route; 1200 операций OpenAPI и 16 явных внутренних исключений). Веб: 80 маршрутов. Legacy CRUD-алиасы помечены 🔄 и описаны там, где актуальны.
 
 ## Обзор
 
@@ -690,36 +690,41 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 ### Опыт агентов
 
-Self-scoped API структурированных эпизодов опыта (изолированы активным workspace и владельцем; внешние пользователи клиентского портала отклоняются). `PATCH`/`PUT` и `feedback` требуют `row_version` или `expected_row_version` / `If-Match`; при устаревшей версии возвращается `409 EXPERIENCE_VERSION_CONFLICT` с `meta.current_row_version`.
+Self-scoped API структурированных эпизодов опыта (изолированы активным workspace и владельцем; внешние пользователи клиентского портала отклоняются). `PATCH`/`PUT` и `feedback` требуют `row_version` или `expected_row_version` / `If-Match`; при устаревшей версии возвращается `409 EXPERIENCE_VERSION_CONFLICT` с `meta.current_row_version`. Запись возвращает `possible_duplicates` (нормализованное сходство токенов и совпадение `transfer_key`), `duplicates` показывает пары кандидатов, а `merge` заменяет дубликат (требуется `row_version`/`If-Match` дубликата), после чего тот скрывается из list/search, пока не передан `include_superseded=true`. Ответы содержат `lifecycle` (`age_days`, `decay_factor`, `quality_score`, `stale`), а `overview.quality` — количество активных/заменённых/устаревших/качественных, среднюю оценку, покрытие обратной связью и число пар дубликатов.
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|
-| GET | `/api/v1/agent-experience/overview` | Сводка опыта | Да | self | Всего эпизодов, распределение по `outcome`, агрегаты применимости и использованные `context_type` |
+| GET | `/api/v1/agent-experience/overview` | Сводка опыта | Да | self | Всего эпизодов, распределение по `outcome`, агрегаты применимости, использованные `context_type` и метрики качества `quality` |
+| GET | `/api/v1/agent-experience/duplicates` | Кандидаты в дубликаты | Да | self | Необязательный `threshold` (0.1–0.99, по умолчанию 0.65); пары по активным эпизодам владельца |
 | GET | `/api/v1/agent-experience` | Список/поиск | Да | self | Фильтры `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
 | POST | `/api/v1/agent-experience` | Записать эпизод | Да | self | Поля `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; связи с проектом/задачей проверяются по правам и object-level доступу |
 | GET | `/api/v1/agent-experience/{public_id}` | Эпизод | Да | self | Только свой эпизод в активном workspace |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Обновить эпизод | Да | self | `row_version` (или `If-Match`), optimistic locking |
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Оценка применимости | Да | self | `row_version`, `applied` (`true`/`false`), необязательный `note`; обновляет счётчики `applicability` |
+| POST | `/api/v1/agent-experience/{public_id}/merge` | Объединить дубликат | Да | self | Канонический `{public_id}`; `duplicate_public_id`, `row_version`/`If-Match` дубликата, необязательный `note`; помечает дубликат заменённым |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Удалить эпизод | Да | self | Без возможности восстановления |
 
 ### Уроки проектов (командные уроки с модерацией)
 
-Уроки проекта хранятся в таблице `project_lessons` и изолированы рабочим пространством и проектом (объектный доступ проверяется через `ProjectService::get`, внешние пользователи клиентского портала отклоняются). Участник проекта с доступом к проекту может предложить урок (`pending`); модератор проекта (создатель, руководитель проекта, руководитель команды проекта или пользователь с общесистемным `project.manage`) одобряет или отклоняет его. Одобренные уроки видны всем, у кого есть доступ к проекту; предложения `pending`/`rejected` видны только автору и модераторам. Редактирование отклонённого урока автором возвращает его на модерацию; одобренные уроки может изменять только модератор. `PATCH`/`PUT`, `approve` и `reject` требуют `row_version` (при расхождении — `409 LESSON_VERSION_CONFLICT` с `meta.current_row_version`), `reject` требует комментарий (`note`). Необязательное поле `source_experience_public_id` (`exp_...`) связывает урок с личным эпизодом опыта автора в том же рабочем пространстве: владение эпизодом проверяется сервером, менять или очищать связь может только автор урока (модератор — нет).
+Уроки проекта хранятся в таблице `project_lessons` и изолированы рабочим пространством и проектом (объектный доступ проверяется через `ProjectService::get`, внешние пользователи клиентского портала отклоняются). Участник проекта с доступом к проекту может предложить урок (`pending`); модератор проекта (создатель, руководитель проекта, руководитель команды проекта или пользователь с общесистемным `project.manage`) одобряет или отклоняет его. Одобренные уроки видны всем, у кого есть доступ к проекту; предложения `pending`/`rejected` видны только автору и модераторам. Редактирование отклонённого урока автором возвращает его на модерацию; одобренные уроки может изменять только модератор. `PATCH`/`PUT`, `approve` и `reject` требуют `row_version` (при расхождении — `409 LESSON_VERSION_CONFLICT` с `meta.current_row_version`), `reject` требует комментарий (`note`). Необязательное поле `source_experience_public_id` (`exp_...`) связывает урок с личным эпизодом опыта автора в том же рабочем пространстве: владение эпизодом проверяется сервером, менять или очищать связь может только автор урока (модератор — нет). Необязательное поле `task_public_id` (`tsk_...`) связывает урок с доступной задачей того же проекта (проверяется через `TaskService`). Предложение возвращает `possible_duplicates`; модератор может получить `duplicates`, `metrics` (статусы, доля одобрений, устаревшие одобренные, покрытие связями с задачей/опытом, пары дубликатов) и выполнить `merge` (канонический `{public_id}`, `duplicate_public_id`, `row_version`/`If-Match` дубликата). Заменённые уроки скрыты из списков; ответы содержат `lifecycle` с decay/freshness и `superseded_by_public_id`.
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/projects/{project_public_id}/lessons` | Список уроков проекта | Да | `project.manage` / `project.view` | Фильтры: `status` (`approved` по умолчанию, `pending`, `rejected`, `all`), `query`, `tag`, `transfer_key`, `limit`, `page`; немодераторы видят только одобренные уроки и собственные предложения |
-| POST | `/api/v1/projects/{project_public_id}/lessons` | Предложить урок | Да | `project.manage` / `project.view` | Поля: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160), необязательный `source_experience_public_id` (свой эпизод опыта); создаётся в статусе `pending` |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | Предложить урок | Да | `project.manage` / `project.view` | Поля: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160), необязательный `source_experience_public_id` (свой эпизод опыта), необязательный `task_public_id` (доступная задача того же проекта); создаётся в статусе `pending`, возвращает `possible_duplicates` |
+| GET | `/api/v1/projects/{project_public_id}/lessons/duplicates` | Кандидаты в дубликаты уроков | Да | `project.manage` / `project.view` | Необязательный `threshold`; пары по видимым актору урокам |
+| GET | `/api/v1/projects/{project_public_id}/lessons/metrics` | Метрики качества уроков | Да | `project.manage` / `project.view` | Активные/заменённые, статусы, доля одобрений, устаревшие одобренные, покрытие связями, пары дубликатов |
 | GET | `/api/v1/project-lessons/{public_id}` | Детали урока | Да | `project.manage` / `project.view` | Только доступный проект; `pending`/`rejected` — только автору и модераторам |
 | PATCH, PUT | `/api/v1/project-lessons/{public_id}` | Обновить урок | Да | `project.manage` / `project.view` | Автор: только `pending`/`rejected` (правка `rejected` возвращает `pending`); модератор: любой статус; обязательный `row_version` / `If-Match` |
 | POST | `/api/v1/project-lessons/{public_id}/approve` | Одобрить урок | Да | `project.manage` | Только модератор проекта; `row_version`, необязательный `note`; переход `pending` → `approved` |
 | POST | `/api/v1/project-lessons/{public_id}/reject` | Отклонить урок | Да | `project.manage` | Только модератор проекта; `row_version` и обязательный `note`; переход `pending` → `rejected` |
+| POST | `/api/v1/project-lessons/{public_id}/merge` | Объединить дубликат урока | Да | `project.manage` | Только модератор проекта; канонический `{public_id}`, `duplicate_public_id`, `row_version`/`If-Match` дубликата; помечает дубликат заменённым |
 | DELETE | `/api/v1/project-lessons/{public_id}` | Удалить урок | Да | `project.manage` / `project.view` | Автор может отозвать только свой `pending`/`rejected`; одобренные уроки удаляет только модератор (мягкое удаление) |
 
 ### Пользовательские MCP-плейбуки
 
 
-Управление пользовательскими playbook-промптами рабочего пространства (право `settings.manage`). Встроенные имена (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) зарезервированы; `name` после создания не изменяется; `PATCH`/`PUT` требует `row_version` / `expected_row_version` / `If-Match` (для API-key обязательно, при расхождении — `409 PLAYBOOK_VERSION_CONFLICT` с `meta.current_row_version`).
+Управление пользовательскими playbook-промптами рабочего пространства (право `settings.manage`). Встроенные имена (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) зарезервированы; `name` после создания не изменяется; `PATCH`/`PUT` требует `row_version` / `expected_row_version` / `If-Match` (для API-key обязательно, при расхождении — `409 PLAYBOOK_VERSION_CONFLICT` с `meta.current_row_version`). Каждое создание/обновление сохраняет неизменяемую версию; история поддерживает список версий, чтение версии, построчный diff между двумя версиями и восстановление как новой ревизии (требуется актуальный `row_version`/`If-Match`).
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|
@@ -728,6 +733,10 @@ Self-scoped API структурированных эпизодов опыта (
 | GET | `/api/v1/admin/agent-playbooks/{public_id}` | Плейбук | Да | `settings.manage` | Только своего workspace |
 | PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | Обновить плейбук | Да | `settings.manage` | `title`, `description`, `body_markdown`, `is_enabled`; обязательный `row_version` / `If-Match` |
 | DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | Удалить плейбук | Да | `settings.manage` | Плейбук исчезает из `prompts/list` и `prompts/get` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions` | История версий | Да | `settings.manage` | Неизменяемые снимки с `change_note` и `current_row_version` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions/{version}` | Снимок версии | Да | `settings.manage` | Полный снимок указанной версии |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/diff` | Diff версий | Да | `settings.manage` | Query `from` и `to` (по умолчанию последняя пара); флаги изменений по полям и построчные операции diff |
+| POST | `/api/v1/admin/agent-playbooks/{public_id}/restore` | Восстановить версию | Да | `settings.manage` | Тело `version`, актуальный `row_version`/`If-Match`, необязательный `change_note`; создаёт новую ревизию |
 
 ### Worklogs
 

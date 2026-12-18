@@ -15,4 +15,9 @@ return [
     'name_taken' => '同名 playbook 已存在。',
     'name_reserved' => '该名称已保留给内置 playbook。',
     'operation_failed' => 'Playbook 操作失败。',
+    'versions' => '已加载自定义 MCP playbook 版本',
+    'version_detail' => '已加载自定义 MCP playbook 版本',
+    'diff' => '已加载自定义 MCP playbook 版本差异',
+    'restored' => '已恢复自定义 MCP playbook',
+    'version_not_found' => '未找到自定义 MCP playbook 版本。',
 ];

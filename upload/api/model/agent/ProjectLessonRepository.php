@@ -16,7 +16,7 @@ use PDO;
 final class ProjectLessonRepository
 {
     private const UPDATABLE_COLUMNS = [
-        'title', 'situation', 'lesson', 'tags_json', 'transfer_key', 'source_experience_public_id', 'status',
+        'title', 'situation', 'lesson', 'tags_json', 'transfer_key', 'source_experience_public_id', 'task_public_id', 'status',
         'reviewed_by_user_id', 'reviewed_at', 'review_note',
     ];
 
@@ -30,12 +30,12 @@ final class ProjectLessonRepository
         $stmt = $this->pdo->prepare(
             'INSERT INTO project_lessons
              (public_id, organization_id, project_public_id, title, situation, lesson, tags_json,
-              transfer_key, source_experience_public_id, status, proposed_by_user_id, reviewed_by_user_id, reviewed_at, review_note,
-              row_version, deleted_at, created_at, updated_at)
+              transfer_key, source_experience_public_id, task_public_id, status, proposed_by_user_id, reviewed_by_user_id, reviewed_at, review_note,
+              row_version, superseded_by_public_id, superseded_at, deleted_at, created_at, updated_at)
              VALUES
              (:public_id, :organization_id, :project_public_id, :title, :situation, :lesson, :tags_json,
-              :transfer_key, :source_experience_public_id, :status, :proposed_by_user_id, NULL, NULL, NULL,
-              1, NULL, :created_at, :updated_at)'
+              :transfer_key, :source_experience_public_id, :task_public_id, :status, :proposed_by_user_id, NULL, NULL, NULL,
+              1, NULL, NULL, NULL, :created_at, :updated_at)'
         );
         $stmt->execute([
             ':public_id' => $data['public_id'],
@@ -47,6 +47,7 @@ final class ProjectLessonRepository
             ':tags_json' => $data['tags_json'],
             ':transfer_key' => $data['transfer_key'],
             ':source_experience_public_id' => $data['source_experience_public_id'] ?? null,
+            ':task_public_id' => $data['task_public_id'] ?? null,
             ':status' => $data['status'],
             ':proposed_by_user_id' => $data['proposed_by_user_id'],
             ':created_at' => $data['created_at'],
@@ -101,6 +102,7 @@ final class ProjectLessonRepository
             'l.organization_id = :organization_id',
             'l.project_public_id = :project_public_id',
             'l.deleted_at IS NULL',
+            'l.superseded_by_public_id IS NULL',
         ];
         $params = [
             ':organization_id' => $organizationId,
@@ -167,6 +169,76 @@ final class ProjectLessonRepository
         return [
             'items' => $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [],
             'total' => $total,
+        ];
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listForLifecycle(int $organizationId, string $projectPublicId): array
+    {
+        if ($organizationId <= 0 || $projectPublicId === '') {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT l.*, pu.public_id AS proposed_by_user_public_id, pu.full_name AS proposed_by_name
+             FROM project_lessons l
+             LEFT JOIN users pu ON pu.id = l.proposed_by_user_id
+             WHERE l.organization_id = :organization_id
+               AND l.project_public_id = :project_public_id
+               AND l.deleted_at IS NULL
+             ORDER BY l.updated_at DESC, l.id DESC
+             LIMIT 500'
+        );
+        $stmt->execute([':organization_id' => $organizationId, ':project_public_id' => $projectPublicId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * @return array{status:string,row:?array<string,mixed>,current_row_version:?int}
+     */
+    public function mergeInto(
+        int $organizationId,
+        string $duplicatePublicId,
+        string $canonicalPublicId,
+        int $expectedRowVersion,
+        string $now
+    ): array {
+        if ($organizationId <= 0 || $duplicatePublicId === '' || $canonicalPublicId === '') {
+            return ['status' => 'not_found', 'row' => null, 'current_row_version' => null];
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE project_lessons
+             SET superseded_by_public_id = :canonical,
+                 superseded_at = :now,
+                 row_version = row_version + 1,
+                 updated_at = :updated_at
+             WHERE organization_id = :organization_id
+               AND public_id = :duplicate
+               AND deleted_at IS NULL
+               AND row_version = :expected_row_version
+               AND superseded_by_public_id IS NULL'
+        );
+        $stmt->execute([
+            ':canonical' => $canonicalPublicId,
+            ':now' => $now,
+            ':updated_at' => $now,
+            ':organization_id' => $organizationId,
+            ':duplicate' => $duplicatePublicId,
+            ':expected_row_version' => $expectedRowVersion,
+        ]);
+        if ($stmt->rowCount() < 1) {
+            $current = $this->findByPublicId($organizationId, $duplicatePublicId);
+            if ($current === null) {
+                return ['status' => 'not_found', 'row' => null, 'current_row_version' => null];
+            }
+            if (($current['superseded_by_public_id'] ?? null) !== null) {
+                return ['status' => 'already_superseded', 'row' => null, 'current_row_version' => (int)$current['row_version']];
+            }
+            return ['status' => 'conflict', 'row' => null, 'current_row_version' => (int)$current['row_version']];
+        }
+        return [
+            'status' => 'ok',
+            'row' => $this->findByPublicId($organizationId, $duplicatePublicId),
+            'current_row_version' => $expectedRowVersion + 1,
         ];
     }
 

@@ -17,4 +17,8 @@ return [
     'version_conflict' => '该条目已被其他请求修改。请重新加载后重试。',
     'entity_not_found' => '未找到关联的 CRM 实体或无权访问。',
     'operation_failed' => '代理经验操作失败。',
+    'duplicates' => '已加载经验重复候选',
+    'merged' => '经验重复项已合并',
+    'already_superseded' => '该条目已被规范条目替代。',
+    'superseded_target' => '不能合并到已被替代的条目。',
 ];

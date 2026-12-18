@@ -4971,11 +4971,14 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_experience',
-            'Structured episodic experience store for AI agents, isolated to the authenticated user and active workspace. Record reusable engineering lessons with situation, action_taken, expected_result, actual_result, outcome (success|failure|partial|reverted), lesson, transfer_key, context_type, tags, confidence (1-5), optional project/task links and metadata. Search spans the caller\'s own tasks/projects for experience transfer with filters query, transfer_key, context_type, outcome, tag, project_public_id, task_public_id. update and feedback require row_version; feedback records applicability (applied true/false) with an optional note. Never store secrets or personal data.',
+            'Structured episodic experience store for AI agents, isolated to the authenticated user and active workspace. Record reusable engineering lessons with situation, action_taken, expected_result, actual_result, outcome (success|failure|partial|reverted), lesson, transfer_key, context_type, tags, confidence (1-5), optional project/task links and metadata. Search spans the caller\'s own tasks/projects for experience transfer with filters query, transfer_key, context_type, outcome, tag, project_public_id, task_public_id. update and feedback require row_version; feedback records applicability (applied true/false) with an optional note. duplicates finds similar episodes, merge marks a duplicate as superseded (requires duplicate row_version), metrics returns overview including decay/quality metrics; list/search exclude superseded episodes unless include_superseded=true. Never store secrets or personal data.',
             [
                 'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
-                'action' => ['type' => 'string', 'enum' => ['record', 'get', 'search', 'list', 'update', 'feedback', 'delete']],
+                'action' => ['type' => 'string', 'enum' => ['record', 'get', 'search', 'list', 'update', 'feedback', 'delete', 'duplicates', 'merge', 'metrics']],
                 'episode_public_id' => ['type' => 'string', 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Experience episode public id (exp_...).'],
+                'duplicate_public_id' => ['type' => 'string', 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Duplicate episode public id (exp_...) for merge action.'],
+                'threshold' => ['type' => 'number', 'minimum' => 0.1, 'maximum' => 0.99, 'description' => 'Similarity threshold for duplicates/search (default 0.65).'],
+                'include_superseded' => ['type' => 'boolean', 'description' => 'Include episodes superseded by a merge in list/search results (default false).'],
                 'context_type' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Environment or domain type, e.g. backend, frontend, mysql, mcp, testing, security (default: general).'],
                 'transfer_key' => ['type' => 'string', 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry" or "mcp:approval:replay".'],
                 'outcome' => ['type' => 'string', 'enum' => ['success', 'failure', 'partial', 'reverted'], 'description' => 'Observed result of the attempted action.'],
@@ -5002,11 +5005,11 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_project_lesson',
-            'Moderated team project lessons. Propose a reusable lesson for a project (starts pending moderation), list approved lessons plus the caller\'s own proposals, get details, update own pending/rejected proposals (editing a rejected proposal resubmits it), approve or reject as a project moderator, and delete/withdraw. Only approved lessons are visible to the project team; pending/rejected proposals are visible only to their author and project moderators. Approve/reject require a project moderator (project creator, manager or team manager). update/approve/reject require row_version. Never store secrets, credentials or personal data.',
+            'Moderated team project lessons. Propose a reusable lesson for a project (starts pending moderation; returns possible_duplicates), list approved lessons plus the caller\'s own proposals, get details, update own pending/rejected proposals (editing a rejected proposal resubmits it), approve or reject as a project moderator, and delete/withdraw. Only approved lessons are visible to the project team; pending/rejected proposals are visible only to their author and project moderators. Approve/reject require a project moderator (project creator, manager or team manager). update/approve/reject require row_version. duplicates finds similar visible lessons, merge marks a duplicate as superseded (moderator only, requires duplicate row_version), metrics returns status/freshness/link quality metrics. Lessons may link an accessible task_public_id in the same project. Never store secrets, credentials or personal data.',
             [
                 'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
-                'action' => ['type' => 'string', 'enum' => ['propose', 'list', 'get', 'update', 'approve', 'reject', 'delete']],
-                'project_public_id' => ['type' => 'string', 'pattern' => '^prj_[A-Za-z0-9]{1,60}$', 'description' => 'Project public id (prj_...). Required for propose and list.'],
+                'action' => ['type' => 'string', 'enum' => ['propose', 'list', 'get', 'update', 'approve', 'reject', 'delete', 'duplicates', 'merge', 'metrics']],
+                'project_public_id' => ['type' => 'string', 'pattern' => '^prj_[A-Za-z0-9]{1,60}$', 'description' => 'Project public id (prj_...). Required for propose, list, duplicates and metrics.'],
                 'lesson_public_id' => ['type' => 'string', 'pattern' => '^pls_[A-Za-z0-9]{1,60}$', 'description' => 'Lesson public id (pls_...) for get/update/approve/reject/delete.'],
                 'title' => ['type' => 'string', 'maxLength' => 200, 'description' => 'Short lesson title (required for propose).'],
                 'situation' => ['type' => ['string', 'null'], 'maxLength' => 4000, 'description' => 'Optional context: when and where this lesson applies.'],
@@ -5014,11 +5017,14 @@ $tools[] = $this->tool(
                 'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48], 'description' => 'Normalized lowercase tags for filtering.'],
                 'transfer_key' => ['type' => ['string', 'null'], 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry".'],
                 'source_experience_public_id' => ['type' => ['string', 'null'], 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Optional personal experience episode public id (exp_...) owned by the actor as provenance; only the author can change it.'],
+                'task_public_id' => ['type' => ['string', 'null'], 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$', 'description' => 'Optional linked task public id (tsk_...) in the same project; task access and project match are verified server-side.'],
+                'duplicate_public_id' => ['type' => 'string', 'pattern' => '^pls_[A-Za-z0-9]{1,60}$', 'description' => 'Duplicate lesson public id (pls_...) for merge action.'],
+                'threshold' => ['type' => 'number', 'minimum' => 0.1, 'maximum' => 0.99, 'description' => 'Similarity threshold for duplicates action (default 0.65).'],
                 'status' => ['type' => 'string', 'enum' => ['approved', 'pending', 'rejected', 'all'], 'description' => 'List filter (default approved; non-moderators always see only approved lessons and their own proposals).'],
                 'query' => ['type' => 'string', 'maxLength' => 500, 'description' => 'Substring search across title, situation, lesson, transfer_key and tags.'],
                 'tag' => ['type' => 'string', 'maxLength' => 48, 'description' => 'Exact tag filter for list.'],
                 'note' => ['type' => 'string', 'maxLength' => 1000, 'description' => 'Moderation note for approve (optional) or reject (required).'],
-                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update, approve and reject.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update, approve, reject and merge (duplicate lesson version).'],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20, 'description' => 'Page size for list.'],
                 'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1, 'description' => '1-based page for list.'],
             ],
@@ -10006,7 +10012,31 @@ $tools[] = $this->tool(
                         $filters[$field] = $arguments[$field];
                     }
                 }
+                if (!empty($arguments['include_superseded'])) {
+                    $filters['include_superseded'] = true;
+                }
                 return $service->search($organizationId, $actorId, $filters, $limit, $offset);
+            case 'duplicates':
+                $threshold = isset($arguments['threshold']) ? (float)$arguments['threshold'] : 0.65;
+                return $service->duplicates($organizationId, $actorId, $threshold);
+            case 'metrics':
+                return $service->overview($organizationId, $actorId);
+            case 'merge':
+                if ($episodeId === '' || empty($arguments['duplicate_public_id'])) {
+                    return ['error' => 'episode_public_id and duplicate_public_id are required for merge action.'];
+                }
+                $rowVersion = (int)($arguments['row_version'] ?? 0);
+                if ($rowVersion < 1) {
+                    return ['error' => 'row_version is required for merge action.'];
+                }
+                return $service->merge(
+                    $organizationId,
+                    $actorId,
+                    $episodeId,
+                    trim((string)$arguments['duplicate_public_id']),
+                    $rowVersion,
+                    isset($arguments['note']) ? (string)$arguments['note'] : null
+                );
             case 'update':
                 if ($episodeId === '') {
                     return ['error' => 'episode_public_id is required.'];
@@ -10052,7 +10082,7 @@ $tools[] = $this->tool(
                 }
                 return ['deleted' => $service->delete($organizationId, $actorId, $episodeId)];
             default:
-                return ['error' => 'Unknown action: ' . $action . '. Supported: record, get, search, list, update, feedback, delete.'];
+                return ['error' => 'Unknown action: ' . $action . '. Supported: record, get, search, list, update, feedback, delete, duplicates, merge, metrics.'];
         }
     }
 
@@ -10097,7 +10127,7 @@ $tools[] = $this->tool(
         switch ($action) {
             case 'propose':
                 $input = [];
-                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'] as $field) {
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id', 'task_public_id'] as $field) {
                     if (array_key_exists($field, $arguments)) {
                         $input[$field] = $arguments[$field];
                     }
@@ -10124,7 +10154,7 @@ $tools[] = $this->tool(
                     return ['error' => 'row_version is required for update action.'];
                 }
                 $input = [];
-                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'] as $field) {
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id', 'task_public_id'] as $field) {
                     if (array_key_exists($field, $arguments)) {
                         $input[$field] = $arguments[$field];
                     }
@@ -10153,8 +10183,27 @@ $tools[] = $this->tool(
                     return ['error' => 'lesson_public_id is required.'];
                 }
                 return $service->delete($organizationId, $actor, $lessonId);
+            case 'duplicates':
+                $threshold = isset($arguments['threshold']) ? (float)$arguments['threshold'] : 0.65;
+                return $service->duplicates($organizationId, $actor, $projectPublicId, $threshold);
+            case 'metrics':
+                return $service->metrics($organizationId, $actor, $projectPublicId);
+            case 'merge':
+                if ($lessonId === '' || empty($arguments['duplicate_public_id'])) {
+                    return ['error' => 'lesson_public_id and duplicate_public_id are required for merge action.'];
+                }
+                if (!array_key_exists('row_version', $arguments) || (int)$arguments['row_version'] < 1) {
+                    return ['error' => 'row_version is required for merge action.'];
+                }
+                return $service->merge(
+                    $organizationId,
+                    $actor,
+                    $lessonId,
+                    trim((string)$arguments['duplicate_public_id']),
+                    (int)$arguments['row_version']
+                );
             default:
-                return ['error' => 'Unknown action: ' . $action . '. Supported: propose, list, get, update, approve, reject, delete.'];
+                return ['error' => 'Unknown action: ' . $action . '. Supported: propose, list, get, update, approve, reject, delete, duplicates, merge, metrics.'];
         }
     }
 
@@ -10166,11 +10215,17 @@ $tools[] = $this->tool(
                 return $service;
             }
         }
+        $experience = $this->container->has('repository.agent_experience')
+            ? $this->container->get('repository.agent_experience')
+            : new \Api\Model\Agent\AgentExperienceRepository($this->pdo());
+        $tasks = $this->container->has('service.task') ? $this->container->get('service.task') : null;
         return new \Api\System\Library\Service\ProjectLessonService(
             new \Api\Model\Agent\ProjectLessonRepository($this->pdo()),
             $this->container->get('service.project'),
             new \Api\System\Library\Logger\JsonLogger([]),
-            'mcp'
+            'mcp',
+            $experience instanceof \Api\Model\Agent\AgentExperienceRepository ? $experience : null,
+            $tasks instanceof \Api\System\Library\Service\TaskService ? $tasks : null
         );
     }
 
