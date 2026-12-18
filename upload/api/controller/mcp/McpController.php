@@ -1519,11 +1519,11 @@ MD;
                 'limit' => ['type' => 'integer', 'minimum' => 1],
                 'page' => ['type' => 'integer', 'minimum' => 1],
             ], ['task_public_id']);
-            $tools[] = $this->tool('crm_update_comment', 'Update a task comment.', [
+            $tools[] = $this->tool('crm_update_comment', 'Update a task comment. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'body' => ['type' => 'string'],
                 'visibility' => ['type' => 'string', 'enum' => ['internal', 'public']],
-            ], ['public_id', 'body']);
+            ] + $this->rowVersionSchema(), ['public_id', 'body']);
             $tools[] = $this->tool('crm_delete_comment', 'Delete a task comment.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -2724,7 +2724,7 @@ MD;
 
         {
             $tools[] = $this->tool('crm_create_team', 'Create a team.', $this->teamSchema(), ['title']);
-            $tools[] = $this->tool('crm_update_team', 'Update safe team fields by public id.', ['public_id' => ['type' => 'string']] + $this->teamSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_team', 'Update safe team fields by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->teamSchema() + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -2740,12 +2740,12 @@ MD;
                 'code' => ['type' => 'string'],
                 'manager_user_id' => ['type' => 'integer'],
             ], ['title']);
-            $tools[] = $this->tool('crm_update_department', 'Update safe department fields by public id.', [
+            $tools[] = $this->tool('crm_update_department', 'Update safe department fields by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
                 'code' => ['type' => 'string'],
                 'manager_user_id' => ['type' => 'integer'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -4288,6 +4288,8 @@ $tools[] = $this->tool(
                 'token' => ['type' => 'string', 'description' => 'Login token factor value.'],
                 'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Ordered menu items.'],
                 'team_type' => ['type' => 'string', 'description' => 'Team type: team or department.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update_team/update_department.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on team and department updates.'],
                 'parent_public_id' => ['type' => 'string', 'description' => 'Parent team public_id.'],
                 'manager_user_public_id' => ['type' => 'string', 'description' => 'Team manager user public_id.'],
                 'member_user_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Team member user public_ids.'],
@@ -10683,7 +10685,8 @@ $tools[] = $this->tool(
             return ['error' => 'public_id and body are required.'];
         }
 
-        $input = ['body' => $body];
+        $input = $this->pick($arguments, ['row_version', 'expected_row_version']);
+        $input['body'] = $body;
         $visibility = trim((string)($arguments['visibility'] ?? ''));
         if ($visibility !== '') {
             $input['visibility'] = $visibility;
@@ -10693,6 +10696,13 @@ $tools[] = $this->tool(
         $service = $this->container->get('service.comment');
         $item = $service->update($publicId, $input, $this->actor());
 
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            return [
+                'error' => 'Conflict: The comment has been modified by another request (row_version mismatch).',
+                'code' => 'ROW_VERSION_CONFLICT',
+                'status' => 409,
+            ];
+        }
         return is_array($item) ? ['comment' => $this->publicData($item)] : ['error' => 'Comment not found.'];
     }
 
@@ -12886,7 +12896,7 @@ $tools[] = $this->tool(
 
     private function crmUpdateTeam(array $arguments): array
     {
-        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        $publicId = $this->argumentPublicId($arguments, ['public_id', 'team_public_id']);
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
@@ -12894,7 +12904,14 @@ $tools[] = $this->tool(
         /** @var TeamService $service */
         $service = $this->container->get('service.team');
         $team = $service->update($publicId, $this->teamInput($arguments), $this->actor());
-        return $team ? ['team' => $this->publicData($team)] : ['error' => 'Team not found.'];
+        if ($team === 'ROW_VERSION_CONFLICT') {
+            return [
+                'error' => 'Conflict: The team has been modified by another request (row_version mismatch).',
+                'code' => 'ROW_VERSION_CONFLICT',
+                'status' => 409,
+            ];
+        }
+        return is_array($team) ? ['team' => $this->publicData($team)] : ['error' => 'Team not found.'];
     }
 
     private function crmListDepartments(array $arguments): array
@@ -12930,7 +12947,7 @@ $tools[] = $this->tool(
 
     private function crmUpdateDepartment(array $arguments): array
     {
-        $publicId = $this->argumentPublicId($arguments, ['public_id']);
+        $publicId = $this->argumentPublicId($arguments, ['public_id', 'department_public_id']);
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
@@ -12938,7 +12955,14 @@ $tools[] = $this->tool(
         /** @var DepartmentService $service */
         $service = $this->container->get('service.department');
         $department = $service->update($publicId, $this->departmentInput($arguments), $this->actor());
-        return $department ? ['department' => $this->publicData($department)] : ['error' => 'Department not found.'];
+        if ($department === 'ROW_VERSION_CONFLICT') {
+            return [
+                'error' => 'Conflict: The department has been modified by another request (row_version mismatch).',
+                'code' => 'ROW_VERSION_CONFLICT',
+                'status' => 409,
+            ];
+        }
+        return is_array($department) ? ['department' => $this->publicData($department)] : ['error' => 'Department not found.'];
     }
 
     private function crmListCounterparties(array $arguments): array
@@ -19592,13 +19616,14 @@ $tools[] = $this->tool(
     {
         return $this->pick($arguments, [
             'title', 'team_type', 'code', 'parent_public_id', 'manager_user_public_id', 'member_user_public_ids',
+            'row_version', 'expected_row_version',
         ]);
     }
 
     private function departmentInput(array $arguments): array
     {
         return $this->pick($arguments, [
-            'title', 'code', 'manager_user_id',
+            'title', 'code', 'manager_user_id', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -21496,6 +21521,9 @@ $tools[] = $this->tool(
                 'counterparty' => $this->container->get('service.counterparty')->get($publicId, $actor),
                 'company' => $this->container->get('service.company')->get($publicId, $actor),
                 'contact' => $this->container->get('service.contact')->get($publicId, $actor),
+                'team' => $this->container->get('service.team')->get($publicId, $actor),
+                'department' => $this->container->get('service.department')->get($publicId, $actor),
+                'comment' => $this->container->get('service.comment')->get($publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;

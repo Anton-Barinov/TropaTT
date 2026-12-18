@@ -89,7 +89,8 @@ final class TeamService
         return $this->decorateTeam($team, $actor);
     }
 
-    public function update(string $publicId, array $input, array $actor): ?array
+    /** @return array<string,mixed>|string|null */
+    public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $team = $this->teams->findByPublicId($publicId, $this->organizationId($actor));
         if (!$team || !$this->canManage($team, $actor)) {
@@ -98,6 +99,14 @@ final class TeamService
         $isRootActor = !empty($actor['is_root']);
         if (($team['organization_id'] ?? null) === null && !$isRootActor) {
             return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($team['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $beforeMemberIds = $this->memberIds($team['member_user_ids'] ?? null);
@@ -150,7 +159,13 @@ final class TeamService
             $pdo->beginTransaction();
         }
         try {
-            $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor), $isRootActor);
+            $updatedRow = $this->teams->updateByPublicId($publicId, $set, $this->organizationId($actor), $isRootActor, $expectedRowVersion);
+            if (!$updatedRow && $expectedRowVersion !== null) {
+                if ($ownTransaction) {
+                    $pdo->rollBack();
+                }
+                return 'ROW_VERSION_CONFLICT';
+            }
 
             $updated = $this->teams->findByPublicId($publicId, $this->organizationId($actor));
             if (!$updated) {

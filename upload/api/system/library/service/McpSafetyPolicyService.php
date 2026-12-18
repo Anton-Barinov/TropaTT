@@ -29,6 +29,11 @@ final class McpSafetyPolicyService
         'crm_task' => [
             'update' => 'crm_update_task',
             'move' => 'crm_move_task',
+            'update_comment' => 'crm_update_comment',
+        ],
+        'crm_people' => [
+            'update_team' => 'crm_update_team',
+            'update_department' => 'crm_update_department',
         ],
         'crm_project' => [
             'update' => 'crm_update_project',

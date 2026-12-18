@@ -98,10 +98,20 @@ final class DepartmentController extends BaseController
         }
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'department');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+
         /** @var DepartmentService $service */
         $service = $this->container->get('service.department');
-        $item = $service->update((string)$params['public_id'], $this->request()->allInput(), $auth['user']);
+        $item = $service->update((string)$params['public_id'], $input, $auth['user']);
 
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $auth['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$item) {
             return $this->error('DEPARTMENT_NOT_FOUND', $this->t('department/messages.not_found'), 404, [
                 'department' => [$this->t('department/messages.not_found')],

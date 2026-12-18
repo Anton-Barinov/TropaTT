@@ -161,7 +161,7 @@ Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `
 
 ### Strict optimistic concurrency
 
-Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact` plus the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`). A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`), `crm_people` (`update_team`, `update_department`) and `crm_task` (`update_comment`). A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Destructive action approvals
 
@@ -428,7 +428,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_task_activity` | Task change history | task.manage | none |
 | `crm_list_task_comments` | List task comments | task.manage | none |
 | `crm_add_task_comment` | Add task comment | task.manage | create |
-| `crm_update_comment` | Update comment | task.manage | update |
+| `crm_update_comment` | Update comment (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_delete_comment` | Delete comment | task.manage | delete |
 | `crm_get_comment_draft` | Task comment draft | task.manage | none |
 | `crm_save_comment_draft` | Save comment draft | task.manage | data change |
@@ -554,12 +554,12 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_teams` | List teams | auth | none |
 | `crm_get_team` | Get team | auth | none |
 | `crm_create_team` | Create team | team.manage | create |
-| `crm_update_team` | Update team | team.manage | update |
+| `crm_update_team` | Update team (requires `row_version` / `If-Match`) | team.manage | update |
 | `crm_delete_team` | Delete team | team.manage | delete |
 | `crm_list_departments` | List departments | department.manage | none |
 | `crm_get_department` | Get department | department.manage | none |
 | `crm_create_department` | Create department | department.manage | create |
-| `crm_update_department` | Update department | department.manage | update |
+| `crm_update_department` | Update department (requires `row_version` / `If-Match`) | department.manage | update |
 | `crm_delete_department` | Delete department | department.manage | delete |
 
 ### Roles & Permissions

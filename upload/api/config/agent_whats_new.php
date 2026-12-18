@@ -5,6 +5,23 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'optimistic-locking-teams-comments',
+            'since' => '2026-12-18',
+            'title' => 'Strict optimistic locking for teams, departments and task comments',
+            'summary' => 'teams (including departments) and task comments now carry row_version. REST updates accept row_version/expected_row_version/If-Match and API-key updates require it by default; stale writes return 409 ROW_VERSION_CONFLICT with meta.current_row_version. MCP tools crm_update_team/crm_update_department/crm_update_comment, crm_people update_team/update_department and crm_task update_comment enforce strict optimistic concurrency and resolve current_row_version on conflict. Comment lists include row_version.',
+            'for_agents' => 'Before updating a team, department or comment, read current row_version from the get/list tool response and pass row_version (or expected_row_version/If-Match). On ROW_VERSION_CONFLICT reload the record with the returned current_row_version, reconcile the change and retry instead of overwriting.',
+            'permission' => '',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_update_team',
+                'crm_update_department',
+                'crm_update_comment',
+                'crm_people',
+                'crm_task',
+            ],
+        ],
+        [
             'id' => 'custom-mcp-playbooks',
             'since' => '2026-12-18',
             'title' => 'Workspace custom MCP playbooks',

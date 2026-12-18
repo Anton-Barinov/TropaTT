@@ -176,7 +176,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 ### Оптимистичная блокировка (STORM)
 
-Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
+Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, команды/отделы (`teams`/`departments`) и комментарии задач (`comments`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
 - При получении сущности клиент фиксирует её `row_version` (также возвращается в `meta.row_version` ответа).
 - При отправке изменений (`PATCH` / `PUT`) передаётся `row_version`, его алиас `expected_row_version` или HTTP-заголовок `If-Match: "3"` (weak `W/"3"` допускается).
 - Некорректное/противоречивое предусловие возвращает `400 INVALID_ROW_VERSION`. Если сущность успела измениться другим пользователем, сервер возвращает `409 ROW_VERSION_CONFLICT` (для спецификаций — `409 SPEC_VERSION_CONFLICT`) с `meta.current_row_version`.
@@ -337,12 +337,12 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/teams` 🔄 | Список команд | Да | `team.manage` | — |
 | POST | `/api/v1/teams` 🔄 | Создание команды | Да | `team.manage` | — |
 | GET | `/api/v1/teams/{public_id}` 🔄 | Детали команды | Да | `team.manage` | — |
-| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | Обновление команды | Да | `team.manage` | — |
+| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | Обновление команды | Да | `team.manage` | Optimistic locking (`row_version`); API-key требует предусловие |
 | DELETE | `/api/v1/teams/{public_id}` 🔄 | Удаление команды | Да | `team.manage` | — |
 | GET | `/api/v1/departments` 🔄 | Список отделов | Да | `department.manage` | — |
 | POST | `/api/v1/departments` 🔄 | Создание отдела | Да | `department.manage` | — |
 | GET | `/api/v1/departments/{public_id}` 🔄 | Детали отдела | Да | `department.manage` | — |
-| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | Обновление отдела | Да | `department.manage` | — |
+| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | Обновление отдела | Да | `department.manage` | Optimistic locking (`row_version`) |
 | DELETE | `/api/v1/departments/{public_id}` 🔄 | Удаление отдела | Да | `department.manage` | — |
 
 ### Companies, Clients, Contacts, Counterparties
@@ -498,8 +498,8 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|
-| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | Обновление комментария | Да | — | — |
-| DELETE | `/api/v1/comments/{public_id}` 🔄 | Удаление комментария | Да | — | — |
+| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | Обновление комментария | Да | — | Optimistic locking (`row_version`); автор или участник задачи |
+| DELETE | `/api/v1/comments/{public_id}` 🔄 | Удаление комментария | Да | — | Мягкое удаление; увеличивает `row_version` |
 
 ### Comment Drafts
 
