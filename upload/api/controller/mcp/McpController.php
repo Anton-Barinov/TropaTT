@@ -6011,7 +6011,10 @@ $tools[] = $this->tool(
      */
     private function validateToolOutputContract(string $toolName, array $arguments, array $result): array
     {
-        if ($toolName === '' || !isset($result['structuredContent']) || isset($result['jsonrpc_error'])) {
+        if ($toolName === '' || !isset($result['structuredContent']) || isset($result['jsonrpc_error']) || !empty($result['isError'])) {
+            return $result;
+        }
+        if (is_array($result['structuredContent']) && array_key_exists('error', $result['structuredContent'])) {
             return $result;
         }
         $error = \Api\System\Library\Service\McpOutputSchemaService::validateInvocation(
