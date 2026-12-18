@@ -586,8 +586,7 @@ final class ApiClientService
             return null;
         }
         $effectiveCodes = $baseCodes;
-        foreach ([$clientScopes, $keyScopes] as $restriction) {
-            $codes = is_array($restriction) ? $restriction : [];
+        foreach ([$clientScopes, $keyScopes] as $codes) {
             if ($codes === [] || $codes === ['*']) {
                 continue;
             }
@@ -803,8 +802,7 @@ final class ApiClientService
     /** @param array<int,string> $clientScopes @param array<int,string> $keyScopes */
     private function restrictionApplied(array $clientScopes, array $keyScopes): bool
     {
-        foreach ([$clientScopes, $keyScopes] as $restriction) {
-            $codes = is_array($restriction) ? $restriction : [];
+        foreach ([$clientScopes, $keyScopes] as $codes) {
             if ($codes !== [] && $codes !== ['*']) {
                 return true;
             }
