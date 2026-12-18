@@ -1963,6 +1963,18 @@ final class App
             $c->get('request')->requestId
         ));
 
+        $this->container->factory('repository.agent_playbook', fn(Container $c) => new \Api\Model\Agent\AgentPlaybookRepository($c->get('db.pdo')));
+
+        $this->container->factory('service.agent_playbook', fn(Container $c) => new \Api\System\Library\Service\AgentPlaybookService(
+            $c->get('repository.agent_playbook')
+        ));
+
+        $this->container->factory('service.agent_playbook_admin', fn(Container $c) => new \Api\System\Library\Service\AgentPlaybookAdminService(
+            $c->get('repository.agent_playbook'),
+            $c->get('logger'),
+            $c->get('request')->requestId
+        ));
+
         $this->container->factory('service.spec', fn(Container $c) => new \Api\System\Library\Service\SpecService(
             $c->get('db.pdo')
         ));

@@ -1,0 +1,254 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use Api\Model\Agent\AgentPlaybookRepository;
+use Api\System\Library\Logger\JsonLogger;
+use InvalidArgumentException;
+use PDOException;
+
+/**
+ * Workspace-scoped administration of custom MCP playbook prompts.
+ *
+ * Built-in prompt names are reserved and cannot be overridden. Custom prompts
+ * expose one optional `context` argument and are returned by prompts/list and
+ * prompts/get only while enabled.
+ */
+final class AgentPlaybookAdminService
+{
+    private const MAX_NAME = 64;
+    private const MAX_TITLE = 160;
+    private const MAX_DESCRIPTION = 500;
+    private const MAX_BODY = 16000;
+
+    public function __construct(
+        private readonly AgentPlaybookRepository $repo,
+        private readonly JsonLogger $logger,
+        private readonly string $requestId,
+    ) {
+    }
+
+    /** @return array<string,mixed> */
+    public function list(int $organizationId): array
+    {
+        if ($organizationId <= 0) {
+            return ['error' => 'PLAYBOOK_ACCESS_DENIED'];
+        }
+        $items = array_map(fn(array $row): array => $this->formatRow($row), $this->repo->listByOrganization($organizationId, true));
+        return ['items' => $items];
+    }
+
+    /** @return array<string,mixed>|null */
+    public function get(int $organizationId, string $publicId): ?array
+    {
+        if ($organizationId <= 0 || !$this->validPublicId($publicId)) {
+            return null;
+        }
+        $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+        return $row !== null ? $this->formatRow($row) : null;
+    }
+
+    /** @param array<string,mixed> $input @return array<string,mixed> */
+    public function create(int $organizationId, int $actorId, array $input): array
+    {
+        if ($organizationId <= 0 || $actorId <= 0) {
+            return ['error' => 'PLAYBOOK_ACCESS_DENIED'];
+        }
+        try {
+            $name = $this->normalizeName($input['name'] ?? null);
+            if ((new AgentPlaybookService())->isBuiltinName($name)) {
+                return ['error' => 'PLAYBOOK_NAME_RESERVED'];
+            }
+            $title = $this->normalizeText($input['title'] ?? null, self::MAX_TITLE, true, 'INVALID_PLAYBOOK_TITLE');
+            $description = $this->normalizeText($input['description'] ?? null, self::MAX_DESCRIPTION, true, 'INVALID_PLAYBOOK_DESCRIPTION');
+            $body = $this->normalizeText($input['body_markdown'] ?? null, self::MAX_BODY, true, 'INVALID_PLAYBOOK_BODY');
+            $enabled = array_key_exists('is_enabled', $input)
+                ? $this->normalizeEnabled($input['is_enabled'])
+                : 1;
+            if ($this->repo->findByOrganizationAndName($organizationId, $name) !== null) {
+                return ['error' => 'PLAYBOOK_NAME_TAKEN'];
+            }
+            $now = gmdate('Y-m-d H:i:s');
+            $publicId = 'pbk_' . bin2hex(random_bytes(8));
+            try {
+                $this->repo->insert([
+                    'public_id' => $publicId,
+                    'organization_id' => $organizationId,
+                    'name' => $name,
+                    'title' => $title,
+                    'description' => $description,
+                    'body_markdown' => $body,
+                    'is_enabled' => $enabled,
+                    'created_by_user_id' => $actorId,
+                    'updated_by_user_id' => $actorId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            } catch (PDOException $e) {
+                if ((string)$e->getCode() === '23000' || (int)($e->errorInfo[1] ?? 0) === 1062) {
+                    return ['error' => 'PLAYBOOK_NAME_TAKEN'];
+                }
+                throw $e;
+            }
+            $this->logger->info('agent_playbook_created', [
+                'organization_id' => $organizationId,
+                'actor_user_id' => $actorId,
+                'public_id' => $publicId,
+                'name' => $name,
+                'request_id' => $this->requestId,
+            ]);
+            $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+            return ['playbook' => $this->formatRow($row ?? [])];
+        } catch (InvalidArgumentException $e) {
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    /** @param array<string,mixed> $input @return array<string,mixed> */
+    public function update(int $organizationId, int $actorId, string $publicId, int $expectedRowVersion, array $input): array
+    {
+        if ($organizationId <= 0 || $actorId <= 0) {
+            return ['error' => 'PLAYBOOK_ACCESS_DENIED'];
+        }
+        if (!$this->validPublicId($publicId)) {
+            return ['error' => 'INVALID_PLAYBOOK_ID'];
+        }
+        if ($expectedRowVersion < 1) {
+            return ['error' => 'INVALID_PLAYBOOK_ROW_VERSION'];
+        }
+        try {
+            $fields = [];
+            if (array_key_exists('title', $input)) {
+                $fields['title'] = $this->normalizeText($input['title'], self::MAX_TITLE, true, 'INVALID_PLAYBOOK_TITLE');
+            }
+            if (array_key_exists('description', $input)) {
+                $fields['description'] = $this->normalizeText($input['description'], self::MAX_DESCRIPTION, true, 'INVALID_PLAYBOOK_DESCRIPTION');
+            }
+            if (array_key_exists('body_markdown', $input)) {
+                $fields['body_markdown'] = $this->normalizeText($input['body_markdown'], self::MAX_BODY, true, 'INVALID_PLAYBOOK_BODY');
+            }
+            if (array_key_exists('is_enabled', $input)) {
+                $fields['is_enabled'] = $this->normalizeEnabled($input['is_enabled']);
+            }
+            if (array_key_exists('name', $input)) {
+                $current = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+                if ($current !== null && trim((string)$input['name']) !== (string)$current['name']) {
+                    return ['error' => 'INVALID_PLAYBOOK_UPDATE'];
+                }
+            }
+            if ($fields === []) {
+                return ['error' => 'INVALID_PLAYBOOK_UPDATE'];
+            }
+            $result = $this->repo->updateByPublicId(
+                $organizationId,
+                $publicId,
+                $expectedRowVersion,
+                $fields,
+                $actorId,
+                gmdate('Y-m-d H:i:s')
+            );
+            if ($result['status'] === 'not_found') {
+                return ['error' => 'PLAYBOOK_NOT_FOUND'];
+            }
+            if ($result['status'] === 'conflict') {
+                return [
+                    'error' => 'PLAYBOOK_VERSION_CONFLICT',
+                    'current_row_version' => $result['current_row_version'],
+                ];
+            }
+            $this->logger->info('agent_playbook_updated', [
+                'organization_id' => $organizationId,
+                'actor_user_id' => $actorId,
+                'public_id' => $publicId,
+                'fields' => array_keys($fields),
+                'request_id' => $this->requestId,
+            ]);
+            return ['playbook' => $this->formatRow($result['row'] ?? [])];
+        } catch (InvalidArgumentException $e) {
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    public function delete(int $organizationId, int $actorId, string $publicId): bool
+    {
+        if ($organizationId <= 0 || $actorId <= 0 || !$this->validPublicId($publicId)) {
+            return false;
+        }
+        $deleted = $this->repo->deleteByPublicId($organizationId, $publicId);
+        if ($deleted) {
+            $this->logger->info('agent_playbook_deleted', [
+                'organization_id' => $organizationId,
+                'actor_user_id' => $actorId,
+                'public_id' => $publicId,
+                'request_id' => $this->requestId,
+            ]);
+        }
+        return $deleted;
+    }
+
+    private function normalizeName(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('INVALID_PLAYBOOK_NAME');
+        }
+        $name = mb_strtolower(trim($value), 'UTF-8');
+        if (strlen($name) > self::MAX_NAME || preg_match('/\A[a-z0-9][a-z0-9_-]{2,63}\z/', $name) !== 1) {
+            throw new InvalidArgumentException('INVALID_PLAYBOOK_NAME');
+        }
+        return $name;
+    }
+
+    private function normalizeText(mixed $value, int $maxChars, bool $required, string $error): string
+    {
+        if (!is_string($value)) {
+            throw new InvalidArgumentException($error);
+        }
+        $value = trim($value);
+        if ($value === '') {
+            if ($required) {
+                throw new InvalidArgumentException($error);
+            }
+            return '';
+        }
+        if (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0") || mb_strlen($value, 'UTF-8') > $maxChars) {
+            throw new InvalidArgumentException($error);
+        }
+        return $value;
+    }
+
+    private function normalizeEnabled(mixed $value): int
+    {
+        if (is_bool($value)) {
+            return $value ? 1 : 0;
+        }
+        if ($value === 1 || $value === '1' || $value === true) {
+            return 1;
+        }
+        if ($value === 0 || $value === '0' || $value === false) {
+            return 0;
+        }
+        throw new InvalidArgumentException('INVALID_PLAYBOOK_ENABLED');
+    }
+
+    private function validPublicId(string $publicId): bool
+    {
+        return preg_match('/\Apbk_[A-Za-z0-9]{1,60}\z/', $publicId) === 1;
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function formatRow(array $row): array
+    {
+        return [
+            'public_id' => (string)($row['public_id'] ?? ''),
+            'name' => (string)($row['name'] ?? ''),
+            'title' => (string)($row['title'] ?? ''),
+            'description' => (string)($row['description'] ?? ''),
+            'body_markdown' => (string)($row['body_markdown'] ?? ''),
+            'is_enabled' => ((int)($row['is_enabled'] ?? 0)) === 1,
+            'row_version' => (int)($row['row_version'] ?? 1),
+            'created_at' => (string)($row['created_at'] ?? ''),
+            'updated_at' => (string)($row['updated_at'] ?? ''),
+        ];
+    }
+}

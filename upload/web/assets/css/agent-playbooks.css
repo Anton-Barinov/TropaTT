@@ -1,0 +1,216 @@
+/* Workspace custom MCP playbooks administration. */
+.crm-playbooks-page {
+  min-width: 0;
+}
+
+.crm-playbooks-page .crm-page-head {
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.crm-playbooks-page .crm-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.crm-playbooks-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--crm-primary-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-accent-bg);
+  color: var(--crm-text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.crm-playbooks-hint i {
+  margin-top: 0.2rem;
+  color: var(--crm-accent-strong);
+}
+
+.crm-playbooks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 180px;
+}
+
+.crm-playbooks-card {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-surface);
+}
+
+.crm-playbooks-card.is-disabled {
+  opacity: 0.78;
+}
+
+.crm-playbooks-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.75rem 0.85rem;
+}
+
+.crm-playbooks-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.crm-playbooks-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--crm-accent-strong);
+  overflow-wrap: anywhere;
+}
+
+.crm-playbooks-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+
+.crm-playbooks-card-desc {
+  font-size: 0.84rem;
+  color: var(--crm-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.crm-playbooks-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.74rem;
+  color: var(--crm-text-muted);
+}
+
+.crm-playbooks-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--crm-border);
+}
+
+.crm-playbooks-status.is-enabled {
+  border-color: #b7e1c9;
+  background: #eef9f2;
+  color: #1e7a4b;
+}
+
+.crm-playbooks-status.is-disabled {
+  background: var(--crm-bg-secondary);
+  color: var(--crm-text-muted);
+}
+
+.crm-playbooks-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.45rem 0.45rem 0 0;
+}
+
+.crm-playbooks-loading,
+.crm-playbooks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 2.2rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--crm-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-surface);
+  color: var(--crm-text-muted);
+}
+
+.crm-playbooks-loading i {
+  color: var(--crm-accent);
+}
+
+.crm-playbooks-empty strong {
+  font-size: 1rem;
+  color: var(--crm-text);
+}
+
+.crm-playbooks-empty p {
+  margin: 0;
+  max-width: 560px;
+  font-size: 0.86rem;
+}
+
+.crm-playbooks-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.crm-playbooks-body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.crm-playbooks-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: min(360px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.crm-playbooks-toast-item {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--crm-border);
+  background: var(--crm-surface);
+  color: var(--crm-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  overflow-wrap: anywhere;
+}
+
+.crm-playbooks-toast-item.is-success { border-color: #b7e1c9; }
+.crm-playbooks-toast-item.is-error { border-color: var(--crm-danger-border); }
+
+@media (max-width: 767.98px) {
+  .crm-playbooks-page .crm-page-actions {
+    width: 100%;
+  }
+  .crm-playbooks-page .crm-page-actions .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+  .crm-playbooks-card {
+    flex-direction: column;
+  }
+  .crm-playbooks-actions {
+    padding: 0 0.45rem 0.45rem;
+  }
+  .crm-playbooks-toast {
+    left: 1rem;
+    right: 1rem;
+    max-width: none;
+  }
+}

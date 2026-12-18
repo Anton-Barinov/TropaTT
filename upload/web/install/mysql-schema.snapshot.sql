@@ -3934,6 +3934,28 @@ CREATE TABLE IF NOT EXISTS `yandex_calendar_sources` (
 
 
 -- Agent swarm coordination snapshot schema (same shape as AgentSwarmCoordinationMigration)
+CREATE TABLE IF NOT EXISTS `agent_playbooks` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `organization_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(64) NOT NULL,
+  `title` varchar(160) NOT NULL,
+  `description` varchar(500) NOT NULL,
+  `body_markdown` mediumtext NOT NULL,
+  `is_enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
+  `created_by_user_id` bigint(20) unsigned DEFAULT NULL,
+  `updated_by_user_id` bigint(20) unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_agent_playbooks_public_id` (`public_id`),
+  UNIQUE KEY `uq_agent_playbooks_org_name` (`organization_id`,`name`),
+  KEY `idx_agent_playbooks_org_enabled` (`organization_id`,`is_enabled`,`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `organization_id` bigint(20) unsigned NOT NULL,
@@ -4145,7 +4167,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW()),
 ('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW()),
 ('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW()),
-('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW());
+('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW()),
+('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW());
 
 
 -- Baseline core permissions

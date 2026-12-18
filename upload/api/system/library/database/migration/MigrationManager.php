@@ -157,6 +157,7 @@ final class MigrationManager
             new DefaultRolePermissionsMigration(),
             new AgentExperienceMigration(),
             new CoreEntityRowVersionMigration(),
+            new AgentPlaybookMigration(),
         ];
     }
 

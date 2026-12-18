@@ -685,7 +685,20 @@ Authorization: Bearer <token>
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | 适用性反馈 | 是 | self | `row_version`、`applied`（`true`/`false`）、可选 `note`；更新 `applicability` 计数 |
 | DELETE | `/api/v1/agent-experience/{public_id}` | 删除条目 | 是 | self | 不可恢复 |
 
+### 自定义 MCP playbook
+
+工作空间自定义 playbook 提示词管理（权限 `settings.manage`）。内置名称（`experience_transfer`、`bug_fix`、`spec_change`、`swarm_plan`、`review_gate`）已保留；`name` 创建后不可修改；`PATCH`/`PUT` 需要 `row_version` / `expected_row_version` / `If-Match`（API 密钥默认必须，过期版本返回带 `meta.current_row_version` 的 `409 PLAYBOOK_VERSION_CONFLICT`）。
+
+| 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
+|------|------|------|:---:|------|------|
+| GET | `/api/v1/admin/agent-playbooks` | 列表 | 是 | `settings.manage` | 当前工作空间的全部自定义 playbook（包括已停用） |
+| POST | `/api/v1/admin/agent-playbooks` | 创建 | 是 | `settings.manage` | 字段：`name`（`[a-z0-9][a-z0-9_-]{2,63}`）、`title`、`description`、`body_markdown`、`is_enabled` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}` | 详情 | 是 | `settings.manage` | 仅当前工作空间 |
+| PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | 更新 | 是 | `settings.manage` | `title`、`description`、`body_markdown`、`is_enabled`；必需 `row_version` / `If-Match` |
+| DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | 删除 | 是 | `settings.manage` | 从 `prompts/list` 和 `prompts/get` 中移除 |
+
 ### 工时记录
+
 
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |

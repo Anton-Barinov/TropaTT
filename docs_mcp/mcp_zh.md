@@ -16,7 +16,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 通知 | 仅 legacy |
 | MCP 工具 | 完整目录 745 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（61 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
 | MCP 资源 | 9（按权限过滤）+ 4 个实体 URI 模板（`resources/templates/list`） |
-| MCP Prompts | 5 个内置工程 playbook（`prompts/list`、`prompts/get`） |
+| MCP Prompts | 5 个内置工程 playbook + 工作空间自定义 playbook（`prompts/list`、`prompts/get`） |
 
 ---
 
@@ -1345,7 +1345,7 @@ MCP 资源为只读，通过 tropatt:// URI 提供。
 | `swarm_plan` | `goal` | 将工作拆分为互不重叠且可验证的切片，通过 lease/claim/events（或在 swarm 能力未启用时使用 lease/journal/chat）协调集群并保持架构完整性 |
 | `review_gate` | `change` | 在合并/发布前基于精确 diff、测试、安全、共享主机限制和文档进行独立评审 |
 
-`prompts/get` 返回单条指令消息；传入的参数会作为明确标记的不可信用户上下文附加（最多 2000 字符）。未知 prompt 或无效参数返回 JSON-RPC `-32602`。
+`prompts/get` 返回单条指令消息；传入的参数会作为明确标记的不可信用户上下文附加（最多 2000 字符）。未知 prompt 或无效参数返回 JSON-RPC `-32602`。 工作空间管理员（`settings.manage`）可在“管理 → MCP playbook”或通过 REST `/api/v1/admin/agent-playbooks`（`GET/POST`、`GET/PATCH/DELETE /{public_id}`）创建自定义 playbook。内置名称保留且不可覆盖；自定义名称匹配 `[a-z0-9][a-z0-9_-]{2,63}`，创建后不可修改。自定义 playbook 提供一个可选参数 `context`；文本中的 `{{context}}` 会替换为该上下文，无占位符时将上下文作为不可信数据追加到末尾。只有当前工作空间已启用的 playbook 会出现在 `prompts/list` 和 `prompts/get` 中。
 
 ---
 

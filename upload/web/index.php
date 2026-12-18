@@ -998,6 +998,7 @@ $adminRoutePermissions = [
     'admin-jobs' => ['logs.view', 'import.manage', 'export.manage', 'ai.view_cron_results'],
     'admin-ai' => ['ai.admin'],
     'admin-workflow' => ['settings.manage'],
+    'admin-agent-playbooks' => ['settings.manage'],
     'admin-sla' => ['settings.manage'],
     'admin-custom-fields' => ['settings.manage'],
     'admin-calendar' => ['settings.manage'],
