@@ -1217,6 +1217,18 @@ final class TaskService
         }
 
         $raw = $input['assignee_user_id'];
+        if (is_bool($raw) || is_float($raw) || is_array($raw) || is_object($raw)) {
+            return 'ASSIGNEE_NOT_FOUND';
+        }
+        if (is_int($raw) && $raw < 0) {
+            return 'ASSIGNEE_NOT_FOUND';
+        }
+        if (is_string($raw)) {
+            $trimmedRaw = trim($raw);
+            if ($trimmedRaw !== '' && is_numeric($trimmedRaw) && !ctype_digit($trimmedRaw)) {
+                return 'ASSIGNEE_NOT_FOUND';
+            }
+        }
         $resolved = $this->resolveAssigneeUserId($input);
 
         // The reference is only "unknown" when something was actually named: an

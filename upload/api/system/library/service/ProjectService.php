@@ -174,7 +174,29 @@ final class ProjectService
                 }
             }
         } elseif (isset($input['manager_user_id'])) {
-            $managerUserId = (int)$input['manager_user_id'];
+            $rawMgr = $input['manager_user_id'];
+            if (is_int($rawMgr) || (is_string($rawMgr) && ctype_digit(trim($rawMgr)))) {
+                $candidateMgrId = (int)(is_string($rawMgr) ? trim($rawMgr) : $rawMgr);
+                if ($candidateMgrId < 0) {
+                    return null;
+                }
+                if ($candidateMgrId === 0) {
+                    $managerUserId = null;
+                } else {
+                    if (empty($actor['is_root']) && ($organizationId === null || $organizationId <= 0)) {
+                        return null;
+                    }
+                    $manager = $this->users->findByIdInOrganization($candidateMgrId, $organizationId);
+                    if (!$manager || (int)($manager['is_active'] ?? 0) !== 1) {
+                        return null;
+                    }
+                    $managerUserId = (int)$manager['id'];
+                }
+            } elseif ($rawMgr === '' || $rawMgr === null) {
+                $managerUserId = null;
+            } else {
+                return null;
+            }
         }
 
         // Resolve task_key_prefix. The database remains the final authority: two
@@ -420,7 +442,29 @@ final class ProjectService
             $set['client_public_id'] = (string)$input['client_public_id'];
         }
         if (array_key_exists('manager_user_id', $input)) {
-            $set['manager_user_id'] = $input['manager_user_id'] !== null ? (int)$input['manager_user_id'] : null;
+            $rawMgr = $input['manager_user_id'];
+            if ($rawMgr === null || $rawMgr === '') {
+                $set['manager_user_id'] = null;
+            } elseif (is_int($rawMgr) || (is_string($rawMgr) && ctype_digit(trim($rawMgr)))) {
+                $candidateMgrId = (int)(is_string($rawMgr) ? trim($rawMgr) : $rawMgr);
+                if ($candidateMgrId < 0) {
+                    return null;
+                }
+                if ($candidateMgrId === 0) {
+                    $set['manager_user_id'] = null;
+                } else {
+                    if (empty($actor['is_root']) && ($organizationId === null || $organizationId <= 0)) {
+                        return null;
+                    }
+                    $manager = $this->users->findByIdInOrganization($candidateMgrId, $organizationId);
+                    if (!$manager || (int)($manager['is_active'] ?? 0) !== 1) {
+                        return null;
+                    }
+                    $set['manager_user_id'] = (int)$manager['id'];
+                }
+            } else {
+                return null;
+            }
         }
         if (array_key_exists('manager_user_public_id', $input)) {
             $managerPublicId = trim((string)$input['manager_user_public_id']);
