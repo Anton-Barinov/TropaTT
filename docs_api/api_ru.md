@@ -699,7 +699,22 @@ Self-scoped API структурированных эпизодов опыта (
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Оценка применимости | Да | self | `row_version`, `applied` (`true`/`false`), необязательный `note`; обновляет счётчики `applicability` |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Удалить эпизод | Да | self | Без возможности восстановления |
 
+### Уроки проектов (командные уроки с модерацией)
+
+Уроки проекта хранятся в таблице `project_lessons` и изолированы рабочим пространством и проектом (объектный доступ проверяется через `ProjectService::get`, внешние пользователи клиентского портала отклоняются). Участник проекта с доступом к проекту может предложить урок (`pending`); модератор проекта (создатель, руководитель проекта, руководитель команды проекта или пользователь с общесистемным `project.manage`) одобряет или отклоняет его. Одобренные уроки видны всем, у кого есть доступ к проекту; предложения `pending`/`rejected` видны только автору и модераторам. Редактирование отклонённого урока автором возвращает его на модерацию; одобренные уроки может изменять только модератор. `PATCH`/`PUT`, `approve` и `reject` требуют `row_version` (при расхождении — `409 LESSON_VERSION_CONFLICT` с `meta.current_row_version`), `reject` требует комментарий (`note`).
+
+| Метод | Endpoint | Назначение | Auth | Permissions | Описание |
+|-------|----------|------------|:---:|-------------|----------|
+| GET | `/api/v1/projects/{project_public_id}/lessons` | Список уроков проекта | Да | `project.manage` / `project.view` | Фильтры: `status` (`approved` по умолчанию, `pending`, `rejected`, `all`), `query`, `tag`, `transfer_key`, `limit`, `page`; немодераторы видят только одобренные уроки и собственные предложения |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | Предложить урок | Да | `project.manage` / `project.view` | Поля: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160); создаётся в статусе `pending` |
+| GET | `/api/v1/project-lessons/{public_id}` | Детали урока | Да | `project.manage` / `project.view` | Только доступный проект; `pending`/`rejected` — только автору и модераторам |
+| PATCH, PUT | `/api/v1/project-lessons/{public_id}` | Обновить урок | Да | `project.manage` / `project.view` | Автор: только `pending`/`rejected` (правка `rejected` возвращает `pending`); модератор: любой статус; обязательный `row_version` / `If-Match` |
+| POST | `/api/v1/project-lessons/{public_id}/approve` | Одобрить урок | Да | `project.manage` | Только модератор проекта; `row_version`, необязательный `note`; переход `pending` → `approved` |
+| POST | `/api/v1/project-lessons/{public_id}/reject` | Отклонить урок | Да | `project.manage` | Только модератор проекта; `row_version` и обязательный `note`; переход `pending` → `rejected` |
+| DELETE | `/api/v1/project-lessons/{public_id}` | Удалить урок | Да | `project.manage` / `project.view` | Автор может отозвать только свой `pending`/`rejected`; одобренные уроки удаляет только модератор (мягкое удаление) |
+
 ### Пользовательские MCP-плейбуки
+
 
 Управление пользовательскими playbook-промптами рабочего пространства (право `settings.manage`). Встроенные имена (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) зарезервированы; `name` после создания не изменяется; `PATCH`/`PUT` требует `row_version` / `expected_row_version` / `If-Match` (для API-key обязательно, при расхождении — `409 PLAYBOOK_VERSION_CONFLICT` с `meta.current_row_version`).
 

@@ -235,6 +235,9 @@ if (preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $currentLocale)) {
 <?php if (trim((string)($route ?? ($_GET['route'] ?? '')), '/') === 'admin-agent-playbooks'): ?>
   <link rel="stylesheet" href="assets/css/agent-playbooks.css?v=<?= urlencode($assetsVersion) ?>">
 <?php endif; ?>
+<?php if (trim((string)($route ?? ($_GET['route'] ?? '')), '/') === 'project-lessons'): ?>
+  <link rel="stylesheet" href="assets/css/project-lessons.css?v=<?= urlencode($assetsVersion) ?>">
+<?php endif; ?>
   <link rel="stylesheet" href="assets/css/animations.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/responsive.css?v=<?= urlencode($assetsVersion) ?>">
   <link rel="stylesheet" href="assets/css/ui.css?v=<?= urlencode($assetsVersion) ?>">

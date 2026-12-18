@@ -68,6 +68,7 @@ return [
             'crm_agent_bundle',
             'crm_agent_memory',
             'crm_agent_experience',
+            'crm_project_lesson',
             'crm_action_approval',
             'crm_agent_lease',
             'crm_agent_journal',
@@ -239,6 +240,7 @@ return [
         'description' => 'Project management: projects, milestones, cycles (sprints), project modules, Gantt timeline, workload, summary/risks, estimate summaries, templates and the client cabinet portal.',
         'tools' => [
             // Projects
+            'crm_project_lesson',
             'crm_list_projects',
             'crm_get_project',
             'crm_create_project',

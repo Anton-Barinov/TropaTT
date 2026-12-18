@@ -999,6 +999,7 @@ $adminRoutePermissions = [
     'admin-ai' => ['ai.admin'],
     'admin-workflow' => ['settings.manage'],
     'admin-agent-playbooks' => ['settings.manage'],
+    'project-lessons' => ['project.manage', 'project.view'],
     'admin-sla' => ['settings.manage'],
     'admin-custom-fields' => ['settings.manage'],
     'admin-calendar' => ['settings.manage'],

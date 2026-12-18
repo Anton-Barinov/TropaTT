@@ -19,6 +19,7 @@ final class MenuController extends BaseController
         ['key' => 'kanban', 'i18n' => 'nav.kanban', 'label_key' => 'nav.kanban', 'href' => 'index.php?route=kanban', 'permissions' => ['task.manage']],
         ['key' => 'gantt', 'i18n' => 'nav.gantt', 'label_key' => 'nav.gantt', 'href' => 'index.php?route=gantt', 'permissions' => ['project.manage']],
         ['key' => 'projects', 'i18n' => 'nav.projects', 'label_key' => 'nav.projects', 'href' => 'index.php?route=projects', 'permissions' => ['project.manage']],
+        ['key' => 'project-lessons', 'i18n' => 'nav.project_lessons', 'label_key' => 'nav.project_lessons', 'href' => 'index.php?route=project-lessons', 'permissions' => ['project.manage', 'project.view']],
         ['key' => 'calendar', 'i18n' => 'nav.calendar', 'label_key' => 'nav.calendar', 'href' => 'index.php?route=calendar', 'permissions' => ['task.manage']],
         ['key' => 'counterparties', 'i18n' => 'nav.counterparties', 'label_key' => 'nav.counterparties', 'href' => 'index.php?route=counterparties', 'permissions' => ['counterparty.manage']],
         ['key' => 'teams', 'i18n' => 'nav.teams', 'label_key' => 'nav.teams', 'href' => 'index.php?route=teams', 'permissions' => []],

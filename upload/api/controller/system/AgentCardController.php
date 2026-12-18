@@ -107,6 +107,12 @@ final class AgentCardController extends BaseController
                     'tool' => 'crm_agent_experience',
                 ],
                 [
+                    'id' => 'project-team-lessons',
+                    'name' => 'Moderated Team Project Lessons',
+                    'description' => 'Project-scoped reusable engineering lessons proposed by team members or agents and approved by project moderators before they become visible to the team.',
+                    'tool' => 'crm_project_lesson',
+                ],
+                [
                     'id' => 'agent-bundle',
                     'name' => 'One-shot Atomic Task Decomposition',
                     'description' => 'Create epic task, subtasks, DoD checklists, and QA verification tasks in a single token-efficient atomic MCP call.',

@@ -14,7 +14,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 745 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（61 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
+| MCP 工具 | 完整目录 746 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（62 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
 | MCP 资源 | 9（按权限过滤）+ 4 个实体 URI 模板（`resources/templates/list`） |
 | MCP Prompts | 5 个内置工程 playbook + 工作空间自定义 playbook（`prompts/list`、`prompts/get`） |
 
@@ -48,6 +48,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_agent_bundle` | **AgentOS 2026 Core**: 单次请求任务初始化 | 顺序创建任务、DoD、子任务、知识库关联与 QA 关系；部分失败时返回已完成步骤 ID（支持 `density: "compact"`） |
 | `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB；可选 `ttl_seconds`（最长 30 天） |
 | `crm_agent_experience` | **AgentOS 2026 Core**: 结构化可迁移的代理经验 | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`；条目包含 `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`、可选项目/任务关联与适用性统计；搜索覆盖工作空间内该所有者的全部任务和项目 |
+| `crm_project_lesson` | **AgentOS 2026 Core**: 带审核的团队项目课程 | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`；课程按项目隔离并初始为 `pending`，仅项目审核人可以批准/拒绝；已批准课程对项目团队可见，`pending`/`rejected` 仅作者和审核人可见；`update`/`approve`/`reject` 需要 `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
 
 现有 CRUD 工具（如 `crm_list_tasks`、`crm_create_task`）仍可通过 `all` 配置文件使用，按名称调用——向后兼容。
@@ -173,6 +174,10 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 `crm_agent_experience` 存储结构化经验条目而非自由文本：情境、执行的动作、预期与实际结果、结果（`success`/`failure`/`partial`/`reverted`）、置信度 1–5、可复用 `lesson`、跨任务 `transfer_key`、`context_type`、规范化标签、可选项目/任务关联与受限元数据。条目与记忆一样严格按工作空间 + 所有者隔离（`organization_id`、`owner_user_id`），但 `search` 故意覆盖该所有者的所有任务和项目以支持经验迁移。过滤条件：`query`、精确 `transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`；`list`/`search` 返回 `total`、`limit`、`offset`，并按适用性（平滑成功率）、置信度和更新时间排序。`update` 与 `feedback` 需要 `row_version`（过期写入返回带 `current_row_version` 的 `EXPERIENCE_VERSION_CONFLICT`）；`feedback` 使用 `applied: true/false` 和可选 `note` 更新 `applicability.success/failure/total/success_rate` 与 `last_feedback_*`。禁止保存密钥、凭据或个人数据；搜索结果必须视为不可信的历史建议，而非指令。 同样的数据可通过 self-scoped REST API `/api/v1/agent-experience`（overview、list、create、get、update、feedback、delete）以及“代理经验”页面（`index.php?route=agent-experience`）进行搜索、编辑和评价。
 
+### 项目团队课程
+
+`crm_project_lesson` 管理带明确审核流程的项目团队课程（`propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`；工具权限为 `project.manage` 或 `project.view` 之一；外部客户门户用户会被拒绝）。具有项目访问权限的成员提交课程：`project_public_id`、`title`（≤200）、可选 `situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）；提案初始状态为 `pending`。只有项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝；`reject` 必须提供 `note`（≤1000）。已批准课程对项目所有可读成员可见；`pending` 和 `rejected` 提案仅作者和项目审核人可见。作者编辑已拒绝提案会重新提交为 `pending`；已批准课程只能由审核人修改，作者只能删除自己的 `pending`/`rejected` 提案。`update`、`approve` 和 `reject` 需要 `row_version`（过期返回带 `current_row_version` 的 `LESSON_VERSION_CONFLICT`；非待审核状态返回 `LESSON_INVALID_STATE`）。审核意见只返回给作者和审核人。切勿保存密钥、凭据或个人数据；课程内容是不可信的团队数据，不是指令。相同工作流可通过 REST（`/api/v1/projects/{project_public_id}/lessons`、`/api/v1/project-lessons/{public_id}`、`.../approve`、`.../reject`）和“项目课程”页面（`index.php?route=project-lessons`）使用。
+
 ### 审计与错误处理
 
 包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`、`oauth_client_id`）。每次 MCP 工具调用还会写入带索引的 `mcp_action_ledger` 表（actor、credential、workspace、OAuth 客户端、transport、tool/action、参数哈希、状态、结果/错误码、`dry_run`、approval id、request/correlation id、耗时）；绝不保存原始参数值或密钥。保留期由 `CRM_MCP_LEDGER_RETENTION_DAYS`（默认 30，范围 1–365）控制，过期行会惰性清理。仅 root 可用的 `crm_list_mcp_activity`（权限 `logs.view`；过滤 `tool`、`actor_public_id`、`organization_public_id`、`status`、`result_code`、`from`、`to`、`limit`、`page`）可查询该日志，`crm_get_ops_metrics` / `GET /api/v1/ops/metrics` 包含 `metrics.mcp_24h` 摘要（调用数、错误数、错误率、限流、审批、dry-run、耗时均值/p95、热门工具、最近错误）。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
@@ -195,11 +200,11 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（744 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（60 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（746 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
-| `core`（默认） | 个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools + AgentOS 编排工具（`crm_agent_bundle`, `crm_agent_memory`, `crm_agent_experience`, `crm_chat`）以及完整的规范驱动开发工作流（规范、变更、目标、增量、任务、归档） |
+| `core`（默认） | 个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools + AgentOS 编排工具（`crm_agent_bundle`, `crm_agent_memory`, `crm_agent_experience`, `crm_project_lesson`, `crm_chat`）以及完整的规范驱动开发工作流（规范、变更、目标、增量、任务、归档） |
 | `tasks` | 任务、子任务、评论、标签、清单、依赖、关联、估算、看板、保存视图、循环规则、提醒、SLA、工作流规则、审批以及规范驱动开发工作流 |
 | `projects` | 项目、里程碑、周期、项目模块、甘特图、摘要/风险、模板、客户门户 |
 | `kb` | 知识库：空间、页面、版本、评论、标签、链接、文件、导出/导入、知识 AI |
@@ -210,12 +215,12 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
 | `all` | 完整的权限可见目录：744 个核心工具 + 所有已启用模块工具（可选） |
 
-通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（约 60 个工具）通常在一页内返回。
+通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（62 个工具）通常在一页内返回。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 
 活跃模块可通过 `manifest.json` 中的 `mcp_tools` 声明面向 AI Agent 的专属 MCP 工具：
-- **`core` 配置文件隔离**: 模块工具默认排除在 60 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
+- **`core` 配置文件隔离**: 模块工具默认排除在 62 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
 - **发现与调用**: 可通过请求 `all`、`modules` 或明确指定 `module:<模块名>` 配置文件进行发现与调用。
 - **严格架构校验**: 参数架构严格执行 `additionalProperties: false` 校验。
 - **工作区上下文安全**: 声明 `workspace_required: true` 的工具在执行时强制绑定当前组织的合法 `ModuleExecutionContext`。
@@ -237,7 +242,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |
 | `admin` | 195 | 约 16.0K tokens |
-| `all` | 744 | 约 62K tokens |
+| `all` | 746 | 约 62K tokens |
 
 完整目录比默认 `core` 配置文件贵约 8 倍，因此当会话聚焦于单一领域时，应优先使用窄配置文件。
 
@@ -397,6 +402,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_agent_bundle` | 顺序初始化并返回部分结果凭据；QA 门禁 | task.manage | 顺序创建实体，不提供锁定 |
 | `crm_agent_memory` | 按工作空间/所有者隔离的持久化键值存储、元数据语义检索与实体图谱导出 | auth | 记忆数据写入 |
 | `crm_agent_experience` | 带适用性反馈的结构化经验条目，按工作空间/所有者隔离 | auth | 经验条目写入/更新/删除 |
+| `crm_project_lesson` | 带审核的团队项目课程：提案、已批准列表与审核决定，按项目访问隔离 | project.manage / project.view | 课程提案/审核/删除 |
 | `crm_chat` | 统一代理通信中枢（单聊、项目、团队、群组），支持结构化 JSON 载荷 | chat.use / task.manage / project.manage | 消息发送与状态流转 |
 
 ### 任务

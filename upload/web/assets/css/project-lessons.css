@@ -1,0 +1,430 @@
+/* Team project lessons with approval moderation. */
+.crm-lessons-page {
+  min-width: 0;
+}
+
+.crm-lessons-page .crm-page-head {
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.crm-lessons-page .crm-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.crm-lessons-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--crm-primary-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-accent-bg);
+  color: var(--crm-text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.crm-lessons-hint i {
+  margin-top: 0.2rem;
+  color: var(--crm-accent-strong);
+}
+
+.crm-lessons-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(200px, 1.6fr) minmax(140px, 1fr) auto;
+  align-items: end;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.crm-lessons-toolbar .form-label {
+  color: var(--crm-text-muted);
+  font-weight: 600;
+}
+
+.crm-lessons-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.crm-lessons-source-hint {
+  color: var(--crm-text-muted);
+  font-size: 0.78rem;
+}
+
+.crm-lessons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 180px;
+}
+
+.crm-lessons-card {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-surface);
+}
+
+.crm-lessons-card.is-pending {
+  border-left: 3px solid #c58a1b;
+}
+
+.crm-lessons-card.is-rejected {
+  border-left: 3px solid var(--crm-danger-border, #d05252);
+}
+
+.crm-lessons-card.is-approved {
+  border-left: 3px solid #2f8f5b;
+}
+
+.crm-lessons-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.8rem 0.85rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.crm-lessons-card-main:hover,
+.crm-lessons-card-main:focus-visible {
+  background: var(--crm-surface-hover, rgba(0, 0, 0, 0.02));
+}
+
+.crm-lessons-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.crm-lessons-card-date {
+  margin-left: auto;
+  color: var(--crm-text-muted);
+  font-size: 0.74rem;
+}
+
+.crm-lessons-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--crm-border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.crm-lessons-status.is-approved {
+  border-color: #b7e1c9;
+  background: #eef9f2;
+  color: #1e7a4b;
+}
+
+.crm-lessons-status.is-pending {
+  border-color: #ecd3a2;
+  background: #fdf6e7;
+  color: #8a6116;
+}
+
+.crm-lessons-status.is-rejected {
+  border-color: var(--crm-danger-border, #e3b4b4);
+  background: #fdf0f0;
+  color: #9b3131;
+}
+
+.crm-lessons-card-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-card-situation {
+  font-size: 0.82rem;
+  color: var(--crm-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-card-excerpt {
+  font-size: 0.85rem;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.crm-lessons-card-author {
+  color: var(--crm-text-muted);
+  font-size: 0.74rem;
+}
+
+.crm-lessons-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--crm-border);
+  background: var(--crm-bg-secondary, #f5f6f8);
+  color: var(--crm-text-muted);
+  font-size: 0.72rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-chip--key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--crm-accent-strong);
+}
+
+.crm-lessons-card-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.4rem 0.45rem 0 0;
+}
+
+.crm-lessons-loading,
+.crm-lessons-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 2.2rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--crm-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--crm-surface);
+  color: var(--crm-text-muted);
+}
+
+.crm-lessons-loading i {
+  color: var(--crm-accent);
+}
+
+.crm-lessons-empty strong {
+  font-size: 1rem;
+  color: var(--crm-text);
+}
+
+.crm-lessons-empty p {
+  margin: 0;
+  max-width: 560px;
+  font-size: 0.86rem;
+}
+
+.crm-lessons-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.crm-lessons-page-info {
+  color: var(--crm-text-muted);
+  font-size: 0.8rem;
+}
+
+.crm-lessons-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: min(360px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.crm-lessons-toast-item {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--crm-border);
+  background: var(--crm-surface);
+  color: var(--crm-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-toast-item.is-success { border-color: #b7e1c9; }
+.crm-lessons-toast-item.is-error { border-color: var(--crm-danger-border, #d05252); }
+
+.crm-lessons-detail-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+}
+
+.crm-lessons-detail-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-detail-block {
+  margin-bottom: 0.8rem;
+}
+
+.crm-lessons-detail-block p {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.crm-lessons-detail-lesson p {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--crm-border);
+  background: var(--crm-bg-secondary, #f7f8fa);
+}
+
+.crm-lessons-field-label,
+.crm-lessons-detail-subtitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--crm-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.crm-lessons-detail-subtitle {
+  margin: 0.8rem 0 0.4rem;
+}
+
+.crm-lessons-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+
+.crm-lessons-review-block {
+  padding: 0.65rem 0.75rem;
+  margin: 0.75rem 0;
+  border: 1px solid var(--crm-border);
+  border-radius: 8px;
+  background: var(--crm-bg-secondary, #f7f8fa);
+}
+
+.crm-lessons-review-block .crm-lessons-detail-subtitle {
+  margin-top: 0;
+}
+
+.crm-lessons-review-note {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.85rem;
+  margin: 0;
+}
+
+.crm-lessons-detail-field dt {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--crm-text-muted);
+}
+
+.crm-lessons-detail-field dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.crm-lessons-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.85rem;
+  margin: 0.85rem 0 0;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--crm-border);
+}
+
+.crm-lessons-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+@media (max-width: 991.98px) {
+  .crm-lessons-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crm-lessons-search-wrap {
+    grid-column: 1 / -1;
+  }
+  .crm-lessons-reset-wrap {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .crm-lessons-page .crm-page-actions {
+    width: 100%;
+  }
+  .crm-lessons-page .crm-page-actions .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+  .crm-lessons-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .crm-lessons-card {
+    flex-direction: column;
+  }
+  .crm-lessons-card-actions {
+    padding: 0 0.45rem 0.45rem;
+  }
+  .crm-lessons-card-date {
+    margin-left: 0;
+  }
+  .crm-lessons-detail-grid,
+  .crm-lessons-detail-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .crm-lessons-toast {
+    left: 1rem;
+    right: 1rem;
+    max-width: none;
+  }
+}

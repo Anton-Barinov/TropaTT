@@ -685,7 +685,22 @@ Authorization: Bearer <token>
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | 适用性反馈 | 是 | self | `row_version`、`applied`（`true`/`false`）、可选 `note`；更新 `applicability` 计数 |
 | DELETE | `/api/v1/agent-experience/{public_id}` | 删除条目 | 是 | self | 不可恢复 |
 
+### 项目课程（带审核的团队课程）
+
+项目课程存储在 `project_lessons` 表中，按工作空间和项目隔离（通过 `ProjectService::get` 检查对象级访问，外部客户门户用户会被拒绝）。具有项目访问权限的成员可以提交课程（`pending`）；项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝。已批准的课程对项目所有可读成员可见；`pending`/`rejected` 提案仅作者和审核人可见。作者编辑已拒绝课程会重新提交审核；已批准课程只能由审核人修改。`PATCH`/`PUT`、`approve` 和 `reject` 需要 `row_version`（版本过期返回带 `meta.current_row_version` 的 `409 LESSON_VERSION_CONFLICT`），`reject` 必须提供 `note`。
+
+| 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
+|------|------|------|:---:|------|------|
+| GET | `/api/v1/projects/{project_public_id}/lessons` | 项目课程列表 | 是 | `project.manage` / `project.view` | 过滤：`status`（默认 `approved`，可选 `pending`、`rejected`、`all`）、`query`、`tag`、`transfer_key`、`limit`、`page`；非审核人仅见已批准课程及自己的提案 |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | 提交课程 | 是 | `project.manage` / `project.view` | 字段：`title`（≤200）、`situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）；创建为 `pending` |
+| GET | `/api/v1/project-lessons/{public_id}` | 课程详情 | 是 | `project.manage` / `project.view` | 仅可访问项目；`pending`/`rejected` 仅作者和审核人可见 |
+| PATCH, PUT | `/api/v1/project-lessons/{public_id}` | 更新课程 | 是 | `project.manage` / `project.view` | 作者仅可编辑 `pending`/`rejected`（编辑 `rejected` 会重新提交为 `pending`）；审核人可编辑任意状态；需要 `row_version` / `If-Match` |
+| POST | `/api/v1/project-lessons/{public_id}/approve` | 批准课程 | 是 | `project.manage` | 仅项目审核人；`row_version`，可选 `note`；`pending` → `approved` |
+| POST | `/api/v1/project-lessons/{public_id}/reject` | 拒绝课程 | 是 | `project.manage` | 仅项目审核人；`row_version` 和必填 `note`；`pending` → `rejected` |
+| DELETE | `/api/v1/project-lessons/{public_id}` | 删除课程 | 是 | `project.manage` / `project.view` | 作者仅可撤回自己的 `pending`/`rejected`；已批准课程仅审核人可删除（软删除） |
+
 ### 自定义 MCP playbook
+
 
 工作空间自定义 playbook 提示词管理（权限 `settings.manage`）。内置名称（`experience_transfer`、`bug_fix`、`spec_change`、`swarm_plan`、`review_gate`）已保留；`name` 创建后不可修改；`PATCH`/`PUT` 需要 `row_version` / `expected_row_version` / `If-Match`（API 密钥默认必须，过期版本返回带 `meta.current_row_version` 的 `409 PLAYBOOK_VERSION_CONFLICT`）。
 

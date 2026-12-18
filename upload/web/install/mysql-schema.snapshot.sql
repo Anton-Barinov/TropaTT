@@ -3958,6 +3958,35 @@ CREATE TABLE IF NOT EXISTS `agent_playbooks` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `project_lessons` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `organization_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `project_public_id` varchar(64) NOT NULL,
+  `title` varchar(200) NOT NULL,
+  `situation` text DEFAULT NULL,
+  `lesson` text NOT NULL,
+  `tags_json` mediumtext DEFAULT NULL,
+  `transfer_key` varchar(160) NOT NULL DEFAULT '',
+  `status` varchar(16) NOT NULL DEFAULT 'pending',
+  `proposed_by_user_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `reviewed_by_user_id` bigint(20) unsigned DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `review_note` varchar(1000) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
+  `deleted_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_project_lessons_public_id` (`public_id`),
+  KEY `idx_project_lessons_project_status` (`organization_id`,`project_public_id`,`status`,`updated_at`),
+  KEY `idx_project_lessons_project_updated` (`organization_id`,`project_public_id`,`updated_at`),
+  KEY `idx_project_lessons_author` (`organization_id`,`proposed_by_user_id`),
+  KEY `idx_project_lessons_transfer` (`organization_id`,`project_public_id`,`transfer_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `organization_id` bigint(20) unsigned NOT NULL,
@@ -4171,7 +4200,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW()),
 ('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW()),
 ('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW()),
-('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW());
+('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW()),
+('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW());
 
 
 -- Baseline core permissions

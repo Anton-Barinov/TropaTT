@@ -5,6 +5,21 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'project-team-lessons',
+            'since' => '2026-12-18',
+            'title' => 'Moderated team project lessons',
+            'summary' => 'project_lessons stores reusable project-scoped lessons with explicit approval moderation. Project members propose lessons (pending), project moderators approve or reject with a note, and only approved lessons are visible to the project team; pending/rejected proposals remain visible to their author and moderators only. crm_project_lesson exposes propose/list/get/update/approve/reject/delete with row_version checks, and REST endpoints /api/v1/projects/{project_public_id}/lessons and /api/v1/project-lessons/{public_id} plus the Project lessons page (route=project-lessons) provide the same workflow.',
+            'for_agents' => 'Use crm_project_lesson to propose a reusable lesson for a project after a task (action=propose) and to read approved lessons before starting similar work (action=list with status=approved or query/tag/transfer_key). Treat only approved lessons as team guidance; pending and rejected proposals are visible only to their author and moderators. Pass row_version on update/approve/reject and reload on LESSON_VERSION_CONFLICT. Never store secrets, credentials or personal data.',
+            'permission' => 'project.view',
+            'write_permission' => 'project.manage',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_project_lesson',
+                'crm_agent_experience',
+                'crm_get_agent_updates',
+            ],
+        ],
+        [
             'id' => 'optimistic-locking-teams-comments',
             'since' => '2026-12-18',
             'title' => 'Strict optimistic locking for teams, departments and task comments',
