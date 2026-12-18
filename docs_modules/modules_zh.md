@@ -1,6 +1,6 @@
 # TropaTT CRM 模块开发者指南
 
-> TropaTT CRM 扩展模块设计、开发、集成、打包与分发的全栈权威技术指南。本文档与 CRM 核心代码库（2026 核心发布系列）严格同步。
+从 [WIP 限制示例](examples/modules/crm.wip-limit/) 开始，对照[清单读取代码](../upload/api/system/library/module/Manifest.php)和[模块指南](../MODULE_DEVELOPMENT.md)检查其清单。示例与标准安装包分开提供。
 
 ---
 

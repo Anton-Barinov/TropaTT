@@ -6,11 +6,11 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1063 条路由定义（按方法计 1218 个 method×route 操作；生成 1202 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1063 条路由定义（按方法计 1218 个 method×route 操作；生成 1202 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 个命名路由和一个空的默认键。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
-TropaTT 提供版本化的 JSON REST API。所有受保护端点都需要 Bearer 访问令牌，并在服务端强制执行 RBAC 权限校验。
+TropaTT 提供版本化的 JSON REST API。服务器检查受保护路由的访问权限。集成客户端使用 Bearer 认证，支持浏览器会话的请求也可以使用 Cookie。
 
 ### 基础 URL
 
@@ -44,7 +44,7 @@ https://{host}/api/v1/
 Authorization: Bearer <token>
 ```
 
-浏览器会话使用 `session_id` Cookie 以及 `X-CSRF-Token` 头。
+浏览器默认使用 `crm_api_session` Cookie。通过 Cookie 认证的 POST、PUT、PATCH 和 DELETE 请求还需要 `X-CSRF-Token` 请求头。
 
 ### 公开端点（无需认证）
 
@@ -97,7 +97,7 @@ Authorization: Bearer <token>
 
 | 请求头 | 必需 | 说明 |
 |--------|:---:|------|
-| `Authorization` | 是（受保护） | `Bearer <token>` |
+| `Authorization` | 使用 Bearer 认证时 | `Bearer <token>` |
 | `Content-Type` | POST/PUT/PATCH | `application/json` 或 `multipart/form-data` |
 | `Accept` | 否 | `application/json`（默认） |
 | `X-CSRF-Token` | Cookie 认证 | CSRF 令牌 |

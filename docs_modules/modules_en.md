@@ -1,6 +1,6 @@
 # TropaTT CRM Module Developer Guide
 
-> Comprehensive technical guide to designing, developing, integrating, packaging, and distributing extension modules for TropaTT CRM. Completely synchronized with the core codebase (2026 release series).
+Start with the [WIP limit example](examples/modules/crm.wip-limit/). Compare its manifest with the [manifest reader](../upload/api/system/library/module/Manifest.php) and [module guide](../MODULE_DEVELOPMENT.md). Examples are separate from the stock installation.
 
 ---
 

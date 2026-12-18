@@ -2,6 +2,8 @@
 
 > Complete documentation of the MCP (Model Context Protocol) server built into TropaTT CRM.
 
+Start with `tools/list` in the default `core` profile. Find `crm_task` and inspect its input schema. To read a task, pass `{"action":"get","public_id":"<task_public_id>"}` as the tool arguments. A caller with `task.view` can read an accessible task. The `update` action requires `task.manage` and a current version for versioned writes. Visibility in the catalog grants no access to individual records.
+
 ## Overview
 
 TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives AI agents and models access to CRM functionality (tasks, projects, knowledge base, chats, users, AI, and more) through a safe, controlled layer with permission checks.

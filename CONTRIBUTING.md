@@ -34,10 +34,22 @@ The install package contains the application files needed to run TropaTT. Runtim
 
 1. Clone the repository.
 2. Create an empty MySQL database.
-3. Configure a local domain or PHP-capable web server.
-4. Open the site in a browser.
+3. Set the document root to `upload/`. Keep configuration and runtime storage inaccessible to web clients. See the [hosting guide](SHARED_HOSTING_GUIDE.md).
+4. Open `/web/install.php` in a browser.
 5. Complete the browser installer.
 6. Log in with the administrator account created during installation.
+
+## Finding the code
+
+| Change | Entry point | Follow through to |
+|---|---|---|
+| Page | [Web routes](upload/web/config/routes.php) | Controller render call, `upload/web/view/template/` and [browser client](upload/web/assets/js/api.js) |
+| REST operation | [Method and route pattern](upload/api/config/routes.php) | [Application dispatch](upload/api/system/library/app.php), controller, service, repository and access checks |
+| MCP operation | [Tool controller](upload/api/controller/mcp/McpController.php) | [Tool permissions](upload/api/config/mcp_permissions.php), [action permissions](upload/api/config/mcp_mega_action_permissions.php), [mutation contract](upload/api/config/mcp_mutation_contract.php) and service |
+| Database change | [Migration list](upload/api/system/library/database/migration/MigrationManager.php) | New migration key, [installer snapshot](upload/web/install/mysql-schema.snapshot.sql) and an upgrade from an existing database |
+| Extension | [Module guide](MODULE_DEVELOPMENT.md) | [Examples](docs_modules/examples/modules/) and [module runtime](upload/api/system/library/module/) |
+
+For a task update, compare `TaskController::update` with `McpController::crmUpdateTask`. Test one permitted change, an inaccessible task and a stale version. Check both the response and the state after the request.
 
 ## Coding Style
 
@@ -71,14 +83,15 @@ Useful checks depend on the area changed. Public clones always contain these:
 
 ```bash
 php -l path/to/file.php
-DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=crm DB_USERNAME=root DB_PASSWORD=secret php upload/api/scripts/ci_mysql_smoke.php
 php upload/api/scripts/generate_openapi.php
 php upload/api/scripts/api_coverage_check.php
 php upload/api/scripts/benchmark_mcp_catalog.php --iterations=5 --max-avg-ms=2000
-php upload/api/scripts/benchmark_db.php --iterations=10
+php upload/api/scripts/rbac_contract_check.php
+php upload/api/scripts/mcp_mutation_contract_check.php
+php upload/api/scripts/migration_contract_check.php
 ```
 
-The public CI workflows run the MySQL smoke test and OpenAPI consistency check without private secrets.
+Use a **disposable empty MySQL database** for `ci_mysql_smoke.php`. The script imports tables and writes fixtures. The [PHP workflow](.github/workflows/php-ci.yml) shows the required environment variables. Keep credentials outside shell history and Git.
 
 The public CI workflows are the source of truth for automated checks available to contributors. If you run additional local checks, include their commands and results in your contribution notes.
 
@@ -88,8 +101,8 @@ Update public documentation when behavior changes — including the trilingual `
 
 ### Public CI checks
 
-- `php upload/api/scripts/generate_openapi.php` generates the ignored runtime artifact at `upload/api/docs/openapi/openapi.v1.json`.
-- `php upload/api/scripts/api_coverage_check.php` compares every normal route/method with the generated OpenAPI paths. Install and internal migration routes are explicitly excluded.
+- `php upload/api/scripts/generate_openapi.php` writes a generated copy for the coverage check at `upload/api/docs/openapi/openapi.v1.json`.
+- `php upload/api/scripts/api_coverage_check.php` compares every normal route/method with the generated OpenAPI paths. The check excludes installation and internal routes and any explicit `openapi=false` entries.
 - `php upload/api/scripts/external_users_security_check.php` and `php upload/api/scripts/finance_fields_security_check.php` guard the client-portal allowlist and financial-field disclosure contracts.
 - `php upload/api/scripts/mcp_mutation_contract_check.php` enforces the public MCP mutation contract: every update/move/edit tool must be concurrency-guarded with `row_version`/`If-Match` or explicitly documented as a non-versioned mutation; outbound/export approvals, root MCP deny default, mandatory preconditions and mega-tool action registries are verified as well.
 - `php upload/api/scripts/rbac_contract_check.php` verifies every REST route maps to an existing controller action and declares permissions or an explicit `authz_note`, and that MCP permissions, toolsets and mega-action registries are fail-closed and in sync.
@@ -98,7 +111,7 @@ Update public documentation when behavior changes — including the trilingual `
 - `php upload/api/scripts/benchmark_mcp_catalog.php` measures the dependency-free MCP catalog build/toolset filtering/`tools/list` paging; `php upload/api/scripts/benchmark_db.php` runs read-only representative indexed queries against the configured database (missing tables are skipped) without writing data.
 - `php upload/api/scripts/ci_mysql_smoke.php` imports the installer MySQL snapshot, verifies zero pending migrations, replays an idempotent migration, checks core tables and extended `row_version` columns and exercises synthetic authenticated API/knowledge fixtures against MySQL. Set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the environment; never commit credentials.
 
-The corresponding workflows are `.github/workflows/php-ci.yml` and `.github/workflows/openapi-ci.yml`. The generated OpenAPI JSON remains untracked by design and is regenerated in CI.
+The corresponding workflows are `.github/workflows/php-ci.yml` and `.github/workflows/openapi-ci.yml`. Keep the generated JSON out of commits. Both REST and MCP build the specification via [OpenApiSpec::build](upload/api/system/library/support/OpenApiSpec.php). The [web workflow](.github/workflows/web-tests-ci.yml) invokes npm scripts that print `SKIP` when test files are absent. A skipped script provides no frontend test coverage.
 
 ## Pull Request Checklist
 

@@ -31,15 +31,15 @@ Status labels:
 
 ## API And OpenAPI Compatibility
 
-- **Done:** REST API and generated OpenAPI documentation (1051 core route entries / 1206 method-level operations, 1190 generated OpenAPI operations plus explicit internal exclusions).
-- **Done:** route definitions, generated OpenAPI output and frontend API usage are checked in CI (`openapi-ci.yml` plus `api_coverage_check.php`).
+- **Done:** [REST API](docs_api/api_en.md) and generated OpenAPI documentation. The reference separates route records, method/route pairs and documented operations.
+- **Done:** [OpenAPI CI](.github/workflows/openapi-ci.yml) checks the generated specification against the route registry with explicit exclusions.
 - **Done:** agent-native API surface — self-scoped experience episodes (`/api/v1/agent-experience`), moderated project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom MCP playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and A2A Agent Card endpoints.
 - **Planned:** clearer compatibility policy for public API changes.
 
 ## Tests And CI
 
 - **Done:** custom test runner and integration test workflow in maintainer environment.
-- **Done:** four public checks run on every push and pull request — PHP syntax on 8.1/8.2, client-portal security contract, OpenAPI consistency, web frontend tests. The live release gate itself runs on the maintainer machine because the test suite is intentionally not published.
+- **Done:** [Public checks](CONTRIBUTING.md#public-ci-checks) cover PHP syntax, access control, financial fields, MCP, OAuth, migrations, MySQL installation and OpenAPI. Frontend npm scripts report a skip when their test files are absent.
 - **Needs feedback:** which checks contributors can realistically run on shared hosting and local setups.
 
 ## Documentation
