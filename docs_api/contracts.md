@@ -1174,6 +1174,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/agent-runs/{public_id}` | AgentRunController::get | self-service: owner/workspace-scoped run with steps and encrypted result readback; foreign runs return 404 | local | b29b3b71348d15e72c7465bd |
 | `POST /api/v1/agent-runs/{public_id}/cancel` | AgentRunController::cancel | self-service: cancels an owned run; requires row_version/If-Match and returns 409 on stale versions | all | 5c7da6b0e14b492e7743a905 |
 | `POST /api/v1/agent-runs/{public_id}/retry` | AgentRunController::retry | self-service: requeues failed/cancelled owned run steps; requires row_version/If-Match | all | 7d7d92e289e8b88eca18f718 |
+| `POST /api/v1/agent-runs/{public_id}/tick` | AgentRunController::tick | self-service: bounded immediate execution (1..10s) of an owned pending run without waiting for cron | local | 59fa2ab7211a4a4fd2d64a73 |
 | `GET /api/v1/agent-experience/{public_id}` | AgentExperienceController::get | self-service: owner- and workspace-scoped experience episode lookup; foreign episodes return 404 | local | 7f56ac56ec0b2f345c318101 |
 | `PATCH /api/v1/agent-experience/{public_id}` | AgentExperienceController::update | self-service: owner-scoped episode update with row_version / expected_row_version / If-Match optimistic precondition | key | 5fcbd13c90d3a2ace6c3320f |
 | `PUT /api/v1/agent-experience/{public_id}` | AgentExperienceController::update | self-service: owner-scoped episode update with row_version / expected_row_version / If-Match optimistic precondition | key | 5ed0ce87ec3172dd557fe094 |

@@ -63,6 +63,59 @@ final class AgentRunRunner
         return $summary;
     }
 
+    /**
+     * Immediately advance one owned durable run within a strict shared-hosting
+     * time budget (1..10 seconds), without waiting for the next cron tick.
+     *
+     * @param array<string,mixed> $actor
+     * @return array<string,mixed>
+     */
+    public function runOne(Container $container, string $publicId, array $actor, float $maxSeconds = 5.0): array
+    {
+        if (!$this->runs->available()) {
+            return ['error' => 'AGENT_RUN_UNAVAILABLE'];
+        }
+        $existing = $this->runs->get($publicId, $actor);
+        if (isset($existing['error'])) {
+            return $existing;
+        }
+        $runRow = is_array($existing['run'] ?? null) ? $existing['run'] : [];
+        $currentStatus = (string)($runRow['status'] ?? '');
+        if (in_array($currentStatus, ['completed', 'failed', 'cancelled'], true)) {
+            return ['tick_status' => 'already_terminal', 'run' => $runRow];
+        }
+        $maxSeconds = max(1.0, min(10.0, $maxSeconds));
+        $claim = $this->runs->claimRunByPublicId($publicId, $actor, max(20, (int)ceil($maxSeconds) + 15));
+        if ($claim === null) {
+            $refreshed = $this->runs->get($publicId, $actor);
+            return [
+                'tick_status' => 'busy',
+                'run' => is_array($refreshed['run'] ?? null) ? $refreshed['run'] : $runRow,
+            ];
+        }
+        $startedAt = microtime(true);
+        try {
+            $outcome = $this->processRun($container, $claim, $startedAt, $maxSeconds);
+        } catch (Throwable $e) {
+            $currentStep = $this->runs->findNextOpenStep((int)$claim['id']);
+            if (($currentStep['status'] ?? '') === 'running') {
+                $this->unknownOutcome($claim, $currentStep);
+            } else {
+                $this->runs->failRun($claim, (int)($currentStep['step_index'] ?? ($claim['current_step'] ?? 0)), 'AGENT_RUN_INTERNAL_ERROR', 'Internal worker error.');
+            }
+            $outcome = 'failed';
+            $this->log($container, 'agent_run_tick_failed', [
+                'run_public_id' => $publicId,
+                'error' => get_class($e),
+            ]);
+        }
+        $after = $this->runs->get($publicId, $actor);
+        return [
+            'tick_status' => $outcome,
+            'run' => is_array($after['run'] ?? null) ? $after['run'] : $runRow,
+        ];
+    }
+
     /** @param array<string,mixed> $run */
     private function processRun(Container $container, array $run, float $batchStartedAt, float $maxSeconds): string
     {

@@ -337,6 +337,22 @@ final class AgentRunService
         return $this->repo->claimNextRun($now, $stale, $leaseUntil);
     }
 
+    /** @return array<string,mixed>|null */
+    public function claimRunByPublicId(string $publicId, array $actor, int $leaseSeconds = 30): ?array
+    {
+        $now = gmdate('Y-m-d H:i:s');
+        $leaseUntil = gmdate('Y-m-d H:i:s', time() + max(10, min(120, $leaseSeconds)));
+        $isRoot = !empty($actor['is_root']);
+        return $this->repo->claimRunByPublicId(
+            trim($publicId),
+            (int)($actor['organization_id'] ?? 0),
+            (int)($actor['id'] ?? 0),
+            $isRoot,
+            $now,
+            $leaseUntil
+        );
+    }
+
     public function decodeArguments(array $step): ?array
     {
         $decoded = $this->decrypt((string)($step['arguments_payload'] ?? ''));

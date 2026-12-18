@@ -1205,11 +1205,12 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_chat/ensure_client_chat` | all project.manage | — | — | b3f86f03646fb6e7c8b2e6ab |  |
 | `crm_chat/add_client_chat_participant` | all project.manage | — | — | b3f86f03646fb6e7c8b2e6ab |  |
 | `crm_chat/remove_client_chat_participant` | all project.manage | — | yes | b3f86f03646fb6e7c8b2e6ab |  |
-| `crm_agent_run/create` | self | — | — | 4fe3d1ba05ecb977c71aa1d1 | Durable multi-step agent runs executed by bounded cron workers on shared hosting. Create a run with an ordered list of tool steps (1-20); each step executes as the submitting actor with fresh RBAC/workspace checks, encrypted arguments/results, per-step attempts/retry backoff, cancellation and human approval gates for destructive/outbound or explicitly gated steps. Actions: create, get, list, cancel (requires row_version), retry (requires row_version). Approval reviewers must be other active users in the workspace; never include secrets in step arguments or titles. |
-| `crm_agent_run/get` | self | — | — | 4fe3d1ba05ecb977c71aa1d1 |  |
-| `crm_agent_run/list` | self | — | — | 4fe3d1ba05ecb977c71aa1d1 |  |
-| `crm_agent_run/cancel` | self | local | — | 4fe3d1ba05ecb977c71aa1d1 |  |
-| `crm_agent_run/retry` | self | local | — | 4fe3d1ba05ecb977c71aa1d1 |  |
+| `crm_agent_run/create` | self | — | — | e8d9d477243401e9e0d74c62 | Durable multi-step agent runs executed by bounded cron workers (or immediately via tick) on shared hosting. Create a run with an ordered list of tool steps (1-20); each step executes as the submitting actor with fresh RBAC/workspace checks, encrypted arguments/results, per-step attempts/retry backoff, cancellation and human approval gates for destructive/outbound or explicitly gated steps. Actions: create, get, list, tick (bounded immediate execution, max 10s), cancel (requires row_version), retry (requires row_version). Approval reviewers must be other active users in the workspace; never include secrets in step arguments or titles. |
+| `crm_agent_run/get` | self | — | — | e8d9d477243401e9e0d74c62 |  |
+| `crm_agent_run/list` | self | — | — | e8d9d477243401e9e0d74c62 |  |
+| `crm_agent_run/tick` | self | — | — | e8d9d477243401e9e0d74c62 |  |
+| `crm_agent_run/cancel` | self | local | — | e8d9d477243401e9e0d74c62 |  |
+| `crm_agent_run/retry` | self | local | — | e8d9d477243401e9e0d74c62 |  |
 | `crm_delete_profile_avatar` | self | — | — | bd7e8b913994c3877d38e0ee | Remove the authenticated user avatar. |
 | `crm_list_available_organizations` | self | — | — | d6cb7f3da1dc1020574d6a25 | List workspaces available to the authenticated user. |
 | `crm_get_public_settings` | self | — | — | ab856d090d1886e4f8e44f14 | List whitelisted public settings for authenticated UI use. |
