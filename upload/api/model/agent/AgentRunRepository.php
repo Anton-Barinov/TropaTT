@@ -176,7 +176,7 @@ final class AgentRunRepository
         }
         $stmt = $this->pdo->prepare(
             "SELECT * FROM agent_run_steps
-             WHERE run_id = :run_id AND status IN ('pending', 'running', 'waiting_approval')
+             WHERE run_id = :run_id AND status IN ('pending', 'running', 'waiting_approval', 'failed')
              ORDER BY step_index ASC, id ASC LIMIT 1"
         );
         $stmt->execute([':run_id' => $runId]);
@@ -205,9 +205,11 @@ final class AgentRunRepository
                  WHERE expires_at > :now_select
                    AND (status IN ('pending', 'waiting_approval')
                         OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at < :stale)))
-                 ORDER BY id ASC LIMIT 5"
+                 AND NOT EXISTS (SELECT 1 FROM agent_run_steps s WHERE s.run_id = agent_runs.id
+                        AND s.status = 'pending' AND s.next_attempt_at > :ready)
+                 ORDER BY updated_at ASC, attempts ASC, id ASC LIMIT 5"
             );
-            $select->execute([':now_select' => $now, ':stale' => $now]);
+            $select->execute([':now_select' => $now, ':ready' => $now, ':stale' => $now]);
             $ids = $select->fetchAll(PDO::FETCH_COLUMN) ?: [];
             foreach ($ids as $id) {
                 $claimToken = bin2hex(random_bytes(16));
@@ -234,7 +236,7 @@ final class AgentRunRepository
                     continue;
                 }
                 $row = $this->findRunById((int)$id);
-                if ($row !== null) {
+                if ($row !== null && $row['claim_token'] === $claimToken) {
                     return $row;
                 }
             }
@@ -251,7 +253,8 @@ final class AgentRunRepository
         if ($id <= 0 || $claimToken === '') {
             return false;
         }
-        return $this->updateRun($id, $fields, ' AND claim_token = :claim_token', [':claim_token' => $claimToken], true);
+        return $this->updateRun($id, $fields, " AND claim_token = :claim_token AND status = 'running' AND lease_expires_at > :live AND expires_at > :active",
+            [':claim_token' => $claimToken, ':live' => gmdate('Y-m-d H:i:s'), ':active' => gmdate('Y-m-d H:i:s')], true);
     }
 
     /** @param array<string,mixed> $fields */
@@ -311,7 +314,12 @@ final class AgentRunRepository
     }
 
     /** @param array<string,mixed> $fields */
-    public function updateStep(int $stepId, array $fields): bool
+    public function updateClaimedStep(array $run, int $stepId, array $fields, ?int $version = null): bool
+    {
+        return $this->updateStep($stepId, $fields, $run, $version);
+    }
+
+    private function updateStep(int $stepId, array $fields, ?array $run = null, ?int $version = null): bool
     {
         $fields = $this->filterFields($fields, self::STEP_UPDATABLE);
         if ($stepId <= 0 || $fields === []) {
@@ -326,7 +334,19 @@ final class AgentRunRepository
         }
         $sets[] = 'updated_at = :updated_at';
         $sets[] = 'row_version = row_version + 1';
-        $stmt = $this->pdo->prepare('UPDATE agent_run_steps SET ' . implode(', ', $sets) . ' WHERE id = :id');
+        $guard = '';
+        if ($run !== null) {
+            $guard = " AND run_id = :run AND EXISTS (SELECT 1 FROM agent_runs r
+                WHERE r.id = agent_run_steps.run_id AND r.claim_token = :claim AND r.status = 'running'
+                  AND r.cancel_requested = 0 AND r.lease_expires_at > :live AND r.expires_at > :active)";
+            $params += [':run' => (int)$run['id'], ':claim' => $run['claim_token'] ?? null,
+                ':live' => $params[':updated_at'], ':active' => $params[':updated_at']];
+            if ($version !== null) {
+                $guard .= " AND row_version = :version AND status IN ('pending', 'waiting_approval')";
+                $params[':version'] = $version;
+            }
+        }
+        $stmt = $this->pdo->prepare('UPDATE agent_run_steps SET ' . implode(', ', $sets) . ' WHERE id = :id' . $guard);
         $stmt->execute($params);
         return $stmt->rowCount() > 0;
     }
@@ -349,7 +369,9 @@ final class AgentRunRepository
         }
         $now = $now !== '' ? $now : gmdate('Y-m-d H:i:s');
         $sql = "UPDATE agent_run_steps
-                SET status = 'cancelled', error_code = 'RUN_CANCELLED', error_message = 'Run cancelled.',
+                SET error_code = CASE WHEN status = 'running' THEN 'AGENT_RUN_OUTCOME_UNKNOWN' ELSE 'RUN_CANCELLED' END,
+                    error_message = CASE WHEN status = 'running' THEN 'Verify outcome before continuing.' ELSE 'Run cancelled.' END,
+                    status = 'cancelled',
                     finished_at = COALESCE(finished_at, :finished_at), updated_at = :updated_at,
                     row_version = row_version + 1
                 WHERE run_id = :run_id AND status IN ('pending', 'waiting_approval', 'running')";
@@ -364,27 +386,41 @@ final class AgentRunRepository
     /** @return array{run:?array<string,mixed>,steps:list<array<string,mixed>>} */
     public function prepareRetry(int $runId, int $expectedVersion, string $now): array
     {
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $result = $this->resetForRetry($runId, $expectedVersion, $now);
+            if ($own) {
+                $this->pdo->commit();
+            }
+            return $result;
+        } catch (\Throwable $error) {
+            if ($own && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
+    private function resetForRetry(int $runId, int $expectedVersion, string $now): array
+    {
         $run = $this->findRunById($runId);
         if ($run === null || (int)$run['row_version'] !== $expectedVersion) {
             return ['run' => null, 'steps' => []];
         }
         $steps = $this->listSteps($runId);
+        if (!in_array($run['status'], ['failed', 'cancelled'], true) || $run['last_error_code'] === 'AGENT_RUN_OUTCOME_UNKNOWN') {
+            return ['run' => null, 'steps' => []];
+        }
         $firstOpen = null;
         foreach ($steps as $step) {
-            if ((string)$step['status'] !== 'completed') {
-                if ($firstOpen === null) {
-                    $firstOpen = (int)$step['step_index'];
-                }
-                $this->updateStep((int)$step['id'], [
-                    'status' => 'pending',
-                    'attempts' => 0,
-                    'error_code' => null,
-                    'error_message' => null,
-                    'approval_public_id' => null,
-                    'next_attempt_at' => null,
-                    'started_at' => null,
-                    'finished_at' => null,
-                ]);
+            if ($step['status'] === 'running' || $step['error_code'] === 'AGENT_RUN_OUTCOME_UNKNOWN') {
+                return ['run' => null, 'steps' => []];
+            }
+            if ($step['status'] !== 'completed') {
+                $firstOpen ??= (int)$step['step_index'];
             }
         }
         $updated = $this->updateRunWithVersion($runId, $expectedVersion, [
@@ -400,6 +436,20 @@ final class AgentRunRepository
         ]);
         if (!$updated) {
             return ['run' => null, 'steps' => []];
+        }
+        foreach ($steps as $step) {
+            if ((string)$step['status'] !== 'completed') {
+                $this->updateStep((int)$step['id'], [
+                    'status' => 'pending',
+                    'attempts' => 0,
+                    'error_code' => null,
+                    'error_message' => null,
+                    'approval_public_id' => null,
+                    'next_attempt_at' => null,
+                    'started_at' => null,
+                    'finished_at' => null,
+                ]);
+            }
         }
         return ['run' => $this->findRunById($runId), 'steps' => $this->listSteps($runId)];
     }

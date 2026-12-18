@@ -47,6 +47,8 @@ The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consol
 | `crm_project_lesson` | **AgentOS 2026 Core**: Moderated team project lessons | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`; project-scoped lessons start `pending`, may link the author's own experience episode (`source_experience_public_id`) and an accessible same-project task (`task_public_id`); propose returns `possible_duplicates`, moderators can merge duplicates (duplicate `row_version`) and read quality/freshness metrics; only project moderators approve/reject, approved lessons are visible to the project team while pending/rejected stay visible to author and moderators; `update`/`approve`/`reject` require `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: Unified agent communication hub | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, participants, attachments, edit/delete/history, chat settings, archive/restore, AI run status/step, project client chat management with structured JSON (`message_type: json/datapart`) and compact density |
 
+If a run or step reports `AGENT_RUN_OUTCOME_UNKNOWN`, retries are blocked. Check the target system for the original effect before creating a new run for any outstanding work. Cancellation cannot recall a request already sent.
+
 Existing fine-grained CRUD tools (e.g. `crm_list_tasks`, `crm_create_task`) remain available via the `all` profile and are callable by name — backward compatible.
 
 ## What MCP means in this project
@@ -255,7 +257,7 @@ The catalog size affects every request: agent clients that register MCP tools in
 
 | Toolset | Tools | Schema size |
 |---------|------:|------------:|
-| `core` (default) | 62 | ~8.0K tokens |
+| `core` (default) | 63 | ~8.0K tokens |
 | `tasks` | 110 | ~11.0K tokens |
 | `projects` | 67 | ~6.1K tokens |
 | `kb` | 85 | ~6.8K tokens |
@@ -1075,8 +1077,6 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_get_module_errors` | Get module errors | settings.manage | none |
 
 | `crm_clear_module_errors` | Clear module errors | settings.manage | delete |
-| `crm_install_module_from_url` | Install module from URL | settings.manage | install |
-| `crm_install_module_from_file` | Install module from file | settings.manage | install |
 | `crm_get_cache_stats` | Get cache stats | settings.manage | none |
 | `crm_clear_cache` | Clear cache | settings.manage | delete |
 | `crm_get_ops_system` | System snapshot | settings.manage | none |
@@ -1187,6 +1187,8 @@ This table lists every registered tool that is not already described above (incl
 |------|-----------|------------|--------------|
 | `crm_add_project_client_chat_participant` | Add an external participant to a project client chat. | all: project.manage | data change |
 | `crm_agent_capabilities` | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. | all: task.manage | none |
+| `crm_agent_journal` | Fenced idempotent internal work journal in native task comments; persist `event_id` before append and use `get` to reconcile lost responses. | all: task.manage | data change |
+| `crm_agent_lease` | Atomic agent task leases and root-only global release resource leases; generate a private 64-hex token before claim, never returned. | all: task.manage | data change |
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_clear_idea_ai_debug_log` | Delete the stored AI iteration log for an idea. | any: ai.admin | none |
@@ -1234,6 +1236,7 @@ This table lists every registered tool that is not already described above (incl
 | `crm_generate_idea_suggested_tasks` | Generate the suggested task tree for an idea. | any: idea.manage | data change |
 | `crm_generate_idea_understanding_card` | Generate or rebuild the understanding card for an idea. | any: idea.manage | data change |
 | `crm_generate_next_idea_questions` | Generate the next cycle of questions for an idea. | any: idea.manage | data change |
+| `crm_get_agent_updates` | Get recent CRM updates and agent-facing capability announcements (what is new, required workflows, availability and related tools/resources). | auth | none |
 | `crm_get_chat_ai_run` | Read the current AI assistant run state for a chat. | any: chat.use, task.manage, project.manage | data change |
 | `crm_get_chat_message_history` | Get edit history for a chat message. | any: chat.use, task.manage, project.manage | none |
 | `crm_get_dashboard_insights` | Get a dashboard insights widget payload. | all: task.manage | none |
@@ -1393,8 +1396,6 @@ The server exposes built-in read-only engineering playbooks through `prompts/lis
 | `crm_delete_role` | Delete a role | Role loss | yes |
 | `crm_install_module` | Install a module | Code on the server | yes |
 | `crm_uninstall_module` | Uninstall a module | Module data loss | yes |
-| `crm_install_module_from_url` | Install from URL | External code | yes |
-| `crm_install_module_from_file` | Install from file | External code | yes |
 | `crm_clear_cache` | Clear cache | Can disrupt operation | yes |
 | `crm_run_ops_jobs` | Run queues | Executes jobs | yes |
 | `crm_run_core_update_preflight` | Update preflight | Prepares an update | yes |

@@ -76,6 +76,7 @@ Authorization: Bearer <token>
 | Роли | `role.view`, `role.manage` |
 | Команды и отделы | `team.manage`, `department.manage` |
 | Проекты | `project.manage`, `project.view` |
+| Спецификации | `spec.view`, `spec.manage` |
 | Задачи | `task.manage`, `task.view` |
 | Клиенты и компании | `client.manage`, `client.view`, `company.manage`, `contact.manage`, `counterparty.manage` |
 | Организации | `organization.manage` |
@@ -332,7 +333,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Обновление API-клиента | Да | `api_client.manage` | title, is_active, scopes, full_access |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | Удаление API-клиента | Да | `api_client.manage` | — |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | Список ключей клиента | Да | `api_client.view` | — |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Выпуск ключа | Да | `api_client.manage` | name, scopes, full_access (по умолчанию false), expires_at; plain_key возвращается один раз |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Выпуск ключа | Да | `api_client.manage` | `name`, `scopes`, `full_access` (по умолчанию false), `expires_at`, опционально неизменяемая привязка `bound_resource_type` (`project` \| `task`) + `bound_resource_public_id`; `plain_key` возвращается один раз |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | Ротация ключа | Да | `api_client.manage` | — |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | Отзыв ключа | Да | `api_client.manage` | — |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | Использование ключа | Да | `api_client.view` | — |
@@ -434,6 +435,9 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | PATCH, PUT | `/api/v1/statuses/{public_id}` 🔄 | Обновление статуса | Да | `task.manage` | — |
 | DELETE | `/api/v1/statuses/{public_id}` 🔄 | Удаление статуса | Да | `task.manage` | — |
 | POST | `/api/v1/statuses/{public_id}/remap-delete` 🔄 | Удаление с переназначением | Да | `task.manage` | Перенос задач на другой статус |
+| GET | `/api/v1/projects/{public_id}/statuses` | Статусы рабочего процесса проекта | Да | `project.manage`, `project.view` | Возвращает действующий workflow проекта (`mode`, `items`) |
+| PUT | `/api/v1/projects/{public_id}/statuses` | Сохранить workflow проекта | Да | `project.manage` | Тело: `mode` (`default` или `custom`), `items` (обязательно для custom); заменяет workflow проекта |
+| POST | `/api/v1/projects/{public_id}/statuses` | Создать статус проекта | Да | `project.manage` | Требуются `code` (до 64) и `title` (до 255); создаёт task-статус проекта; возвращает `201` с `status` и `workflow` |
 | GET | `/api/v1/priorities` 🔄 | Список приоритетов | Да | `task.manage` | — |
 | POST | `/api/v1/priorities` 🔄 | Создание приоритета | Да | `task.manage` | — |
 | GET | `/api/v1/priorities/{public_id}` 🔄 | Детали приоритета | Да | `task.manage` | — |
@@ -611,6 +615,8 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | POST | `/api/v1/files` | Загрузка файла | Да | `task.manage` | `multipart/form-data`, max 20MB |
 | GET | `/api/v1/files/{public_id}` | Метаданные файла | Да | `task.manage` | — |
 | GET | `/api/v1/files/{public_id}/download` | Скачивание файла | Да | `task.manage` | Binary response |
+| GET | `/api/v1/clients/{public_id}/files` | Файлы клиента | Да | `client.manage`, `counterparty.manage` | Файлы, привязанные к контрагенту/клиенту |
+| GET | `/api/v1/projects/{public_id}/files` | Файлы проекта | Да | `project.manage`, `task.manage` | Файлы, привязанные к проекту |
 | DELETE | `/api/v1/files/{public_id}` | Удаление файла | Да | `task.manage` | — |
 | GET | `/api/v1/visual-editor/image/{year}/{month}/{name}` | Поток изображений визуального редактора | Да | — | Бинарный поток |
 
@@ -704,6 +710,8 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | Отменить запуск | Да | self | `row_version` / `If-Match`; отменяет открытые шаги немедленно |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | Повторить failed/cancelled | Да | self | `row_version` / `If-Match`; завершённые шаги сохраняются, остальные перезапускаются |
 
+Если у запуска или шага появился код `AGENT_RUN_OUTCOME_UNKNOWN`, повтор заблокирован. Сначала проверьте результат в целевой системе. Создайте новый запуск только для невыполненных действий. Отмена не отзывает уже отправленный запрос.
+
 ### Опыт агентов
 
 Self-scoped API структурированных эпизодов опыта (изолированы активным workspace и владельцем; внешние пользователи клиентского портала отклоняются). `PATCH`/`PUT` и `feedback` требуют `row_version` или `expected_row_version` / `If-Match`; при устаревшей версии возвращается `409 EXPERIENCE_VERSION_CONFLICT` с `meta.current_row_version`. Запись возвращает `possible_duplicates` (нормализованное сходство токенов и совпадение `transfer_key`), `duplicates` показывает пары кандидатов, а `merge` заменяет дубликат (требуется `row_version`/`If-Match` дубликата), после чего тот скрывается из list/search, пока не передан `include_superseded=true`. Ответы содержат `lifecycle` (`age_days`, `decay_factor`, `quality_score`, `stale`), а `overview.quality` — количество активных/заменённых/устаревших/качественных, среднюю оценку, покрытие обратной связью и число пар дубликатов.
@@ -712,7 +720,7 @@ Self-scoped API структурированных эпизодов опыта (
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/agent-experience/overview` | Сводка опыта | Да | self | Всего эпизодов, распределение по `outcome`, агрегаты применимости, использованные `context_type` и метрики качества `quality` |
 | GET | `/api/v1/agent-experience/duplicates` | Кандидаты в дубликаты | Да | self | Необязательный `threshold` (0.1–0.99, по умолчанию 0.65); пары по активным эпизодам владельца |
-| GET | `/api/v1/agent-experience` | Список/поиск | Да | self | Фильтры `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
+| GET | `/api/v1/agent-experience` | Список/поиск | Да | self | Фильтры `query`, `search_mode=semantic` (`semantic=true` для локального смыслового ранжирования RU/EN с `search_signals`), `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
 | POST | `/api/v1/agent-experience` | Записать эпизод | Да | self | Поля `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; связи с проектом/задачей проверяются по правам и object-level доступу |
 | GET | `/api/v1/agent-experience/{public_id}` | Эпизод | Да | self | Только свой эпизод в активном workspace |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Обновить эпизод | Да | self | `row_version` (или `If-Match`), optimistic locking |
@@ -823,6 +831,9 @@ Self-scoped API структурированных эпизодов опыта (
 | GET | `/api/v1/search/projects` 🔄 | Поиск проектов | Да | `task.manage` | — |
 | GET | `/api/v1/search/clients` 🔄 | Поиск клиентов | Да | `task.manage` | — |
 | GET | `/api/v1/search/counterparties` | Поиск контрагентов | Да | `task.manage` | — |
+| GET | `/api/v1/search/task` 🔄 | Поиск задач (алиас) | Да | `task.manage` | — |
+| GET | `/api/v1/search/project` 🔄 | Поиск проектов (алиас) | Да | `task.manage` | — |
+| GET | `/api/v1/search/client` 🔄 | Поиск клиентов (алиас) | Да | `task.manage` | — |
 
 ### Mentions & Reactions
 
@@ -869,6 +880,7 @@ Self-scoped API структурированных эпизодов опыта (
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/activity/feed` 🔄 | Лента активности | Да | `logs.view` | — |
 | GET | `/api/v1/history/entity/{entity_type}/{public_id}` 🔄 | История сущности | Да | `logs.view` | — |
+| GET | `/api/v1/history/entity` 🔄 | История сущности (алиас) | Да | `logs.view` | — |
 | GET | `/api/v1/audit/list` 🔄 | Список аудита | Да | `logs.view` | — |
 | GET | `/api/v1/audit/user/{public_id}` 🔄 | Аудит по пользователю | Да | `logs.view` | — |
 | GET | `/api/v1/audit/entity/{entity_type}/{public_id}` 🔄 | Аудит по сущности | Да | `logs.view` | — |
@@ -1205,6 +1217,32 @@ TropaTT реализует унифицированный протокол ве�
 | POST | `/api/v1/admin/knowledge/reindex` | Переиндексация | Да | `knowledge.admin` | — |
 | POST | `/api/v1/admin/knowledge/rebuild-permissions` | Пересчёт прав | Да | `knowledge.admin` | — |
 | POST | `/api/v1/admin/knowledge/cleanup-drafts` | Очистка черновиков | Да | `knowledge.admin` | — |
+
+### Specifications
+
+| Метод | Endpoint | Назначение | Auth | Permissions | Описание |
+|-------|----------|------------|:---:|-------------|----------|
+| GET | `/api/v1/specs/overview` | Обзор рабочего пространства спецификаций | Да | `spec.view` | В рамках workspace (`organization_public_id` или активное пространство; root может не указывать); возвращает `stats` (`specs`, `active_specs`, `requirements`, `active_changes`, `changes_by_status`, `open_tasks`, `done_tasks`), `recent_changes` и `recent_events` |
+| GET | `/api/v1/specs` | Список спецификаций | Да | `spec.view` | Фильтры: `status` (`active` или `deprecated`), `project_public_id`, `q` (до 200, по title, purpose или slug); пагинация `page`, `limit` (по умолчанию 50, максимум 100); элементы содержат `open_changes_count` |
+| POST | `/api/v1/specs` | Создание спецификации | Да | `spec.manage` | Требуется `title` (до 255); необязательные `purpose_markdown` (до 200000), `status` (по умолчанию `active`), `project_public_id`, `slug`; `409 SPEC_SLUG_TAKEN`; идемпотентно; возвращает `201` и `row_version` |
+| POST | `/api/v1/specs/import` | Импорт спецификации из Markdown | Да | `spec.manage` | Требуется `markdown` (до 512 КБ, формат `# Title` и `## Requirements`; заголовок можно переопределить полем `title`); необязательные `project_public_id`, `slug`; не более 500 требований; идемпотентно; возвращает `201` и `row_version` |
+| GET | `/api/v1/specs/{public_id}` | Детали спецификации | Да | `spec.view` | Включает требования со strength (`must`, `should`, `may`), сценарии Given/When/Then и `row_version` |
+| PATCH, PUT | `/api/v1/specs/{public_id}` | Обновление спецификации | Да | `spec.manage` | Обновляет `title`, `purpose_markdown`, `status` (`active` или `deprecated`) или `project_public_id`; требует `row_version` или `If-Match`; `409 SPEC_VERSION_CONFLICT` возвращает `meta.current_row_version` |
+| GET | `/api/v1/specs/{public_id}/export` | Экспорт спецификации в Markdown | Да | `spec.view` | Возвращает `markdown`, `spec_public_id`, `slug` и `title` |
+| GET | `/api/v1/spec-changes` | Список предложений изменений | Да | `spec.view` | Фильтры: `status` (`draft`, `review`, `approved`, `in_progress`, `done`, `cancelled`, `archived`), `project_public_id`, `spec_public_id`, `label`, `q` (до 200); `include_archived`; архивные исключены по умолчанию; пагинация `page`, `limit` (по умолчанию 100, максимум 100); у неархивных элементов есть `conflict_count` |
+| POST | `/api/v1/spec-changes` | Создание предложения изменения | Да | `spec.manage` | Требуется `title` (до 255); необязательные `summary` (до 500), `intent`, `scope_in`, `scope_out`, `approach`, `design_markdown`, `labels`, `project_public_id`, `slug`; создаётся как `draft`; `409 SPEC_SLUG_TAKEN`; идемпотентно; возвращает `201` и `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}` | Детали предложения изменения | Да | `spec.view` | Включает цели, дельты, число конфликтов, задачи и `row_version` |
+| PATCH, PUT | `/api/v1/spec-changes/{public_id}` | Обновление предложения изменения | Да | `spec.manage` | Обновляет поля предложения и статус workflow; `archived` устанавливается только архивацией; проверяет допустимые переходы (`422 SPEC_INVALID_TRANSITION`); требует `row_version` или `If-Match`; `409 SPEC_VERSION_CONFLICT` возвращает `meta.current_row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/export` | Экспорт предложения изменения в Markdown | Да | `spec.view` | Для архивных возвращает сохранённый Markdown, иначе сформированный Markdown |
+| POST | `/api/v1/spec-changes/{public_id}/archive` | Архивация предложения изменения | Да | `spec.manage` | Проверяет `row_version`; отклоняет незакрытые задачи (`422 SPEC_TASKS_INCOMPLETE`, если не передан `force`/`allow_incomplete_tasks`) и отсутствие дельт (`422 SPEC_NO_DELTAS`); выявляет конфликты требований (`409 SPEC_CONFLICT` с `errors.conflicts`); атомарно применяет `ADDED`/`MODIFIED`/`REMOVED` к живым спецификациям; идемпотентно; возвращает `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/events` | События предложения изменения | Да | `spec.view` | Сначала новые; `limit` по умолчанию 100, максимум 200 |
+| POST | `/api/v1/spec-changes/{public_id}/targets` | Сохранение цели изменения | Да | `spec.manage` | Цель связывается по `spec_public_id`, `target_slug` или `title`; необязательные `title`, `purpose_markdown`; при архивации цель связывается со спецификацией или создаёт её по `target_slug` |
+| DELETE | `/api/v1/spec-change-targets/{public_id}` | Удаление цели изменения | Да | `spec.manage` | Удаляет цель и её дельты из редактируемого изменения (`409 SPEC_ALREADY_ARCHIVED` после архивации) |
+| POST | `/api/v1/spec-change-targets/{public_id}/deltas` | Сохранение дельты требования | Да | `spec.manage` | `op`: `ADDED`, `MODIFIED` или `REMOVED`; `requirement_key` обязателен для `MODIFIED`/`REMOVED`; `title` и `statement_markdown` обязательны для `ADDED`; необязательные `strength` (`must`, `should`, `may`) и `scenarios`; проверяет базовое требование и конфликты |
+| DELETE | `/api/v1/spec-change-deltas/{public_id}` | Удаление дельты требования | Да | `spec.manage` | Удаляет дельту из редактируемого изменения |
+| POST | `/api/v1/spec-changes/{public_id}/tasks` | Добавление задачи реализации | Да | `spec.manage` | Требуется `title` (до 255); необязательные `details` (до 5000), `is_done`, `sort_order`; не более 500 задач на изменение; возвращает `201` |
+| PATCH, PUT | `/api/v1/spec-change-tasks/{public_id}` | Обновление задачи реализации | Да | `spec.manage` | Обновляет `title`, `details`, `is_done`, `sort_order`; возвращает задачу, прогресс и метаданные изменения |
+| DELETE | `/api/v1/spec-change-tasks/{public_id}` | Удаление задачи реализации | Да | `spec.manage` | Удаляет задачу из редактируемого изменения |
 
 ### Intake Items
 
@@ -2174,6 +2212,10 @@ TropaTT реализует унифицированный протокол ве�
 | 'GET' | `/api/v1/notification/list` 🔄 | Список | Да | — | — |
 | 'POST' | `/api/v1/notification/create` 🔄 | Создание | Да | — | — |
 | 'GET' | `/api/v1/notification/counters` | Counters | Да | — | — |
+| 'GET' | `/api/v1/notification/push-subscriptions` 🔄 | Список push-устройств | Да | — | — |
+| 'POST' | `/api/v1/notification/push-subscriptions` 🔄 | Добавить push-устройство | Да | — | — |
+| 'DELETE' | `/api/v1/notification/push-subscriptions/{public_id}` | Удалить push-устройство | Да | — | — |
+| 'POST' | `/api/v1/notification/push-test` 🔄 | Тестовая отправка push | Да | — | — |
 | 'POST' | `/api/v1/notification/mark-all-read` 🔄 | Отметить все прочитанными | Да | — | — |
 | 'PATCH', 'PUT' | `/api/v1/notification/read/{public_id}` 🔄 | Отметить прочитанным | Да | — | — |
 | 'PATCH', 'PUT' | `/api/v1/notification/unread/{public_id}` 🔄 | Отметить непрочитанным | Да | — | — |

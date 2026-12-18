@@ -12,7 +12,7 @@ This guide walks you through installing TropaTT on shared hosting — the most c
 |-------------|---------|-------------|
 | **Hosting plan** | PHP 8.1, MySQL, 500 MB disk | Any shared hosting plan ~$3–5/month |
 | **PHP extensions** | `pdo`, `pdo_mysql`, `json`, `mbstring`, `openssl`, `fileinfo`, `ctype` | Same (most hosts include these) |
-| **MySQL** | Any MySQL-compatible database | MySQL 5.7+ or MariaDB 10.3+ |
+| **MySQL** | Any MySQL-compatible database | MySQL 8.0+ or MariaDB 10.4+ |
 | **Disk space** | 200 MB for source files | 1 GB+ for files, data, and growth |
 | **Domain** | Any domain or subdomain | A dedicated subdomain (e.g., `crm.yourcompany.com`) |
 
@@ -91,23 +91,11 @@ TropaTT/
 
 ## Step 4: Set directory permissions
 
-TropaT needs write access to two directories:
+TropaTT needs write access to two directories:
 
-```bash
-# Storage for sessions, cache, and uploaded files
-chmod 755 storage/          # If the directory exists
-mkdir -p storage/sessions   # If not, create it
-chmod -R 755 storage/
+Use the hosting panel to confirm which account runs PHP. If PHP runs as the site owner, keep private runtime directories at 0700 and private files at 0600. Preserve the web server's access to public assets. For separate service accounts, use a site-specific ACL or ask the provider to grant access to the required paths only.
 
-# API configuration directory
-chmod 755 api/
-```
-
-**On most shared hosting:** These directories are automatically writable after upload. If you get "not writable" errors during installation, use your hosting File Manager:
-
-1. Right-click `storage/` and `api/` directories.
-2. Select **Change Permissions** (or **CHMOD**).
-3. Set permissions to **755** (owner: read/write/execute, group/others: read/execute).
+The installer creates `storage_api/install.lock` and `api/.install.lock`; both directories must be writable. The bundled `storage/` directory is also kept for the `web/cron.php` lock (`storage/cron_web.lock`), optional CLI logs, and fallback language cache (`storage/cache/`); make it writable if your installation uses those fallbacks.
 
 ---
 
@@ -147,7 +135,7 @@ chmod 755 api/
 ### Security checklist
 
 - [ ] Delete the installer archive from your server.
-- [ ] Make sure `storage/install.lock` exists (the installer creates it — do not delete it).
+- [ ] Make sure `api/.install.lock` and `storage_api/install.lock` exist (the installer creates them — do not delete them).
 - [ ] Set up HTTPS if not already configured by your host.
 - [ ] Create regular database backups through your hosting panel.
 - [ ] Set a strong password for your admin account.
@@ -161,7 +149,7 @@ TropaTT stores uploaded files in `storage_api/uploads/`. The system protects the
 2. **Dangerous file types are rejected** — `.php`, `.phtml`, `.phar`, `.asp`, `.jsp`, and similar files are blocked with a `FILE_TYPE_FORBIDDEN` error before they reach the disk.
 3. **Same-origin download** — files are served through PHP with proper authentication, not directly by the web server.
 
-**On Apache:** `.htaccess` files in `storage/` and `storage_api/` directories deny all direct HTTP access.
+**On Apache:** `.htaccess` files in `storage/` and `storage_api/` directories deny all direct HTTP access. The active runtime storage base is `storage_api/`.
 
 **On nginx:** `.htaccess` is not supported. See the [nginx configuration guide](#nginx) below for securing storage.
 
@@ -361,6 +349,8 @@ If your host has strict file limits, these are the minimum directories and files
 api/
 web/
 modules/
+storage_api/
+storage/
 index.php
 ```
 

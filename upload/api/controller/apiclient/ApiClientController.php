@@ -215,7 +215,8 @@ final class ApiClientController extends BaseController
         $result = $service->issueKey((string)$params['public_id'], $this->request()->allInput(), $auth['user']);
         if (!$result['ok']) {
             $status = match ((string)$result['code']) {
-                'API_CLIENT_NOT_FOUND' => 404,
+                'INVALID_RESOURCE_BINDING' => 400,
+                'API_CLIENT_NOT_FOUND', 'BOUND_RESOURCE_NOT_FOUND' => 404,
                 'API_CLIENT_INACTIVE' => 409,
                 default => 403,
             };
@@ -246,10 +247,12 @@ final class ApiClientController extends BaseController
         $service = $this->container->get('service.api_client');
         $result = $service->rotateKey((string)$params['public_id'], $this->request()->allInput(), $auth['user']);
         if (!$result['ok']) {
-            $status = (string)$result['code'] === 'API_KEY_NOT_FOUND' ? 404 : 409;
-            if ((string)$result['code'] === 'FORBIDDEN') {
-                $status = 403;
-            }
+            $status = match ((string)$result['code']) {
+                'INVALID_RESOURCE_BINDING' => 400,
+                'API_KEY_NOT_FOUND' => 404,
+                'FORBIDDEN' => 403,
+                default => 409,
+            };
 
             return $this->error((string)$result['code'], $this->t('api_client/messages.key_rotate_failed'), $status, [
                 'api_key' => [(string)$result['code']],
@@ -278,10 +281,12 @@ final class ApiClientController extends BaseController
         $service = $this->container->get('service.api_client');
         $result = $service->revokeKey((string)$params['public_id'], $auth['user']);
         if (!$result['ok']) {
-            $status = (string)$result['code'] === 'API_KEY_NOT_FOUND' ? 404 : 409;
-            if ((string)$result['code'] === 'FORBIDDEN') {
-                $status = 403;
-            }
+            $status = match ((string)$result['code']) {
+                'INVALID_RESOURCE_BINDING' => 400,
+                'API_KEY_NOT_FOUND' => 404,
+                'FORBIDDEN' => 403,
+                default => 409,
+            };
 
             return $this->error((string)$result['code'], $this->t('api_client/messages.key_revoke_failed'), $status, [
                 'api_key' => [(string)$result['code']],

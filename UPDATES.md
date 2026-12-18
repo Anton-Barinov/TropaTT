@@ -210,7 +210,7 @@ The check covers:
 - the manifest signature and the package signature (cryptographically);
 - the package URL is reachable and the size matches;
 - the PHP `zip` and `openssl` extensions are present;
-- write permissions for `api/`, `web/`, `storage`;
+- write permissions for `api/`, `web/`, `storage_api/`;
 - no forbidden paths in the package (zip-slip, `.env`, etc.);
 - enough free disk space;
 - no active update lock.

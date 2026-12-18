@@ -9,8 +9,34 @@ use Api\System\Library\Support\LikeEscaper;
 
 final class ApiClientRepository
 {
+    private ?bool $hasBindingCols = null;
+
     public function __construct(private readonly PDO $pdo)
     {
+    }
+
+    private function hasResourceBindingColumns(): bool
+    {
+        if ($this->hasBindingCols !== null) {
+            return $this->hasBindingCols;
+        }
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $stmt = $this->pdo->query('PRAGMA table_info(api_keys)');
+                $cols = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+                $names = array_map(static fn(array $r): string => (string)($r['name'] ?? ''), $cols);
+                $this->hasBindingCols = in_array('bound_resource_type', $names, true)
+                    && in_array('bound_resource_public_id', $names, true);
+                return $this->hasBindingCols;
+            }
+            $stmt = $this->pdo->query("SHOW COLUMNS FROM api_keys LIKE 'bound_resource_type'");
+            $this->hasBindingCols = $stmt !== false && $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+            return $this->hasBindingCols;
+        } catch (\Throwable) {
+            $this->hasBindingCols = false;
+            return false;
+        }
     }
 
     /**
@@ -164,9 +190,15 @@ final class ApiClientRepository
 
     public function listKeysByClientId(int $clientId): array
     {
+        $cols = ['public_id', 'name', 'key_preview', 'scopes'];
+        if ($this->hasResourceBindingColumns()) {
+            $cols[] = 'bound_resource_type';
+            $cols[] = 'bound_resource_public_id';
+        }
+        $cols = array_merge($cols, ['expires_at', 'revoked_at', 'created_at']);
         $rows = (new QueryBuilder($this->pdo))
             ->from('api_keys')
-            ->select(['public_id', 'name', 'key_preview', 'scopes', 'expires_at', 'revoked_at', 'created_at'])
+            ->select($cols)
             ->where('client_id', '=', $clientId)
             ->orderBy('created_at', 'DESC')
             ->get();
@@ -202,6 +234,9 @@ final class ApiClientRepository
 
     public function createKey(array $payload): void
     {
+        if (!$this->hasResourceBindingColumns()) {
+            unset($payload['bound_resource_type'], $payload['bound_resource_public_id']);
+        }
         (new QueryBuilder($this->pdo))
             ->from('api_keys')
             ->insert($payload);
@@ -220,10 +255,16 @@ final class ApiClientRepository
 
     public function findKeyByPublicId(string $publicId, ?int $organizationId = null): ?array
     {
+        $selectCols = ['k.id', 'k.public_id', 'k.client_id', 'k.name', 'k.key_preview', 'k.scopes'];
+        if ($this->hasResourceBindingColumns()) {
+            $selectCols[] = 'k.bound_resource_type';
+            $selectCols[] = 'k.bound_resource_public_id';
+        }
+        $selectCols = array_merge($selectCols, ['k.expires_at', 'k.revoked_at', 'k.created_at', 'c.public_id AS client_public_id', 'c.title AS client_title', 'c.scopes AS client_scopes']);
         $query = (new QueryBuilder($this->pdo))
             ->from('api_keys k')
             ->join('api_clients c', 'c.id', '=', 'k.client_id')
-            ->select(['k.id', 'k.public_id', 'k.client_id', 'k.name', 'k.key_preview', 'k.scopes', 'k.expires_at', 'k.revoked_at', 'k.created_at', 'c.public_id AS client_public_id', 'c.title AS client_title', 'c.scopes AS client_scopes'])
+            ->select($selectCols)
             ->where('k.public_id', '=', $publicId);
 
         // TROPATTCRM-606: keys are scoped through their owning client. Legacy
@@ -249,35 +290,42 @@ final class ApiClientRepository
 
     public function findValidKeyByHash(string $keyHash): ?array
     {
+        $selectCols = [
+            'k.id',
+            'k.public_id',
+            'k.client_id',
+            'k.user_id',
+            'k.name',
+            'k.scopes',
+        ];
+        if ($this->hasResourceBindingColumns()) {
+            $selectCols[] = 'k.bound_resource_type';
+            $selectCols[] = 'k.bound_resource_public_id';
+        }
+        $selectCols = array_merge($selectCols, [
+            'k.expires_at',
+            'k.revoked_at',
+            'k.created_at',
+            'c.public_id AS client_public_id',
+            'c.title AS client_title',
+            'c.is_active AS client_is_active',
+            'c.scopes AS client_scopes',
+            'u.public_id AS user_public_id',
+            'u.login',
+            'u.email',
+            'u.full_name',
+            'u.locale',
+            'u.is_active',
+            'u.is_root',
+            'u.is_external',
+            'u.external_role',
+            'u.created_by_user_id',
+        ]);
         $row = (new QueryBuilder($this->pdo))
             ->from('api_keys k')
             ->join('api_clients c', 'c.id', '=', 'k.client_id')
             ->join('users u', 'u.id', '=', 'k.user_id')
-            ->select([
-                'k.id',
-                'k.public_id',
-                'k.client_id',
-                'k.user_id',
-                'k.name',
-                'k.scopes',
-                'k.expires_at',
-                'k.revoked_at',
-                'k.created_at',
-                'c.public_id AS client_public_id',
-                'c.title AS client_title',
-                'c.is_active AS client_is_active',
-                'c.scopes AS client_scopes',
-                'u.public_id AS user_public_id',
-                'u.login',
-                'u.email',
-                'u.full_name',
-                'u.locale',
-                'u.is_active',
-                'u.is_root',
-                'u.is_external',
-                'u.external_role',
-                'u.created_by_user_id',
-            ])
+            ->select($selectCols)
             ->where('k.key_hash', '=', $keyHash)
             ->whereNull('k.revoked_at')
             ->where('c.is_active', '=', 1)
@@ -299,6 +347,36 @@ final class ApiClientRepository
             ->where('public_id', '=', $publicId)
             ->whereNull('revoked_at')
             ->update(['revoked_at' => $revokedAt]) > 0;
+    }
+
+    public function findBoundResource(string $type, string $publicId, ?int $organizationId = null): ?array
+    {
+        if ($type === 'project') {
+            $query = (new QueryBuilder($this->pdo))
+                ->from('projects')
+                ->select(['id', 'public_id', 'organization_id'])
+                ->where('public_id', '=', $publicId)
+                ->whereNull('archived_at');
+        } elseif ($type === 'task') {
+            $query = (new QueryBuilder($this->pdo))
+                ->from('tasks')
+                ->select(['id', 'public_id', 'organization_id'])
+                ->where('public_id', '=', $publicId)
+                ->whereNull('deleted_at');
+        } else {
+            return null;
+        }
+
+        if ($organizationId !== null) {
+            if ($organizationId > 0) {
+                $query->where('organization_id', '=', $organizationId);
+            } else {
+                $query->whereRaw('0 = 1');
+            }
+        }
+
+        $row = $query->first();
+        return $row ?: null;
     }
 
     public function listKeyLogs(string $keyPublicId, int $limit = 50): array

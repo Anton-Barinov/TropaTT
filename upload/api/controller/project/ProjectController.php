@@ -290,6 +290,13 @@ final class ProjectController extends BaseController
         // mirrored into the OpenAPI documents the release gate diffs against.
         $input = $this->request()->allInput();
         $purgeRequested = ($input['purge'] ?? null) === '1' || ($input['purge'] ?? null) === 1 || ($input['purge'] ?? null) === true;
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'project');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        if ($purgeRequested && (isset($input['row_version']) || !empty($authUser['user']['api_key_public_id']))) {
+            return $this->error('PURGE_NOT_SUPPORTED', 'Versioned permanent deletion is unavailable.', 403);
+        }
         if ($purgeRequested) {
             /** @var PurgeService $purge */
             $purge = $this->container->get('service.purge');
@@ -313,7 +320,10 @@ final class ProjectController extends BaseController
             ]);
         }
 
-        $ok = $service->delete((string)$params['public_id'], $authUser['user']);
+        $ok = $service->delete((string)$params['public_id'], $authUser['user'], $input['row_version'] ?? null);
+        if ($ok === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflict($this->t('project/messages.row_version_conflict'));
+        }
         if (!$ok) {
             return $this->error('PROJECT_NOT_FOUND', $this->t('common/messages.project_not_found'), 404, [
                 'project' => [$this->t('common/messages.project_not_found')],

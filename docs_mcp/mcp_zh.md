@@ -58,6 +58,8 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_project_lesson` | **AgentOS 2026 Core**: 带审核的团队项目课程 | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`；课程按项目隔离并初始为 `pending`，可关联作者自己的经验条目（`source_experience_public_id`）和同一项目中可访问的任务（`task_public_id`）；propose 返回 `possible_duplicates`，审核人可按重复项 `row_version` 合并重复课程并读取质量/新鲜度指标；仅项目审核人可以批准/拒绝；已批准课程对项目团队可见，`pending`/`rejected` 仅作者和审核人可见；`update`/`approve`/`reject` 需要 `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
 
+如果运行或步骤返回 `AGENT_RUN_OUTCOME_UNKNOWN`，系统会阻止重试。请先核对目标系统中的实际结果，仅为尚未完成的操作创建新运行。取消操作无法撤回已发出的请求。
+
 现有 CRUD 工具（如 `crm_list_tasks`、`crm_create_task`）仍可通过 `all` 配置文件使用，按名称调用——向后兼容。
 
 ## 本项目中 MCP 的作用
@@ -207,7 +209,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（747 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、5 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（747 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（63 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、5 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -222,7 +224,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
 | `all` | 完整的权限可见目录：747 个核心工具 + 所有已启用模块工具（可选） |
 
-通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（62 个工具）通常在一页内返回。
+通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（63 个工具）通常在一页内返回。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 
@@ -242,7 +244,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 | 配置文件 | 工具数 | 模式大小 |
 |---------|-------:|----------:|
-| `core`（默认） | 62 | 约 8.0K tokens |
+| `core`（默认） | 63 | 约 8.0K tokens |
 | `tasks` | 110 | 约 11.0K tokens |
 | `projects` | 67 | 约 6.1K tokens |
 | `kb` | 85 | 约 6.8K tokens |
@@ -1062,8 +1064,6 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_get_module_errors` | 获取模块错误 | settings.manage | 无 |
 
 | `crm_clear_module_errors` | 清除模块错误 | settings.manage | 删除 |
-| `crm_install_module_from_url` | 从 URL 安装模块 | settings.manage | 安装 |
-| `crm_install_module_from_file` | 从文件安装模块 | settings.manage | 安装 |
 | `crm_get_cache_stats` | 获取缓存统计 | settings.manage | 无 |
 | `crm_clear_cache` | 清除缓存 | settings.manage | 删除 |
 | `crm_get_ops_system` | 系统快照 | settings.manage | 无 |
@@ -1174,6 +1174,8 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 |------|-----------|------------|--------------|
 | `crm_add_project_client_chat_participant` | Add an external participant to a project client chat. | all: project.manage | data change |
 | `crm_agent_capabilities` | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. | all: task.manage | none |
+| `crm_agent_journal` | 在任务内部评论中记录工作。调用 `append` 前保存 `event_id`，响应丢失时用 `get` 核对。 | all: task.manage | data change |
+| `crm_agent_lease` | 原子获取任务租约。仅 root 可获取全局资源租约。申请前生成由 64 个十六进制字符组成的私密令牌，服务器不会返回该令牌。 | all: task.manage | data change |
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_clear_idea_ai_debug_log` | Delete the stored AI iteration log for an idea. | any: ai.admin | none |
@@ -1221,6 +1223,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_generate_idea_suggested_tasks` | Generate the suggested task tree for an idea. | any: idea.manage | data change |
 | `crm_generate_idea_understanding_card` | Generate or rebuild the understanding card for an idea. | any: idea.manage | data change |
 | `crm_generate_next_idea_questions` | Generate the next cycle of questions for an idea. | any: idea.manage | data change |
+| `crm_get_agent_updates` | 获取 CRM 更新、功能可用性及相关工具和资源。 | auth | none |
 | `crm_get_chat_ai_run` | Read the current AI assistant run state for a chat. | any: chat.use, task.manage, project.manage | data change |
 | `crm_get_chat_message_history` | Get edit history for a chat message. | any: chat.use, task.manage, project.manage | none |
 | `crm_get_dashboard_insights` | Get a dashboard insights widget payload. | all: task.manage | none |
@@ -1380,8 +1383,6 @@ MCP 资源为只读，通过 tropatt:// URI 提供。
 | `crm_delete_role` | 删除角色 | 角色丢失 | 是 |
 | `crm_install_module` | 安装模块 | 服务器上的代码 | 是 |
 | `crm_uninstall_module` | 卸载模块 | 模块数据丢失 | 是 |
-| `crm_install_module_from_url` | 从 URL 安装 | 外部代码 | 是 |
-| `crm_install_module_from_file` | 从文件安装 | 外部代码 | 是 |
 | `crm_clear_cache` | 清除缓存 | 可能影响运行 | 是 |
 | `crm_run_ops_jobs` | 运行队列 | 执行作业 | 是 |
 | `crm_run_core_update_preflight` | 更新预检 | 准备更新 | 是 |

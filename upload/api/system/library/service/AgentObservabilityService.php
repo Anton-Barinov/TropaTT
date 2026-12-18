@@ -69,6 +69,9 @@ final class AgentObservabilityService
     {
         $hours = max(1, min(168, (int)($filters['hours'] ?? 24)));
         $format = strtolower(trim((string)($filters['format'] ?? 'json')));
+        if ($format === 'otlp_traces') {
+            return $this->traceExport($this->scope($actor), $hours, max(1, min(self::MAX_EXPORT_LIMIT, (int)($filters['limit'] ?? 200))));
+        }
         if (in_array($format, ['prometheus', 'otlp'], true)) {
             if (($filters['section'] ?? 'all') !== 'all') {
                 return ['error' => 'INVALID_TELEMETRY_SECTION'];
@@ -182,6 +185,184 @@ final class AgentObservabilityService
             'content_type' => $format === 'otlp' ? 'application/json' : 'text/plain; version=0.0.4; charset=utf-8',
             'content' => $content,
             'size_bytes' => strlen($content),
+        ];
+    }
+
+    /**
+     * Bounded OTLP trace span export with trace/parent/operation IDs, timing,
+     * outcome, and duration — strictly tenant-scoped and free of user text.
+     *
+     * @param array<string,mixed> $scope
+     * @return array<string,mixed>
+     */
+    private function traceExport(array $scope, int $hours, int $limit): array
+    {
+        $now = time();
+        $since = gmdate('Y-m-d H:i:s', $now - $hours * 3600);
+        $ledgerScope = $this->ledgerScope($scope, 'organization_public_id');
+        $scopeSql = (string)($ledgerScope['sql'] ?? '');
+        $params = (array)($ledgerScope['params'] ?? []);
+        $params[':since'] = $since;
+
+        $rows = $this->fetchRows(
+            'SELECT public_id, request_id, correlation_id, organization_public_id, tool_name, action_name, status, error_code, duration_ms, created_at '
+            . 'FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql
+            . ' ORDER BY id DESC LIMIT ' . $limit,
+            $params
+        ) ?? [];
+
+        $spans = [];
+        foreach ($rows as $row) {
+            $corr = trim((string)($row['correlation_id'] ?? ''));
+            $reqId = trim((string)($row['request_id'] ?? ''));
+            $opId = trim((string)($row['public_id'] ?? ''));
+            $traceSeed = $corr !== '' ? $corr : ($reqId !== '' ? $reqId : $opId);
+            $traceId = substr(hash('sha256', $traceSeed), 0, 32);
+            $spanId = substr(hash('sha256', $opId !== '' ? $opId : ($reqId . ':' . (string)($row['tool_name'] ?? ''))), 0, 16);
+            $parentSpanId = $corr !== '' && $reqId !== '' ? substr(hash('sha256', $corr . ':' . $reqId), 0, 16) : '';
+
+            $endTs = strtotime((string)($row['created_at'] ?? '') . ' UTC');
+            if ($endTs === false) {
+                $endTs = $now;
+            }
+            $durationMs = max(0, (int)($row['duration_ms'] ?? 0));
+            $endNano = (string)$endTs . '000000000';
+            $startNano = (string)max(0, ($endTs * 1000) - $durationMs) . '000000';
+            $statusStr = strtolower(trim((string)($row['status'] ?? 'ok')));
+            $isError = !in_array($statusStr, ['ok', 'success', 'completed'], true);
+
+            $span = [
+                'traceId' => $traceId,
+                'spanId' => $spanId,
+                'name' => (string)($row['tool_name'] ?? 'mcp.call'),
+                'startTimeUnixNano' => $startNano,
+                'endTimeUnixNano' => $endNano,
+                'attributes' => [
+                    ['key' => 'tropatt.operation_id', 'value' => ['stringValue' => $opId]],
+                    ['key' => 'tropatt.request_id', 'value' => ['stringValue' => $reqId]],
+                    ['key' => 'tropatt.correlation_id', 'value' => ['stringValue' => $corr]],
+                    ['key' => 'tropatt.action', 'value' => ['stringValue' => (string)($row['action_name'] ?? '')]],
+                    ['key' => 'tropatt.duration_ms', 'value' => ['intValue' => (string)$durationMs]],
+                    ['key' => 'tropatt.outcome', 'value' => ['stringValue' => $statusStr]],
+                ],
+                'status' => ['code' => $isError ? 2 : 1],
+            ];
+            if ($parentSpanId !== '') {
+                $span['parentSpanId'] = $parentSpanId;
+            }
+            $spans[] = $span;
+        }
+
+        try {
+            $content = json_encode([
+                'resourceSpans' => [[
+                    'scopeSpans' => [[
+                        'scope' => ['name' => 'tropatt.crm'],
+                        'spans' => $spans,
+                    ]],
+                ]],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            $content = '{"resourceSpans":[]}';
+        }
+
+        return [
+            'format' => 'otlp_traces',
+            'filename' => 'traces.otlp.json',
+            'content_type' => 'application/json',
+            'content' => $content,
+            'size_bytes' => strlen($content),
+            'span_count' => count($spans),
+        ];
+    }
+
+    /**
+     * Summarize AI usage and cost for a scope, deduplicating by operation_id,
+     * separating currencies and retries, and never reporting missing tariffs as 0.
+     *
+     * @param array<string,mixed> $actor
+     * @param array<string,mixed> $filters
+     * @return array<string,mixed>
+     */
+    public function taskCostSummary(array $actor, array $filters = []): array
+    {
+        $hours = max(1, min(168, (int)($filters['hours'] ?? 24)));
+        $since = gmdate('Y-m-d H:i:s', time() - $hours * 3600);
+        $scope = $this->scope($actor);
+        $params = [':since' => $since];
+        $scopeSql = '';
+        if ($scope['ai_org_id'] === null) {
+            // root
+        } elseif ($scope['ai_org_id'] > 0) {
+            $scopeSql = ' AND organization_id = :scope_org_id';
+            $params[':scope_org_id'] = $scope['ai_org_id'];
+        } else {
+            $scopeSql = ' AND 1 = 0';
+        }
+
+        $rows = $this->fetchRows(
+            'SELECT id, public_id, action_type, status, total_tokens, created_at FROM ai_usage_logs WHERE created_at >= :since'
+            . $scopeSql . ' ORDER BY id ASC LIMIT ' . self::MAX_ROWS,
+            $params
+        );
+        if ($rows === null) {
+            return [
+                'table_exists' => false,
+                'unique_operations' => 0,
+                'retry_operations' => 0,
+                'total_tokens' => 0,
+                'cost_known' => false,
+                'estimated_cost_usd' => null,
+                'currencies' => [],
+            ];
+        }
+
+        if (array_key_exists('price_per_1k_usd', $filters)) {
+            $rawPrice = $filters['price_per_1k_usd'];
+            $price = is_numeric($rawPrice) ? (float)$rawPrice : 0.0;
+        } else {
+            $price = $this->pricePer1kTokens();
+        }
+        $rateKnown = $price > 0.0;
+        $seen = [];
+        $uniqueOps = 0;
+        $retryOps = 0;
+        $confirmedTokens = 0;
+        $retryTokens = 0;
+
+        foreach ($rows as $row) {
+            $opKey = trim((string)($row['public_id'] ?? ''));
+            if ($opKey === '') {
+                $opKey = 'row_' . (string)($row['id'] ?? '');
+            }
+            $tokens = max(0, (int)($row['total_tokens'] ?? 0));
+            $status = strtolower(trim((string)($row['status'] ?? 'ok')));
+            $isSuccess = in_array($status, ['ok', 'success', 'completed'], true);
+
+            if (isset($seen[$opKey])) {
+                $retryOps++;
+                $retryTokens += $tokens;
+                continue;
+            }
+            $seen[$opKey] = true;
+            $uniqueOps++;
+            if ($isSuccess) {
+                $confirmedTokens += $tokens;
+            } else {
+                $retryTokens += $tokens;
+            }
+        }
+
+        $estimatedCost = $rateKnown ? $this->estimateCost($confirmedTokens, $price) : null;
+        return [
+            'table_exists' => true,
+            'unique_operations' => $uniqueOps,
+            'retry_operations' => $retryOps,
+            'confirmed_tokens' => $confirmedTokens,
+            'retry_tokens' => $retryTokens,
+            'cost_known' => $rateKnown,
+            'estimated_cost_usd' => $estimatedCost,
+            'currencies' => $rateKnown ? ['USD' => $estimatedCost] : [],
         ];
     }
 

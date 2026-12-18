@@ -401,6 +401,53 @@ final class AgentExperienceRepository
         ];
     }
 
+    /**
+     * Fetch a bounded tenant- and owner-scoped candidate pool for local
+     * semantic ranking without transferring records to any external provider.
+     *
+     * @param array<string,mixed> $filters
+     * @return list<array<string,mixed>>
+     */
+    public function searchCandidates(int $organizationId, int $ownerUserId, array $filters, int $maxCandidates = 250): array
+    {
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return [];
+        }
+        $conditions = [
+            'organization_id = :organization_id',
+            'owner_user_id = :owner_user_id',
+        ];
+        $params = [
+            ':organization_id' => $organizationId,
+            ':owner_user_id' => $ownerUserId,
+        ];
+        if (empty($filters['include_superseded'])) {
+            $conditions[] = 'superseded_by_public_id IS NULL';
+        }
+        $this->appendExactFilter($conditions, $params, 'context_type', $filters['context_type'] ?? null);
+        $this->appendExactFilter($conditions, $params, 'transfer_key', $filters['transfer_key'] ?? null);
+        $this->appendExactFilter($conditions, $params, 'outcome', $filters['outcome'] ?? null);
+        $this->appendExactFilter($conditions, $params, 'project_public_id', $filters['project_public_id'] ?? null);
+        $this->appendExactFilter($conditions, $params, 'task_public_id', $filters['task_public_id'] ?? null);
+
+        $tag = isset($filters['tag']) && is_string($filters['tag']) ? trim($filters['tag']) : '';
+        if ($tag !== '') {
+            $conditions[] = "tags_json LIKE :filter_tag ESCAPE '!'";
+            $params[':filter_tag'] = '%"' . $this->escapeLike($tag) . '"%';
+        }
+
+        $sql = 'SELECT * FROM agent_experience WHERE ' . implode(' AND ', $conditions)
+            . ' ORDER BY updated_at DESC, id DESC LIMIT :limit';
+        $stmt = $this->pdo->prepare($sql);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value);
+        }
+        $stmt->bindValue(':limit', max(1, min(500, $maxCandidates)), PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
     /** @param list<string> $conditions @param array<string,mixed> $params */
     private function appendExactFilter(array &$conditions, array &$params, string $column, mixed $value): void
     {

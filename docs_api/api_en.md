@@ -76,6 +76,7 @@ Each protected endpoint declares required permissions (for example `task.manage`
 | Roles | `role.view`, `role.manage` |
 | Teams & departments | `team.manage`, `department.manage` |
 | Projects | `project.manage`, `project.view` |
+| Specifications | `spec.view`, `spec.manage` |
 | Tasks | `task.manage`, `task.view` |
 | Clients & companies | `client.manage`, `client.view`, `company.manage`, `contact.manage`, `counterparty.manage` |
 | Organizations | `organization.manage` |
@@ -332,7 +333,7 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 | PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Update API client | Yes | `api_client.manage` | `title`, `is_active`, `scopes`, `full_access` (explicit unrestricted opt-in) |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | Delete API client | Yes | `api_client.manage` | Body `revoke_keys: true` revokes all issued keys first |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | List client keys | Yes | `api_client.view` | Keys carry `name`, `scopes`, `expires_at`, `revoked_at` |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Issue key | Yes | `api_client.manage` | Body: `name`, optional `scopes` (array), `full_access` (explicit unrestricted opt-in; default false), `expires_at`. Returns `plain_key` exactly once |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Issue key | Yes | `api_client.manage` | Body: `name`, optional `scopes` (array), `full_access` (explicit unrestricted opt-in; default false), `expires_at`, optional immutable `bound_resource_type` (`project` \| `task`) + `bound_resource_public_id`. Returns `plain_key` exactly once |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | Rotate key | Yes | `api_client.manage` | Revokes the old key and returns a new `plain_key` |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | Revoke key | Yes | `api_client.manage` | One-way: revoked keys cannot be re-enabled |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | Key usage | Yes | `api_client.view` | — |
@@ -436,6 +437,9 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 | PATCH, PUT | `/api/v1/statuses/{public_id}` 🔄 | Update status | Yes | `task.manage` | — |
 | DELETE | `/api/v1/statuses/{public_id}` 🔄 | Delete status | Yes | `task.manage` | — |
 | POST | `/api/v1/statuses/{public_id}/remap-delete` 🔄 | Delete with reassignment | Yes | `task.manage` | Move tasks to another status |
+| GET | `/api/v1/projects/{public_id}/statuses` | Project workflow statuses | Yes | `project.manage`, `project.view` | Returns the effective project workflow (`mode`, `items`) |
+| PUT | `/api/v1/projects/{public_id}/statuses` | Save project workflow | Yes | `project.manage` | Body: `mode` (`default` or `custom`), `items` (required for custom); replaces the project workflow |
+| POST | `/api/v1/projects/{public_id}/statuses` | Create project status | Yes | `project.manage` | Requires `code` (max 64) and `title` (max 255); creates a task-scoped status for the project; returns `201` with `status` and `workflow` |
 | GET | `/api/v1/priorities` 🔄 | List priorities | Yes | `task.manage` | — |
 | POST | `/api/v1/priorities` 🔄 | Create priority | Yes | `task.manage` | — |
 | GET | `/api/v1/priorities/{public_id}` 🔄 | priority details | Yes | `task.manage` | — |
@@ -613,6 +617,8 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 | POST | `/api/v1/files` | Upload file | Yes | `task.manage` | `multipart/form-data`, max 20MB |
 | GET | `/api/v1/files/{public_id}` | File metadata | Yes | `task.manage` | — |
 | GET | `/api/v1/files/{public_id}/download` | Download file | Yes | `task.manage` | Binary response |
+| GET | `/api/v1/clients/{public_id}/files` | Client files | Yes | `client.manage`, `counterparty.manage` | Files attached to the counterparty/client |
+| GET | `/api/v1/projects/{public_id}/files` | Project files | Yes | `project.manage`, `task.manage` | Files attached to the project |
 | DELETE | `/api/v1/files/{public_id}` | Delete file | Yes | `task.manage` | — |
 | GET | `/api/v1/visual-editor/image/{year}/{month}/{name}` | Visual editor image stream | Yes | — | Authenticated binary stream |
 
@@ -706,6 +712,8 @@ Self-scoped durable multi-step runs executed by bounded cron workers. Step argum
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | Cancel run | Yes | self | `row_version` / `If-Match`; cancels open steps immediately |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | Retry failed/cancelled run | Yes | self | `row_version` / `If-Match`; keeps completed steps and reschedules the rest |
 
+If a run or step reports `AGENT_RUN_OUTCOME_UNKNOWN`, retries are blocked. Check the target system for the original effect before creating a new run for any outstanding work. Cancellation cannot recall a request already sent.
+
 ### Agent experience
 
 Self-scoped structured experience episodes, isolated to the active workspace and owner (external client-portal users are rejected). `PATCH`/`PUT` and `feedback` require `row_version` or `expected_row_version` / `If-Match`; stale versions return `409 EXPERIENCE_VERSION_CONFLICT` with `meta.current_row_version`. Recording returns `possible_duplicates` (normalized token similarity and matching `transfer_key`), `duplicates` lists candidate pairs, and `merge` supersedes a duplicate (duplicate `row_version`/`If-Match` required) so it is hidden from list/search unless `include_superseded=true`. Responses expose per-episode `lifecycle` (`age_days`, `decay_factor`, `quality_score`, `stale`) and `overview.quality` includes active/superseded/stale/high-quality counts, average quality, feedback coverage and duplicate pair count.
@@ -714,7 +722,7 @@ Self-scoped structured experience episodes, isolated to the active workspace and
 |--------|----------|---------|:---:|-------------|-------------|
 | GET | `/api/v1/agent-experience/overview` | Experience summary | Yes | self | Total episodes, `outcome` breakdown, applicability aggregates, used `context_type` values and `quality` lifecycle metrics |
 | GET | `/api/v1/agent-experience/duplicates` | Duplicate candidates | Yes | self | Optional `threshold` (0.1–0.99, default 0.65); pairs across the actor's own active episodes |
-| GET | `/api/v1/agent-experience` | List/search | Yes | self | Filters: `query`, `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
+| GET | `/api/v1/agent-experience` | List/search | Yes | self | Filters: `query`, `search_mode=semantic` (`semantic=true` for local RU/EN semantic ranking with `search_signals`), `transfer_key`, `context_type`, `outcome`, `tag`, `project_public_id`, `task_public_id`, `limit`, `page` |
 | POST | `/api/v1/agent-experience` | Record episode | Yes | self | Fields: `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, `project_public_id`, `task_public_id`, `metadata`; project/task links require matching permissions and object access |
 | GET | `/api/v1/agent-experience/{public_id}` | Episode details | Yes | self | Own episode only in the active workspace |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | Update episode | Yes | self | Optimistic precondition via `row_version` (or `If-Match`) |
@@ -825,6 +833,9 @@ Price lists (`rate_cards`) define three rate kinds — cost, bill, and payout �
 | GET | `/api/v1/search/projects` 🔄 | Search projects | Yes | `task.manage` | — |
 | GET | `/api/v1/search/clients` 🔄 | Search clients | Yes | `task.manage` | — |
 | GET | `/api/v1/search/counterparties` | Search counterparties | Yes | `task.manage` | — |
+| GET | `/api/v1/search/task` 🔄 | Search tasks (alias) | Yes | `task.manage` | — |
+| GET | `/api/v1/search/project` 🔄 | Search projects (alias) | Yes | `task.manage` | — |
+| GET | `/api/v1/search/client` 🔄 | Search clients (alias) | Yes | `task.manage` | — |
 
 ### Mentions & Reactions
 
@@ -871,6 +882,7 @@ Saved views support strict optimistic locking: list and detail responses include
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/activity/feed` 🔄 | Activity feed | Yes | `logs.view` | — |
 | GET | `/api/v1/history/entity/{entity_type}/{public_id}` 🔄 | Entity history | Yes | `logs.view` | — |
+| GET | `/api/v1/history/entity` 🔄 | Entity history (alias) | Yes | `logs.view` | — |
 | GET | `/api/v1/audit/list` 🔄 | List audit | Yes | `logs.view` | — |
 | GET | `/api/v1/audit/user/{public_id}` 🔄 | Audit by user | Yes | `logs.view` | — |
 | GET | `/api/v1/audit/entity/{entity_type}/{public_id}` 🔄 | Audit by entity | Yes | `logs.view` | — |
@@ -1208,6 +1220,32 @@ TropaTT implements a unified webhook protocol for outbound CRM events and extern
 | POST | `/api/v1/admin/knowledge/rebuild-permissions` | Recalculate permissions | Yes | `knowledge.admin` | — |
 | POST | `/api/v1/admin/knowledge/cleanup-drafts` | Clean up drafts | Yes | `knowledge.admin` | — |
 
+### Specifications
+
+| Method | Endpoint | Description | Auth | Permissions | Notes |
+|-------|----------|------------|:---:|-------------|----------|
+| GET | `/api/v1/specs/overview` | Specification workspace overview | Yes | `spec.view` | Workspace-scoped (`organization_public_id` or active workspace; root may omit); returns `stats` (`specs`, `active_specs`, `requirements`, `active_changes`, `changes_by_status`, `open_tasks`, `done_tasks`), `recent_changes` and `recent_events` |
+| GET | `/api/v1/specs` | List specifications | Yes | `spec.view` | Filters: `status` (`active` or `deprecated`), `project_public_id`, `q` (max 200, matches title, purpose or slug); pagination `page`, `limit` (default 50, max 100); items include `open_changes_count` |
+| POST | `/api/v1/specs` | Create specification | Yes | `spec.manage` | Requires `title` (max 255); optional `purpose_markdown` (max 200000), `status` (`active` default), `project_public_id`, `slug`; `409 SPEC_SLUG_TAKEN`; idempotent; returns `201` and `row_version` |
+| POST | `/api/v1/specs/import` | Import specification from Markdown | Yes | `spec.manage` | Requires `markdown` (max 512 KB, `# Title` and `## Requirements` format; title may be overridden with `title`); optional `project_public_id`, `slug`; max 500 requirements; idempotent; returns `201` and `row_version` |
+| GET | `/api/v1/specs/{public_id}` | Specification details | Yes | `spec.view` | Includes requirements with strength (`must`, `should`, `may`), Given/When/Then scenarios and `row_version` |
+| PATCH, PUT | `/api/v1/specs/{public_id}` | Update specification | Yes | `spec.manage` | Updates `title`, `purpose_markdown`, `status` (`active` or `deprecated`) or `project_public_id`; requires `row_version` or `If-Match`; `409 SPEC_VERSION_CONFLICT` returns `meta.current_row_version` |
+| GET | `/api/v1/specs/{public_id}/export` | Export specification as Markdown | Yes | `spec.view` | Returns `markdown`, `spec_public_id`, `slug` and `title` |
+| GET | `/api/v1/spec-changes` | List change proposals | Yes | `spec.view` | Filters: `status` (`draft`, `review`, `approved`, `in_progress`, `done`, `cancelled`, `archived`), `project_public_id`, `spec_public_id`, `label`, `q` (max 200); `include_archived`; archived changes are excluded by default; pagination `page`, `limit` (default 100, max 100); non-archived items include `conflict_count` |
+| POST | `/api/v1/spec-changes` | Create change proposal | Yes | `spec.manage` | Requires `title` (max 255); optional `summary` (max 500), `intent`, `scope_in`, `scope_out`, `approach`, `design_markdown`, `labels`, `project_public_id`, `slug`; created as `draft`; `409 SPEC_SLUG_TAKEN`; idempotent; returns `201` and `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}` | Change proposal details | Yes | `spec.view` | Includes targets, deltas, conflict count, tasks and `row_version` |
+| PATCH, PUT | `/api/v1/spec-changes/{public_id}` | Update change proposal | Yes | `spec.manage` | Updates proposal fields and workflow status; `archived` is set only by archive; validates allowed transitions (`422 SPEC_INVALID_TRANSITION`); requires `row_version` or `If-Match`; `409 SPEC_VERSION_CONFLICT` returns `meta.current_row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/export` | Export change proposal as Markdown | Yes | `spec.view` | Returns stored Markdown for archived changes and rendered Markdown otherwise |
+| POST | `/api/v1/spec-changes/{public_id}/archive` | Archive change proposal | Yes | `spec.manage` | Verifies `row_version`; rejects open tasks (`422 SPEC_TASKS_INCOMPLETE` unless `force`/`allow_incomplete_tasks`) and missing deltas (`422 SPEC_NO_DELTAS`); detects requirement conflicts (`409 SPEC_CONFLICT` with `errors.conflicts`); applies `ADDED`/`MODIFIED`/`REMOVED` deltas atomically to living specifications; idempotent; returns `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/events` | Change proposal events | Yes | `spec.view` | Newest first; `limit` default 100, max 200 |
+| POST | `/api/v1/spec-changes/{public_id}/targets` | Save change target | Yes | `spec.manage` | Target the linked specification by `spec_public_id`, `target_slug` or `title`; optional `title`, `purpose_markdown`; archive links the target or creates the specification by `target_slug` |
+| DELETE | `/api/v1/spec-change-targets/{public_id}` | Delete change target | Yes | `spec.manage` | Removes the target and its deltas from an editable change (`409 SPEC_ALREADY_ARCHIVED` after archive) |
+| POST | `/api/v1/spec-change-targets/{public_id}/deltas` | Save requirement delta | Yes | `spec.manage` | `op`: `ADDED`, `MODIFIED` or `REMOVED`; `requirement_key` required for `MODIFIED`/`REMOVED`; `title` and `statement_markdown` required for `ADDED`; optional `strength` (`must`, `should`, `may`) and `scenarios`; validates base requirement and conflicts |
+| DELETE | `/api/v1/spec-change-deltas/{public_id}` | Delete requirement delta | Yes | `spec.manage` | Removes a delta from an editable change |
+| POST | `/api/v1/spec-changes/{public_id}/tasks` | Add implementation task | Yes | `spec.manage` | Requires `title` (max 255); optional `details` (max 5000), `is_done`, `sort_order`; max 500 tasks per change; returns `201` |
+| PATCH, PUT | `/api/v1/spec-change-tasks/{public_id}` | Update implementation task | Yes | `spec.manage` | Updates `title`, `details`, `is_done`, `sort_order`; returns task, progress and change metadata |
+| DELETE | `/api/v1/spec-change-tasks/{public_id}` | Delete implementation task | Yes | `spec.manage` | Removes the task from an editable change |
+
 ### Intake Items
 
 | Method | Endpoint | Description | Auth | Permissions | Notes |
@@ -1232,7 +1270,7 @@ TropaTT implements a unified webhook protocol for outbound CRM events and extern
 | GET | `/api/v1/ops/system` 🔄 | System info | Yes | `logs.view` | — |
 | GET | `/api/v1/ops/metrics` 🔄 | Metrics | Yes | `logs.view` | — |
 | GET | `/api/v1/ops/agent-observability` | MCP observability dashboard | Yes | `logs.view` / `settings.manage` | Window `hours` (1–168): MCP calls/errors/latency, grouped runs, async tasks, lock conflicts by code/source, AI token cost by provider/action; root sees all, non-root is workspace/self scoped |
-| GET | `/api/v1/ops/agent-observability/export` | Telemetry export attachment | Yes | `logs.view` / `settings.manage` | Query `format=json\|csv`, `section=all\|mcp_ledger\|ai_usage\|runs\|conflicts` (CSV requires a row section), `hours`, `limit` (≤1000); safe metadata only, CSV formula cells neutralized |
+| GET | `/api/v1/ops/agent-observability/export` | Telemetry export attachment | Yes | `logs.view` / `settings.manage` | Query `format=json\|csv\|prometheus\|otlp\|otlp_traces`, `section=all\|mcp_ledger\|ai_usage\|runs\|conflicts` (CSV requires a row section), `hours`, `limit` (≤1000); safe metadata only, CSV formula cells neutralized |
 | POST | `/api/v1/ops/jobs/run` 🔄 | Start background jobs | Yes | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/summary` 🔄 | Summary widget | Yes | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/system` 🔄 | System widget | Yes | `logs.view` | — |

@@ -202,6 +202,29 @@ final class AgentExperienceService
             $normalized['include_superseded'] = $this->truthy($filters['include_superseded'] ?? false);
             $limit = max(1, min(100, $limit));
             $offset = max(0, min(100000, $offset));
+            $useSemantic = $this->truthy($filters['semantic'] ?? false)
+                || (is_string($filters['search_mode'] ?? null) && strtolower(trim((string)$filters['search_mode'])) === 'semantic');
+
+            if ($useSemantic && isset($normalized['query']) && $normalized['query'] !== '') {
+                $candidates = $this->repo->searchCandidates($organizationId, $ownerUserId, $normalized, 250);
+                $ranked = $this->rankSemanticCandidates($candidates, $normalized['query']);
+                $total = count($ranked);
+                $slice = array_slice($ranked, $offset, $limit);
+                $items = array_map(function (array $entry): array {
+                    $formatted = $this->formatEpisode($entry['row']);
+                    $formatted['search_signals'] = $entry['signals'];
+                    return $formatted;
+                }, $slice);
+
+                return [
+                    'items' => $items,
+                    'total' => $total,
+                    'limit' => $limit,
+                    'offset' => $offset,
+                    'search_mode' => 'semantic',
+                ];
+            }
+
             $result = $this->repo->search($organizationId, $ownerUserId, $normalized, $limit, $offset);
             return [
                 'items' => array_map(fn(array $row): array => $this->formatEpisode($row), $result['items']),
@@ -817,5 +840,182 @@ final class AgentExperienceService
             'created_at' => (string)($row['created_at'] ?? ''),
             'updated_at' => (string)($row['updated_at'] ?? ''),
         ];
+    }
+
+    /**
+     * Local memory-bounded semantic ranker combining RU/EN token overlap,
+     * bilingual term mapping, character 3-gram typo similarity, quality,
+     * recency, and supersession penalty.
+     *
+     * @param list<array<string,mixed>> $candidates
+     * @return list<array{row:array<string,mixed>,signals:array<string,float>}>
+     */
+    private function rankSemanticCandidates(array $candidates, string $query): array
+    {
+        $queryLower = mb_strtolower(trim($query), 'UTF-8');
+        $queryTokens = $this->expandBilingualTokens($this->semanticTokens($queryLower));
+        $queryTrigrams = $this->charTrigrams($queryLower);
+        $now = time();
+
+        $scored = [];
+        foreach ($candidates as $row) {
+            $tags = json_decode((string)($row['tags_json'] ?? '[]'), true);
+            $tagText = is_array($tags) ? implode(' ', array_map('strval', $tags)) : '';
+            $haystack = mb_strtolower(implode(' ', [
+                (string)($row['situation'] ?? ''),
+                (string)($row['action_taken'] ?? ''),
+                (string)($row['lesson'] ?? ''),
+                (string)($row['expected_result'] ?? ''),
+                (string)($row['actual_result'] ?? ''),
+                (string)($row['transfer_key'] ?? ''),
+                (string)($row['context_type'] ?? ''),
+                $tagText,
+            ]), 'UTF-8');
+
+            $docTokens = $this->expandBilingualTokens($this->semanticTokens($haystack));
+            $tokenScore = 0.0;
+            if ($queryTokens !== [] && $docTokens !== []) {
+                $docSet = array_flip($docTokens);
+                $hits = 0.0;
+                foreach ($queryTokens as $qt) {
+                    if (isset($docSet[$qt])) {
+                        $hits += 1.0;
+                        continue;
+                    }
+                    $qLen = mb_strlen($qt, 'UTF-8');
+                    if ($qLen >= 4) {
+                        $prefix = mb_substr($qt, 0, max(4, $qLen - 2), 'UTF-8');
+                        foreach ($docTokens as $dt) {
+                            if (str_starts_with($dt, $prefix)) {
+                                $hits += 0.7;
+                                break;
+                            }
+                        }
+                    }
+                }
+                $tokenScore = min(1.0, $hits / max(1.0, (float)count($queryTokens)));
+            }
+
+            $docTrigrams = $this->charTrigrams($haystack);
+            $trigramScore = 0.0;
+            if ($queryTrigrams !== [] && $docTrigrams !== []) {
+                $docTriSet = array_flip($docTrigrams);
+                $triHits = 0;
+                foreach ($queryTrigrams as $tri) {
+                    if (isset($docTriSet[$tri])) {
+                        $triHits++;
+                    }
+                }
+                $trigramScore = $triHits / max(1, count($queryTrigrams));
+            }
+
+            $exactBonus = str_contains($haystack, $queryLower) ? 0.25 : 0.0;
+            $match = min(1.0, 0.6 * $tokenScore + 0.4 * $trigramScore + $exactBonus);
+            if ($match < 0.08) {
+                continue;
+            }
+
+            $success = max(0, (int)($row['applications_success'] ?? 0));
+            $failure = max(0, (int)($row['applications_failure'] ?? 0));
+            $applicability = ($success + 1.0) / ($success + $failure + 2.0);
+            $confidence = max(1, min(5, (int)($row['confidence'] ?? 3))) / 5.0;
+            $quality = 0.7 * $applicability + 0.3 * $confidence;
+
+            $updatedTs = strtotime((string)($row['updated_at'] ?? '') . ' UTC');
+            $ageDays = $updatedTs !== false ? max(0.0, ($now - $updatedTs) / 86400.0) : 365.0;
+            $freshness = 1.0 / (1.0 + ($ageDays / 60.0));
+
+            $isSuperseded = trim((string)($row['superseded_by_public_id'] ?? '')) !== '';
+            $supersededPenalty = $isSuperseded ? -0.45 : 0.0;
+
+            $score = round(0.65 * $match + 0.20 * $quality + 0.15 * $freshness + $supersededPenalty, 6);
+            $scored[] = [
+                'row' => $row,
+                'signals' => [
+                    'match' => round($match, 4),
+                    'quality' => round($quality, 4),
+                    'freshness' => round($freshness, 4),
+                    'superseded_penalty' => $supersededPenalty,
+                    'score' => $score,
+                ],
+            ];
+        }
+
+        usort($scored, static function (array $a, array $b): int {
+            $cmp = $b['signals']['score'] <=> $a['signals']['score'];
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            $cmpTime = strcmp((string)($b['row']['updated_at'] ?? ''), (string)($a['row']['updated_at'] ?? ''));
+            if ($cmpTime !== 0) {
+                return $cmpTime;
+            }
+            return ((int)($b['row']['id'] ?? 0)) <=> ((int)($a['row']['id'] ?? 0));
+        });
+
+        return $scored;
+    }
+
+    /** @return list<string> */
+    private function semanticTokens(string $text): array
+    {
+        $parts = preg_split('/[^\p{L}\p{N}_-]+/u', $text, -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($parts)) {
+            return [];
+        }
+        $out = [];
+        foreach ($parts as $p) {
+            if (mb_strlen($p, 'UTF-8') >= 2) {
+                $out[] = $p;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * @param list<string> $tokens
+     * @return list<string>
+     */
+    private function expandBilingualTokens(array $tokens): array
+    {
+        static $map = [
+            'вебхук' => 'webhook', 'webhook' => 'вебхук',
+            'подпись' => 'signature', 'signature' => 'подпись',
+            'конфликт' => 'conflict', 'conflict' => 'конфликт',
+            'задача' => 'task', 'task' => 'задача',
+            'проект' => 'project', 'project' => 'проект',
+            'ошибка' => 'error', 'error' => 'ошибка',
+            'таймаут' => 'timeout', 'timeout' => 'таймаут',
+            'повтор' => 'retry', 'retry' => 'повтор',
+            'согласование' => 'approval', 'approval' => 'согласование',
+            'токен' => 'token', 'token' => 'токен',
+            'ключ' => 'key', 'key' => 'ключ',
+            'версия' => 'version', 'version' => 'версия',
+        ];
+        $expanded = $tokens;
+        foreach ($tokens as $token) {
+            foreach ($map as $src => $dst) {
+                if ($token === $src || (mb_strlen($src, 'UTF-8') >= 4 && str_starts_with($token, mb_substr($src, 0, 4, 'UTF-8')))) {
+                    $expanded[] = $dst;
+                }
+            }
+        }
+        return array_values(array_unique($expanded));
+    }
+
+    /** @return list<string> */
+    private function charTrigrams(string $text): array
+    {
+        $clean = preg_replace('/\s+/u', ' ', trim($text)) ?? '';
+        $len = mb_strlen($clean, 'UTF-8');
+        if ($len < 3) {
+            return $clean !== '' ? [$clean] : [];
+        }
+        $limit = min($len, 400);
+        $trigrams = [];
+        for ($i = 0; $i <= $limit - 3; $i++) {
+            $trigrams[] = mb_substr($clean, $i, 3, 'UTF-8');
+        }
+        return array_values(array_unique($trigrams));
     }
 }

@@ -802,13 +802,16 @@ final class TaskRepository
             ->insert($payload);
     }
 
-    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null): bool
+    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         $qb = (new QueryBuilder($this->pdo))
             ->from('tasks')
             ->where('public_id', '=', $publicId)
             ->whereNull('deleted_at');
         $this->applyOrganizationScope($qb, $organizationId, null, null);
+        if ($expectedRowVersion !== null) {
+            $qb->where('row_version', '=', $expectedRowVersion);
+        }
         return $qb->update([
                 'deleted_at' => $deletedAt,
                 'updated_at' => $deletedAt,

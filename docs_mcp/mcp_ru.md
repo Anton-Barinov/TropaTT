@@ -47,6 +47,8 @@ Core-профиль использует **mega-tools и оркестратор�
 | `crm_project_lesson` | **AgentOS 2026 Core**: Командные уроки проекта с approval-модерацией | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`; уроки привязаны к проекту, создаются в `pending`, опционально связываются с личным эпизодом опыта автора (`source_experience_public_id`) и доступной задачей того же проекта (`task_public_id`); propose возвращает `possible_duplicates`, модераторы могут объединять дубликаты (по `row_version`) и читать метрики качества/свежести; одобрять/отклонять может только модератор проекта; одобренные видны команде проекта, `pending`/`rejected` — только автору и модераторам; `update`/`approve`/`reject` требуют `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: Хаб агентских коммуникаций | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, участники, вложения, редактирование/удаление/история, настройки чата, архив/восстановление, статус/шаг AI-run, управление клиентским чатом проекта, структурированный JSON (`message_type: json/datapart`) и компактный режим |
 
+Если у запуска или шага появился код `AGENT_RUN_OUTCOME_UNKNOWN`, повтор заблокирован. Сначала проверьте результат в целевой системе. Создайте новый запуск только для невыполненных действий. Отмена не отзывает уже отправленный запрос.
+
 Существующие CRUD-тулы (например `crm_list_tasks`, `crm_create_task`) доступны через профиль `all` и вызываются по имени — обратная совместимость сохранена.
 
 ## Что такое MCP в этом проекте
@@ -257,7 +259,7 @@ MCP-вызовы ограничиваются многослойными лим�
 
 | Toolset | Инструментов | Размер схем |
 |---------|-------------:|------------:|
-| `core` (по умолчанию) | 62 | ~8,0K токенов |
+| `core` (по умолчанию) | 63 | ~8,0K токенов |
 | `tasks` | 110 | ~11,0K токенов |
 | `projects` | 67 | ~6,1K токенов |
 | `kb` | 85 | ~6,8K токенов |
@@ -1079,8 +1081,6 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_get_module_errors` | Ошибки модуля | settings.manage | нет |
 
 | `crm_clear_module_errors` | Очистить ошибки | settings.manage | удаление |
-| `crm_install_module_from_url` | Установить из URL | settings.manage | установка |
-| `crm_install_module_from_file` | Установить из файла | settings.manage | установка |
 | `crm_get_cache_stats` | Статистика кеша | settings.manage | нет |
 | `crm_clear_cache` | Очистить кеш | settings.manage | удаление |
 | `crm_get_ops_system` | Системный снимок | settings.manage | нет |
@@ -1191,6 +1191,8 @@ MCP-вызовы ограничиваются многослойными лим�
 |------|-----------|------------|--------------|
 | `crm_add_project_client_chat_participant` | Add an external participant to a project client chat. | all: project.manage | data change |
 | `crm_agent_capabilities` | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. | all: task.manage | none |
+| `crm_agent_journal` | Журнал внутренних комментариев задачи. Сохраните `event_id` до `append`. При потере ответа проверьте запись через `get`. | all: task.manage | data change |
+| `crm_agent_lease` | Атомарная аренда задачи. Глобальные ресурсы доступны только root. Перед захватом создайте закрытый токен из 64 шестнадцатеричных символов. Сервер его не возвращает. | all: task.manage | data change |
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_create_ai_admin_log_review` | Generate an AI review of system logs. | all: ai.admin | data change |
@@ -1218,6 +1220,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_delete_rate_card_assignment` | Delete a rate card assignment. | all: finance.ratecard.manage | data change |
 | `crm_delete_rate_card_line` | Delete a rate card line. | all: finance.ratecard.manage | data change |
 | `crm_ensure_project_client_chat` | Ensure and return the client chat for a project. | all: project.manage | none |
+| `crm_get_agent_updates` | Новости CRM, доступность функций и ссылки на связанные инструменты и ресурсы. | auth | none |
 | `crm_get_chat_ai_run` | Read the current AI assistant run state for a chat. | any: chat.use, task.manage, project.manage | data change |
 | `crm_get_chat_message_history` | Get edit history for a chat message. | any: chat.use, task.manage, project.manage | none |
 | `crm_get_dashboard_insights` | Get a dashboard insights widget payload. | all: task.manage | none |
@@ -1353,8 +1356,6 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_delete_role` | Удаление роли | Потеря роли | да |
 | `crm_install_module` | Установка модуля | Код на сервере | да |
 | `crm_uninstall_module` | Удаление модуля | Потеря данных модуля | да |
-| `crm_install_module_from_url` | Установка из URL | Внешний код | да |
-| `crm_install_module_from_file` | Установка из файла | Внешний код | да |
 | `crm_clear_cache` | Очистка кеша | Может нарушить работу | да |
 | `crm_run_ops_jobs` | Запуск очередей | Выполнение jobs | да |
 | `crm_run_core_update_preflight` | Preflight обновления | Подготовка к обновлению | да |

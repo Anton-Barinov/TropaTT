@@ -1015,7 +1015,7 @@ final class TaskService
     }
 
 
-    public function delete(string $publicId, array $actor): bool
+    public function delete(string $publicId, array $actor, ?int $expectedRowVersion = null): bool|string
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         $task = $this->tasks->findByPublicId($publicId, $organizationId);
@@ -1024,6 +1024,9 @@ final class TaskService
         }
         if (!$this->canAccess($task, $actor)) {
             return false;
+        }
+        if ($expectedRowVersion !== null && ($expectedRowVersion !== (int)($task['row_version'] ?? 0) || !empty($task['deleted_at']))) {
+            return 'ROW_VERSION_CONFLICT';
         }
         // DELETE is idempotent: an already deleted task counts as deleted instead of
         // reporting "not found", so a repeated cleanup (e2e sweeps, recycle bin) can
@@ -1038,22 +1041,35 @@ final class TaskService
             return true;
         }
 
-        $deletedAt = gmdate('Y-m-d H:i:s');
-        $deleted = $this->tasks->softDeleteByPublicId($publicId, $deletedAt, $organizationId);
-        if ($deleted) {
-            // Subtasks are separate task rows linked through task_relations: without
-            // this cascade they survived their parent, kept showing up in task lists
-            // and could no longer be removed (delete_subtask needs a live parent).
-            $this->deleteSubtasksForTask($publicId, $deletedAt);
-            if ($this->taskRelations !== null) {
-                $this->taskRelations->softDeleteForTaskId((int)($task['id'] ?? 0), $deletedAt);
-            }
-
-            $this->semanticIndex?->removeEntityDocument('task', $publicId);
-            $this->activity?->recordFieldChanged($task, 'archived_at', null, gmdate('Y-m-d H:i:s'), $actor, ['source_type' => 'web']);
+        $own = $this->pdo !== null && !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
         }
+        try {
+            $deletedAt = gmdate('Y-m-d H:i:s');
+            $deleted = $this->tasks->softDeleteByPublicId($publicId, $deletedAt, $organizationId, $expectedRowVersion);
+            if ($deleted) {
+                // Subtasks are separate task rows linked through task_relations: without
+                // this cascade they survived their parent, kept showing up in task lists
+                // and could no longer be removed (delete_subtask needs a live parent).
+                $this->deleteSubtasksForTask($publicId, $deletedAt);
+                if ($this->taskRelations !== null) {
+                    $this->taskRelations->softDeleteForTaskId((int)($task['id'] ?? 0), $deletedAt);
+                }
 
-        return $deleted;
+                $this->semanticIndex?->removeEntityDocument('task', $publicId);
+                $this->activity?->recordFieldChanged($task, 'archived_at', null, gmdate('Y-m-d H:i:s'), $actor, ['source_type' => 'web']);
+            }
+            if ($own) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $error) {
+            if ($own && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+        return !$deleted && $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : $deleted;
     }
 
     /** Soft-delete every subtask of the task and drop its subtask relations. */

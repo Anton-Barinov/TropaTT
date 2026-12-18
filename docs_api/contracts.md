@@ -183,7 +183,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/projects/{public_id}` | ProjectController::get | project.manage, project.view | local | 0db72d15e94cf5daa4c05eed |
 | `PATCH /api/v1/projects/{public_id}` | ProjectController::update | project.manage | key | 5ddcf454ea26503482f537d5 |
 | `PUT /api/v1/projects/{public_id}` | ProjectController::update | project.manage | key | e9930e0449451861f5ec0cc0 |
-| `DELETE /api/v1/projects/{public_id}` | ProjectController::delete | project.manage | — | 13a51be230299b588a11d0bf |
+| `DELETE /api/v1/projects/{public_id}` | ProjectController::delete | project.manage | key | eb67f115866422bf7c7d50dd |
 | `GET /api/v1/projects/{public_id}/timeline` | ProjectController::timeline | project.manage | — | 83aea7ec240e2a93aaa74389 |
 | `GET /api/v1/projects/{public_id}/summary` | ProjectController::summary | project.manage | — | d8abdfc15a13b462fa0fc198 |
 | `GET /api/v1/projects/{public_id}/milestones-summary` | ProjectController::milestonesSummary | project.manage | — | 8c8e9ca4a4b5f446c4c295d5 |
@@ -238,14 +238,14 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/tasks` | TaskController::list | task.manage, task.view | — | 81996303f9f2f918e7a38169 |
 | `POST /api/v1/tasks` | TaskController::create | task.manage | local | 15a5f4b62b272cce33c38ee6 |
 | `GET /api/v1/tasks/board` | TaskController::board | task.manage | — | b16321e36af5174b325240a4 |
-| `POST /api/v1/tasks/bulk` | TaskController::bulkUpdate | task.manage | — | f4cbbec14bd6aeed8728435f |
+| `POST /api/v1/tasks/bulk` | TaskController::bulkUpdate | task.manage | local | f4cbbec14bd6aeed8728435f |
 | `GET /api/v1/tasks/by-key/{task_key}` | TaskController::getByKey | task.manage | local | 733366aafa0885d5125cca3c |
 | `GET /api/v1/tasks/sidebar` | TaskSidebarController::get | task.manage | — | 0db553108b786a5ea8dbcd5f |
 | `PUT /api/v1/tasks/sidebar` | TaskSidebarController::save | task.manage | — | cfb1a4b04f1c18e8361e0485 |
 | `GET /api/v1/tasks/{public_id}` | TaskController::get | task.manage, task.view | local | 3214a9c55931d74334c589ac |
 | `PATCH /api/v1/tasks/{public_id}` | TaskController::update | task.manage | key | 027a1736a4a11cd85977124a |
 | `PUT /api/v1/tasks/{public_id}` | TaskController::update | task.manage | key | 803b8c520ce0c67476e8d0ea |
-| `DELETE /api/v1/tasks/{public_id}` | TaskController::delete | task.manage | — | 975adf1f4e17ee085192525e |
+| `DELETE /api/v1/tasks/{public_id}` | TaskController::delete | task.manage | key | 2175b4e20dad5275303e5e1f |
 | `POST /api/v1/tasks/{public_id}/move` | TaskController::move | task.manage | key | db6207b20eef33ede9501bf0 |
 | `GET /api/v1/tasks/{public_id}/comments` | TaskController::comments | task.manage | — | a35579ae55a3fbb0f2e14f9a |
 | `GET /api/v1/tasks/{public_id}/files` | FileController::listByTask | task.manage | — | d56be6a9d083ee49c6090c2c |
@@ -702,7 +702,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/project/get/{public_id}` | ProjectController::get | project.manage | local | 944315c6680f384ea7d701d2 |
 | `PATCH /api/v1/project/update/{public_id}` | ProjectController::update | project.manage | key | 35ae3055f6e187ab9f49e569 |
 | `PUT /api/v1/project/update/{public_id}` | ProjectController::update | project.manage | key | f26b63ceb7c38b08a989b93b |
-| `DELETE /api/v1/project/delete/{public_id}` | ProjectController::delete | project.manage | — | 633287d515a220efcb0152c3 |
+| `DELETE /api/v1/project/delete/{public_id}` | ProjectController::delete | project.manage | key | db4cdde5acdbac4cdc61a65e |
 | `GET /api/v1/project/timeline/{public_id}` | ProjectController::timeline | project.manage | — | 890ce657cb31b429d930ec16 |
 | `GET /api/v1/project/summary/{public_id}` | ProjectController::summary | project.manage | — | 0f81f27963e8f6a65def4ec0 |
 | `GET /api/v1/project/milestones-summary/{public_id}` | ProjectController::milestonesSummary | project.manage | — | baf30a64ba1ac8e559ce88ef |
@@ -711,12 +711,12 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `POST /api/v1/task/create` | TaskController::create | task.manage | local | 7e32b5f791badb7d0e29927b |
 | `GET /api/v1/task/list` | TaskController::list | task.manage, task.view | — | f0d87e4c06d44ed78d19b669 |
 | `GET /api/v1/task/board` | TaskController::board | task.manage | — | c52d8c5401f529a9a37c918d |
-| `POST /api/v1/task/bulk/update` | TaskController::bulkUpdate | task.manage | — | a037ce63617eaf3e183b9db5 |
+| `POST /api/v1/task/bulk/update` | TaskController::bulkUpdate | task.manage | local | a037ce63617eaf3e183b9db5 |
 | `POST /api/v1/task/move/{public_id}` | TaskController::move | task.manage | key | 0433244b4d05b19a45b88d76 |
 | `GET /api/v1/task/get/{public_id}` | TaskController::get | task.manage | local | 173e7cf5651cefd9bd08ed56 |
 | `PATCH /api/v1/task/update/{public_id}` | TaskController::update | task.manage | key | 99ae7bf595a0497f4b60fc4f |
 | `PUT /api/v1/task/update/{public_id}` | TaskController::update | task.manage | key | 0d9d1889ca2cfc98f39e9295 |
-| `DELETE /api/v1/task/delete/{public_id}` | TaskController::delete | task.manage | — | 671e7ab51ae7292bdbe8acba |
+| `DELETE /api/v1/task/delete/{public_id}` | TaskController::delete | task.manage | key | 66746efb044cd84d44ab4691 |
 | `GET /api/v1/template/task/list` | TemplateController::taskListAlias | task.manage | — | 24ab05b41b89476e9f70220b |
 | `POST /api/v1/template/task/create` | TemplateController::taskCreateAlias | task.manage | — | 3c60e2413aa5731cd053a07b |
 | `GET /api/v1/template/project/list` | TemplateController::projectListAlias | project.manage | — | 3509e58fbc8736a65a00458e |

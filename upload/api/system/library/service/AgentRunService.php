@@ -312,6 +312,14 @@ final class AgentRunService
             return ['error' => 'AGENT_RUN_NOT_RETRYABLE'];
         }
         $now = gmdate('Y-m-d H:i:s');
+        if ($run['last_error_code'] === 'AGENT_RUN_OUTCOME_UNKNOWN') {
+            return ['error' => 'AGENT_RUN_NOT_RETRYABLE'];
+        }
+        foreach ($this->repo->listSteps((int)$run['id']) as $step) {
+            if ($step['status'] === 'running' || $step['error_code'] === 'AGENT_RUN_OUTCOME_UNKNOWN') {
+                return ['error' => 'AGENT_RUN_NOT_RETRYABLE'];
+            }
+        }
         $prepared = $this->repo->prepareRetry((int)$run['id'], $expectedRowVersion, $now);
         if ($prepared['run'] === null) {
             $current = $this->repo->findRunById((int)$run['id']);
@@ -356,20 +364,20 @@ final class AgentRunService
         return $this->repo->findNextOpenStep($runId);
     }
 
-    public function startStepAttempt(int $step): bool
+    public function startStepAttempt(array $run, array $step): bool
     {
         $now = gmdate('Y-m-d H:i:s');
-        return $this->repo->updateStep((int)$step['id'], [
+        return $this->repo->updateClaimedStep($run, (int)$step['id'], [
             'status' => 'running',
             'attempts' => (int)($step['attempts'] ?? 0) + 1,
             'started_at' => ($step['started_at'] ?? null) ?: $now,
             'error_code' => null,
             'error_message' => null,
             'next_attempt_at' => null,
-        ]);
+        ], (int)$step['row_version']);
     }
 
-    public function completeStep(int $stepId, array $result): bool
+    public function completeStep(array $run, int $stepId, array $result): bool
     {
         $payload = $result;
         $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -381,7 +389,7 @@ final class AgentRunService
             return false;
         }
         $now = gmdate('Y-m-d H:i:s');
-        return $this->repo->updateStep($stepId, [
+        return $this->repo->updateClaimedStep($run, $stepId, [
             'status' => 'completed',
             'result_payload' => $encrypted,
             'error_code' => null,
@@ -391,9 +399,9 @@ final class AgentRunService
         ]);
     }
 
-    public function scheduleStepRetry(int $stepId, string $errorCode, string $message, string $nextAttemptAt): bool
+    public function scheduleStepRetry(array $run, int $stepId, string $errorCode, string $message, string $nextAttemptAt): bool
     {
-        return $this->repo->updateStep($stepId, [
+        return $this->repo->updateClaimedStep($run, $stepId, [
             'status' => 'pending',
             'error_code' => mb_substr($errorCode, 0, 64),
             'error_message' => mb_substr($message, 0, 255),
@@ -401,10 +409,10 @@ final class AgentRunService
         ]);
     }
 
-    public function failStep(int $stepId, string $errorCode, string $message): bool
+    public function failStep(array $run, int $stepId, string $errorCode, string $message): bool
     {
         $now = gmdate('Y-m-d H:i:s');
-        return $this->repo->updateStep($stepId, [
+        return $this->repo->updateClaimedStep($run, $stepId, [
             'status' => 'failed',
             'error_code' => mb_substr($errorCode, 0, 64),
             'error_message' => mb_substr($message, 0, 255),
@@ -413,9 +421,9 @@ final class AgentRunService
         ]);
     }
 
-    public function setStepWaitingApproval(int $stepId, string $approvalPublicId): bool
+    public function setStepWaitingApproval(array $run, int $stepId, string $approvalPublicId): bool
     {
-        return $this->repo->updateStep($stepId, [
+        return $this->repo->updateClaimedStep($run, $stepId, [
             'status' => 'waiting_approval',
             'approval_public_id' => $approvalPublicId,
             'next_attempt_at' => null,
@@ -451,7 +459,9 @@ final class AgentRunService
             'status_message' => mb_substr($message, 0, 255),
             'finished_at' => $now,
         ]);
-        $this->repo->cancelOpenSteps((int)$run['id'], null, $now);
+        if ($ok) {
+            $this->repo->cancelOpenSteps((int)$run['id'], null, $now);
+        }
         return $ok;
     }
 
