@@ -24,13 +24,16 @@ Status labels:
 ## Security And Permissions
 
 - **Done:** RBAC, CSRF-aware web flows, Bearer API access, file quarantine concepts, and admin/security surfaces.
+- **Done:** strict optimistic concurrency (`row_version` / `expected_row_version` / `If-Match`) across versioned REST and MCP mutations with structured `409 ROW_VERSION_CONFLICT` responses, plus API-key precondition enforcement.
+- **Done:** workspace/owner isolation for agent memory and structured experience episodes, moderated project lessons, custom MCP playbooks, scope-restricted OAuth 2.1 for MCP, A2A Agent Card discovery, human approvals for destructive MCP actions, and secret-free MCP audit logs.
 - **Done:** public security policy with reporting, response process and responsible-disclosure rules (`SECURITY.md`).
-- **Planned:** more public security hardening notes and permission review checklists.
+- **In progress:** more public security hardening notes and permission review checklists.
 
 ## API And OpenAPI Compatibility
 
-- **Done:** REST API and generated OpenAPI documentation.
+- **Done:** REST API and generated OpenAPI documentation (1051 core route entries / 1206 method-level operations, 1190 generated OpenAPI operations plus explicit internal exclusions).
 - **Done:** route definitions, generated OpenAPI output and frontend API usage are checked in CI (`openapi-ci.yml` plus `api_coverage_check.php`).
+- **Done:** agent-native API surface — self-scoped experience episodes (`/api/v1/agent-experience`), moderated project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom MCP playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and A2A Agent Card endpoints.
 - **Planned:** clearer compatibility policy for public API changes.
 
 ## Tests And CI
@@ -41,7 +44,8 @@ Status labels:
 
 ## Documentation
 
-- **Done:** trilingual README (English / Русский / 中文), support guide, contribution guide, security policy, changelog and roadmap are published.
+- **Done:** trilingual README (English / Русский / 中文), support guide, contribution guide, security policy, changelog and roadmap are published; current metrics and agent-native capabilities are kept in sync with the codebase.
+- **Done:** API reference (`docs_api/`) and MCP reference (`docs_mcp/`) are published in EN/RU/ZH, covering structured experience, project lessons, custom playbooks, OAuth 2.1, Agent Card and strict optimistic concurrency.
 - **Done:** installation troubleshooting, shared-hosting guide and self-update reference are published; the browser installer covers first-run setup.
 - **Needs feedback:** examples for freelancers, agencies, service companies, and B2B teams.
 
@@ -51,9 +55,10 @@ Status labels:
 - **In progress:** clarify code ownership areas and security-sensitive review expectations.
 - **Planned:** small first issues after public preview feedback.
 
-## AI Workflows
+## AI Workflows And Agent Native Primitives
 
 - **Done:** AI-assisted workflows including idea analysis, plans, summaries, risk review, and semantic search.
+- **Done:** structured transferable agent experience (`crm_agent_experience`), moderated project team lessons (`crm_project_lesson`), workspace custom MCP playbooks, five built-in engineering prompts, modern `2026-07-28` + legacy MCP protocols, OAuth 2.1, and A2A Agent Card discovery.
 - **In progress:** safer previews, clearer permissions, and better admin configuration guidance.
 - **Needs feedback:** real-world prompts and workflow examples from non-developer users.
 

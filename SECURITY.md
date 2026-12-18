@@ -47,6 +47,9 @@ Please pay special attention to:
 - database migrations;
 - AI provider keys;
 - server-side AI requests;
+- MCP tools, OAuth 2.1 authorization/scopes, A2A Agent Card metadata and strict optimistic concurrency (`row_version` / `If-Match`) for API-key and agent mutations;
+- workspace/owner isolation for agent memory and experience episodes, project lesson moderation and custom MCP playbooks;
+- untrusted content handling (MCP provenance metadata, prompt-injection telemetry, approvals for destructive agent actions);
 - logging, masking and sensitive error handling.
 - **module code:** modules execute in the same process as core with full access. There is no runtime sandbox. The barriers are: root-only install gate, `MODULE_SIGNING_KEY` requirement (fail-closed for direct URL installs and uploaded ZIPs; official-marketplace installs are pinned instead by the sha256 of the install-request fetched over TLS from the configured `base_url` — the channel itself is the trust anchor, so a fresh install works without the shared key), `ModuleCodeValidator` code scanning at install time, and `.htaccess` on `modules/`. Install only modules from trusted sources — you are responsible for the code you activate. See `MODULE_DEVELOPMENT.md` §9.
 

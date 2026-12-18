@@ -4,7 +4,9 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 **语言：** [Русский](api_ru.md) · [English](api_en.md) · **中文**
 
-> 最后更新：2026-08-15。权威来源：`upload/api/config/routes.php` 及模块路由文件。
+> 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
+>
+> **路由清单（2026-12-18）：** 核心 API：1051 条路由定义（按方法计 1206 个 method×route 操作；生成 1190 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -176,7 +178,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、用户（`users`）、团队/部门（`teams`/`departments`）、任务评论（`comments`）、组织（`organizations`）和重复规则（`recurring_rules`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案、`clients`、`counterparties`、`companies`、`contacts`、`users`、团队/部门（`teams`/`departments`）、任务评论（`comments`）、`organizations`、`recurring_rules`、已保存视图（`views`）、项目课程（`project_lessons`）、代理经验条目（`agent_experience`）以及自定义 MCP playbook（`agent_playbooks`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制（部分实体使用专属冲突码：`SPEC_VERSION_CONFLICT`、`EXPERIENCE_VERSION_CONFLICT`、`LESSON_VERSION_CONFLICT`、`PLAYBOOK_VERSION_CONFLICT`）：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。

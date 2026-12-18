@@ -4,9 +4,9 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 **Language:** [Русский](api_ru.md) · **English** · [中文](api_zh.md)
 
-> Last updated: 2026-08-30. Source of truth: `upload/api/config/routes.php` and module route files.
+> Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route counts (2026-08-30):** Core API: 755 unique patterns (956 methods×pattern). Module API: 375 methods×pattern (22 functional modules + 1 example). Web: 70 pages. Legacy CRUD aliases (`/create`, `/list`, `/get/{id}`, `/update/{id}`, `/delete/{id}`) are excluded from this document — use the modern REST endpoints instead.
+> **Route inventory (2026-12-18):** Core API: 1051 route entries (1206 method×route operations; 1190 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -178,7 +178,7 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, users (`users`), teams/departments (`teams`/`departments`), task comments (`comments`), organizations (`organizations`) and recurring rules (`recurring_rules`)) support optimistic concurrency control via the integer field `row_version`:
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, `clients`, `counterparties`, `companies`, `contacts`, `users`, `teams`/`departments`, task `comments`, `organizations`, `recurring_rules`, saved views (`views`), moderated project lessons (`project_lessons`), agent experience episodes (`agent_experience`) and custom MCP playbooks (`agent_playbooks`)) support optimistic concurrency control via the integer field `row_version` (entity-specific conflict codes are used by some modules, e.g. `SPEC_VERSION_CONFLICT`, `EXPERIENCE_VERSION_CONFLICT`, `LESSON_VERSION_CONFLICT`, `PLAYBOOK_VERSION_CONFLICT`):
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
