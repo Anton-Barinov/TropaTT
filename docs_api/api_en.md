@@ -6,11 +6,11 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1063 route entries (1218 method×route operations; 1202 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1063 route entries (1218 method×route operations; 1202 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 named routes plus the empty default key. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
-TropaTT exposes a versioned JSON REST API. Every protected endpoint requires a bearer access token, and RBAC permission checks are enforced server-side.
+TropaTT exposes a versioned JSON REST API. Protected routes enforce server-side access checks. Use Bearer authentication for integrations or a supported browser session.
 
 ### Base URL
 
@@ -44,7 +44,7 @@ Pass the access token in the `Authorization` header:
 Authorization: Bearer <token>
 ```
 
-Browser sessions use a `session_id` cookie together with the `X-CSRF-Token` header.
+The browser sends the `crm_api_session` cookie by default. Cookie-authenticated POST, PUT, PATCH and DELETE requests also require `X-CSRF-Token`.
 
 ### Public endpoints (no auth)
 
@@ -97,7 +97,7 @@ Each protected endpoint declares required permissions (for example `task.manage`
 
 | Header | Required | Description |
 |--------|:---:|-------------|
-| `Authorization` | Yes (protected) | `Bearer <token>` |
+| `Authorization` | Bearer authentication | `Bearer <token>` |
 | `Content-Type` | POST/PUT/PATCH | `application/json` or `multipart/form-data` |
 | `Accept` | No | `application/json` (default) |
 | `X-CSRF-Token` | Cookie auth | CSRF token |

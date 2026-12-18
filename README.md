@@ -1,5 +1,7 @@
 # TropaTT — Free Self-Hosted Open-Source CRM & Work Platform
 
+[Shared hosting](SHARED_HOSTING_GUIDE.md) · [Installation help](INSTALL_TROUBLESHOOTING.md) · [Architecture](#under-the-hood) · [Как устроено](#как-устроено) · [内部原理](#内部原理) · [Contributor checks](CONTRIBUTING.md#running-checks)
+
 **TropaTT is a free, self-hosted, open-source CRM and work platform purpose-built for agentic work — an ideal operational backbone for autonomous AI agents and the human teams working alongside them (a self-hosted alternative to Jira, Asana, Trello, ClickUp, and Bitrix24) built on PHP and MySQL. With 746 built-in MCP tools, 9 resources, native spec-driven development, and RBAC-safe automation, it combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, REST API, OpenAPI 3.1, MCP server, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits.**
 
 **Free forever — no catch.** TropaTT is 100% free and open source (AGPL-3.0): no license fees, no subscriptions, no per-seat pricing, no plan-based limits. You only pay for the hosting you choose — or nothing at all on your own machine.
@@ -214,7 +216,7 @@ Here's the problem. You have clients in one app. Tasks in another. Team chat in 
 | **User & Seat Limits** | **Unlimited users & seats** | Capped by plan (5 / 50 / 100 / Enterprise) | Billed per seat | Billed per seat / contacts | Often requires paid extensions for team limits |
 | **Server Footprint** | **Lightweight (PHP 8.1+, MySQL, no daemons)** | Heavy (4GB–16GB RAM, Java, Push daemon, Memcached) | Heavy (4GB–8GB RAM, Java JVM, Node.js) | SaaS only (no self-host) | Moderate (Node.js/Redis often required for realtime) |
 | **Hosting Support** | **Any $2–$3/mo shared hosting (cPanel/DirectAdmin), VPS, bare metal** | Requires dedicated VPS/VDS or bare metal server | Requires dedicated VPS/VDS or Atlassian Cloud | SaaS only | VPS / Dedicated server |
-| **External PHP/npm Deps** | **0 packages (Custom micro-kernel, no supply chain risk)** | Hundreds of proprietary libraries | Complex Java/JS stack | Proprietary SaaS | 100+ Composer/npm packages |
+| **External PHP/npm Deps** | **0 packages (Custom micro-kernel, no Composer install required)** | Hundreds of proprietary libraries | Complex Java/JS stack | Proprietary SaaS | 100+ Composer/npm packages |
 | **Integrated Suite** | **CRM + Tasks + Kanban + Gantt + Chat + Wiki + Client Portal + Rates** | Comprehensive but fragmented / complex UI | Tasks only (needs Confluence, Slack, CRM plugins) | CRM only (needs Jira, Slack, etc.) | CRM-centric (limited task/chat/Gantt capabilities) |
 | **AI Workflows & MCP** | **Ideal for agentic work: built-in MCP Server (746 tools, 9 resources) + native spec-driven development workflow + 28 AI workflows (BYO keys, 0% markup)** | Proprietary CoPilot (expensive add-on) | Atlassian Intelligence (SaaS enterprise only) | HubSpot Breeze (expensive tier) | None or basic community OpenAI plugin |
 | **E-Commerce Gateway** | **Connector module for 11 platforms (OpenCart, WooCommerce, Shopify, etc.)** | Built-in 1C-Bitrix store, paid marketplace apps | None (requires external Zapier/middleware) | Paid integrations | Limited community modules |
@@ -598,15 +600,15 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 | API endpoints | 1063 core route records (1218 method-level operations; installed modules add their own routes) |
 | MCP tools | 746 tools + 9 resources + 5 built-in prompts/workspace custom playbooks — Model Context Protocol server for AI agents (62-tool default `core` profile, including SDD workflow and `crm_get_agent_updates`) |
 | Spec-driven development | Living specifications + change proposals with ADDED/MODIFIED/REMOVED deltas, conflict-safe atomic archive, task checklists, Markdown import/export, web UI, REST API and MCP |
-| Web routes | 80 routes |
-| Backend services | 174 |
-| Repositories | 94 |
+| Web routes | 80 named routes plus the empty default key |
+| Backend services | `upload/api/system/library/service/` |
+| Repositories | 93 (`upload/api/model/**/*Repository.php`) |
 | Database migrations | 146 baseline migrations in the installer snapshot |
 | Domain modules | 35+ |
 | Optional modules | 33 example modules in `docs_modules/examples/modules/` plus marketplace connectors — incl. 14 migrations from Jira, Trello, Asana, Bitrix24, ClickUp, Todoist, Shtab, Worksection, Confluence, Kaiten, Toggl, ActiveCollab, Notion, Linear; GitHub, GitLab, Slack; Google & Yandex Calendar; WIP limits; draw.io; Raycast; E-Commerce Gateway; corporate mail, public forms, client portal, automation hub, storage and chat integrations. The stock install ships no modules. |
 | E-Commerce Connectors | 11 storefront platforms (optional module) (OpenCart 1.5–4.x, WooCommerce HPOS, Shopify, 1C-Bitrix, InSales, CS-Cart, PrestaShop, Shop-Script, Moguta, Tilda, Magento 2) |
-| JS modules | 50 custom vanilla JS modules, no SPA framework, no build step |
-| Public CI | PHP lint on 8.1 and 8.2, client-portal security contract, OpenAPI consistency, web frontend unit tests |
+| JS modules | 51 JavaScript files under `upload/web/assets/js/`, no SPA framework, no build step |
+| Public CI | PHP 8.1/8.2 lint, permissions, OAuth, MCP, migrations, MySQL smoke test, OpenAPI |
 | AI endpoints | 74 |
 | AI workflows | 28 |
 | Feature flags | 40 |
@@ -626,11 +628,11 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 - **Backend:** PHP 8.1+, custom micro-kernel. Zero external packages. No Laravel/Symfony/Doctrine.
 - **Database:** MySQL 8.0+ or MariaDB 10.4+.
 - **Frontend:** PHP-rendered MPA with Bootstrap 5 for UI/layout and custom vanilla JS ES5+ modules for behavior. No React/Vue/Angular. No build step. No bundler.
-- **Architecture:** API-first. Web UI uses REST API for all data. Zero direct database access from the web layer.
+- **Architecture:** PHP page controllers and REST share one installation. The web entry point checks sessions and page permissions.
 - **Security:** Dual auth (cookie + CSRF for web, Bearer for API). Granular RBAC. SSRF protection. Rate limiting. File quarantine. Admin impersonation. Sanitized error responses.
-- **Testing:** Public CI runs PHP lint, a client-portal security contract check, OpenAPI route coverage validation, and web frontend unit tests. The broader integration suite remains local-only because it is excluded from public packages.
+- **Testing:** CI checks PHP syntax, access control, MCP mutations, OpenAPI coverage and MySQL installation.
 - **AI layer:** Configurable providers (OpenAI, Anthropic, DeepSeek, Google, compatible). Intent-based workflows. Prompt templates. JSON Schema validation. Preview-before-apply.
-- **Docs:** Maintainer docs are kept local and are not published. OpenAPI generation tooling is included in `upload/api/scripts/generate_openapi.php`.
+- **Docs:** The OpenAPI generator and the API handlers use the same [specification builder](upload/api/system/library/support/OpenApiSpec.php).
 
 ---
 
@@ -642,9 +644,12 @@ TropaTT/
 │   ├── api/        #   API core — controllers, services, repositories, config, migrations, scripts
 │   ├── web/        #   Web UI — installer, pages, templates, JS modules, assets
 │   ├── modules/    #   Empty in the stock install (only .htaccess) — modules are installed from the marketplace
+│   ├── updater/
+│   ├── storage/
+│   ├── storage_api/
 │   └── index.php   #   Root entry point
 ├── README.md       # You're reading it (docs and config stay at the repo root)
-└── ...             # Other .md docs, LICENSE, .github/, .gitignore
+└── ...             # Other guides, LICENSE, .github/
 ```
 
 Backend modules organized in 9 groups: Auth/Users · CRM (clients, counterparties, contacts) · Projects/Tasks · Planning (calendar, recurring, reminders) · Communication (chats, notifications, push) · Automation (workflows, SLA, webhooks) · Analytics (dashboards, reports) · AI/LLM (11 modules: providers, intents, suggestions, actions, jobs, prompts, schemas, usage, retention, semantic, context builders) · Admin (settings, logs, audit, flags, modules, storage, trash, search).
@@ -695,29 +700,24 @@ The stock installation ships **no modules**. All of them are published on the ma
 
 ### Under the hood
 
-**Zero external PHP dependencies.** Router, DI container, autoloader, query builder (no ORM), validator, HTTP client, response handler, migration manager, and module system are hand-written. One `composer.json` with `php >=8.1`. No supply-chain risk. No version conflicts. No dependency audit debt.
+TropaTT runs as one PHP application. [The entry point](upload/index.php) sends requests to the web UI or API. PHP renders pages, vanilla JavaScript loads data, and services use PDO repositories. The web entry point also checks sessions and page permissions against MySQL.
 
-**Documented architecture decisions:**
-ADR-001 — custom micro-kernel, no framework.
-ADR-002 — single JSON response envelope for all API calls.
-ADR-003 — no ORM, PDO + Repository pattern.
-ADR-001 Web — custom PHP MVC.
-ADR-003 Web — custom vanilla JS, Bootstrap 5 UI, no build step.
-ADR-006 Web — server-side session verification (cookie + CSRF).
+**Follow a task edit through the code**
 
-**API-first.** The web UI does not touch the database. Every data load and state change goes through `window.CRM.api.request` → `/api/v1/...`. The API is authoritative. The UI is one consumer.
+1. The [web route](upload/web/config/routes.php) named `tasks` opens [TasksController](upload/web/controller/Page/TasksController.php). The [browser client](upload/web/assets/js/api.js) sends the session cookie and a CSRF header on writes.
+2. [REST routes](upload/api/config/routes.php) map `PATCH /api/v1/tasks/{public_id}` to [TaskController::update](upload/api/controller/task/TaskController.php). The [MCP handler](upload/api/controller/mcp/McpController.php) maps `crm_task` with `action=update` to `crmUpdateTask`. Both paths require `task.manage` for this operation.
+3. [TaskService](upload/api/system/library/service/TaskService.php) checks access to the task and applies business rules. [TaskRepository](upload/api/model/task/TaskRepository.php) handles persistence. STORM uses `row_version` to reject a stale update. It grants no ownership lease. On conflict, read the current task and reconcile changes before retrying.
 
-**Testing.** Public CI runs PHP syntax checks on PHP 8.1 and 8.2, a client-portal security contract check, an OpenAPI route-consistency check, and web frontend unit tests. The broader MySQL integration suite is local-only; contributors can run the public checks with the commands documented in `CONTRIBUTING.md`.
+[Contributor checks](CONTRIBUTING.md#public-ci-checks) cover route permissions, MCP mutations, OAuth, migrations, MySQL installation and OpenAPI.
 
 ---
 
 ### Docs
 
-The public repository currently includes a focused maintainer documentation set:
+Choose a reference by interface and language.
 
 | Layer | Where | What |
 |---|---|---|
-| Maintainer docs | kept local (not published) | Release checklist, security review checklist, Codex for OSS notes, starter issues, GitHub labels |
 | API tooling | `upload/api/scripts/generate_openapi.php` | OpenAPI generation entry point for API documentation automation |
 | API reference | [English](docs_api/api_en.md) · [Русский](docs_api/api_ru.md) · [中文](docs_api/api_zh.md) | Complete REST API reference — endpoints, authentication, RBAC, and conventions (English / Русский / 中文) |
 | MCP reference | [English](docs_mcp/mcp_en.md) · [Русский](docs_mcp/mcp_ru.md) · [中文](docs_mcp/mcp_zh.md) | Complete MCP server reference — 746 tools (62-tool core profile), 9 resources, 5 built-in + custom playbooks, structured experience, project lessons, OAuth 2.1, strict optimistic concurrency, spec-driven development workflow, authentication and RBAC (English / Русский / 中文) |
@@ -858,7 +858,7 @@ TropaTT — это бесплатная self-hosted CRM и платформа у
 | **Ограничения по пользователям** | **Без ограничений (0 ₽ за рабочее место)** | Лимиты по тарифам (5 / 50 / 100 / Enterprise) | Оплата за каждого пользователя | Оплата за пользователей и контакты | Часто требует покупки Enterprise-расширений |
 | **Системные требования** | **Лёгкая (PHP 8.1+, MySQL, без демонов)** | Высокие (от 4–8GB RAM, Java, Push-демон, Redis) | Высокие (от 4–8GB RAM, Java JVM, Node.js) | Только облако (нет on-premise) | Средние (требует Node.js/Redis для очередей) |
 | **Поддержка хостинга** | **Любой шаред-хостинг от 150 ₽/мес (cPanel/ISPmanager), VPS, сервер** | Требуется мощный VPS/VDS или выделенный сервер | Требуется выделенный VPS или Atlassian Cloud | Только SaaS | VPS / Выделенный сервер |
-| **Внешние PHP/npm зависимости** | **0 пакетов (Собственное микроядро, защита от supply-chain)** | Сотни проприетарных библиотек | Сложный стек Java/JS | Закрытый SaaS | 100+ пакетов Composer/npm |
+| **Внешние PHP/npm зависимости** | **0 пакетов (Собственное микроядро, без установки через Composer)** | Сотни проприетарных библиотек | Сложный стек Java/JS | Закрытый SaaS | 100+ пакетов Composer/npm |
 | **Единый комбайн** | **CRM + Задачи + Канбан + Гант + Чат + База знаний + Портал + Прайсы** | Комплексный, но перегруженный интерфейс | Только задачи (нужны Confluence, Slack, CRM) | Только CRM (нужны Jira, Slack и др.) | Фокус на CRM (слабые задачи/чат/Гант) |
 | **ИИ и протокол MCP** | **Идеально для агентской работы: встроенный MCP-сервер (746 инструментов, 9 ресурсов) + spec-driven development + 28 ИИ-процессов (свои ключи, 0% наценки)** | Проприетарный CoPilot (платные пакеты) | Atlassian Intelligence (только enterprise) | HubSpot Breeze (дорогие тарифы) | Нет или базовый плагин сообщества |
 | **E-Commerce интеграции** | **Модуль-коннектор для 11 CMS (OpenCart, 1С-Битрикс, InSales, WooCommerce и др.)** | Встроенный магазин 1С-Битрикс, платные модули | Нет (требуется Zapier/самописный шлюз) | Платные интеграции | Ограниченные сторонние модули |
@@ -1228,15 +1228,15 @@ TropaTT полностью открыта. Разворачивайте сист
 | API эндпоинты | 1063 запись маршрутов ядра (1218 операций на уровне методов; установленные модули добавляют свои) |
 | MCP инструменты | 746 инструментов + 9 ресурсов + 5 встроенных промптов/пользовательские playbook-промпты — сервер Model Context Protocol для ИИ-агентов (62-инструментальный профиль `core` по умолчанию, включая SDD workflow и `crm_get_agent_updates`) |
 | Spec-driven development | Живые спецификации и предложения изменений с дельтами ADDED/MODIFIED/REMOVED, конфликтобезопасный атомарный архив, задачи, импорт/экспорт Markdown, веб-UI, REST API и MCP |
-| Веб-маршруты | 80 маршрутов |
-| Бэкенд-сервисы | 174 |
-| Репозитории | 94 |
+| Веб-маршруты | 80 именованных маршрутов и пустой ключ по умолчанию |
+| Бэкенд-сервисы | `upload/api/system/library/service/` |
+| Репозитории | 93 (`upload/api/model/**/*Repository.php`) |
 | Миграции БД | 146 базовые миграции в snapshot установщика |
 | Доменные модули | 35+ |
 | Модули | 33 примера модулей в `docs_modules/examples/modules/` плюс коннекторы маркетплейса — в т.ч. 14 миграций из Jira, Trello, Asana, Битрикс24, ClickUp, Todoist, Штаб, Worksection, Confluence, Kaiten, Toggl, ActiveCollab, Notion, Linear; GitHub, GitLab, Slack; календари Google и Яндекс; WIP-лимиты; draw.io; Raycast; E-Commerce шлюз; корпоративная почта, публичные формы, клиентский портал, automation hub, storage- и chat-интеграции. Стандартная установка поставляется без модулей. |
 | CMS-коннекторы | 11 платформ (модуль) (OpenCart 1.5–4.x, 1С-Битрикс, WooCommerce HPOS, InSales, CS-Cart, PrestaShop, Shop-Script, Могута, Tilda, Shopify, Magento 2) |
-| JS-модули | 50 собственных модулей на чистом JS, без SPA-фреймворков и сборщиков |
-| Публичный CI | PHP lint (8.1 и 8.2), контракт безопасности клиентского портала, покрытие маршрутов OpenAPI, unit-тесты фронтенда |
+| JS-модули | 51 файл JavaScript в `upload/web/assets/js/`, без SPA-фреймворков и сборщиков |
+| Публичный CI | Синтаксис PHP 8.1/8.2, права, OAuth, MCP, миграции, проверка MySQL и OpenAPI |
 | AI-эндпоинты | 74 |
 | AI-сценарии | 28 |
 | Feature-флаги | 40 |
@@ -1256,7 +1256,7 @@ TropaTT полностью открыта. Разворачивайте сист
 - **Бэкенд:** PHP 8.1+, собственное микроядро. Ноль сторонних пакетов. Никаких Laravel, Symfony, Doctrine.
 - **База данных:** MySQL 8.0+ или MariaDB 10.4+.
 - **Фронтенд:** Серверный рендеринг (MPA), Bootstrap 5 для адаптивной верстки, кастомные ES5+ JS-модули для динамики. Никакого React/Vue. Сборка не требуется.
-- **Архитектура:** API-first подход. Веб-интерфейс запрашивает все данные исключительно через REST API. Прямой доступ к базе из представлений исключен.
+- **Архитектура:** PHP-страницы и REST API работают в одной установке. Веб-слой проверяет сессии и права на страницы.
 - **Безопасность:** Двойная аутентификация (cookie + CSRF для веб-интерфейса, Bearer-токены для API). Гранулярный RBAC. Защита от SSRF. Rate limiting. Карантин загружаемых файлов. Аудит действий.
 - **Тестирование:** Автоматический CI проверяет синтаксис PHP, выполняет миграции тестовой базы MySQL и сверяет соответствие маршрутов OpenAPI.
 - **ИИ-слой:** Настраиваемые провайдеры (OpenAI, Anthropic, DeepSeek, Google, совместимые). Шаблоны промптов, валидация по JSON Schema, принцип предварительного просмотра.
@@ -1272,6 +1272,9 @@ TropaTT/
 │   ├── api/        #   Ядро API — контроллеры, сервисы, репозитории, конфиги, миграции
 │   ├── web/        #   Веб-интерфейс — установщик, страницы, шаблоны, JS-модули, ассеты
 │   ├── modules/    #   В стандартной установке пусто (только .htaccess) — модули ставятся из маркетплейса
+│   ├── updater/
+│   ├── storage/
+│   ├── storage_api/
 │   └── index.php   #   Единая точка входа
 ├── README.md       # Главная документация проекта
 └── ...             # Лицензия, руководства разработчика, конфигурация .github/
@@ -1325,19 +1328,15 @@ TropaTT/
 
 ### Как устроено
 
-**Ноль внешних PHP-зависимостей.** Роутер, DI-контейнер, автозагрузчик, query builder (без ORM), валидатор, HTTP-клиент, обработчик ответов, менеджер миграций и модульная система написаны вручную. Никаких Laravel, Symfony, Doctrine. Один `composer.json` с `php >=8.1`. Это устраняет риски supply-chain, конфликты версий и накладные расходы на аудит зависимостей.
+TropaTT работает как единое PHP-приложение. [Точка входа](upload/index.php) направляет запрос в веб-интерфейс или API. PHP формирует страницы, JavaScript загружает данные, сервисы обращаются к репозиториям через PDO. Веб-слой также проверяет сессию и права на страницу в MySQL.
 
-**Архитектурные решения задокументированы:**
-ADR-001 — собственное микроядро.
-ADR-002 — единый JSON-envelope ответов.
-ADR-003 — без ORM: PDO + Repository.
-ADR-001 Web — собственный PHP MVC.
-ADR-003 Web — собственный ванильный JS, Bootstrap 5 для UI, без сборки.
-ADR-006 Web — серверная верификация сессии через cookie + CSRF.
+**Как сохраняется изменение задачи**
 
-**API-first дизайн.** Веб-интерфейс не имеет прямого доступа к базе данных. Каждая загрузка данных, отправка формы, изменение состояния идёт через `window.CRM.api.request` → `/api/v1/...`. API — авторитетный слой данных, веб-интерфейс — лишь один из потребителей.
+1. [Веб-маршрут](upload/web/config/routes.php) `tasks` открывает [TasksController](upload/web/controller/Page/TasksController.php). При записи [браузерный клиент](upload/web/assets/js/api.js) передаёт cookie сессии и заголовок CSRF.
+2. [REST-маршрут](upload/api/config/routes.php) `PATCH /api/v1/tasks/{public_id}` ведёт в [TaskController::update](upload/api/controller/task/TaskController.php). [Обработчик MCP](upload/api/controller/mcp/McpController.php) направляет `crm_task` с `action=update` в `crmUpdateTask`. В обоих случаях для изменения требуется `task.manage`.
+3. [TaskService](upload/api/system/library/service/TaskService.php) проверяет доступ к задаче и применяет бизнес-правила. За хранение отвечает [TaskRepository](upload/api/model/task/TaskRepository.php). STORM отклоняет запись с устаревшей `row_version`. Версия не закрепляет задачу за исполнителем. При конфликте перечитайте задачу и согласуйте изменения перед повторной записью.
 
-**Тестирование.** Публичный CI выполняет проверку синтаксиса PHP на 8.1 и 8.2, контрактную проверку безопасности клиентского портала, проверку соответствия маршрутов OpenAPI и unit-тесты фронтенда. Расширенный интеграционный набор с MySQL остаётся локальным и исключён из публичных пакетов.
+[Проверки проекта](CONTRIBUTING.md#public-ci-checks) охватывают права маршрутов, изменения через MCP, OAuth, миграции, установку на MySQL и OpenAPI.
 
 ---
 
@@ -1347,7 +1346,6 @@ ADR-006 Web — серверная верификация сессии чере�
 
 | Слой | Расположение | Содержание |
 |---|---|---|
-| Maintainer docs | kept local (not published) | Release checklist, security review checklist, Codex for OSS notes, starter issues, GitHub labels |
 | API tooling | `upload/api/scripts/generate_openapi.php` | Точка входа для автоматизации генерации OpenAPI |
 | API-справочник | [Русский](docs_api/api_ru.md) · [English](docs_api/api_en.md) · [中文](docs_api/api_zh.md) | Полный справочник REST API — endpoint'ы, авторизация, RBAC и соглашения (Русский / English / 中文) |
 | MCP-справочник | [Русский](docs_mcp/mcp_ru.md) · [English](docs_mcp/mcp_en.md) · [中文](docs_mcp/mcp_zh.md) | Полный справочник MCP-сервера — 746 tools (62-инструментальный профиль core), 9 ресурсов, 5 встроенных и пользовательские плейбуки, структурированный опыт, уроки проектов, OAuth 2.1, строгая оптимистическая блокировка, spec-driven development workflow, авторизация и RBAC (Русский / English / 中文) |
@@ -1476,7 +1474,7 @@ TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与�
 - **没有任何人为的 SaaS 限制。** 用户数、项目数、任务数和客户数不受任何软件许可限制。唯一的天花板是您服务器的物理硬件资源。
 - **绝对的数据主权与隐私安全。** 所有客户档案、往来合同、机密文件、沟通记录完全留存在您掌控的服务器上。数据存放位置由您决定，GDPR 与数据本地化合规由您自主掌控。
 - **极低的运行环境门槛。** 只要能运行 PHP 8.1+ 和 MySQL 的环境均可部署：本地电脑、办公室 NAS、VPS、云主机乃至最普通的共享虚拟主机（Shared Hosting，低至 15–20 元/月）。
-- **零外部 PHP 扩展包依赖。** 无需臃肿的 Laravel / Symfony / Doctrine 框架，没有 200 多个 Composer 依赖包形成的依赖地狱。整个微内核纯手工编写，无供应链投毒风险。
+- **零外部 PHP 扩展包依赖。** 无需臃肿的 Laravel / Symfony / Doctrine 框架，没有 200 多个 Composer 依赖包形成的依赖地狱。整个微内核纯手工编写，无需安装 Composer 依赖。
 - **一键纯浏览器图形化安装。** 上传代码，在浏览器中打开安装向导，输入 MySQL 账号密码，创建首位管理员即可完成。无需 SSH 命令行，无需 Docker，无需 DevOps 运维背景。
 
 #### 与竞品对比
@@ -1487,7 +1485,7 @@ TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与�
 | **用户席位上限** | **无限制（0 元/坐席）** | 严格按套餐限制人数 (5 / 50 / 100 / 无限版极贵) | 严格按人头月结，随人数线性暴增 | 严格按席位及联系人数量计费 | 超过人数或需要团队权限常需购买商业包 |
 | **系统资源开销** | **轻量（PHP 8.1+、MySQL，无常驻守护进程）** | 极重（要求 4GB–16GB RAM，Java、Push守护进程、Memcached） | 极重（要求 4GB–8GB RAM，Java JVM，Node.js） | 纯 SaaS 托管（无法私有化部署） | 中等（部分实时功能需要 Node.js/Redis） |
 | **主机支持度** | **任何 $2–$3/月 共享主机 (cPanel/DirectAdmin)、VPS、裸机** | 必须专属高配置 VPS 或独立物理服务器 | 必须专属服务器或 Atlassian Cloud | 仅限厂商云端 | VPS 或独立服务器 |
-| **外部 PHP/npm 依赖** | **0 个依赖包（自研微内核，彻底杜绝供应链风险）** | 数百个闭源专有类库 | 极其复杂的 Java/JS 技术栈 | 专有闭源 SaaS | 100+ Composer/npm 外部依赖包 |
+| **外部 PHP/npm 依赖** | **0 个依赖包（自研微内核，无需安装 Composer 依赖）** | 数百个闭源专有类库 | 极其复杂的 Java/JS 技术栈 | 专有闭源 SaaS | 100+ Composer/npm 外部依赖包 |
 | **一体化业务中台** | **CRM + 任务 + 看板 + 甘特图 + 聊天 + 知识库 + 客户门户 + 费率** | 功能全面但极其臃肿割裂，上手成本高 | 仅限项目协作（需额外采购 Confluence、Slack、CRM） | 仅限销售与营销（缺乏深度项目管理与甘特图） | 偏向传统客户管理，任务与即时沟通能力弱 |
 | **AI 工作流与 MCP** | **智能体工作的理想平台：内置 746 个 MCP 工具与 9 个资源 + 原生规范驱动开发 + 28 项 AI 工作流（支持自带 Key，零加价）** | 专有 CoPilot（按月高额额外收费） | Atlassian Intelligence（仅限高阶云端企业版） | HubSpot Breeze（高额高级套餐门槛） | 无或仅有极基础的社区第三方 OpenAI 插件 |
 | **电商 CMS 网关** | **11 大主流独立站连接器模块（OpenCart、WooCommerce、Shopify 等）** | 仅深度整合 1C-Bitrix 商城，其余需采购插件 | 无（需通过 Zapier 或自研中间件桥接） | 依赖应用商店付费扩展 | 仅有部分社区第三方扩展 |
@@ -1595,7 +1593,7 @@ TropaTT 专为管理客户资源并执行业务交付的各类组织量身打造
 | **隐私合规** | 100% 本地自有服务器部署，无任何厂商后台探针 | 彻底告别云端厂商数据泄露与锁死风险，符合合规要求 |
 | **零人头费限制** | 用户数、任务数、项目数、文件数均不受软件授权限制 | 系统的成长上限只取决于您的硬件规格，与账单无关 |
 | **开箱安装** | 专为 PHP/MySQL 环境打造的图形化浏览器向导 | 5 分钟极速部署上线，无需熟悉 Linux 命令行与运维 |
-| **零外部依赖** | 自主研发微内核，彻底摒弃重型第三方 Composer 依赖包 | 零供应链漏洞风险，架构极致精炼稳定 |
+| **零外部依赖** | 自主研发微内核，彻底摒弃重型第三方 Composer 依赖包 | 无需安装 Composer 依赖，架构极致精炼稳定 |
 
 ---
 
@@ -1855,15 +1853,15 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 | API 接口规模 | 核心 1063 条路由定义（按方法计 1218 个操作；已安装模块可追加路由） |
 | MCP 智能体工具 | 746 个原生工具 + 9 个数据资源 + 5 个内置提示词/工作空间自定义 playbook —— 面向自主 AI 代理的标准通信底座（默认 `core` 配置文件 62 个工具，含 SDD 工作流与 `crm_get_agent_updates`） |
 | 规范驱动开发 | 活跃规范与变更提案、ADDED/MODIFIED/REMOVED 需求增量、冲突安全原子归档、任务清单、Markdown 导入导出、Web UI、REST API 与 MCP |
-| Web 前端路由 | 80 条路由 |
-| 后端业务服务 | 174 个核心业务服务类 |
-| 数据仓储类 | 94 个 Repository 类 |
+| Web 前端路由 | 80 个命名路由及一个空的默认键 |
+| 后端业务服务 | `upload/api/system/library/service/` |
+| 数据仓储类 | `upload/api/model/` 下有 93 个 `*Repository.php` 文件 |
 | 数据库迁移 | 安装器快照中的 146 个基础迁移 |
 | 业务领域模块 | 35+ 个领域划分 |
 | 可选模块 | `docs_modules/examples/modules/` 中的 33 个示例模块及市场连接器 —— 含 14 个迁移模块（Jira、Trello、Asana、Bitrix24、ClickUp、Todoist、Shtab、Worksection、Confluence、Kaiten、Toggl、ActiveCollab、Notion、Linear）；GitHub、GitLab、Slack；Google 与 Yandex 日历；WIP 看板流控；draw.io；Raycast；电商网关；企业邮箱、公开表单、客户门户、自动化中枢、存储与聊天集成。标准安装不附带任何模块。 |
 | 电商 CMS 连接器 | 11 大主流独立站（可选模块）（OpenCart 1.5–4.x、1C-Bitrix、WooCommerce HPOS、InSales、CS-Cart、PrestaShop、Shop-Script、Moguta、Tilda、Shopify、Magento 2） |
-| 原生 JS 模块 | 50 个自研纯原生 ES5+ 模块，彻底摒弃 SPA 前端重型构建步骤 |
-| 公开自动化 CI | PHP 8.1 / 8.2 语法全量扫描、MySQL 数据迁移完整性校验、OpenAPI 路由契约一致性核查 |
+| 原生 JS 模块 | `upload/web/assets/js/` 下有 51 个 JavaScript 文件，彻底摒弃 SPA 前端重型构建步骤 |
+| 公开自动化 CI | PHP 8.1/8.2 语法、权限、OAuth、MCP、迁移、MySQL 冒烟测试和 OpenAPI |
 | AI 专用端点 | 74 个 |
 | 落地 AI 工作流 | 28 项 |
 | 功能开关控制 | 40 个特性 Flags |
@@ -1883,7 +1881,7 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 - **后端架构：** PHP 8.1+，完全自主编写的微内核。零第三方依赖包。杜绝使用 Laravel / Symfony / Doctrine 等庞大依赖栈。
 - **数据库：** MySQL 8.0+ 或 MariaDB 10.4+。
 - **前端架构：** 服务端渲染（MPA）结合 Bootstrap 5 响应式排版，采用自研原生 JS ES5+ 模块实现流畅交互。无 React/Vue 复杂框架，免编译免构建。
-- **设计哲学：** 坚定的 API-First 架构。Web 前端不直接碰触数据库，所有读写全部通过 `window.CRM.api.request` → `/api/v1/...` 调用标准 API 完成。
+- **架构：** PHP 页面与 REST API 共享同一安装环境。Web 入口检查会话和页面权限。
 - **立体防御：** 双轨制认证体系（Web 前端采用 Cookie + CSRF 防御；API 采用 Bearer Token 鉴权）。细粒度 RBAC 权限控制。内置 SSRF 攻击阻断。API 限流保护。上传文件隔离沙箱。操作安全审计。
 - **持续集成：** 每次 Pull Request 自动触发 PHP 语法核查、MySQL 数据表结构迁移演练以及 OpenAPI 路由全覆盖验证。
 - **AI 架构层：** 多模型热切换配置（OpenAI、Claude、DeepSeek、Gemini 及兼容接口）。基于业务意图的 Prompt 模板库，JSON Schema 严格模式解析，人工确认审核生效机制。
@@ -1899,6 +1897,9 @@ TropaTT/
 │   ├── api/        #   API 核心后端 —— 控制器、业务服务、仓储层、配置文件、数据迁移、脚本
 │   ├── web/        #   Web 交互前端 —— 安装引导向导、功能页面、视图模板、JS 原生模块、静态资源
 │   ├── modules/    #   标准安装中为空（仅 .htaccess）——模块从市场安装
+│   ├── updater/
+│   ├── storage/
+│   ├── storage_api/
 │   └── index.php   #   应用程序根入口
 ├── README.md       # 官方主文档（即当前阅读的文件）
 └── ...             # 许可协议、开发者指南、CI 工作流定义
@@ -1952,19 +1953,15 @@ TropaTT 拥有完全解耦、支持热插拔的模块化体系。模块可以向
 
 ### 内部原理
 
-**零外部 PHP 依赖。** 路由器、依赖注入容器、PSR 自动加载器、SQL 查询构建器（无 ORM）、数据验证器、HTTP 客户端、响应序列化封装器、数据库版本迁移器以及热插拔模块加载底座均为手写实现。全系统仅使用一个 `composer.json`（要求 `php >=8.1`）。彻底消除第三方依赖库变更风险、版本碰撞与供应链安全漏洞。
+TropaTT 是一个 PHP 应用。[入口文件](upload/index.php) 将请求分发到 Web 界面或 API。PHP 渲染页面，原生 JavaScript 加载数据，服务通过 PDO 仓储读写数据库。Web 入口也会在 MySQL 中检查会话和页面权限。
 
-**完备的架构决策记录（ADR）：**
-ADR-001 — 自定义微内核设计，杜绝外部框架绑定。
-ADR-002 — 全局统一的 JSON 响应封装规范。
-ADR-003 — 坚持无 ORM 设计，依托底层 PDO 结合 Repository 仓储模式。
-ADR-001 Web — 自研纯 PHP MVC 结构。
-ADR-003 Web — 原生 ES5+ 原生 JS 驱动，Bootstrap 5 排版，免前端编译。
-ADR-006 Web — 服务端基于 HttpOnly Cookie 与 CSRF 令牌的双重会话校验。
+**以修改任务为例**
 
-**坚定的 API 优先设计。** Web 前端界面严禁绕过 API 直接碰触底层数据库。任何页面数据查询、表单提交、流程状态跃迁全部严格经过 `window.CRM.api.request` → `/api/v1/...` 完成。API 是全系统唯一权威的数据守门员，Web 控制台仅仅是 API 的其中一个合法调用端。
+1. [Web 路由](upload/web/config/routes.php) `tasks` 打开 [TasksController](upload/web/controller/Page/TasksController.php)。写入时，[浏览器客户端](upload/web/assets/js/api.js) 发送会话 Cookie 和 CSRF 请求头。
+2. [REST 路由](upload/api/config/routes.php) 将 `PATCH /api/v1/tasks/{public_id}` 映射到 [TaskController::update](upload/api/controller/task/TaskController.php)。[MCP 处理器](upload/api/controller/mcp/McpController.php) 将 `crm_task` 的 `action=update` 交给 `crmUpdateTask`。两条路径都要求 `task.manage` 权限。
+3. [TaskService](upload/api/system/library/service/TaskService.php) 检查任务访问权限并执行业务规则，[TaskRepository](upload/api/model/task/TaskRepository.php) 负责保存。STORM 依据 `row_version` 拒绝过期写入。版本号不授予独占权。发生冲突时，请重新读取任务并合并更改后再试。
 
-**测试验证体系。** 公共 CI 在 PHP 8.1 与 8.2 环境下执行语法检测、客户门户安全契约检查、OpenAPI 契约比对以及前端单元测试。基于 MySQL 的深度集成测试保留在本地发布流程中。
+[项目检查](CONTRIBUTING.md#public-ci-checks) 涵盖路由权限、MCP 写入、OAuth、迁移、MySQL 安装和 OpenAPI。
 
 ---
 
@@ -1974,7 +1971,6 @@ ADR-006 Web — 服务端基于 HttpOnly Cookie 与 CSRF 令牌的双重会话�
 
 | 层次划分 | 存放路径 | 文档核心要旨 |
 |---|---|---|
-| 内部维护文档 | 本地归档（不公开发布） | Release checklist、安全审查规范、Codex 开发指南、Starter issues 与标签规范 |
 | API 自动化工具 | `upload/api/scripts/generate_openapi.php` | 实时根据真实路由定义导出 OpenAPI 规范的自动化脚本 |
 | API 参考手册 | [中文](docs_api/api_zh.md) · [English](docs_api/api_en.md) · [Русский](docs_api/api_ru.md) | 完整 REST API 技术指南 —— 端点详述、认证机制、RBAC 角色权限与约定规范（中文 / English / Русский） |
 | MCP 参考手册 | [中文](docs_mcp/mcp_zh.md) · [English](docs_mcp/mcp_en.md) · [Русский](docs_mcp/mcp_ru.md) | 完整 MCP 协议服务器参考 —— 746 个工具（默认 62 个工具的 core 配置）、9 个资源、5 个内置与自定义 playbook、结构化经验、项目课程、OAuth 2.1、严格乐观并发控制、规范驱动开发工作流、接入与鉴权（中文 / English / Русский） |

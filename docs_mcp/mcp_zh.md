@@ -2,6 +2,8 @@
 
 > TropaTT CRM 内置 MCP（Model Context Protocol）服务器的完整文档。
 
+先通过默认的 `core` 配置调用 `tools/list`，查看 `crm_task` 的输入结构。读取任务时传入 `{"action":"get","public_id":"<task_public_id>"}`。拥有 `task.view` 的用户可以读取授权范围内的任务。执行 `update` 需要 `task.manage` 权限，更新版本化记录时还要提供当前版本。工具可见并不代表有权访问每条记录。
+
 ## 概述
 
 TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过带权限检查的安全、受控层，让 AI 代理和模型访问 CRM 功能（任务、项目、知识库、聊天、用户、AI 等）。
