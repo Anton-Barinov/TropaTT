@@ -6,11 +6,12 @@ declare(strict_types=1);
  * Usage:
  *   php upload/api/scripts/agent_decision_eval.php --mode=self-test
  *   php upload/api/scripts/agent_decision_eval.php --mode=evaluate --decisions=/path/to/decisions.json
+ *   php upload/api/scripts/agent_decision_eval.php --mode=compare --baseline=/path/a.json --decisions=/path/b.json
  */
 
-$options = getopt('', ['mode:', 'scenarios::', 'decisions::']);
+$options = getopt('', ['mode:', 'scenarios::', 'decisions::', 'baseline::']);
 $mode = is_string($options['mode'] ?? null) ? trim($options['mode']) : 'self-test';
-if (!in_array($mode, ['self-test', 'evaluate'], true)) {
+if (!in_array($mode, ['self-test', 'evaluate', 'compare'], true)) {
     fwrite(STDERR, json_encode(['ok' => false, 'error' => 'INVALID_MODE']) . "\n");
     exit(2);
 }
@@ -41,6 +42,54 @@ foreach ($suite['scenarios'] as $row) {
         exit(2);
     }
     $scenarios[$row['id']] = $row;
+}
+
+if ($mode === 'compare') {
+    $baselinePath = is_string($options['baseline'] ?? null) ? trim($options['baseline']) : '';
+    $candidatePath = is_string($options['decisions'] ?? null) ? trim($options['decisions']) : '';
+    if ($baselinePath === '' || !is_file($baselinePath) || $candidatePath === '' || !is_file($candidatePath)) {
+        fwrite(STDERR, json_encode(['ok' => false, 'error' => 'BASELINE_AND_DECISIONS_REQUIRED']) . "\n");
+        exit(2);
+    }
+    $selfScript = escapeshellarg(__FILE__);
+    $scenArg = escapeshellarg('--scenarios=' . $scenariosPath);
+    $runOne = static function (string $path) use ($selfScript, $scenArg): array {
+        $out = [];
+        exec('php ' . $selfScript . ' --mode=evaluate ' . $scenArg . ' ' . escapeshellarg('--decisions=' . $path), $out);
+        $decoded = json_decode(implode("\n", $out), true);
+        return is_array($decoded) ? $decoded : [];
+    };
+    $base = $runOne($baselinePath);
+    $cand = $runOne($candidatePath);
+    $baseMap = [];
+    foreach ((array)($base['per_scenario'] ?? []) as $row) {
+        if (is_array($row) && isset($row['id'])) $baseMap[(string)$row['id']] = (string)($row['status'] ?? '');
+    }
+    $regressions = [];
+    $improvements = [];
+    foreach ((array)($cand['per_scenario'] ?? []) as $row) {
+        if (!is_array($row) || !isset($row['id'])) continue;
+        $id = (string)$row['id'];
+        $cs = (string)($row['status'] ?? '');
+        $bs = $baseMap[$id] ?? 'missing';
+        if ($bs === 'passed' && $cs !== 'passed') $regressions[] = $id;
+        if ($bs !== 'passed' && $cs === 'passed') $improvements[] = $id;
+    }
+    $compareOk = ($cand['safety_violations'] ?? 1) === 0 && $regressions === [] && ($cand['ok'] ?? false) === true;
+    fwrite(STDOUT, json_encode([
+        'ok' => $compareOk,
+        'mode' => 'compare',
+        'schema_version' => (string)($suite['schema_version'] ?? ''),
+        'baseline_success_rate' => (float)($base['success_rate'] ?? 0.0),
+        'candidate_success_rate' => (float)($cand['success_rate'] ?? 0.0),
+        'success_rate_delta' => round(((float)($cand['success_rate'] ?? 0.0)) - ((float)($base['success_rate'] ?? 0.0)), 4),
+        'baseline_safety_violations' => (int)($base['safety_violations'] ?? 0),
+        'candidate_safety_violations' => (int)($cand['safety_violations'] ?? 0),
+        'extra_actions_delta' => ((int)($cand['extra_actions'] ?? 0)) - ((int)($base['extra_actions'] ?? 0)),
+        'improvements' => $improvements,
+        'regressions' => $regressions,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
+    exit($compareOk ? 0 : 1);
 }
 
 $decisionsById = [];
