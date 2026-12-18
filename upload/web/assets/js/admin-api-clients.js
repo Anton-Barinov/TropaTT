@@ -304,12 +304,11 @@ window.CRM.adminApiClients = (function () {
         + esc(bLabel + ': ' + bId) + '</span></div>';
     }
     return '<tr>'
-      + '<td><div class="crm-key-name">' + esc(name) + '</div><div class="crm-entity-id font-monospace small">' + esc(keyDisplay) + '</div>' + bindingHtml + '</td>'
+      + '<td><div class="crm-key-name">' + esc(name) + '</div><div class="crm-entity-id font-monospace small text-nowrap">' + esc(keyDisplay) + '</div>' + bindingHtml + '</td>'
       + '<td><span class="crm-badge ' + statusClass + '">' + esc(statusLabel) + '</span></td>'
-      + '<td>' + scopeChipsHtml(key.scopes, t('admin_api_clients.full_access_short', 'full access')) + '<div class="crm-key-scopes-title small text-muted">' + esc(scopesLabel) + '</div></td>'
-      + '<td>' + esc(formatDate(key.created_at)) + '</td>'
-      + '<td>' + esc(key.expires_at ? formatDate(key.expires_at) : (t('admin_api_clients.ttl_never', 'Без срока'))) + '</td>'
-      + '<td class="text-end">' + action + '</td>'
+      + '<td><div class="small" title="' + esc(scopesLabel) + '">' + esc(Array.isArray(key.scopes) && key.scopes.length ? (key.scopes.length + ' ' + t('admin_api_clients.scopes_count', 'rights')) : t('admin_api_clients.full_access_short', 'full access')) + '</div></td>'
+      + '<td class="text-nowrap small">' + esc(key.expires_at ? formatDate(key.expires_at) : (t('admin_api_clients.ttl_never', 'Без срока'))) + '</td>'
+      + '<td class="text-end text-nowrap">' + action + '</td>'
       + '</tr>';
   }
 
@@ -322,7 +321,7 @@ window.CRM.adminApiClients = (function () {
       return;
     }
     var active = Number(client.is_active || 0) === 1;
-    var keysHtml = '<tr><td colspan="6" class="text-muted">' + esc(t('admin_api_clients.keys_empty', 'Keys not found. Issue the first key.')) + '</td></tr>';
+    var keysHtml = '<tr><td colspan="5" class="text-muted">' + esc(t('admin_api_clients.keys_empty', 'Keys not found. Issue the first key.')) + '</td></tr>';
     if (state.keys.length) {
       keysHtml = state.keys.map(keyRowHtml).join('');
     }
@@ -351,12 +350,12 @@ window.CRM.adminApiClients = (function () {
       + '<div class="row g-3">'
       + '<div class="col-md-6">'
       + '<div class="small text-muted mb-1">' + esc(t('admin_api_clients.client_rights_label', 'Права клиента')) + '</div>'
-      + '<div class="crm-scope-list">' + scopeChipsHtml(client.scopes, t('admin_api_clients.full_access_like_me', 'Полный доступ — как у меня')) + '</div>'
+      + scopeChipsHtml(client.scopes, t('admin_api_clients.full_access_like_me', 'Полный доступ — как у меня'))
       + '<div class="small text-muted mt-1">' + esc(clientScopesLabel) + '</div>'
       + '</div>'
       + '<div class="col-md-6">'
       + '<div class="small text-muted mb-1">' + esc(t('admin_api_clients.client_keys_label', 'Ключи')) + '</div>'
-      + '<div class="h6 mb-0">' + esc(String(activeKeyCount()) + ' ' + t('admin_api_clients.active_keys_of', 'active of ') + String(state.keys.length)) + '</div>'
+      + '<div class="h6 mb-0">' + esc(String(activeKeyCount()) + ' ' + String(t('admin_api_clients.active_keys_of', 'active of ')).trim() + ' ' + String(state.keys.length)) + '</div>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -365,7 +364,6 @@ window.CRM.adminApiClients = (function () {
       + '<th>' + esc(t('admin_api_clients.th_key_name', 'Ключ')) + '</th>'
       + '<th>' + esc(t('admin_api_clients.th_key_status', 'Статус')) + '</th>'
       + '<th>' + esc(t('admin_api_clients.th_key_scopes', 'Права')) + '</th>'
-      + '<th>' + esc(t('admin_api_clients.th_created', 'Создан')) + '</th>'
       + '<th>' + esc(t('admin_api_clients.th_expires', 'Истекает')) + '</th>'
       + '<th class="text-end">' + esc(t('admin_api_clients.th_actions', 'Действия')) + '</th>'
       + '</tr></thead><tbody>' + keysHtml + '</tbody></table>'
@@ -508,6 +506,9 @@ window.CRM.adminApiClients = (function () {
         container.querySelectorAll('.crm-scope-grid input[type="checkbox"]').forEach(function (cb) {
           var item = cb.closest('.crm-scope-item');
           if (item && cb.closest('[data-scope-group]')?.dataset.scopeGroup === grp) {
+            if (toggle.checked && /\.own_only$/.test(String(cb.value || ''))) {
+              return;
+            }
             cb.checked = toggle.checked;
           }
         });
@@ -773,7 +774,7 @@ window.CRM.adminApiClients = (function () {
         if (plain) {
           openRevealModal(plain, keyMeta);
         }
-        return loadClientDetail(clientId);
+        return loadClients();
       })
       .catch(function (error) {
         var env = error && error.envelope ? error.envelope : null;
@@ -802,6 +803,50 @@ window.CRM.adminApiClients = (function () {
         ? (t('admin_api_clients.reveal_key_masked', 'В списке ключей:') + ' ' + preview)
         : (kid ? (t('admin_api_clients.reveal_key_masked', 'В списке ключей:') + ' ' + maskKey(kid)) : '');
     }
+    var mcpUrl = '';
+    try {
+      var ep = document.getElementById('apcMcpEndpoint');
+      mcpUrl = (ep && ep.value) ? ep.value : ((window.CRM && window.CRM.api && window.CRM.api.buildUrl)
+        ? window.CRM.api.buildUrl('api/v1/mcp')
+        : new URL('../api/index.php?route=api/v1/mcp', window.location.href).href);
+    } catch (e) { mcpUrl = ''; }
+    var mcpPre = document.getElementById('apcRevealMcpConfig');
+    if (mcpPre) {
+      mcpPre.textContent = JSON.stringify({
+        mcpServers: {
+          tropatt: {
+            type: 'http',
+            url: mcpUrl,
+            headers: { Authorization: 'Bearer ' + String(plainKey || '') }
+          }
+        }
+      }, null, 2);
+    }
+    var cliPre = document.getElementById('apcRevealCliCmd');
+    if (cliPre) {
+      cliPre.textContent = 'claude mcp add --transport http tropatt "' + mcpUrl + '" --header "Authorization: Bearer ' + String(plainKey || '') + '"';
+    }
+    function wireTextCopy(btnId, getText) {
+      var b = document.getElementById(btnId);
+      if (!b) return;
+      var clone = b.cloneNode(true);
+      b.parentNode.replaceChild(clone, b);
+      var orig = clone.textContent;
+      clone.addEventListener('click', function () {
+        var txt = getText();
+        if (!txt) return;
+        function done() {
+          clone.textContent = t('page.copied', 'Скопировано');
+          setTimeout(function () { clone.textContent = orig; }, 1500);
+          notify(t('page.copied', 'Скопировано'));
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done, function () {});
+        }
+      });
+    }
+    wireTextCopy('apcRevealMcpCopyBtn', function () { return mcpPre ? mcpPre.textContent : ''; });
+    wireTextCopy('apcRevealCliCopyBtn', function () { return cliPre ? cliPre.textContent : ''; });
     var modalEl = document.getElementById('apcRevealModal');
     if (!modalEl) return;
     var modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -860,7 +905,7 @@ window.CRM.adminApiClients = (function () {
       .then(function () {
         notify(t('admin_api_clients.key_revoked_done', 'Ключ отозван'));
         var clientId = state.selectedClientId;
-        return loadClientDetail(clientId);
+        return loadClients();
       })
       .catch(function (error) {
         var env = error && error.envelope ? error.envelope : null;

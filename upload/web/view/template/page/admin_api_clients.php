@@ -22,29 +22,47 @@
         <div class="p-4 text-muted" data-i18n="admin_api_clients.loading"><?= htmlspecialchars($t('admin_api_clients.loading', 'Загрузка API-клиентов...'), ENT_QUOTES, 'UTF-8') ?></div>
       </div>
     </div>
-
-    <div class="crm-card crm-section-card p-3">
-      <div class="crm-section-title fw-semibold mb-1" data-i18n="admin_api_clients.mcp_title"><?= htmlspecialchars($t('admin_api_clients.mcp_title', 'Подключение MCP'), ENT_QUOTES, 'UTF-8') ?></div>
-      <p class="small text-muted mb-2" data-i18n="admin_api_clients.mcp_hint"><?= htmlspecialchars($t('admin_api_clients.mcp_hint', 'Ключ выше подходит для MCP-клиентов (Claude Code, Cursor и другие). Скопируйте готовую конфигурацию и подставьте свой ключ.'), ENT_QUOTES, 'UTF-8') ?></p>
-      <label class="form-label small mb-1" for="apcMcpEndpoint" data-i18n="admin_api_clients.mcp_endpoint_label"><?= htmlspecialchars($t('admin_api_clients.mcp_endpoint_label', 'Адрес MCP-сервера'), ENT_QUOTES, 'UTF-8') ?></label>
-      <div class="input-group input-group-sm mb-2">
-        <input class="form-control font-monospace" id="apcMcpEndpoint" type="text" readonly value="">
-      </div>
-      <label class="form-label small mb-1" for="apcMcpConfig" data-i18n="admin_api_clients.mcp_config_label"><?= htmlspecialchars($t('admin_api_clients.mcp_config_label', 'Конфигурация клиента (.mcp.json)'), ENT_QUOTES, 'UTF-8') ?></label>
-      <div class="d-flex gap-2 mb-2 align-items-start">
-        <pre class="small mb-0 flex-grow-1 crm-mcp-config" id="apcMcpConfig"></pre>
-        <button class="btn btn-sm crm-btn-secondary text-nowrap" type="button" id="apcMcpCopyBtn"
-                data-i18n="admin_api_clients.mcp_copy"
-                data-copied="<?= htmlspecialchars($t('admin_api_clients.mcp_copied', 'Скопировано'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($t('admin_api_clients.mcp_copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
-      </div>
-      <div class="small text-muted" data-i18n="admin_api_clients.mcp_key_once"><?= htmlspecialchars($t('admin_api_clients.mcp_key_once', 'Ключ показывается один раз при создании — сохраните его.'), ENT_QUOTES, 'UTF-8') ?></div>
-      <div class="small mt-1"><a href="index.php?route=docs#docs-mcp" data-i18n="admin_api_clients.mcp_docs_link"><?= htmlspecialchars($t('admin_api_clients.mcp_docs_link', 'Документация по MCP'), ENT_QUOTES, 'UTF-8') ?></a></div>
-    </div>
   </div>
 
   <div class="col-xl-8">
     <div id="apcClientDetailWrap">
       <div class="crm-card crm-section-card p-4 text-muted" data-i18n="admin_api_clients.select_client_hint"><?= htmlspecialchars($t('admin_api_clients.select_client_hint', 'Выберите клиента слева, чтобы управлять его ключами.'), ENT_QUOTES, 'UTF-8') ?></div>
+    </div>
+
+    <div class="crm-card crm-section-card p-3 mt-3" id="apcMcpGuideCard">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div class="crm-section-title fw-semibold mb-0" data-i18n="admin_api_clients.mcp_title"><?= htmlspecialchars($t('admin_api_clients.mcp_title', 'Подключение MCP'), ENT_QUOTES, 'UTF-8') ?></div>
+        <div class="d-flex gap-2">
+          <a class="small" href="index.php?route=admin-agent-observability" data-i18n="admin_api_clients.mcp_observability_link"><?= htmlspecialchars($t('admin_api_clients.mcp_observability_link', 'Наблюдаемость'), ENT_QUOTES, 'UTF-8') ?></a>
+          <a class="small" href="index.php?route=docs#docs-mcp" data-i18n="admin_api_clients.mcp_docs_link"><?= htmlspecialchars($t('admin_api_clients.mcp_docs_link', 'Документация по MCP'), ENT_QUOTES, 'UTF-8') ?></a>
+        </div>
+      </div>
+      <ol class="small text-muted ps-3 mb-3">
+        <li class="mb-1" data-i18n="admin_api_clients.mcp_step_1"><?= htmlspecialchars($t('admin_api_clients.mcp_step_1', 'Создайте API-клиент и выпустите ключ (по умолчанию — безопасные права только на чтение).'), ENT_QUOTES, 'UTF-8') ?></li>
+        <li class="mb-1" data-i18n="admin_api_clients.mcp_step_2"><?= htmlspecialchars($t('admin_api_clients.mcp_step_2', 'Сразу после выпуска ключа скопируйте готовую конфигурацию с подставленным ключом из окна «Ключ создан».'), ENT_QUOTES, 'UTF-8') ?></li>
+        <li data-i18n="admin_api_clients.mcp_step_3"><?= htmlspecialchars($t('admin_api_clients.mcp_step_3', 'Вставьте конфигурацию в Claude Code, Cursor или другой MCP-клиент и выполните тестовый вызов.'), ENT_QUOTES, 'UTF-8') ?></li>
+      </ol>
+      <div class="alert alert-warning py-2 px-3 small mb-3" data-i18n="admin_api_clients.mcp_root_warning"><?= htmlspecialchars($t('admin_api_clients.mcp_root_warning', 'Важно: при включённой политике CRM_MCP_DENY_ROOT (по умолчанию) MCP-вызовы от имени root-пользователя отклоняются с кодом ROOT_MCP_ACCESS_DENIED. Для подключения агентов выпускайте ключ от имени обычного (non-root) участника организации.'), ENT_QUOTES, 'UTF-8') ?></div>
+      <label class="form-label small mb-1" for="apcMcpEndpoint" data-i18n="admin_api_clients.mcp_endpoint_label"><?= htmlspecialchars($t('admin_api_clients.mcp_endpoint_label', 'Адрес MCP-сервера'), ENT_QUOTES, 'UTF-8') ?></label>
+      <div class="input-group input-group-sm mb-3">
+        <input class="form-control font-monospace" id="apcMcpEndpoint" type="text" readonly value="">
+        <button class="btn crm-btn-secondary text-nowrap" type="button" id="apcMcpEndpointCopyBtn" data-i18n="page.copy" data-copied="<?= htmlspecialchars($t('admin_api_clients.mcp_copied', 'Скопировано'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="form-label small mb-0" for="apcMcpConfig" data-i18n="admin_api_clients.mcp_config_label"><?= htmlspecialchars($t('admin_api_clients.mcp_config_label', 'Конфигурация клиента (.mcp.json)'), ENT_QUOTES, 'UTF-8') ?></label>
+        <button class="btn btn-sm crm-btn-secondary text-nowrap" type="button" id="apcMcpCopyBtn"
+                data-i18n="admin_api_clients.mcp_copy"
+                data-copied="<?= htmlspecialchars($t('admin_api_clients.mcp_copied', 'Скопировано'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($t('admin_api_clients.mcp_copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+      <pre class="small mb-3 p-2 border rounded crm-mcp-config" id="apcMcpConfig"></pre>
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="form-label small mb-0" for="apcMcpCliCmd" data-i18n="admin_api_clients.mcp_cli_label"><?= htmlspecialchars($t('admin_api_clients.mcp_cli_label', 'Команда для Claude Code (CLI)'), ENT_QUOTES, 'UTF-8') ?></label>
+        <button class="btn btn-sm crm-btn-secondary text-nowrap" type="button" id="apcMcpCliCopyBtn"
+                data-i18n="admin_api_clients.mcp_copy"
+                data-copied="<?= htmlspecialchars($t('admin_api_clients.mcp_copied', 'Скопировано'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($t('admin_api_clients.mcp_copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+      <pre class="small mb-2 p-2 border rounded crm-mcp-config" id="apcMcpCliCmd"></pre>
+      <div class="small text-muted" data-i18n="admin_api_clients.mcp_key_once"><?= htmlspecialchars($t('admin_api_clients.mcp_key_once', 'Ключ показывается один раз при создании — сохраните его.'), ENT_QUOTES, 'UTF-8') ?></div>
     </div>
   </div>
 </div>
@@ -57,7 +75,8 @@
     <input type="checkbox" class="form-check-input m-0" id="apcClientFullAccess">
     <label class="form-check-label" for="apcClientFullAccess" data-i18n="admin_api_clients.full_access_like_me"><?= htmlspecialchars($t('admin_api_clients.full_access_like_me', 'Полный доступ — как у меня'), ENT_QUOTES, 'UTF-8') ?></label>
   </div>
-  <div id="apcClientScopesHint" class="small text-muted mb-2" data-i18n="admin_api_clients.scopes_hint"><?= htmlspecialchars($t('admin_api_clients.scopes_hint', 'Снимите галочку, чтобы выбрать разделы вручную. Снять права ниже своих нельзя.'), ENT_QUOTES, 'UTF-8') ?></div>
+  <div class="small text-muted mb-2" data-i18n="admin_api_clients.client_auto_key_note"><?= htmlspecialchars($t('admin_api_clients.client_auto_key_note', 'После создания клиента автоматически выпустится первый ключ — вы сразу получите готовую конфигурацию MCP.'), ENT_QUOTES, 'UTF-8') ?></div>
+  <div id="apcClientScopesHint" class="small text-muted mb-2" data-i18n="admin_api_clients.client_scopes_hint"><?= htmlspecialchars($t('admin_api_clients.client_scopes_hint', 'По умолчанию включены только права на чтение. Отметьте нужные разделы ниже или выберите полный доступ.'), ENT_QUOTES, 'UTF-8') ?></div>
   <div id="apcClientScopesBlock" class="border rounded p-2 crm-max-h-320 crm-overflow-auto d-none"></div>
 </div><div class="modal-footer"><button class="btn crm-btn-secondary" type="button" data-bs-dismiss="modal" data-i18n="page.cancel"><?= htmlspecialchars($t('page.cancel', 'Отмена'), ENT_QUOTES, 'UTF-8') ?></button><button class="btn crm-btn-primary" type="submit" data-i18n="admin_api_clients.save_btn"><?= htmlspecialchars($t('admin_api_clients.save_btn', 'Сохранить'), ENT_QUOTES, 'UTF-8') ?></button></div></form></div></div></div>
 
@@ -69,18 +88,29 @@
   <div class="mb-3 d-none" id="apcKeyBoundResourceIdWrap"><label class="form-label" data-i18n="admin_api_clients.field_resource_public_id"><?= htmlspecialchars($t('admin_api_clients.field_resource_public_id', 'Public ID ресурса'), ENT_QUOTES, 'UTF-8') ?></label><input class="form-control font-monospace" type="text" name="bound_resource_public_id" maxlength="64" placeholder="<?= htmlspecialchars($t('admin_api_clients.placeholder_resource_public_id', 'prj_... или tsk_...'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="admin_api_clients.placeholder_resource_public_id"></div>
   <div class="mb-1 d-flex align-items-center gap-2">
     <input type="checkbox" class="form-check-input m-0" id="apcKeyFullAccess">
-    <label class="form-check-label" for="apcKeyFullAccess" data-i18n="admin_api_clients.full_access_client"><?= htmlspecialchars($t('admin_api_clients.full_access_client', 'Права как у клиента (по умолчанию)'), ENT_QUOTES, 'UTF-8') ?></label>
+    <label class="form-check-label" for="apcKeyFullAccess" data-i18n="admin_api_clients.inherit_client_scopes"><?= htmlspecialchars($t('admin_api_clients.inherit_client_scopes', 'Унаследовать все права клиента'), ENT_QUOTES, 'UTF-8') ?></label>
   </div>
-  <div class="small text-muted mb-2" data-i18n="admin_api_clients.scopes_hint"><?= htmlspecialchars($t('admin_api_clients.scopes_hint', 'Снимите галочку, чтобы выбрать разделы вручную. Снять права ниже своих нельзя.'), ENT_QUOTES, 'UTF-8') ?></div>
+  <div class="small text-muted mb-2" data-i18n="admin_api_clients.key_scopes_hint"><?= htmlspecialchars($t('admin_api_clients.key_scopes_hint', 'По умолчанию выбраны безопасные права только на чтение (в пределах прав клиента).'), ENT_QUOTES, 'UTF-8') ?></div>
   <div id="apcKeyScopesBlock" class="border rounded p-2 crm-max-h-320 crm-overflow-auto d-none"></div>
 </div><div class="modal-footer"><button class="btn crm-btn-secondary" type="button" data-bs-dismiss="modal" data-i18n="page.cancel"><?= htmlspecialchars($t('page.cancel', 'Отмена'), ENT_QUOTES, 'UTF-8') ?></button><button class="btn crm-btn-primary" type="submit" data-i18n="admin_api_clients.issue_btn"><?= htmlspecialchars($t('admin_api_clients.issue_btn', 'Выпустить ключ'), ENT_QUOTES, 'UTF-8') ?></button></div></form></div></div></div>
 
-<div class="modal fade" id="apcRevealModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" data-i18n="admin_api_clients.reveal_title"><?= htmlspecialchars($t('admin_api_clients.reveal_title', 'Ключ создан'), ENT_QUOTES, 'UTF-8') ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('page.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="page.close"></button></div><div class="modal-body">
-  <div class="alert alert-warning py-2" data-i18n="admin_api_clients.reveal_once_warning"><?= htmlspecialchars($t('admin_api_clients.reveal_once_warning', 'Ключ показывается только один раз. Скопируйте и сохраните его сейчас.'), ENT_QUOTES, 'UTF-8') ?></div>
-  <div class="input-group"><input class="form-control font-monospace" id="apcRevealKeyInput" type="text" readonly><button class="btn crm-btn-secondary" id="apcRevealCopyBtn" type="button" data-i18n="page.copy"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button></div>
-  <div class="small text-muted mt-2" id="apcRevealKeyLabel"></div>
-  <div class="small text-muted mt-1" id="apcRevealKeyId"></div>
-  <div class="small text-muted mt-1" id="apcRevealKeyHint"><em><?= htmlspecialchars($t('admin_api_clients.reveal_key_hint', 'Используйте этот ключ для авторизации (Authorization: Bearer). Значение в таблице ниже — это ID ключа для управления, не сам ключ.'), ENT_QUOTES, 'UTF-8') ?></em></div>
+<div class="modal fade" id="apcRevealModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" data-i18n="admin_api_clients.reveal_title"><?= htmlspecialchars($t('admin_api_clients.reveal_title', 'Ключ создан'), ENT_QUOTES, 'UTF-8') ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= htmlspecialchars($t('page.close', 'Закрыть'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="page.close"></button></div><div class="modal-body">
+  <div class="alert alert-warning py-2 small" data-i18n="admin_api_clients.reveal_once_warning"><?= htmlspecialchars($t('admin_api_clients.reveal_once_warning', 'Ключ показывается только один раз. Скопируйте и сохраните его сейчас.'), ENT_QUOTES, 'UTF-8') ?></div>
+  <label class="form-label small mb-1" for="apcRevealKeyInput" data-i18n="admin_api_clients.reveal_step_key"><?= htmlspecialchars($t('admin_api_clients.reveal_step_key', '1. Ваш API-ключ'), ENT_QUOTES, 'UTF-8') ?></label>
+  <div class="input-group input-group-sm mb-2"><input class="form-control font-monospace" id="apcRevealKeyInput" type="text" readonly><button class="btn crm-btn-secondary" id="apcRevealCopyBtn" type="button" data-i18n="page.copy"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button></div>
+  <div class="small text-muted" id="apcRevealKeyLabel"></div>
+  <div class="small text-muted mb-3" id="apcRevealKeyId"></div>
+  <div class="d-flex justify-content-between align-items-center mb-1">
+    <label class="form-label small mb-0" for="apcRevealMcpConfig" data-i18n="admin_api_clients.reveal_step_mcp"><?= htmlspecialchars($t('admin_api_clients.reveal_step_mcp', '2. Готовая конфигурация .mcp.json (ключ уже подставлен)'), ENT_QUOTES, 'UTF-8') ?></label>
+    <button class="btn btn-sm crm-btn-secondary text-nowrap" id="apcRevealMcpCopyBtn" type="button" data-i18n="page.copy"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
+  </div>
+  <pre class="small mb-3 p-2 border rounded crm-mcp-config" id="apcRevealMcpConfig"></pre>
+  <div class="d-flex justify-content-between align-items-center mb-1">
+    <label class="form-label small mb-0" for="apcRevealCliCmd" data-i18n="admin_api_clients.reveal_step_cli"><?= htmlspecialchars($t('admin_api_clients.reveal_step_cli', '3. Команда для Claude Code (CLI)'), ENT_QUOTES, 'UTF-8') ?></label>
+    <button class="btn btn-sm crm-btn-secondary text-nowrap" id="apcRevealCliCopyBtn" type="button" data-i18n="page.copy"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
+  </div>
+  <pre class="small mb-2 p-2 border rounded crm-mcp-config" id="apcRevealCliCmd"></pre>
+  <div class="small text-muted mt-2" id="apcRevealKeyHint"><em><?= htmlspecialchars($t('admin_api_clients.reveal_root_note', 'Примечание: при включённой политике CRM_MCP_DENY_ROOT ключи root-пользователя отклоняются при вызове MCP (ROOT_MCP_ACCESS_DENIED). Используйте ключ обычного (non-root) участника организации.'), ENT_QUOTES, 'UTF-8') ?></em></div>
 </div><div class="modal-footer"><button class="btn crm-btn-primary" type="button" data-bs-dismiss="modal" data-i18n="page.done"><?= htmlspecialchars($t('page.done', 'Готово'), ENT_QUOTES, 'UTF-8') ?></button></div></div></div></div>
 
 </main></div></div>
@@ -88,6 +118,7 @@
 (function () {
   var endpoint = document.getElementById('apcMcpEndpoint');
   var config = document.getElementById('apcMcpConfig');
+  var cliCmd = document.getElementById('apcMcpCliCmd');
   if (!endpoint || !config) { return; }
   try {
     var url = (window.CRM && window.CRM.api && window.CRM.api.buildUrl)
@@ -103,33 +134,30 @@
         }
       }
     }, null, 2);
+    if (cliCmd) {
+      cliCmd.textContent = 'claude mcp add --transport http tropatt "' + url + '" --header "Authorization: Bearer apk_YOUR_API_KEY"';
+    }
   } catch (e) { /* keep the block empty rather than break the page */ }
 
-  var btn = document.getElementById('apcMcpCopyBtn');
-  if (!btn) { return; }
-  var copiedLabel = btn.getAttribute('data-copied') || btn.textContent;
-  var restoreLabel = btn.textContent;
-  var flash = function () {
-    btn.textContent = copiedLabel;
-    setTimeout(function () { btn.textContent = restoreLabel; }, 1500);
-  };
-  btn.addEventListener('click', function () {
-    var text = config.textContent || '';
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(flash, selectAndCopy);
-    } else {
-      selectAndCopy();
-    }
-  });
-  function selectAndCopy() {
-    try {
-      var range = document.createRange();
-      range.selectNodeContents(config);
-      var selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      if (document.execCommand('copy')) { flash(); }
-    } catch (e) { /* the user can still select the text manually */ }
+  function bindCopy(btnId, getText) {
+    var btn = document.getElementById(btnId);
+    if (!btn) { return; }
+    var copiedLabel = btn.getAttribute('data-copied') || 'Copied';
+    var restoreLabel = btn.textContent;
+    var flash = function () {
+      btn.textContent = copiedLabel;
+      setTimeout(function () { btn.textContent = restoreLabel; }, 1500);
+    };
+    btn.addEventListener('click', function () {
+      var text = getText() || '';
+      if (!text) { return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(flash, function () {});
+      }
+    });
   }
+  bindCopy('apcMcpEndpointCopyBtn', function () { return endpoint.value; });
+  bindCopy('apcMcpCopyBtn', function () { return config.textContent; });
+  bindCopy('apcMcpCliCopyBtn', function () { return cliCmd ? cliCmd.textContent : ''; });
 })();
 </script>
