@@ -687,12 +687,12 @@ Authorization: Bearer <token>
 
 ### 项目课程（带审核的团队课程）
 
-项目课程存储在 `project_lessons` 表中，按工作空间和项目隔离（通过 `ProjectService::get` 检查对象级访问，外部客户门户用户会被拒绝）。具有项目访问权限的成员可以提交课程（`pending`）；项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝。已批准的课程对项目所有可读成员可见；`pending`/`rejected` 提案仅作者和审核人可见。作者编辑已拒绝课程会重新提交审核；已批准课程只能由审核人修改。`PATCH`/`PUT`、`approve` 和 `reject` 需要 `row_version`（版本过期返回带 `meta.current_row_version` 的 `409 LESSON_VERSION_CONFLICT`），`reject` 必须提供 `note`。
+项目课程存储在 `project_lessons` 表中，按工作空间和项目隔离（通过 `ProjectService::get` 检查对象级访问，外部客户门户用户会被拒绝）。具有项目访问权限的成员可以提交课程（`pending`）；项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝。已批准的课程对项目所有可读成员可见；`pending`/`rejected` 提案仅作者和审核人可见。作者编辑已拒绝课程会重新提交审核；已批准课程只能由审核人修改。`PATCH`/`PUT`、`approve` 和 `reject` 需要 `row_version`（版本过期返回带 `meta.current_row_version` 的 `409 LESSON_VERSION_CONFLICT`），`reject` 必须提供 `note`。可选字段 `source_experience_public_id`（`exp_...`）将课程关联到作者在同一工作空间中的个人经验条目：服务器会验证条目归属，只有课程作者可以更改或清除该关联（审核人不可）。
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |------|------|------|:---:|------|------|
 | GET | `/api/v1/projects/{project_public_id}/lessons` | 项目课程列表 | 是 | `project.manage` / `project.view` | 过滤：`status`（默认 `approved`，可选 `pending`、`rejected`、`all`）、`query`、`tag`、`transfer_key`、`limit`、`page`；非审核人仅见已批准课程及自己的提案 |
-| POST | `/api/v1/projects/{project_public_id}/lessons` | 提交课程 | 是 | `project.manage` / `project.view` | 字段：`title`（≤200）、`situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）；创建为 `pending` |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | 提交课程 | 是 | `project.manage` / `project.view` | 字段：`title`（≤200）、`situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）、可选 `source_experience_public_id`（自己的经验条目）；创建为 `pending` |
 | GET | `/api/v1/project-lessons/{public_id}` | 课程详情 | 是 | `project.manage` / `project.view` | 仅可访问项目；`pending`/`rejected` 仅作者和审核人可见 |
 | PATCH, PUT | `/api/v1/project-lessons/{public_id}` | 更新课程 | 是 | `project.manage` / `project.view` | 作者仅可编辑 `pending`/`rejected`（编辑 `rejected` 会重新提交为 `pending`）；审核人可编辑任意状态；需要 `row_version` / `If-Match` |
 | POST | `/api/v1/project-lessons/{public_id}/approve` | 批准课程 | 是 | `project.manage` | 仅项目审核人；`row_version`，可选 `note`；`pending` → `approved` |

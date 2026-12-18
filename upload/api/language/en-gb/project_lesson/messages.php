@@ -16,6 +16,8 @@ return [
     'not_found' => 'Project lesson not found.',
     'access_denied' => 'Access denied.',
     'moderator_required' => 'Only a project moderator can review lessons.',
+    'source_experience_not_found' => 'Linked experience episode was not found or is not owned by you.',
+    'source_experience_forbidden' => 'Only the lesson author can change its linked experience episode.',
     'invalid_state' => 'The lesson is not awaiting moderation.',
     'operation_failed' => 'Project lesson operation failed.',
 ];

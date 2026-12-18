@@ -11426,6 +11426,7 @@ return array (
     'validation_lesson' => 'Сформулируйте вывод или урок.',
     'row_version_label' => 'Версия записи',
     'success_rate_value' => '{rate}%',
+    'promote_to_project_lesson' => 'Предложить как урок проекта',
   ),
 
   'agent_playbooks' =>
@@ -11573,6 +11574,10 @@ return array (
     'validation_title' => 'Укажите название урока.',
     'validation_lesson' => 'Введите текст урока.',
     'validation_note' => 'Укажите причину отклонения.',
+    'source_experience_hint' => 'Связанный личный эпизод опыта: {id}',
+    'source_experience_link' => 'Связанный эпизод опыта',
+    'source_experience_clear' => 'Отвязать',
+    'error_source_load' => 'Не удалось загрузить эпизод опыта для предложения урока.',
   ),
 
 );

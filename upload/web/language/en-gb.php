@@ -11426,6 +11426,7 @@ return array (
     'validation_lesson' => 'State the lesson learned.',
     'row_version_label' => 'Record version',
     'success_rate_value' => '{rate}%',
+    'promote_to_project_lesson' => 'Propose as project lesson',
   ),
 
   'agent_playbooks' =>
@@ -11573,6 +11574,10 @@ return array (
     'validation_title' => 'Enter a lesson title.',
     'validation_lesson' => 'Enter the lesson text.',
     'validation_note' => 'Provide a rejection reason.',
+    'source_experience_hint' => 'Linked personal experience episode: {id}',
+    'source_experience_link' => 'Linked experience episode',
+    'source_experience_clear' => 'Unlink',
+    'error_source_load' => 'Could not load the experience episode to propose this lesson.',
   ),
 
 );

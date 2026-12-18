@@ -19,7 +19,8 @@ window.CRM.projectLessons = (function () {
     loadSeq: 0,
     saveBusy: false,
     reviewBusy: false,
-    confirmAction: null
+    confirmAction: null,
+    sourceOpened: false
   };
   var debounceTimer = 0;
   var dom = {};
@@ -319,7 +320,16 @@ window.CRM.projectLessons = (function () {
         }
         populateProjectSelect();
         if (dom.projectSelect) dom.projectSelect.disabled = state.projects.length === 0;
-        return loadLessons();
+        return loadLessons().then(function () {
+          var sourceId = '';
+          try {
+            sourceId = String(new URLSearchParams(window.location.search).get('source') || '');
+          } catch (e) {}
+          if (!state.sourceOpened && /^exp_[A-Za-z0-9]{1,60}$/.test(sourceId)) {
+            state.sourceOpened = true;
+            openSourceProposal(sourceId);
+          }
+        });
       })
       .catch(function (error) {
         state.projects = [];
@@ -395,6 +405,22 @@ window.CRM.projectLessons = (function () {
         return '<span class="crm-lessons-chip">' + esc(tag) + '</span>';
       }).join('') + '</div>';
     }
+    if (lesson.source_experience_public_id) {
+      var apiNow = getApi();
+      var userNow = apiNow && typeof apiNow.getUser === 'function' ? apiNow.getUser() : null;
+      var isAuthor = Boolean(userNow && String(userNow.public_id || '') !== ''
+        && String(userNow.public_id) === String(lesson.proposed_by_user_public_id || ''));
+      html += '<div class="crm-lessons-detail-source">';
+      if (isAuthor) {
+        html += '<a class="btn crm-btn-ghost btn-sm px-0" href="index.php?route=agent-experience&episode='
+          + encodeURIComponent(lesson.source_experience_public_id) + '"><i class="fa-solid fa-link" aria-hidden="true"></i> '
+          + esc(plT('source_experience_link', 'Связанный эпизод опыта')) + ': ' + esc(lesson.source_experience_public_id) + '</a>';
+      } else {
+        html += '<span class="small text-muted"><i class="fa-solid fa-link" aria-hidden="true"></i> '
+          + esc(plT('source_experience_link', 'Связанный эпизод опыта')) + ': ' + esc(lesson.source_experience_public_id) + '</span>';
+      }
+      html += '</div>';
+    }
     if (lesson.reviewed_at || lesson.review_note) {
       html += '<section class="crm-lessons-review-block">'
         + '<h4 class="crm-lessons-detail-subtitle">' + esc(plT('review_block_title', 'Модерация')) + '</h4>'
@@ -461,6 +487,57 @@ window.CRM.projectLessons = (function () {
       });
   }
 
+  function updateSourceHint() {
+    var form = dom.editorForm;
+    var hint = dom.sourceHint;
+    if (!form || !hint) return;
+    var sourceId = String((form.elements.source_experience_public_id || {}).value || '').trim();
+    hint.classList.toggle('d-none', sourceId === '');
+    hint.classList.toggle('d-flex', sourceId !== '');
+    if (dom.sourceHintText) {
+      dom.sourceHintText.textContent = sourceId
+        ? plT('source_experience_hint', 'Связанный личный эпизод опыта: {id}', { id: sourceId })
+        : '';
+    }
+  }
+
+  function applySourceEpisode(episode) {
+    var form = dom.editorForm;
+    if (!form || !episode || typeof episode !== 'object') return;
+    fillEditor(null);
+    var lessonText = String(episode.lesson || '').trim();
+    var situationText = String(episode.situation || '').trim();
+    form.elements.title.value = truncate(lessonText || situationText || String(episode.context_type || 'Lesson'), 120);
+    form.elements.situation.value = situationText;
+    form.elements.lesson.value = lessonText;
+    form.elements.tags.value = Array.isArray(episode.tags) ? episode.tags.join(', ') : '';
+    form.elements.transfer_key.value = episode.transfer_key || '';
+    form.elements.source_experience_public_id.value = String(episode.public_id || '');
+    updateSourceHint();
+    try {
+      var url = new URL(window.location.href);
+      url.searchParams.delete('source');
+      window.history.replaceState(null, '', url.toString());
+    } catch (e) {}
+    showModal('plEditorModal');
+  }
+
+  function openSourceProposal(sourceId) {
+    if (!state.projectId || !/^exp_[A-Za-z0-9]{1,60}$/.test(sourceId)) return;
+    request('api/v1/agent-experience/' + encodeURIComponent(sourceId), { noCache: true })
+      .then(function (envelope) {
+        var data = envelope && envelope.data ? envelope.data : {};
+        if (!data.episode) {
+          notify(plT('error_source_load', 'Не удалось загрузить эпизод опыта для предложения урока.'), 'error');
+          return;
+        }
+        applySourceEpisode(data.episode);
+      })
+      .catch(function (error) {
+        notify(formatError(error, plT('error_source_load', 'Не удалось загрузить эпизод опыта для предложения урока.')), 'error');
+      });
+  }
+
   function fillEditor(lesson) {
     var form = dom.editorForm;
     if (!form) return;
@@ -474,6 +551,10 @@ window.CRM.projectLessons = (function () {
     form.elements.lesson.value = item.lesson || '';
     form.elements.tags.value = Array.isArray(item.tags) ? item.tags.join(', ') : '';
     form.elements.transfer_key.value = item.transfer_key || '';
+    if (form.elements.source_experience_public_id) {
+      form.elements.source_experience_public_id.value = item.source_experience_public_id || '';
+    }
+    updateSourceHint();
     form.dataset.status = item.status || '';
     if (dom.editorTitle) {
       if (item.public_id && item.status === 'rejected') {
@@ -541,6 +622,10 @@ window.CRM.projectLessons = (function () {
       tags: tags,
       transfer_key: String(form.elements.transfer_key.value || '').trim()
     };
+    var sourceExperienceId = String((form.elements.source_experience_public_id || {}).value || '').trim();
+    if (sourceExperienceId) {
+      payload.source_experience_public_id = sourceExperienceId;
+    }
     var isEdit = publicId !== '';
     var wasRejected = isEdit && form.dataset.status === 'rejected';
     if (isEdit) {
@@ -720,7 +805,9 @@ window.CRM.projectLessons = (function () {
       nextBtn: document.getElementById('plNextBtn'),
       editorForm: document.getElementById('plEditorForm'),
       editorTitle: document.getElementById('plEditorTitle'),
-      detailBody: document.getElementById('plDetailBody')
+      detailBody: document.getElementById('plDetailBody'),
+      sourceHint: document.getElementById('plSourceHint'),
+      sourceHintText: document.getElementById('plSourceHintText')
     };
     if (!dom.list) return;
 
@@ -749,6 +836,12 @@ window.CRM.projectLessons = (function () {
     if (dom.detailBody) dom.detailBody.addEventListener('click', handleActionClick);
     var saveBtn = qs('#plEditorSaveBtn');
     if (saveBtn) saveBtn.addEventListener('click', saveEditor);
+    var sourceClearBtn = qs('#plSourceClearBtn');
+    if (sourceClearBtn) sourceClearBtn.addEventListener('click', function () {
+      if (!dom.editorForm || !dom.editorForm.elements.source_experience_public_id) return;
+      dom.editorForm.elements.source_experience_public_id.value = '';
+      updateSourceHint();
+    });
     if (dom.editorForm) dom.editorForm.addEventListener('submit', function (event) {
       event.preventDefault();
       saveEditor();

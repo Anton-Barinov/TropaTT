@@ -11441,6 +11441,7 @@ return array (
     'validation_lesson' => '请说明结论或教训。',
     'row_version_label' => '记录版本',
     'success_rate_value' => '{rate}%',
+    'promote_to_project_lesson' => '提交为项目课程',
   ),
 
   'agent_playbooks' =>
@@ -11588,6 +11589,10 @@ return array (
     'validation_title' => '请输入课程标题。',
     'validation_lesson' => '请输入课程内容。',
     'validation_note' => '请提供拒绝原因。',
+    'source_experience_hint' => '关联的个人经验条目：{id}',
+    'source_experience_link' => '关联的经验条目',
+    'source_experience_clear' => '解除关联',
+    'error_source_load' => '无法加载用于提出课程的经验条目。',
   ),
 
 );

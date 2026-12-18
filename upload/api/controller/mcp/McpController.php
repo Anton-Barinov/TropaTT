@@ -4998,6 +4998,7 @@ $tools[] = $this->tool(
                 'lesson' => ['type' => 'string', 'maxLength' => 4000, 'description' => 'Reusable lesson text (required for propose).'],
                 'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48], 'description' => 'Normalized lowercase tags for filtering.'],
                 'transfer_key' => ['type' => ['string', 'null'], 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry".'],
+                'source_experience_public_id' => ['type' => ['string', 'null'], 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Optional personal experience episode public id (exp_...) owned by the actor as provenance; only the author can change it.'],
                 'status' => ['type' => 'string', 'enum' => ['approved', 'pending', 'rejected', 'all'], 'description' => 'List filter (default approved; non-moderators always see only approved lessons and their own proposals).'],
                 'query' => ['type' => 'string', 'maxLength' => 500, 'description' => 'Substring search across title, situation, lesson, transfer_key and tags.'],
                 'tag' => ['type' => 'string', 'maxLength' => 48, 'description' => 'Exact tag filter for list.'],
@@ -10058,7 +10059,7 @@ $tools[] = $this->tool(
         switch ($action) {
             case 'propose':
                 $input = [];
-                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key'] as $field) {
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'] as $field) {
                     if (array_key_exists($field, $arguments)) {
                         $input[$field] = $arguments[$field];
                     }
@@ -10085,7 +10086,7 @@ $tools[] = $this->tool(
                     return ['error' => 'row_version is required for update action.'];
                 }
                 $input = [];
-                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key'] as $field) {
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'] as $field) {
                     if (array_key_exists($field, $arguments)) {
                         $input[$field] = $arguments[$field];
                     }

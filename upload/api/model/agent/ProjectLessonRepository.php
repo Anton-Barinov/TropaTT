@@ -16,7 +16,7 @@ use PDO;
 final class ProjectLessonRepository
 {
     private const UPDATABLE_COLUMNS = [
-        'title', 'situation', 'lesson', 'tags_json', 'transfer_key', 'status',
+        'title', 'situation', 'lesson', 'tags_json', 'transfer_key', 'source_experience_public_id', 'status',
         'reviewed_by_user_id', 'reviewed_at', 'review_note',
     ];
 
@@ -30,11 +30,11 @@ final class ProjectLessonRepository
         $stmt = $this->pdo->prepare(
             'INSERT INTO project_lessons
              (public_id, organization_id, project_public_id, title, situation, lesson, tags_json,
-              transfer_key, status, proposed_by_user_id, reviewed_by_user_id, reviewed_at, review_note,
+              transfer_key, source_experience_public_id, status, proposed_by_user_id, reviewed_by_user_id, reviewed_at, review_note,
               row_version, deleted_at, created_at, updated_at)
              VALUES
              (:public_id, :organization_id, :project_public_id, :title, :situation, :lesson, :tags_json,
-              :transfer_key, :status, :proposed_by_user_id, NULL, NULL, NULL,
+              :transfer_key, :source_experience_public_id, :status, :proposed_by_user_id, NULL, NULL, NULL,
               1, NULL, :created_at, :updated_at)'
         );
         $stmt->execute([
@@ -46,6 +46,7 @@ final class ProjectLessonRepository
             ':lesson' => $data['lesson'],
             ':tags_json' => $data['tags_json'],
             ':transfer_key' => $data['transfer_key'],
+            ':source_experience_public_id' => $data['source_experience_public_id'] ?? null,
             ':status' => $data['status'],
             ':proposed_by_user_id' => $data['proposed_by_user_id'],
             ':created_at' => $data['created_at'],

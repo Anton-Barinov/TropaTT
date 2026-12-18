@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Api\Controller\Agent;
 
 use Api\Controller\Common\BaseController;
+use Api\Model\Agent\AgentExperienceRepository;
 use Api\Model\Agent\ProjectLessonRepository;
 use Api\System\Library\Http\JsonResponse;
 use Api\System\Library\Logger\JsonLogger;
@@ -19,7 +20,7 @@ use Api\System\Library\Service\ProjectLessonService;
  */
 final class ProjectLessonController extends BaseController
 {
-    private const MUTABLE_FIELDS = ['title', 'situation', 'lesson', 'tags', 'transfer_key'];
+    private const MUTABLE_FIELDS = ['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'];
 
     public function list(array $params): JsonResponse
     {
@@ -293,13 +294,18 @@ final class ProjectLessonController extends BaseController
                 return $service;
             }
         }
+        $pdo = $this->container->get('db.pdo');
+        $experience = $this->container->has('repository.agent_experience')
+            ? $this->container->get('repository.agent_experience')
+            : new AgentExperienceRepository($pdo);
         return new ProjectLessonService(
-            new ProjectLessonRepository($this->container->get('db.pdo')),
+            new ProjectLessonRepository($pdo),
             $this->container->get('service.project'),
             $this->container->get('logger') instanceof JsonLogger
                 ? $this->container->get('logger')
                 : new JsonLogger([]),
-            $this->request()->requestId
+            $this->request()->requestId,
+            $experience instanceof AgentExperienceRepository ? $experience : null
         );
     }
 
@@ -312,6 +318,8 @@ final class ProjectLessonController extends BaseController
             'LESSON_NOT_FOUND' => $this->t('project_lesson/messages.not_found', 'Project lesson not found.'),
             'LESSON_ACCESS_DENIED', 'LESSON_FORBIDDEN' => $this->t('project_lesson/messages.access_denied', 'Access denied.'),
             'LESSON_MODERATOR_REQUIRED' => $this->t('project_lesson/messages.moderator_required', 'Only a project moderator can review lessons.'),
+            'LESSON_SOURCE_EXPERIENCE_NOT_FOUND' => $this->t('project_lesson/messages.source_experience_not_found', 'Linked experience episode was not found or is not owned by you.'),
+            'LESSON_SOURCE_FORBIDDEN' => $this->t('project_lesson/messages.source_experience_forbidden', 'Only the lesson author can change its linked experience episode.'),
             'LESSON_INVALID_STATE' => $this->t('project_lesson/messages.invalid_state', 'The lesson is not awaiting moderation.'),
             'LESSON_VERSION_CONFLICT' => $this->t('project_lesson/messages.version_conflict', 'The lesson was changed by another request. Reload and try again.'),
             default => str_starts_with($code, 'INVALID_LESSON_') || $code === 'INVALID_LESSON_UPDATE'
@@ -320,9 +328,9 @@ final class ProjectLessonController extends BaseController
         };
         $status = match (true) {
             $code === 'LESSON_PROJECT_NOT_FOUND', $code === 'LESSON_NOT_FOUND' => 404,
-            $code === 'LESSON_ACCESS_DENIED', $code === 'LESSON_FORBIDDEN', $code === 'LESSON_MODERATOR_REQUIRED' => 403,
+            $code === 'LESSON_ACCESS_DENIED', $code === 'LESSON_FORBIDDEN', $code === 'LESSON_MODERATOR_REQUIRED', $code === 'LESSON_SOURCE_FORBIDDEN' => 403,
             $code === 'LESSON_VERSION_CONFLICT', $code === 'LESSON_INVALID_STATE' => 409,
-            str_starts_with($code, 'INVALID_LESSON_') || $code === 'INVALID_LESSON_UPDATE' => 422,
+            str_starts_with($code, 'INVALID_LESSON_') || in_array($code, ['INVALID_LESSON_UPDATE', 'LESSON_SOURCE_EXPERIENCE_NOT_FOUND'], true) => 422,
             default => 400,
         };
         $meta = [];

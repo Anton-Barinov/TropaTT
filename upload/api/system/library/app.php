@@ -1969,7 +1969,8 @@ final class App
             $c->get('repository.project_lesson'),
             $c->get('service.project'),
             $c->get('logger'),
-            $c->get('request')->requestId
+            $c->get('request')->requestId,
+            $c->get('repository.agent_experience')
         ));
 
         $this->container->factory('repository.agent_playbook', fn(Container $c) => new \Api\Model\Agent\AgentPlaybookRepository($c->get('db.pdo')));

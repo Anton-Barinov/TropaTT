@@ -86,6 +86,11 @@
         <input type="hidden" name="public_id" value="">
         <input type="hidden" name="row_version" value="">
         <input type="hidden" name="project_public_id" value="">
+        <input type="hidden" name="source_experience_public_id" value="">
+        <div class="alert alert-light border small py-2 px-3 d-none align-items-center justify-content-between gap-2" id="plSourceHint" role="status">
+          <span id="plSourceHintText"></span>
+          <button type="button" class="btn crm-btn-ghost btn-sm px-1" id="plSourceClearBtn" data-i18n="project_lessons.source_experience_clear"><?= htmlspecialchars($t('project_lessons.source_experience_clear', 'Отвязать'), ENT_QUOTES, 'UTF-8') ?></button>
+        </div>
         <div class="mb-3">
           <label class="form-label" for="plFieldTitle" data-i18n="project_lessons.title_field_label"><?= htmlspecialchars($t('project_lessons.title_field_label', 'Название урока'), ENT_QUOTES, 'UTF-8') ?> *</label>
           <input id="plFieldTitle" name="title" class="form-control" maxlength="200" autocomplete="off" placeholder="<?= htmlspecialchars($t('project_lessons.title_placeholder', 'Например: Не запускайте миграции без бэкапа'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-placeholder="project_lessons.title_placeholder" required>
