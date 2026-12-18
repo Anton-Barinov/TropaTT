@@ -4796,7 +4796,7 @@ $tools[] = $this->tool(
                 'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
                 'created_since' => ['type' => 'string', 'description' => 'Only records created since this timestamp.'],
                 'hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 168, 'default' => 24, 'description' => 'Observability window in hours for get_agent_observability/export_agent_telemetry.'],
-                'format' => ['type' => 'string', 'enum' => ['json', 'csv', 'prometheus', 'otlp'], 'default' => 'json', 'description' => 'Telemetry export format for export_agent_telemetry.'],
+                'format' => ['type' => 'string', 'enum' => ['json', 'csv', 'prometheus', 'otlp', 'otlp_traces'], 'default' => 'json', 'description' => 'Telemetry export format for export_agent_telemetry.'],
                 'section' => ['type' => 'string', 'enum' => ['all', 'mcp_ledger', 'ai_usage', 'runs', 'conflicts'], 'default' => 'all', 'description' => 'Telemetry export section for export_agent_telemetry (CSV supports mcp_ledger, ai_usage, runs or conflicts).'],
             ],
             ['action']
@@ -4992,6 +4992,8 @@ $tools[] = $this->tool(
                 'duplicate_public_id' => ['type' => 'string', 'pattern' => '^exp_[A-Za-z0-9]{1,60}$', 'description' => 'Duplicate episode public id (exp_...) for merge action.'],
                 'threshold' => ['type' => 'number', 'minimum' => 0.1, 'maximum' => 0.99, 'description' => 'Similarity threshold for duplicates/search (default 0.65).'],
                 'include_superseded' => ['type' => 'boolean', 'description' => 'Include episodes superseded by a merge in list/search results (default false).'],
+                'search_mode' => ['type' => 'string', 'enum' => ['exact', 'semantic'], 'description' => 'Search mode for search action: exact (default) or local RU/EN semantic ranking.'],
+                'semantic' => ['type' => 'boolean', 'description' => 'Enable local RU/EN semantic ranking for search action (default false).'],
                 'context_type' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Environment or domain type, e.g. backend, frontend, mysql, mcp, testing, security (default: general).'],
                 'transfer_key' => ['type' => 'string', 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry" or "mcp:approval:replay".'],
                 'outcome' => ['type' => 'string', 'enum' => ['success', 'failure', 'partial', 'reverted'], 'description' => 'Observed result of the attempted action.'],
@@ -10119,10 +10121,13 @@ $tools[] = $this->tool(
                 return $service->list($organizationId, $actorId, $limit, $offset);
             case 'search':
                 $filters = [];
-                foreach (['query', 'transfer_key', 'outcome', 'context_type', 'tag', 'project_public_id', 'task_public_id'] as $field) {
+                foreach (['query', 'search_mode', 'transfer_key', 'outcome', 'context_type', 'tag', 'project_public_id', 'task_public_id'] as $field) {
                     if (array_key_exists($field, $arguments) && $arguments[$field] !== null && $arguments[$field] !== '') {
                         $filters[$field] = $arguments[$field];
                     }
+                }
+                if (array_key_exists('semantic', $arguments)) {
+                    $filters['semantic'] = $arguments['semantic'];
                 }
                 if (!empty($arguments['include_superseded'])) {
                     $filters['include_superseded'] = true;

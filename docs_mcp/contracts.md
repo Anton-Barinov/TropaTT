@@ -1031,117 +1031,117 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_ai/semantic_search` | all settings.manage | — | yes | 5e62e2a6253240767b673e7c |  |
 | `crm_ai/get_preferences` | all ai.use | — | — | b5fd61bb667d7002745a59f0 |  |
 | `crm_ai/update_preferences` | all ai.use | — | — | b5fd61bb667d7002745a59f0 |  |
-| `crm_admin/list_settings` | all settings.manage | — | — | b7a9baa1ea659697eec93148 | Unified administration. Use this for: settings, cache, modules, core updates, ops, API clients/keys, webhooks, audit/security/request logs, custom fields, statuses/priorities/tags, intake, import/export, recycle bin, analytics, admin widgets, knowledge admin, role matrix, OpenAPI. When the user asks for admin operations, system config, or maintenance, start here. Requires settings.manage or relevant admin permission. |
-| `crm_admin/get_setting` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_cache_stats` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/clear_cache` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/list_modules` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/list_module_updates` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/update_module` | all module.install | — | yes | 53e20c81d6653504265788b8 |  |
-| `crm_admin/install_module` | all module.install | — | yes | 53e20c81d6653504265788b8 |  |
-| `crm_admin/activate_module` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/deactivate_module` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/uninstall_module` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module_config` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/update_module_config` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module_health` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module_migrations` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module_errors` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/clear_module_errors` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_module_diagnostics` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/tick_module_queue` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/purge_module` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_marketplace_catalog` | any settings.manage, module.install | — | — | 8ba6120d5485e748de89498d |  |
-| `crm_admin/get_marketplace_categories` | any settings.manage, module.install | — | — | 8ba6120d5485e748de89498d |  |
-| `crm_admin/get_marketplace_module` | any settings.manage, module.install | — | — | 8ba6120d5485e748de89498d |  |
-| `crm_admin/install_marketplace_module` | all module.install | — | yes | 53e20c81d6653504265788b8 |  |
-| `crm_admin/get_core_version` | any settings.manage | — | — | 6fbef8d632e641917e8a9105 |  |
-| `crm_admin/get_core_update_status` | any settings.manage | — | — | 6fbef8d632e641917e8a9105 |  |
-| `crm_admin/check_core_update` | any settings.manage | — | — | 6fbef8d632e641917e8a9105 |  |
-| `crm_admin/get_ops_system` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_ops_metrics` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_agent_config_health` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_agent_observability` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/export_agent_telemetry` | any logs.view, settings.manage | — | yes | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_cron_tasks` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_cron_executions` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/run_due_cron` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_server_errors` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_module_error_logs` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_all_error_logs` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_languages` | any settings.manage, task.manage | — | — | ebb8253c45b5f48eee5767e7 |  |
-| `crm_admin/list_admin_languages` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/toggle_language` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/set_default_language` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/delete_language` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/list_project_statuses` | any project.manage, project.view | — | — | b8825b9800eb7168ca0a3087 |  |
-| `crm_admin/create_project_status` | all project.manage | — | — | 72cac17f58657872dc8f52bb |  |
-| `crm_admin/save_project_statuses` | all project.manage | — | — | 72cac17f58657872dc8f52bb |  |
-| `crm_admin/remap_delete_status` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/list_api_clients` | any api_client.manage, api_client.view | — | — | 70127f5e282be8e4130c4726 |  |
-| `crm_admin/get_api_client` | any api_client.manage, api_client.view | — | — | 70127f5e282be8e4130c4726 |  |
-| `crm_admin/create_api_client` | all api_client.manage | — | — | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/update_api_client` | all api_client.manage | — | — | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/delete_api_client` | all api_client.manage | — | yes | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/list_api_client_keys` | any api_client.manage, api_client.view | — | — | 70127f5e282be8e4130c4726 |  |
-| `crm_admin/issue_api_client_key` | all api_client.manage | — | — | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/revoke_api_key` | all api_client.manage | — | yes | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/rotate_api_key` | all api_client.manage | — | yes | e884506381ec1ff3cee1b447 |  |
-| `crm_admin/get_api_key_usage` | all api_client.view | — | — | 75e94e878394f80ff40785e9 |  |
-| `crm_admin/list_oauth_clients` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/revoke_oauth_client` | all settings.manage | — | yes | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/list_webhooks` | all webhook.manage | — | — | c3917a4262e570e737fd3a6a |  |
-| `crm_admin/get_webhook` | all webhook.manage | — | — | c3917a4262e570e737fd3a6a |  |
-| `crm_admin/create_webhook` | all webhook.manage | — | yes | c3917a4262e570e737fd3a6a |  |
-| `crm_admin/update_webhook` | all webhook.manage | strict webhook | yes | 71a6982295caad41565134a7 |  |
-| `crm_admin/delete_webhook` | all webhook.manage | — | yes | c3917a4262e570e737fd3a6a |  |
-| `crm_admin/test_webhook` | all webhook.manage | — | yes | c3917a4262e570e737fd3a6a |  |
-| `crm_admin/list_audit_log` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_security_log` | any logs.view, settings.manage | — | — | 584ad0fe08c2fb24081e49c5 |  |
-| `crm_admin/list_request_logs` | all logs.view | — | — | c427595edbe07ceb69bcace1 |  |
-| `crm_admin/list_mcp_activity` | all logs.view | — | — | c427595edbe07ceb69bcace1 |  |
-| `crm_admin/list_custom_fields` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/get_custom_field` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/create_custom_field` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/update_custom_field` | all task.manage | strict custom_field | — | 21196911fb0ac8b13a8c486b |  |
-| `crm_admin/delete_custom_field` | all task.manage | — | yes | b2af92c50f7413f542025299 |  |
-| `crm_admin/get_custom_field_values` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/set_custom_field_values` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/list_statuses` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/create_status` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/update_status` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/delete_status` | all task.manage | — | yes | b2af92c50f7413f542025299 |  |
-| `crm_admin/list_priorities` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/create_priority` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/update_priority` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/delete_priority` | all task.manage | — | yes | b2af92c50f7413f542025299 |  |
-| `crm_admin/list_tags_mgmt` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/create_tag` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/update_tag` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/delete_tag` | all task.manage | — | yes | b2af92c50f7413f542025299 |  |
-| `crm_admin/list_intake` | any intake.manage, intake.view | — | — | 983870f6866a6b25527ef114 |  |
-| `crm_admin/get_intake_item` | any intake.manage, intake.view | — | — | 983870f6866a6b25527ef114 |  |
-| `crm_admin/create_intake_item` | any intake.create, intake.manage | — | — | c5e85610f7dff6fcf52c82c7 |  |
-| `crm_admin/accept_intake_item` | any intake.accept, intake.manage | — | — | 951d4377afb08d6af61eba6e |  |
-| `crm_admin/reject_intake_item` | any intake.manage | — | — | 4ec9b430aa5ea8368672ed17 |  |
-| `crm_admin/get_public_settings` | any settings.manage, task.manage | — | — | ebb8253c45b5f48eee5767e7 |  |
-| `crm_admin/reset_branding_logo` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/list_import_jobs` | all import.manage | — | — | 9d12d9d4df31c971a8b18ceb |  |
-| `crm_admin/create_import_job` | all import.manage | — | — | 9d12d9d4df31c971a8b18ceb |  |
-| `crm_admin/list_export_jobs` | all export.manage | — | — | c74117deee6c7ff08a628fab |  |
-| `crm_admin/create_export_job` | all export.manage | — | yes | c74117deee6c7ff08a628fab |  |
-| `crm_admin/list_recycle_bin` | all recycle_bin.manage | — | — | 3d6e5a9d31f2587685202190 |  |
-| `crm_admin/restore_recycle_bin_item` | all recycle_bin.manage | — | — | 3d6e5a9d31f2587685202190 |  |
-| `crm_admin/get_analytics_summary` | any analytics.view, task.manage | — | — | 283ef7195c898e9b240f3fe9 |  |
-| `crm_admin/list_analytics_projects` | any analytics.view, task.manage | — | — | 283ef7195c898e9b240f3fe9 |  |
-| `crm_admin/list_analytics_users` | any analytics.view, task.manage | — | — | 283ef7195c898e9b240f3fe9 |  |
-| `crm_admin/list_feature_flags` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/update_feature_flag` | all settings.manage | — | — | b7a9baa1ea659697eec93148 |  |
-| `crm_admin/get_openapi_spec` | all logs.view | — | — | c427595edbe07ceb69bcace1 |  |
-| `crm_admin/list_api_endpoints` | all task.manage | — | — | b2af92c50f7413f542025299 |  |
-| `crm_admin/get_admin_summary_widget` | all logs.view | — | — | c427595edbe07ceb69bcace1 |  |
-| `crm_admin/get_admin_system_widget` | all logs.view | — | — | c427595edbe07ceb69bcace1 |  |
+| `crm_admin/list_settings` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 | Unified administration. Use this for: settings, cache, modules, core updates, ops, API clients/keys, webhooks, audit/security/request logs, custom fields, statuses/priorities/tags, intake, import/export, recycle bin, analytics, admin widgets, knowledge admin, role matrix, OpenAPI. When the user asks for admin operations, system config, or maintenance, start here. Requires settings.manage or relevant admin permission. |
+| `crm_admin/get_setting` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_cache_stats` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/clear_cache` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/list_modules` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/list_module_updates` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/update_module` | all module.install | — | yes | 369b3bef0fae35c6c7d903ff |  |
+| `crm_admin/install_module` | all module.install | — | yes | 369b3bef0fae35c6c7d903ff |  |
+| `crm_admin/activate_module` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/deactivate_module` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/uninstall_module` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module_config` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/update_module_config` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module_health` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module_migrations` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module_errors` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/clear_module_errors` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_module_diagnostics` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/tick_module_queue` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/purge_module` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_marketplace_catalog` | any settings.manage, module.install | — | — | b9b9d43ec667b10aaf8b31df |  |
+| `crm_admin/get_marketplace_categories` | any settings.manage, module.install | — | — | b9b9d43ec667b10aaf8b31df |  |
+| `crm_admin/get_marketplace_module` | any settings.manage, module.install | — | — | b9b9d43ec667b10aaf8b31df |  |
+| `crm_admin/install_marketplace_module` | all module.install | — | yes | 369b3bef0fae35c6c7d903ff |  |
+| `crm_admin/get_core_version` | any settings.manage | — | — | a47d4cb62b5c658317e9b2c3 |  |
+| `crm_admin/get_core_update_status` | any settings.manage | — | — | a47d4cb62b5c658317e9b2c3 |  |
+| `crm_admin/check_core_update` | any settings.manage | — | — | a47d4cb62b5c658317e9b2c3 |  |
+| `crm_admin/get_ops_system` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_ops_metrics` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_agent_config_health` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_agent_observability` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/export_agent_telemetry` | any logs.view, settings.manage | — | yes | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_cron_tasks` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_cron_executions` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/run_due_cron` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_server_errors` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_module_error_logs` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_all_error_logs` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_languages` | any settings.manage, task.manage | — | — | efedbb51a9b985916e37905d |  |
+| `crm_admin/list_admin_languages` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/toggle_language` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/set_default_language` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/delete_language` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/list_project_statuses` | any project.manage, project.view | — | — | d616d0b51a2e6d11344819eb |  |
+| `crm_admin/create_project_status` | all project.manage | — | — | 72cb6bd5cfdcf87e799f4830 |  |
+| `crm_admin/save_project_statuses` | all project.manage | — | — | 72cb6bd5cfdcf87e799f4830 |  |
+| `crm_admin/remap_delete_status` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/list_api_clients` | any api_client.manage, api_client.view | — | — | 5f70d0d9abf68eca9d7e336f |  |
+| `crm_admin/get_api_client` | any api_client.manage, api_client.view | — | — | 5f70d0d9abf68eca9d7e336f |  |
+| `crm_admin/create_api_client` | all api_client.manage | — | — | d23ea156072323c0175f1117 |  |
+| `crm_admin/update_api_client` | all api_client.manage | — | — | d23ea156072323c0175f1117 |  |
+| `crm_admin/delete_api_client` | all api_client.manage | — | yes | d23ea156072323c0175f1117 |  |
+| `crm_admin/list_api_client_keys` | any api_client.manage, api_client.view | — | — | 5f70d0d9abf68eca9d7e336f |  |
+| `crm_admin/issue_api_client_key` | all api_client.manage | — | — | d23ea156072323c0175f1117 |  |
+| `crm_admin/revoke_api_key` | all api_client.manage | — | yes | d23ea156072323c0175f1117 |  |
+| `crm_admin/rotate_api_key` | all api_client.manage | — | yes | d23ea156072323c0175f1117 |  |
+| `crm_admin/get_api_key_usage` | all api_client.view | — | — | e2dad8d65a47c3d6354c5764 |  |
+| `crm_admin/list_oauth_clients` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/revoke_oauth_client` | all settings.manage | — | yes | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/list_webhooks` | all webhook.manage | — | — | 8ac3580a04fb146c4bcbe25d |  |
+| `crm_admin/get_webhook` | all webhook.manage | — | — | 8ac3580a04fb146c4bcbe25d |  |
+| `crm_admin/create_webhook` | all webhook.manage | — | yes | 8ac3580a04fb146c4bcbe25d |  |
+| `crm_admin/update_webhook` | all webhook.manage | strict webhook | yes | d2bea1b5d3de201318061b3b |  |
+| `crm_admin/delete_webhook` | all webhook.manage | — | yes | 8ac3580a04fb146c4bcbe25d |  |
+| `crm_admin/test_webhook` | all webhook.manage | — | yes | 8ac3580a04fb146c4bcbe25d |  |
+| `crm_admin/list_audit_log` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_security_log` | any logs.view, settings.manage | — | — | 68f9a2cfea5a6a69a5a33236 |  |
+| `crm_admin/list_request_logs` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
+| `crm_admin/list_mcp_activity` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
+| `crm_admin/list_custom_fields` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/get_custom_field` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/create_custom_field` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/update_custom_field` | all task.manage | strict custom_field | — | e2792bcbd773fe40501bbf46 |  |
+| `crm_admin/delete_custom_field` | all task.manage | — | yes | 172910795ca430afacce675a |  |
+| `crm_admin/get_custom_field_values` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/set_custom_field_values` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/list_statuses` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/create_status` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/update_status` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/delete_status` | all task.manage | — | yes | 172910795ca430afacce675a |  |
+| `crm_admin/list_priorities` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/create_priority` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/update_priority` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/delete_priority` | all task.manage | — | yes | 172910795ca430afacce675a |  |
+| `crm_admin/list_tags_mgmt` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/create_tag` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/update_tag` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/delete_tag` | all task.manage | — | yes | 172910795ca430afacce675a |  |
+| `crm_admin/list_intake` | any intake.manage, intake.view | — | — | 5bbd4de42765e81da36c9a82 |  |
+| `crm_admin/get_intake_item` | any intake.manage, intake.view | — | — | 5bbd4de42765e81da36c9a82 |  |
+| `crm_admin/create_intake_item` | any intake.create, intake.manage | — | — | 048aa3fd5c2e637dfc5354ef |  |
+| `crm_admin/accept_intake_item` | any intake.accept, intake.manage | — | — | 32844501d158e6d1b2fc06c8 |  |
+| `crm_admin/reject_intake_item` | any intake.manage | — | — | e3b2d856fddf07a42625ae0c |  |
+| `crm_admin/get_public_settings` | any settings.manage, task.manage | — | — | efedbb51a9b985916e37905d |  |
+| `crm_admin/reset_branding_logo` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/list_import_jobs` | all import.manage | — | — | 5a04fc03a7e41d3cfcfa7b7d |  |
+| `crm_admin/create_import_job` | all import.manage | — | — | 5a04fc03a7e41d3cfcfa7b7d |  |
+| `crm_admin/list_export_jobs` | all export.manage | — | — | 28c86c4f5a35710a63a5640c |  |
+| `crm_admin/create_export_job` | all export.manage | — | yes | 28c86c4f5a35710a63a5640c |  |
+| `crm_admin/list_recycle_bin` | all recycle_bin.manage | — | — | 42ddbc7fe729f485b257802d |  |
+| `crm_admin/restore_recycle_bin_item` | all recycle_bin.manage | — | — | 42ddbc7fe729f485b257802d |  |
+| `crm_admin/get_analytics_summary` | any analytics.view, task.manage | — | — | 90bc8c55f5e53698acf1063a |  |
+| `crm_admin/list_analytics_projects` | any analytics.view, task.manage | — | — | 90bc8c55f5e53698acf1063a |  |
+| `crm_admin/list_analytics_users` | any analytics.view, task.manage | — | — | 90bc8c55f5e53698acf1063a |  |
+| `crm_admin/list_feature_flags` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/update_feature_flag` | all settings.manage | — | — | 979b419ed0cb47fdd8938a18 |  |
+| `crm_admin/get_openapi_spec` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
+| `crm_admin/list_api_endpoints` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/get_admin_summary_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
+| `crm_admin/get_admin_system_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
 | `crm_agent_capabilities/status` | all task.manage | — | — | a23611bea2fe960766c76c8e | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. |
 | `crm_agent_swarm/create_run` | all task.manage | — | — | b6583e296d95fe69cac10dd2 | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_context is required only for create_run, claim_paths, release_paths, and append_event. |
 | `crm_agent_swarm/get_run` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
@@ -1162,16 +1162,16 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_agent_memory/delete` | self | — | yes | 7c4d069516d9b56b230ef99b |  |
 | `crm_agent_memory/search` | self | — | — | 7c4d069516d9b56b230ef99b |  |
 | `crm_agent_memory/export_graph` | self | — | yes | 7c4d069516d9b56b230ef99b |  |
-| `crm_agent_experience/record` | self | — | — | cc745c6c1ed16aeb31f09381 | Structured episodic experience store for AI agents, isolated to the authenticated user and active workspace. Record reusable engineering lessons with situation, action_taken, expected_result, actual_result, outcome (success\|failure\|partial\|reverted), lesson, transfer_key, context_type, tags, confidence (1-5), optional project/task links and metadata. Search spans the caller's own tasks/projects for experience transfer with filters query, transfer_key, context_type, outcome, tag, project_public_id, task_public_id. update and feedback require row_version; feedback records applicability (applied true/false) with an optional note. duplicates finds similar episodes, merge marks a duplicate as superseded (requires duplicate row_version), metrics returns overview including decay/quality metrics; list/search exclude superseded episodes unless include_superseded=true. Never store secrets or personal data. |
-| `crm_agent_experience/get` | self | — | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/search` | self | — | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/list` | self | — | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/update` | self | local | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/feedback` | self | local | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/delete` | self | — | yes | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/duplicates` | self | — | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/merge` | self | local | — | cc745c6c1ed16aeb31f09381 |  |
-| `crm_agent_experience/metrics` | self | — | — | cc745c6c1ed16aeb31f09381 |  |
+| `crm_agent_experience/record` | self | — | — | 8c5541e850c40a858a6316f8 | Structured episodic experience store for AI agents, isolated to the authenticated user and active workspace. Record reusable engineering lessons with situation, action_taken, expected_result, actual_result, outcome (success\|failure\|partial\|reverted), lesson, transfer_key, context_type, tags, confidence (1-5), optional project/task links and metadata. Search spans the caller's own tasks/projects for experience transfer with filters query, transfer_key, context_type, outcome, tag, project_public_id, task_public_id. update and feedback require row_version; feedback records applicability (applied true/false) with an optional note. duplicates finds similar episodes, merge marks a duplicate as superseded (requires duplicate row_version), metrics returns overview including decay/quality metrics; list/search exclude superseded episodes unless include_superseded=true. Never store secrets or personal data. |
+| `crm_agent_experience/get` | self | — | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/search` | self | — | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/list` | self | — | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/update` | self | local | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/feedback` | self | local | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/delete` | self | — | yes | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/duplicates` | self | — | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/merge` | self | local | — | 8c5541e850c40a858a6316f8 |  |
+| `crm_agent_experience/metrics` | self | — | — | 8c5541e850c40a858a6316f8 |  |
 | `crm_project_lesson/propose` | any project.manage, project.view | — | — | 13ec135d3b61558ea58b5702 | Moderated team project lessons. Propose a reusable lesson for a project (starts pending moderation; returns possible_duplicates), list approved lessons plus the caller's own proposals, get details, update own pending/rejected proposals (editing a rejected proposal resubmits it), approve or reject as a project moderator, and delete/withdraw. Only approved lessons are visible to the project team; pending/rejected proposals are visible only to their author and project moderators. Approve/reject require a project moderator (project creator, manager or team manager). update/approve/reject require row_version. duplicates finds similar visible lessons, merge marks a duplicate as superseded (moderator only, requires duplicate row_version), metrics returns status/freshness/link quality metrics. Lessons may link an accessible task_public_id in the same project. Never store secrets, credentials or personal data. |
 | `crm_project_lesson/list` | any project.manage, project.view | — | — | 13ec135d3b61558ea58b5702 |  |
 | `crm_project_lesson/get` | any project.manage, project.view | — | — | 13ec135d3b61558ea58b5702 |  |
