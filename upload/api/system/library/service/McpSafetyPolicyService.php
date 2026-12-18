@@ -31,6 +31,7 @@ final class McpSafetyPolicyService
             'move' => 'crm_move_task',
             'update_comment' => 'crm_update_comment',
             'update_recurring_rule' => 'crm_update_recurring_rule',
+            'update_saved_view' => 'crm_update_saved_view',
         ],
         'crm_people' => [
             'update_user' => 'crm_update_user',

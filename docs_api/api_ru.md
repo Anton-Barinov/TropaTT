@@ -820,12 +820,14 @@ Self-scoped API структурированных эпизодов опыта (
 
 ### Saved Views
 
+Сохранённые представления поддерживают строгую оптимистичную блокировку: списки и детали отдают `row_version`; `PATCH`/`PUT /api/v1/views/{public_id}` принимает `row_version` / `expected_row_version` / `If-Match` (для API-key запросов предусловие обязательно), устаревшая версия возвращает `409 ROW_VERSION_CONFLICT` с `meta.current_row_version`, а архивация и любое успешное обновление атомарно увеличивают `row_version`.
+
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/views` 🔄 | Список представлений | Да | `task.manage` | — |
 | POST | `/api/v1/views` 🔄 | Создание представления | Да | `task.manage` | — |
 | GET | `/api/v1/views/{public_id}` | Детали представления | Да | `task.manage` | — |
-| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | Обновление представления | Да | `task.manage` | — |
+| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | Обновление представления | Да | `task.manage` | Optimistic locking (`row_version`/`If-Match`; API-key требует предусловие; `409 ROW_VERSION_CONFLICT` с `meta.current_row_version`) |
 | DELETE | `/api/v1/views/{public_id}` 🔄 | Удаление представления | Да | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/archive` | Архивация представления | Да | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/duplicate` | Дублирование представления | Да | `task.manage` | — |

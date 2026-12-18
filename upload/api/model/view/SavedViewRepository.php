@@ -74,6 +74,7 @@ final class SavedViewRepository
                 'v.archived_at',
                 'v.created_at',
                 'v.updated_at',
+                'v.row_version',
                 'v.user_id',
                 'u.public_id AS user_public_id',
                 'u.login AS user_login',
@@ -208,6 +209,7 @@ final class SavedViewRepository
                 'is_locked' => (int)($payload['is_locked'] ?? 0),
                 'is_system' => (int)($payload['is_system'] ?? 0),
                 'sort_order' => (int)($payload['sort_order'] ?? 65535),
+                'row_version' => 1,
                 'created_at' => $now,
                 'updated_at' => $now,
         ];
@@ -225,18 +227,23 @@ final class SavedViewRepository
     /**
      * Update a saved view by public_id (v2).
      */
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
-        if ($set === []) {
+        if ($set === [] || $publicId === '') {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
-        return (new QueryBuilder($this->pdo))
+        $query = (new QueryBuilder($this->pdo))
             ->from('saved_views')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+
+        return $query->update($set) > 0;
     }
 
     /**
@@ -244,12 +251,17 @@ final class SavedViewRepository
      */
     public function archiveByPublicId(string $publicId, string $archivedAt): bool
     {
+        if ($publicId === '') {
+            return false;
+        }
+
         return (new QueryBuilder($this->pdo))
             ->from('saved_views')
             ->where('public_id', '=', $publicId)
             ->update([
                 'archived_at' => $archivedAt,
                 'updated_at' => $archivedAt,
+                'row_version' => new Expression('row_version + 1'),
             ]) > 0;
     }
 

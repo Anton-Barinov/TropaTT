@@ -805,12 +805,14 @@ Authorization: Bearer <token>
 
 ### 已保存视图
 
+已保存视图支持严格乐观并发控制：列表和详情响应包含 `row_version`；`PATCH`/`PUT /api/v1/views/{public_id}` 接受 `row_version` / `expected_row_version` / `If-Match`（API 密钥调用默认必须提供前置条件），版本过期返回带 `meta.current_row_version` 的 `409 ROW_VERSION_CONFLICT`，归档或任何成功更新都会原子递增 `row_version`。
+
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/views` 🔄 | 已保存视图列表 | 是 | `task.manage` | — |
 | POST | `/api/v1/views` 🔄 | 创建已保存视图 | 是 | `task.manage` | — |
 | GET | `/api/v1/views/{public_id}` | 已保存视图详情 | 是 | `task.manage` | — |
-| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | 更新已保存视图 | 是 | `task.manage` | — |
+| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | 更新已保存视图 | 是 | `task.manage` | 乐观锁（`row_version`/`If-Match`；API 密钥调用必须提供前置条件；返回带 `meta.current_row_version` 的 `409 ROW_VERSION_CONFLICT`） |
 | DELETE | `/api/v1/views/{public_id}` 🔄 | 删除已保存视图 | 是 | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/archive` | 归档已保存视图 | 是 | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/duplicate` | 复制已保存视图 | 是 | `task.manage` | — |

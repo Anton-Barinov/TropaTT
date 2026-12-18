@@ -3133,6 +3133,7 @@ CREATE TABLE IF NOT EXISTS `saved_views` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_saved_views_entity_access` (`entity_type`,`access_level`),
@@ -4208,7 +4209,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW()),
 ('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW()),
 ('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW()),
-('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW());
+('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW()),
+('20261218_000010_saved_view_row_version', 'Add row_version optimistic locking column to saved_views', NOW());
 
 
 -- Baseline core permissions

@@ -163,6 +163,7 @@ final class MigrationManager
             new RecurringOrganizationRowVersionMigration(),
             new UserRowVersionMigration(),
             new ProjectLessonSourceExperienceMigration(),
+            new SavedViewRowVersionMigration(),
         ];
     }
 

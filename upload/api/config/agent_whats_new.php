@@ -5,6 +5,22 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'optimistic-locking-saved-views',
+            'since' => '2026-12-18',
+            'title' => 'Strict optimistic locking for saved views',
+            'summary' => 'saved_views now carries row_version. Saved view list/detail responses include row_version; REST PATCH/PUT /api/v1/views/{public_id} accepts row_version/expected_row_version/If-Match and API-key callers require a precondition by default, returning 409 ROW_VERSION_CONFLICT with meta.current_row_version on stale writes. Updates and archive atomically increment row_version. MCP crm_update_saved_view and crm_task action update_saved_view enforce strict optimistic concurrency and resolve current_row_version on conflict.',
+            'for_agents' => 'Before updating a saved view, read row_version from crm_get_saved_view / crm_list_saved_views and pass row_version or expected_row_version/If-Match to crm_update_saved_view or crm_task action update_saved_view. On ROW_VERSION_CONFLICT reload with current_row_version, reconcile the filters/layout and retry instead of overwriting.',
+            'permission' => 'task.manage',
+            'write_permission' => 'task.manage',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_update_saved_view',
+                'crm_get_saved_view',
+                'crm_list_saved_views',
+                'crm_task',
+            ],
+        ],
+        [
             'id' => 'project-lesson-source-experience',
             'since' => '2026-12-18',
             'title' => 'Link project lessons to personal experience episodes',

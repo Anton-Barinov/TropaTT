@@ -824,12 +824,14 @@ Price lists (`rate_cards`) define three rate kinds — cost, bill, and payout �
 
 ### Saved Views
 
+Saved views support strict optimistic locking: list and detail responses include `row_version`; `PATCH`/`PUT /api/v1/views/{public_id}` accepts `row_version` / `expected_row_version` / `If-Match` (API-key callers require a precondition by default), stale versions return `409 ROW_VERSION_CONFLICT` with `meta.current_row_version`, and archiving or any successful update atomically increments `row_version`.
+
 | Method | Endpoint | Description | Auth | Permissions | Notes |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/views` 🔄 | List saved views | Yes | `task.manage` | — |
 | POST | `/api/v1/views` 🔄 | Create saved view | Yes | `task.manage` | — |
 | GET | `/api/v1/views/{public_id}` | saved view details | Yes | `task.manage` | — |
-| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | Update saved view | Yes | `task.manage` | — |
+| PATCH, PUT | `/api/v1/views/{public_id}` 🔄 | Update saved view | Yes | `task.manage` | Optimistic locking (`row_version`/`If-Match`; API-key callers require a precondition; `409 ROW_VERSION_CONFLICT` with `meta.current_row_version`) |
 | DELETE | `/api/v1/views/{public_id}` 🔄 | Delete saved view | Yes | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/archive` | Archive saved view | Yes | `task.manage` | — |
 | POST | `/api/v1/views/{public_id}/duplicate` | Duplicate saved view | Yes | `task.manage` | — |

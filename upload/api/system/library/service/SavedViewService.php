@@ -71,6 +71,7 @@ final class SavedViewService
             $item['display_properties'] = $this->decodeJsonField((string)($item['display_properties'] ?? 'null'));
             $item['rich_filters'] = $this->decodeJsonField((string)($item['rich_filters'] ?? 'null'));
             $item['is_pinned'] = (bool)($item['is_pinned'] ?? false);
+            $item['row_version'] = (int)($item['row_version'] ?? 1);
         }
         unset($item);
 
@@ -279,11 +280,18 @@ final class SavedViewService
             return $accessCheck;
         }
 
-        // Row version conflict
-        if (array_key_exists('row_version', $input)) {
-            $currentVersion = (int)($existing['row_version'] ?? 0);
-            $inputVersion = (int)$input['row_version'];
-            if ($inputVersion !== $currentVersion) {
+        // Optional optimistic-concurrency precondition (required for API-key
+        // callers by the controller and for MCP callers by policy).
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 1)) {
                 return 'ROW_VERSION_CONFLICT';
             }
         }
@@ -404,7 +412,10 @@ final class SavedViewService
         $set['updated_by_user_id'] = (int)($actor['id'] ?? 0);
 
         if ($set !== []) {
-            $this->views->updateByPublicId($publicId, $set);
+            $updated = $this->views->updateByPublicId($publicId, $set, $expectedRowVersion);
+            if (!$updated) {
+                return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
+            }
         }
 
         $item = $this->views->findByPublicId($publicId, $this->organizationId($actor));
@@ -703,6 +714,7 @@ final class SavedViewService
         $item['display_filters'] = $this->decodeJsonField((string)($item['display_filters'] ?? 'null'));
         $item['display_properties'] = $this->decodeJsonField((string)($item['display_properties'] ?? 'null'));
         $item['rich_filters'] = $this->decodeJsonField((string)($item['rich_filters'] ?? 'null'));
+        $item['row_version'] = (int)($item['row_version'] ?? 1);
 
         return $item;
     }
