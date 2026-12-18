@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS `agent_experience` (
   `project_public_id` varchar(64) DEFAULT NULL,
   `task_public_id` varchar(64) DEFAULT NULL,
   `metadata_json` mediumtext DEFAULT NULL,
+  `superseded_by_public_id` varchar(64) DEFAULT NULL,
+  `superseded_at` datetime DEFAULT NULL,
   `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   `applications_success` int(10) unsigned NOT NULL DEFAULT 0,
   `applications_failure` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3967,6 +3969,26 @@ CREATE TABLE IF NOT EXISTS `agent_playbooks` (
   UNIQUE KEY `uq_agent_playbooks_org_name` (`organization_id`,`name`),
   KEY `idx_agent_playbooks_org_enabled` (`organization_id`,`is_enabled`,`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `agent_playbook_versions` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `public_id` varchar(64) NOT NULL,
+  `playbook_id` bigint unsigned NOT NULL,
+  `organization_id` bigint unsigned NOT NULL DEFAULT 0,
+  `version` int unsigned NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `title` varchar(160) NOT NULL,
+  `description` varchar(500) NOT NULL,
+  `body_markdown` mediumtext NOT NULL,
+  `is_enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `change_note` varchar(500) DEFAULT NULL,
+  `created_by_user_id` bigint unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_agent_playbook_versions_public_id` (`public_id`),
+  UNIQUE KEY `uq_agent_playbook_versions_version` (`playbook_id`,`version`),
+  KEY `idx_agent_playbook_versions_org` (`organization_id`,`playbook_id`,`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -3986,6 +4008,9 @@ CREATE TABLE IF NOT EXISTS `project_lessons` (
   `reviewed_by_user_id` bigint(20) unsigned DEFAULT NULL,
   `reviewed_at` datetime DEFAULT NULL,
   `review_note` varchar(1000) DEFAULT NULL,
+  `task_public_id` varchar(64) DEFAULT NULL,
+  `superseded_by_public_id` varchar(64) DEFAULT NULL,
+  `superseded_at` datetime DEFAULT NULL,
   `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   `deleted_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL,
@@ -3995,7 +4020,8 @@ CREATE TABLE IF NOT EXISTS `project_lessons` (
   KEY `idx_project_lessons_project_status` (`organization_id`,`project_public_id`,`status`,`updated_at`),
   KEY `idx_project_lessons_project_updated` (`organization_id`,`project_public_id`,`updated_at`),
   KEY `idx_project_lessons_author` (`organization_id`,`proposed_by_user_id`),
-  KEY `idx_project_lessons_transfer` (`organization_id`,`project_public_id`,`transfer_key`)
+  KEY `idx_project_lessons_transfer` (`organization_id`,`project_public_id`,`transfer_key`),
+  KEY `idx_project_lessons_task` (`organization_id`,`project_public_id`,`task_public_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4220,6 +4246,7 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW()),
 ('20261218_000010_saved_view_row_version', 'Add row_version optimistic locking column to saved_views', NOW()),
 ('20261218_000011_extended_entity_row_version', 'Add row_version optimistic locking columns to extended core entities', NOW()),
+('20261218_000012_knowledge_lifecycle', 'Create agent_playbook_versions and add superseded/task link lifecycle columns to agent_experience and project_lessons', NOW()),
 ('20261010_000001_install_granular_permissions', 'Seed language_pack.install and module.install permissions; grant to settings.manage roles', NOW()),
 ('20261026_000001_webhook_source_event_id', 'Make webhook outbox inserts idempotent per subscription and source event', NOW()),
 ('20261027_000001_knowledge_comment_sources', 'Add workspace-scoped idempotency index for imported knowledge comments', NOW()),

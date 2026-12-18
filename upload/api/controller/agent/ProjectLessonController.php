@@ -20,7 +20,7 @@ use Api\System\Library\Service\ProjectLessonService;
  */
 final class ProjectLessonController extends BaseController
 {
-    private const MUTABLE_FIELDS = ['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id'];
+    private const MUTABLE_FIELDS = ['title', 'situation', 'lesson', 'tags', 'transfer_key', 'source_experience_public_id', 'task_public_id'];
 
     public function list(array $params): JsonResponse
     {
@@ -101,7 +101,7 @@ final class ProjectLessonController extends BaseController
             return $this->success(
                 'PROJECT_LESSON_CREATED',
                 $this->t('project_lesson/messages.created', 'Project lesson proposal created'),
-                ['lesson' => $lesson],
+                ['lesson' => $lesson, 'possible_duplicates' => $result['possible_duplicates'] ?? []],
                 201,
                 ['row_version' => (int)($lesson['row_version'] ?? 1)]
             );
@@ -210,6 +210,91 @@ final class ProjectLessonController extends BaseController
     }
 
     /** @param array<string,mixed> $params */
+    public function duplicates(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $input = $this->request()->allInput();
+        $threshold = isset($input['threshold']) && is_numeric($input['threshold']) ? (float)$input['threshold'] : 0.65;
+        $result = $this->service()->duplicates(
+            (int)$actor['organization_id'],
+            $actor,
+            (string)($params['project_public_id'] ?? ''),
+            $threshold
+        );
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'PROJECT_LESSON_DUPLICATES',
+            $this->t('project_lesson/messages.duplicates', 'Project lesson duplicate candidates loaded'),
+            $result
+        );
+    }
+
+    public function metrics(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $result = $this->service()->metrics(
+            (int)$actor['organization_id'],
+            $actor,
+            (string)($params['project_public_id'] ?? '')
+        );
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'PROJECT_LESSON_METRICS',
+            $this->t('project_lesson/messages.metrics', 'Project lesson quality metrics loaded'),
+            ['metrics' => $result]
+        );
+    }
+
+    public function merge(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        return $this->withIdempotency(function () use ($params, $actor): JsonResponse {
+            $input = $this->request()->allInput();
+            $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'lesson');
+            if ($precondition !== null) {
+                return $precondition;
+            }
+            $rowVersion = (int)($input['row_version'] ?? 0);
+            if ($rowVersion < 1) {
+                $message = $this->t('project_lesson/messages.version_required', 'The current record version (row_version) is required.');
+                return $this->error('ROW_VERSION_REQUIRED', $message, 428, ['row_version' => [$message]]);
+            }
+            $duplicateId = trim((string)($input['duplicate_public_id'] ?? ''));
+            if ($duplicateId === '') {
+                $message = $this->t('project_lesson/messages.validation_error', 'Validation error.');
+                return $this->error('LESSON_VALIDATION_ERROR', $message, 422, ['duplicate_public_id' => [$message]]);
+            }
+            $result = $this->service()->merge(
+                (int)$actor['organization_id'],
+                $actor,
+                (string)($params['public_id'] ?? ''),
+                $duplicateId,
+                $rowVersion
+            );
+            if (isset($result['error'])) {
+                return $this->serviceError($result);
+            }
+            return $this->success(
+                'PROJECT_LESSON_MERGED',
+                $this->t('project_lesson/messages.merged', 'Project lesson duplicate merged'),
+                $result
+            );
+        });
+    }
+
     private function review(array $params, bool $approve): JsonResponse
     {
         $actor = $this->authenticatedActor();
@@ -298,6 +383,7 @@ final class ProjectLessonController extends BaseController
         $experience = $this->container->has('repository.agent_experience')
             ? $this->container->get('repository.agent_experience')
             : new AgentExperienceRepository($pdo);
+        $tasks = $this->container->has('service.task') ? $this->container->get('service.task') : null;
         return new ProjectLessonService(
             new ProjectLessonRepository($pdo),
             $this->container->get('service.project'),
@@ -305,7 +391,8 @@ final class ProjectLessonController extends BaseController
                 ? $this->container->get('logger')
                 : new JsonLogger([]),
             $this->request()->requestId,
-            $experience instanceof AgentExperienceRepository ? $experience : null
+            $experience instanceof AgentExperienceRepository ? $experience : null,
+            $tasks instanceof \Api\System\Library\Service\TaskService ? $tasks : null
         );
     }
 
@@ -322,6 +409,10 @@ final class ProjectLessonController extends BaseController
             'LESSON_SOURCE_FORBIDDEN' => $this->t('project_lesson/messages.source_experience_forbidden', 'Only the lesson author can change its linked experience episode.'),
             'LESSON_INVALID_STATE' => $this->t('project_lesson/messages.invalid_state', 'The lesson is not awaiting moderation.'),
             'LESSON_VERSION_CONFLICT' => $this->t('project_lesson/messages.version_conflict', 'The lesson was changed by another request. Reload and try again.'),
+            'LESSON_ALREADY_SUPERSEDED' => $this->t('project_lesson/messages.already_superseded', 'The lesson was already superseded by a canonical lesson.'),
+            'LESSON_SUPERSEDED_TARGET' => $this->t('project_lesson/messages.superseded_target', 'Cannot merge into a lesson that was itself superseded.'),
+            'LESSON_TASK_NOT_FOUND' => $this->t('project_lesson/messages.task_not_found', 'Linked task was not found or is not accessible.'),
+            'LESSON_TASK_PROJECT_MISMATCH' => $this->t('project_lesson/messages.task_project_mismatch', 'Linked task belongs to another project.'),
             default => str_starts_with($code, 'INVALID_LESSON_') || $code === 'INVALID_LESSON_UPDATE'
                 ? $this->t('project_lesson/messages.validation_error', 'Validation error.')
                 : $this->t('project_lesson/messages.operation_failed', 'Project lesson operation failed.'),
@@ -329,8 +420,8 @@ final class ProjectLessonController extends BaseController
         $status = match (true) {
             $code === 'LESSON_PROJECT_NOT_FOUND', $code === 'LESSON_NOT_FOUND' => 404,
             $code === 'LESSON_ACCESS_DENIED', $code === 'LESSON_FORBIDDEN', $code === 'LESSON_MODERATOR_REQUIRED', $code === 'LESSON_SOURCE_FORBIDDEN' => 403,
-            $code === 'LESSON_VERSION_CONFLICT', $code === 'LESSON_INVALID_STATE' => 409,
-            str_starts_with($code, 'INVALID_LESSON_') || in_array($code, ['INVALID_LESSON_UPDATE', 'LESSON_SOURCE_EXPERIENCE_NOT_FOUND'], true) => 422,
+            $code === 'LESSON_VERSION_CONFLICT', $code === 'LESSON_INVALID_STATE', $code === 'LESSON_ALREADY_SUPERSEDED', $code === 'LESSON_SUPERSEDED_TARGET' => 409,
+            str_starts_with($code, 'INVALID_LESSON_') || in_array($code, ['INVALID_LESSON_UPDATE', 'LESSON_SOURCE_EXPERIENCE_NOT_FOUND', 'LESSON_TASK_NOT_FOUND', 'LESSON_TASK_PROJECT_MISMATCH', 'LESSON_VALIDATION_ERROR'], true) => 422,
             default => 400,
         };
         $meta = [];

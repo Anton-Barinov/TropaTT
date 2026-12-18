@@ -36,6 +36,7 @@ final class ProjectLessonService
         private readonly JsonLogger $logger,
         private readonly string $requestId,
         private readonly ?AgentExperienceRepository $experience = null,
+        private readonly ?TaskService $tasks = null,
     ) {
     }
 
@@ -133,6 +134,14 @@ final class ProjectLessonService
             if ($sourceExperienceId !== null) {
                 $this->assertSourceExperienceOwned($sourceExperienceId, $organizationId, $actorId);
             }
+            if ($fields['task_public_id'] !== null) {
+                $this->assertTaskAccess($fields['task_public_id'], $actor, $projectPublicId);
+            }
+            $possibleDuplicates = $this->duplicateCandidatesFromRows(
+                $this->visibleRows($organizationId, $projectPublicId, $actorId, $isModerator),
+                ['title' => $fields['title'], 'situation' => $fields['situation'], 'lesson' => $fields['lesson'], 'transfer_key' => $fields['transfer_key']],
+                0.65
+            );
             $now = gmdate('Y-m-d H:i:s');
             $publicId = 'pls_' . bin2hex(random_bytes(8));
             $this->repo->insert([
@@ -145,6 +154,7 @@ final class ProjectLessonService
                 'tags_json' => $fields['tags_json'],
                 'transfer_key' => $fields['transfer_key'],
                 'source_experience_public_id' => $sourceExperienceId,
+                'task_public_id' => $fields['task_public_id'],
                 'status' => 'pending',
                 'proposed_by_user_id' => $actorId,
                 'created_at' => $now,
@@ -158,7 +168,10 @@ final class ProjectLessonService
                 'request_id' => $this->requestId,
             ]);
             $row = $this->repo->findByPublicId($organizationId, $publicId);
-            return ['lesson' => $this->formatLesson($row ?? [], $actorId, $isModerator)];
+            return [
+                'lesson' => $this->formatLesson($row ?? [], $actorId, $isModerator),
+                'possible_duplicates' => $possibleDuplicates,
+            ];
         } catch (InvalidArgumentException $e) {
             return ['error' => $e->getMessage()];
         }
@@ -201,6 +214,9 @@ final class ProjectLessonService
 
         try {
             $fields = $this->normalizeUpdateFields($input);
+            if (array_key_exists('task_public_id', $fields) && $fields['task_public_id'] !== null) {
+                $this->assertTaskAccess((string)$fields['task_public_id'], $actor, (string)($row['project_public_id'] ?? ''));
+            }
             if (array_key_exists('source_experience_public_id', $fields)) {
                 $existingSource = ($row['source_experience_public_id'] ?? null) !== null && $row['source_experience_public_id'] !== ''
                     ? (string)$row['source_experience_public_id']
@@ -277,6 +293,201 @@ final class ProjectLessonService
         ?string $note = null
     ): array {
         return $this->review($organizationId, $actor, $publicId, $expectedRowVersion, 'rejected', $note);
+    }
+
+    /**
+     * @param array<string,mixed> $actor
+     * @return array<string,mixed>
+     */
+    public function duplicates(int $organizationId, array $actor, string $projectPublicId, float $threshold = 0.65): array
+    {
+        $context = $this->actorContext($organizationId, $actor);
+        if ($context === null) {
+            return ['error' => 'LESSON_ACCESS_DENIED'];
+        }
+        [$actor, $actorId] = $context;
+        $project = $this->resolveProject($organizationId, $actor, $projectPublicId);
+        if (isset($project['error'])) {
+            return $project;
+        }
+        $threshold = max(0.1, min(0.99, $threshold));
+        $rows = $this->visibleRows($organizationId, $projectPublicId, $actorId, (bool)($project['is_moderator'] ?? false));
+        $pairs = $this->duplicatePairs($rows, $threshold);
+        return ['items' => $pairs, 'total' => count($pairs), 'threshold' => $threshold, 'project_public_id' => $projectPublicId];
+    }
+
+    /**
+     * @param list<array<string,mixed>> $rows
+     * @return list<array<string,mixed>>
+     */
+    private function duplicatePairs(array $rows, float $threshold): array
+    {
+        $rows = array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => ($row['superseded_by_public_id'] ?? null) === null
+        ));
+        $tokens = [];
+        foreach ($rows as $index => $row) {
+            $tokens[$index] = KnowledgeTextDiffService::tokenSet(
+                (string)($row['title'] ?? '') . "\n" . (string)($row['situation'] ?? '') . "\n" . (string)($row['lesson'] ?? '')
+            );
+        }
+        $pairs = [];
+        $count = count($rows);
+        for ($i = 0; $i < $count; $i++) {
+            for ($j = $i + 1; $j < $count; $j++) {
+                $similarity = KnowledgeTextDiffService::similarityFromSets($tokens[$i], $tokens[$j]);
+                $reason = 'similar_text';
+                $transferA = (string)($rows[$i]['transfer_key'] ?? '');
+                $transferB = (string)($rows[$j]['transfer_key'] ?? '');
+                if ($transferA !== '' && $transferA === $transferB) {
+                    $similarity = max($similarity, 0.75);
+                    $reason = 'same_transfer_key';
+                }
+                if ($similarity < $threshold) {
+                    continue;
+                }
+                $pairs[] = [
+                    'canonical_public_id' => (string)($rows[$i]['public_id'] ?? ''),
+                    'duplicate_public_id' => (string)($rows[$j]['public_id'] ?? ''),
+                    'similarity' => round($similarity, 3),
+                    'reason' => $reason,
+                    'transfer_key' => $transferA !== '' ? $transferA : ($transferB !== '' ? $transferB : null),
+                    'statuses' => [(string)($rows[$i]['status'] ?? 'pending'), (string)($rows[$j]['status'] ?? 'pending')],
+                    'duplicate_row_version' => (int)($rows[$j]['row_version'] ?? 1),
+                    'titles' => [(string)($rows[$i]['title'] ?? ''), (string)($rows[$j]['title'] ?? '')],
+                ];
+            }
+        }
+        usort($pairs, static fn(array $a, array $b): int => $b['similarity'] <=> $a['similarity']);
+        return array_slice($pairs, 0, 100);
+    }
+
+    /**
+     * @param array<string,mixed> $actor
+     * @return array<string,mixed>
+     */
+    public function merge(int $organizationId, array $actor, string $canonicalPublicId, string $duplicatePublicId, int $expectedRowVersion): array
+    {
+        $context = $this->actorContext($organizationId, $actor);
+        if ($context === null) {
+            return ['error' => 'LESSON_ACCESS_DENIED'];
+        }
+        [$actor, $actorId] = $context;
+        if (!$this->validPublicId($canonicalPublicId) || !$this->validPublicId($duplicatePublicId) || $canonicalPublicId === $duplicatePublicId) {
+            return ['error' => 'INVALID_LESSON_MERGE'];
+        }
+        $canonicalResolved = $this->resolveLesson($organizationId, $actor, $actorId, $canonicalPublicId);
+        if (isset($canonicalResolved['error'])) {
+            return $canonicalResolved;
+        }
+        if (!$canonicalResolved['is_moderator']) {
+            return ['error' => 'LESSON_MODERATOR_REQUIRED'];
+        }
+        $duplicateResolved = $this->resolveLesson($organizationId, $actor, $actorId, $duplicatePublicId);
+        if (isset($duplicateResolved['error'])) {
+            return $duplicateResolved;
+        }
+        $canonical = $canonicalResolved['row'];
+        $duplicate = $duplicateResolved['row'];
+        if ((string)($canonical['project_public_id'] ?? '') !== (string)($duplicate['project_public_id'] ?? '')) {
+            return ['error' => 'INVALID_LESSON_MERGE'];
+        }
+        if (($canonical['superseded_by_public_id'] ?? null) !== null) {
+            return ['error' => 'LESSON_SUPERSEDED_TARGET'];
+        }
+        if (($duplicate['superseded_by_public_id'] ?? null) !== null) {
+            return ['error' => 'LESSON_ALREADY_SUPERSEDED', 'current_row_version' => (int)($duplicate['row_version'] ?? 1)];
+        }
+        if ((int)($duplicate['row_version'] ?? 1) !== $expectedRowVersion) {
+            return ['error' => 'LESSON_VERSION_CONFLICT', 'current_row_version' => (int)($duplicate['row_version'] ?? 1)];
+        }
+        $result = $this->repo->mergeInto(
+            $organizationId,
+            $duplicatePublicId,
+            $canonicalPublicId,
+            $expectedRowVersion,
+            gmdate('Y-m-d H:i:s')
+        );
+        if ($result['status'] === 'not_found') {
+            return ['error' => 'LESSON_NOT_FOUND'];
+        }
+        if ($result['status'] === 'already_superseded') {
+            return ['error' => 'LESSON_ALREADY_SUPERSEDED', 'current_row_version' => $result['current_row_version']];
+        }
+        if ($result['status'] === 'conflict') {
+            return ['error' => 'LESSON_VERSION_CONFLICT', 'current_row_version' => $result['current_row_version']];
+        }
+        $this->logger->info('project_lesson_merged', [
+            'organization_id' => $organizationId,
+            'project_public_id' => $canonical['project_public_id'] ?? '',
+            'canonical_public_id' => $canonicalPublicId,
+            'duplicate_public_id' => $duplicatePublicId,
+            'actor_user_id' => $actorId,
+            'request_id' => $this->requestId,
+        ]);
+        return [
+            'lesson' => $this->formatLesson($canonical, $actorId, true),
+            'superseded' => $this->formatLesson($result['row'] ?? [], $actorId, true),
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $actor
+     * @return array<string,mixed>
+     */
+    public function metrics(int $organizationId, array $actor, string $projectPublicId): array
+    {
+        $context = $this->actorContext($organizationId, $actor);
+        if ($context === null) {
+            return ['error' => 'LESSON_ACCESS_DENIED'];
+        }
+        [$actor, $actorId] = $context;
+        $project = $this->resolveProject($organizationId, $actor, $projectPublicId);
+        if (isset($project['error'])) {
+            return $project;
+        }
+        $isModerator = (bool)($project['is_moderator'] ?? false);
+        $rows = $this->visibleRows($organizationId, $projectPublicId, $actorId, $isModerator);
+        $byStatus = ['approved' => 0, 'pending' => 0, 'rejected' => 0];
+        $superseded = 0;
+        $stale = 0;
+        $withTask = 0;
+        $withExperience = 0;
+        $now = time();
+        foreach ($rows as $row) {
+            if (($row['superseded_by_public_id'] ?? null) !== null) {
+                $superseded++;
+                continue;
+            }
+            $status = (string)($row['status'] ?? 'pending');
+            if (array_key_exists($status, $byStatus)) {
+                $byStatus[$status]++;
+            }
+            if (($row['task_public_id'] ?? null) !== null && $row['task_public_id'] !== '') {
+                $withTask++;
+            }
+            if (($row['source_experience_public_id'] ?? null) !== null && $row['source_experience_public_id'] !== '') {
+                $withExperience++;
+            }
+            $updated = strtotime((string)($row['updated_at'] ?? '') . ' UTC');
+            if ($status === 'approved' && $updated !== false && ($now - $updated) > 180 * 86400) {
+                $stale++;
+            }
+        }
+        $active = $byStatus['approved'] + $byStatus['pending'] + $byStatus['rejected'];
+        $totalReviewed = $byStatus['approved'] + $byStatus['rejected'];
+        return [
+            'project_public_id' => $projectPublicId,
+            'total' => $active,
+            'superseded' => $superseded,
+            'by_status' => $byStatus,
+            'approval_rate' => $totalReviewed > 0 ? round($byStatus['approved'] / $totalReviewed, 3) : null,
+            'stale_approved' => $stale,
+            'duplicate_candidate_pairs' => count($this->duplicatePairs($rows, 0.65)),
+            'with_task_link' => $withTask,
+            'with_source_experience' => $withExperience,
+        ];
     }
 
     /** @param array<string,mixed> $actor @return array<string,mixed> */
@@ -466,6 +677,7 @@ final class ProjectLessonService
             'lesson' => $this->normalizeLessonText($input['lesson'] ?? null),
             'tags_json' => $this->encodeTags($this->normalizeTags($input['tags'] ?? [])),
             'transfer_key' => $this->normalizeTransferKey($input['transfer_key'] ?? null),
+            'task_public_id' => $this->normalizeTaskId($input['task_public_id'] ?? null),
         ];
     }
 
@@ -493,6 +705,9 @@ final class ProjectLessonService
         }
         if (array_key_exists('source_experience_public_id', $input)) {
             $fields['source_experience_public_id'] = $this->normalizeSourceExperienceId($input['source_experience_public_id']);
+        }
+        if (array_key_exists('task_public_id', $input)) {
+            $fields['task_public_id'] = $this->normalizeTaskId($input['task_public_id']);
         }
         return $fields;
     }
@@ -675,6 +890,91 @@ final class ProjectLessonService
         return $value;
     }
 
+    private function normalizeTaskId(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('INVALID_LESSON_TASK');
+        }
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/', $value) !== 1) {
+            throw new InvalidArgumentException('INVALID_LESSON_TASK');
+        }
+        return $value;
+    }
+
+    /** @param array<string,mixed> $actor */
+    private function assertTaskAccess(string $taskPublicId, array $actor, string $projectPublicId): void
+    {
+        if ($this->tasks === null) {
+            throw new InvalidArgumentException('LESSON_TASK_NOT_FOUND');
+        }
+        $task = $this->tasks->get($taskPublicId, $actor);
+        if (!is_array($task) || $task === []) {
+            throw new InvalidArgumentException('LESSON_TASK_NOT_FOUND');
+        }
+        $taskProject = (string)($task['project_public_id'] ?? '');
+        if ($taskProject !== '' && $taskProject !== $projectPublicId) {
+            throw new InvalidArgumentException('LESSON_TASK_PROJECT_MISMATCH');
+        }
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function visibleRows(int $organizationId, string $projectPublicId, int $actorId, bool $isModerator): array
+    {
+        $rows = $this->repo->listForLifecycle($organizationId, $projectPublicId);
+        if ($isModerator) {
+            return $rows;
+        }
+        return array_values(array_filter($rows, static function (array $row) use ($actorId): bool {
+            return (string)($row['status'] ?? 'pending') === 'approved'
+                || (int)($row['proposed_by_user_id'] ?? 0) === $actorId;
+        }));
+    }
+
+    /** @param list<array<string,mixed>> $rows @param array<string,mixed> $input @return list<array<string,mixed>> */
+    private function duplicateCandidatesFromRows(array $rows, array $input, float $threshold): array
+    {
+        $inputTokens = KnowledgeTextDiffService::tokenSet(
+            (string)($input['title'] ?? '') . "\n" . (string)($input['situation'] ?? '') . "\n" . (string)($input['lesson'] ?? '')
+        );
+        $candidates = [];
+        foreach ($rows as $row) {
+            if (($row['superseded_by_public_id'] ?? null) !== null) {
+                continue;
+            }
+            $rowTokens = KnowledgeTextDiffService::tokenSet(
+                (string)($row['title'] ?? '') . "\n" . (string)($row['situation'] ?? '') . "\n" . (string)($row['lesson'] ?? '')
+            );
+            $similarity = KnowledgeTextDiffService::similarityFromSets($inputTokens, $rowTokens);
+            $reason = 'similar_text';
+            $transferA = (string)($input['transfer_key'] ?? '');
+            $transferB = (string)($row['transfer_key'] ?? '');
+            if ($transferA !== '' && $transferA === $transferB) {
+                $similarity = max($similarity, 0.75);
+                $reason = 'same_transfer_key';
+            }
+            if ($similarity < $threshold) {
+                continue;
+            }
+            $candidates[] = [
+                'public_id' => (string)($row['public_id'] ?? ''),
+                'similarity' => round($similarity, 3),
+                'reason' => $reason,
+                'transfer_key' => $transferB !== '' ? $transferB : null,
+                'status' => (string)($row['status'] ?? 'pending'),
+                'title' => (string)($row['title'] ?? ''),
+            ];
+        }
+        usort($candidates, static fn(array $a, array $b): int => $b['similarity'] <=> $a['similarity']);
+        return array_slice($candidates, 0, 5);
+    }
+
     private function assertSourceExperienceOwned(string $sourceId, int $organizationId, int $actorId): void
     {
         if ($this->experience === null
@@ -731,6 +1031,20 @@ final class ProjectLessonService
             'reviewed_by_name' => ($row['reviewed_by_name'] ?? null) !== null ? (string)$row['reviewed_by_name'] : null,
             'reviewed_at' => ($row['reviewed_at'] ?? null) !== null ? (string)$row['reviewed_at'] : null,
             'review_note' => $includeReview && ($row['review_note'] ?? null) !== null ? (string)$row['review_note'] : null,
+            'task_public_id' => ($row['task_public_id'] ?? null) !== null && $row['task_public_id'] !== '' ? (string)$row['task_public_id'] : null,
+            'superseded_by_public_id' => ($row['superseded_by_public_id'] ?? null) !== null && $row['superseded_by_public_id'] !== '' ? (string)$row['superseded_by_public_id'] : null,
+            'superseded_at' => ($row['superseded_at'] ?? null) !== null ? (string)$row['superseded_at'] : null,
+            'lifecycle' => (function () use ($row, $status): array {
+                $updated = strtotime((string)($row['updated_at'] ?? '') . ' UTC');
+                $age = $updated !== false ? max(0, (int)floor((time() - $updated) / 86400)) : 0;
+                $decay = round(max(0.2, exp(-$age / 180.0)), 3);
+                return [
+                    'age_days' => $age,
+                    'decay_factor' => $decay,
+                    'freshness_score' => $status === 'approved' ? $decay : 1.0,
+                    'stale' => $status === 'approved' && $age > 180,
+                ];
+            })(),
             'row_version' => (int)($row['row_version'] ?? 1),
             'created_at' => (string)($row['created_at'] ?? ''),
             'updated_at' => (string)($row['updated_at'] ?? ''),

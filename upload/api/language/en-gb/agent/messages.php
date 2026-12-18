@@ -17,4 +17,8 @@ return [
     'version_conflict' => 'The episode was changed by another request. Reload and try again.',
     'entity_not_found' => 'Linked CRM entity was not found or access is denied.',
     'operation_failed' => 'Agent experience operation failed.',
+    'duplicates' => 'Experience duplicate candidates loaded',
+    'merged' => 'Experience duplicate merged',
+    'already_superseded' => 'The episode was already superseded by a canonical episode.',
+    'superseded_target' => 'Cannot merge into an episode that was itself superseded.',
 ];

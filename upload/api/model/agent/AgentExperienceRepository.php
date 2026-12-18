@@ -246,6 +246,76 @@ final class AgentExperienceRepository
         ];
     }
 
+    /** @return list<array<string,mixed>> */
+    public function listForLifecycle(int $organizationId, int $ownerUserId, bool $includeSuperseded = false): array
+    {
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return [];
+        }
+        $sql = 'SELECT * FROM agent_experience WHERE organization_id = :organization_id AND owner_user_id = :owner_user_id';
+        if (!$includeSuperseded) {
+            $sql .= ' AND superseded_by_public_id IS NULL';
+        }
+        $sql .= ' ORDER BY updated_at DESC, id DESC LIMIT 500';
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':organization_id' => $organizationId, ':owner_user_id' => $ownerUserId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Mark a duplicate episode as superseded by the canonical one.
+     *
+     * @return array{status:string,row:?array<string,mixed>,current_row_version:?int}
+     */
+    public function mergeInto(
+        int $organizationId,
+        int $ownerUserId,
+        string $canonicalPublicId,
+        string $duplicatePublicId,
+        int $expectedRowVersion,
+        string $now
+    ): array {
+        if ($organizationId <= 0 || $ownerUserId <= 0 || $canonicalPublicId === '' || $duplicatePublicId === '') {
+            return ['status' => 'not_found', 'row' => null, 'current_row_version' => null];
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE agent_experience
+             SET superseded_by_public_id = :canonical,
+                 superseded_at = :now,
+                 row_version = row_version + 1,
+                 updated_at = :updated_at
+             WHERE organization_id = :organization_id
+               AND owner_user_id = :owner_user_id
+               AND public_id = :duplicate
+               AND row_version = :expected_row_version
+               AND superseded_by_public_id IS NULL'
+        );
+        $stmt->execute([
+            ':canonical' => $canonicalPublicId,
+            ':now' => $now,
+            ':updated_at' => $now,
+            ':organization_id' => $organizationId,
+            ':owner_user_id' => $ownerUserId,
+            ':duplicate' => $duplicatePublicId,
+            ':expected_row_version' => $expectedRowVersion,
+        ]);
+        if ($stmt->rowCount() < 1) {
+            $current = $this->findByPublicId($organizationId, $ownerUserId, $duplicatePublicId);
+            if ($current === null) {
+                return ['status' => 'not_found', 'row' => null, 'current_row_version' => null];
+            }
+            if (($current['superseded_by_public_id'] ?? null) !== null) {
+                return ['status' => 'already_superseded', 'row' => null, 'current_row_version' => (int)$current['row_version']];
+            }
+            return ['status' => 'conflict', 'row' => null, 'current_row_version' => (int)$current['row_version']];
+        }
+        return [
+            'status' => 'ok',
+            'row' => $this->findByPublicId($organizationId, $ownerUserId, $duplicatePublicId),
+            'current_row_version' => $expectedRowVersion + 1,
+        ];
+    }
+
     public function deleteByPublicId(int $organizationId, int $ownerUserId, string $publicId): bool
     {
         if ($organizationId <= 0 || $ownerUserId <= 0) {
@@ -282,6 +352,9 @@ final class AgentExperienceRepository
             ':organization_id' => $organizationId,
             ':owner_user_id' => $ownerUserId,
         ];
+        if (empty($filters['include_superseded'])) {
+            $conditions[] = 'superseded_by_public_id IS NULL';
+        }
         $this->appendExactFilter($conditions, $params, 'context_type', $filters['context_type'] ?? null);
         $this->appendExactFilter($conditions, $params, 'transfer_key', $filters['transfer_key'] ?? null);
         $this->appendExactFilter($conditions, $params, 'outcome', $filters['outcome'] ?? null);

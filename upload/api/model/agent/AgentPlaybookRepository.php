@@ -146,11 +146,84 @@ final class AgentPlaybookRepository
         ];
     }
 
+    /** @param array<string,mixed> $data */
+    public function insertVersion(array $data): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO agent_playbook_versions
+             (public_id, playbook_id, organization_id, version, name, title, description, body_markdown,
+              is_enabled, change_note, created_by_user_id, created_at)
+             VALUES
+             (:public_id, :playbook_id, :organization_id, :version, :name, :title, :description, :body_markdown,
+              :is_enabled, :change_note, :created_by_user_id, :created_at)'
+        );
+        $stmt->execute([
+            ':public_id' => $data['public_id'],
+            ':playbook_id' => (int)$data['playbook_id'],
+            ':organization_id' => (int)$data['organization_id'],
+            ':version' => (int)$data['version'],
+            ':name' => $data['name'],
+            ':title' => $data['title'],
+            ':description' => $data['description'],
+            ':body_markdown' => $data['body_markdown'],
+            ':is_enabled' => (int)$data['is_enabled'],
+            ':change_note' => $data['change_note'] ?? null,
+            ':created_by_user_id' => $data['created_by_user_id'] ?? null,
+            ':created_at' => $data['created_at'],
+        ]);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listVersions(int $organizationId, int $playbookId): array
+    {
+        if ($organizationId <= 0 || $playbookId <= 0) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM agent_playbook_versions
+             WHERE organization_id = :organization_id AND playbook_id = :playbook_id
+             ORDER BY version DESC'
+        );
+        $stmt->execute([':organization_id' => $organizationId, ':playbook_id' => $playbookId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** @return array<string,mixed>|null */
+    public function findVersion(int $organizationId, int $playbookId, int $version): ?array
+    {
+        if ($organizationId <= 0 || $playbookId <= 0 || $version < 1) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM agent_playbook_versions
+             WHERE organization_id = :organization_id AND playbook_id = :playbook_id AND version = :version
+             LIMIT 1'
+        );
+        $stmt->execute([':organization_id' => $organizationId, ':playbook_id' => $playbookId, ':version' => $version]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $row : null;
+    }
+
+    public function deleteVersionsByPlaybookId(int $organizationId, int $playbookId): void
+    {
+        if ($organizationId <= 0 || $playbookId <= 0) {
+            return;
+        }
+        $this->pdo->prepare(
+            'DELETE FROM agent_playbook_versions WHERE organization_id = :organization_id AND playbook_id = :playbook_id'
+        )->execute([':organization_id' => $organizationId, ':playbook_id' => $playbookId]);
+    }
+
     public function deleteByPublicId(int $organizationId, string $publicId): bool
     {
         if ($organizationId <= 0 || $publicId === '') {
             return false;
         }
+        $row = $this->findByOrganizationAndPublicId($organizationId, $publicId);
+        if ($row === null) {
+            return false;
+        }
+        $this->deleteVersionsByPlaybookId($organizationId, (int)($row['id'] ?? 0));
         $stmt = $this->pdo->prepare(
             'DELETE FROM agent_playbooks WHERE organization_id = :organization_id AND public_id = :public_id'
         );

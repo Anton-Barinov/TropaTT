@@ -20,4 +20,11 @@ return [
     'source_experience_forbidden' => '只有课程作者可以更改关联的经验条目。',
     'invalid_state' => '该课程当前不在审核中。',
     'operation_failed' => '项目课程操作失败。',
+    'duplicates' => '已加载项目经验重复候选',
+    'merged' => '项目经验重复项已合并',
+    'metrics' => '已加载项目经验质量指标',
+    'already_superseded' => '该经验已被规范经验替代。',
+    'superseded_target' => '不能合并到已被替代的经验。',
+    'task_not_found' => '未找到关联任务或无权访问。',
+    'task_project_mismatch' => '关联任务属于其他项目。',
 ];

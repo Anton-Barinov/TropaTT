@@ -67,6 +67,7 @@ final class AgentExperienceService
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+            $possibleDuplicates = $this->duplicateCandidates($organizationId, $ownerUserId, $data, 0.65);
             $this->repo->insert($data);
             $this->logger->info('agent_experience_recorded', [
                 'organization_id' => $organizationId,
@@ -77,7 +78,10 @@ final class AgentExperienceService
                 'request_id' => $this->requestId,
             ]);
             $row = $this->repo->findByPublicId($organizationId, $ownerUserId, $data['public_id']);
-            return ['episode' => $this->formatEpisode($row ?? [])];
+            return [
+                'episode' => $this->formatEpisode($row ?? []),
+                'possible_duplicates' => $possibleDuplicates,
+            ];
         } catch (InvalidArgumentException $e) {
             return ['error' => $e->getMessage()];
         }
@@ -109,6 +113,31 @@ final class AgentExperienceService
         $appliedSuccess = $stats['applied_success'];
         $appliedFailure = $stats['applied_failure'];
         $appliedTotal = $appliedSuccess + $appliedFailure;
+        $lifecycleRows = $this->repo->listForLifecycle($organizationId, $ownerUserId, false);
+        $scores = [];
+        $stale = 0;
+        $withFeedback = 0;
+        foreach ($lifecycleRows as $row) {
+            $lifecycle = $this->episodeLifecycle($row);
+            $scores[] = $lifecycle['quality_score'];
+            if ($lifecycle['stale']) {
+                $stale++;
+            }
+            if (((int)($row['applications_success'] ?? 0) + (int)($row['applications_failure'] ?? 0)) > 0) {
+                $withFeedback++;
+            }
+        }
+        $active = count($lifecycleRows);
+        $duplicates = $this->duplicates($organizationId, $ownerUserId, 0.65);
+        $quality = [
+            'active' => $active,
+            'superseded' => max(0, (int)$stats['total'] - $active),
+            'stale' => $stale,
+            'high_quality' => count(array_filter($scores, static fn(float $score): bool => $score >= 3.5)),
+            'average_quality_score' => $scores !== [] ? round(array_sum($scores) / count($scores), 3) : null,
+            'feedback_coverage_rate' => $active > 0 ? round($withFeedback / $active, 2) : null,
+            'duplicate_candidate_pairs' => (int)($duplicates['total'] ?? 0),
+        ];
         return [
             'total' => $stats['total'],
             'by_outcome' => $byOutcome,
@@ -119,6 +148,7 @@ final class AgentExperienceService
                 'success_rate' => $appliedTotal > 0 ? round($appliedSuccess / $appliedTotal, 2) : null,
             ],
             'contexts' => $stats['contexts'],
+            'quality' => $quality,
         ];
     }
 
@@ -169,6 +199,7 @@ final class AgentExperienceService
             if (is_string($taskId) && trim($taskId) !== '') {
                 $normalized['task_public_id'] = $this->normalizeEntityId($taskId, 'tsk', 'task_public_id');
             }
+            $normalized['include_superseded'] = $this->truthy($filters['include_superseded'] ?? false);
             $limit = max(1, min(100, $limit));
             $offset = max(0, min(100000, $offset));
             $result = $this->repo->search($organizationId, $ownerUserId, $normalized, $limit, $offset);
@@ -324,6 +355,113 @@ final class AgentExperienceService
         return ['episode' => $this->formatEpisode($result['row'] ?? [])];
     }
 
+    /** @return array<string,mixed> */
+    public function duplicates(int $organizationId, int $ownerUserId, float $threshold = 0.65): array
+    {
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return ['error' => 'EXPERIENCE_ACCESS_DENIED'];
+        }
+        $threshold = max(0.1, min(0.99, $threshold));
+        $rows = $this->repo->listForLifecycle($organizationId, $ownerUserId, false);
+        $tokens = [];
+        foreach ($rows as $index => $row) {
+            $tokens[$index] = KnowledgeTextDiffService::tokenSet(
+                (string)($row['situation'] ?? '') . "\n" . (string)($row['lesson'] ?? '')
+            );
+        }
+        $pairs = [];
+        $count = count($rows);
+        for ($i = 0; $i < $count; $i++) {
+            for ($j = $i + 1; $j < $count; $j++) {
+                $match = $this->matchEpisodes($rows[$i], $rows[$j], $threshold, $tokens[$i], $tokens[$j]);
+                if ($match === null) {
+                    continue;
+                }
+                $pairs[] = $match;
+            }
+        }
+        usort($pairs, static fn(array $a, array $b): int => $b['similarity'] <=> $a['similarity']);
+        $pairs = array_slice($pairs, 0, 100);
+        return ['items' => $pairs, 'total' => count($pairs), 'threshold' => $threshold];
+    }
+
+    /** @return array<string,mixed> */
+    public function merge(
+        int $organizationId,
+        int $ownerUserId,
+        string $canonicalPublicId,
+        string $duplicatePublicId,
+        int $expectedRowVersion,
+        ?string $note = null
+    ): array {
+        if ($organizationId <= 0 || $ownerUserId <= 0) {
+            return ['error' => 'EXPERIENCE_ACCESS_DENIED'];
+        }
+        if (!$this->validPublicId($canonicalPublicId) || !$this->validPublicId($duplicatePublicId)) {
+            return ['error' => 'INVALID_EXPERIENCE_ID'];
+        }
+        if ($canonicalPublicId === $duplicatePublicId) {
+            return ['error' => 'INVALID_EXPERIENCE_MERGE'];
+        }
+        if ($expectedRowVersion < 1) {
+            return ['error' => 'INVALID_EXPERIENCE_ROW_VERSION'];
+        }
+        if ($note !== null) {
+            $note = trim($note);
+            if ($note === '') {
+                $note = null;
+            } elseif (!mb_check_encoding($note, 'UTF-8') || str_contains($note, "\0") || mb_strlen($note, 'UTF-8') > self::MAX_NOTE) {
+                return ['error' => 'INVALID_EXPERIENCE_NOTE'];
+            }
+        }
+        $canonical = $this->repo->findByPublicId($organizationId, $ownerUserId, $canonicalPublicId);
+        if ($canonical === null) {
+            return ['error' => 'EXPERIENCE_NOT_FOUND'];
+        }
+        if (($canonical['superseded_by_public_id'] ?? null) !== null) {
+            return ['error' => 'EXPERIENCE_SUPERSEDED_TARGET'];
+        }
+        $duplicate = $this->repo->findByPublicId($organizationId, $ownerUserId, $duplicatePublicId);
+        if ($duplicate === null) {
+            return ['error' => 'EXPERIENCE_NOT_FOUND'];
+        }
+        if ((int)($duplicate['row_version'] ?? 1) !== $expectedRowVersion) {
+            return ['error' => 'EXPERIENCE_VERSION_CONFLICT', 'current_row_version' => (int)($duplicate['row_version'] ?? 1)];
+        }
+        if (($duplicate['superseded_by_public_id'] ?? null) !== null) {
+            return ['error' => 'EXPERIENCE_ALREADY_SUPERSEDED', 'current_row_version' => (int)($duplicate['row_version'] ?? 1)];
+        }
+        $result = $this->repo->mergeInto(
+            $organizationId,
+            $ownerUserId,
+            $canonicalPublicId,
+            $duplicatePublicId,
+            $expectedRowVersion,
+            gmdate('Y-m-d H:i:s')
+        );
+        if ($result['status'] === 'not_found') {
+            return ['error' => 'EXPERIENCE_NOT_FOUND'];
+        }
+        if ($result['status'] === 'already_superseded') {
+            return ['error' => 'EXPERIENCE_ALREADY_SUPERSEDED', 'current_row_version' => $result['current_row_version']];
+        }
+        if ($result['status'] === 'conflict') {
+            return ['error' => 'EXPERIENCE_VERSION_CONFLICT', 'current_row_version' => $result['current_row_version']];
+        }
+        $this->logger->info('agent_experience_merged', [
+            'organization_id' => $organizationId,
+            'actor_user_id' => $ownerUserId,
+            'canonical_public_id' => $canonicalPublicId,
+            'duplicate_public_id' => $duplicatePublicId,
+            'note' => $note,
+            'request_id' => $this->requestId,
+        ]);
+        return [
+            'canonical' => $this->formatEpisode($canonical),
+            'superseded' => $this->formatEpisode($result['row'] ?? []),
+        ];
+    }
+
     public function delete(int $organizationId, int $ownerUserId, string $publicId): bool
     {
         if ($organizationId <= 0 || $ownerUserId <= 0 || !$this->validPublicId($publicId)) {
@@ -339,6 +477,115 @@ final class AgentExperienceService
             ]);
         }
         return $deleted;
+    }
+
+    /** @param array<string,mixed> $input @return list<array<string,mixed>> */
+    private function duplicateCandidates(int $organizationId, int $ownerUserId, array $input, float $threshold): array
+    {
+        $rows = $this->repo->listForLifecycle($organizationId, $ownerUserId, false);
+        $inputTokens = KnowledgeTextDiffService::tokenSet(
+            (string)($input['situation'] ?? '') . "\n" . (string)($input['lesson'] ?? '')
+        );
+        $candidates = [];
+        foreach ($rows as $row) {
+            $match = $this->matchEpisodeInput($input, $row, $threshold, $inputTokens);
+            if ($match !== null) {
+                $candidates[] = $match;
+            }
+        }
+        usort($candidates, static fn(array $a, array $b): int => $b['similarity'] <=> $a['similarity']);
+        return array_slice($candidates, 0, 5);
+    }
+
+    /** @param array<string,mixed> $input @param array<string,mixed> $row @return array<string,mixed>|null */
+    private function matchEpisodeInput(array $input, array $row, float $threshold, array $inputTokens): ?array
+    {
+        $rowText = (string)($row['situation'] ?? '') . "\n" . (string)($row['lesson'] ?? '');
+        $similarity = KnowledgeTextDiffService::similarityFromSets(
+            $inputTokens,
+            KnowledgeTextDiffService::tokenSet($rowText)
+        );
+        $reason = 'similar_text';
+        $transferA = (string)($input['transfer_key'] ?? '');
+        $transferB = (string)($row['transfer_key'] ?? '');
+        if ($transferA !== '' && $transferA === $transferB) {
+            $similarity = max($similarity, 0.75);
+            $reason = 'same_transfer_key';
+        }
+        if ($similarity < $threshold) {
+            return null;
+        }
+        return [
+            'public_id' => (string)($row['public_id'] ?? ''),
+            'similarity' => round($similarity, 3),
+            'reason' => $reason,
+            'transfer_key' => $transferB !== '' ? $transferB : null,
+            'outcome' => (string)($row['outcome'] ?? 'success'),
+            'lesson_excerpt' => mb_substr((string)($row['lesson'] ?? ''), 0, 300, 'UTF-8'),
+        ];
+    }
+
+    /** @param array<string,mixed> $left @param array<string,mixed> $right @return array<string,mixed>|null */
+    private function matchEpisodes(array $left, array $right, float $threshold, array $leftTokens, array $rightTokens): ?array
+    {
+        $similarity = KnowledgeTextDiffService::similarityFromSets($leftTokens, $rightTokens);
+        $reason = 'similar_text';
+        $transferA = (string)($left['transfer_key'] ?? '');
+        $transferB = (string)($right['transfer_key'] ?? '');
+        if ($transferA !== '' && $transferA === $transferB) {
+            $similarity = max($similarity, 0.75);
+            $reason = 'same_transfer_key';
+        }
+        if ($similarity < $threshold) {
+            return null;
+        }
+        return [
+            'canonical_public_id' => (string)($left['public_id'] ?? ''),
+            'duplicate_public_id' => (string)($right['public_id'] ?? ''),
+            'similarity' => round($similarity, 3),
+            'reason' => $reason,
+            'transfer_key' => $transferA !== '' ? $transferA : ($transferB !== '' ? $transferB : null),
+            'canonical_row_version' => (int)($left['row_version'] ?? 1),
+            'duplicate_row_version' => (int)($right['row_version'] ?? 1),
+        ];
+    }
+
+    private function truthy(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        return in_array(strtolower(trim((string)$value)), ['1', 'true', 'yes', 'on'], true);
+    }
+
+    /** @param array<string,mixed> $row @return array{age_days:int,decay_factor:float,quality_score:float,stale:bool} */
+    private function episodeLifecycle(array $row): array
+    {
+        $reference = (string)($row['last_feedback_at'] ?? '');
+        if ($reference === '') {
+            $reference = (string)($row['updated_at'] ?? ($row['created_at'] ?? ''));
+        }
+        $timestamp = $reference !== '' ? strtotime($reference . ' UTC') : false;
+        $ageDays = $timestamp !== false ? max(0, (int)floor((time() - $timestamp) / 86400)) : 0;
+        $decay = max(0.2, exp(-$ageDays / 180.0));
+        $success = (int)($row['applications_success'] ?? 0);
+        $failure = (int)($row['applications_failure'] ?? 0);
+        $feedbackRate = ($success + 1.0) / ($success + $failure + 2.0);
+        $outcomeFactor = match ((string)($row['outcome'] ?? 'success')) {
+            'failure' => 0.65,
+            'partial' => 0.85,
+            'reverted' => 0.55,
+            default => 1.0,
+        };
+        $confidence = max(1, min(5, (int)($row['confidence'] ?? 3)));
+        $score = round($confidence * $outcomeFactor * (0.5 + 0.5 * $feedbackRate) * $decay, 3);
+        $stale = $ageDays > 90 && (($success + $failure) === 0 || $score < 1.5);
+        return [
+            'age_days' => $ageDays,
+            'decay_factor' => round($decay, 3),
+            'quality_score' => $score,
+            'stale' => $stale,
+        ];
     }
 
     private function normalizeContextType(mixed $value, string $default): string
@@ -561,6 +808,11 @@ final class AgentExperienceService
                 'last_feedback_at' => $row['last_feedback_at'] ?? null,
                 'last_feedback_note' => $row['last_feedback_note'] ?? null,
             ],
+            'superseded_by_public_id' => ($row['superseded_by_public_id'] ?? null) !== null && $row['superseded_by_public_id'] !== ''
+                ? (string)$row['superseded_by_public_id']
+                : null,
+            'superseded_at' => ($row['superseded_at'] ?? null) !== null ? (string)$row['superseded_at'] : null,
+            'lifecycle' => $this->episodeLifecycle($row),
             'row_version' => (int)($row['row_version'] ?? 1),
             'created_at' => (string)($row['created_at'] ?? ''),
             'updated_at' => (string)($row['updated_at'] ?? ''),

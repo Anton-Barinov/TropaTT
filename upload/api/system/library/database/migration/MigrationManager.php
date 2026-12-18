@@ -165,6 +165,7 @@ final class MigrationManager
             new ProjectLessonSourceExperienceMigration(),
             new SavedViewRowVersionMigration(),
             new ExtendedEntityRowVersionMigration(),
+            new KnowledgeLifecycleMigration(),
         ];
     }
 

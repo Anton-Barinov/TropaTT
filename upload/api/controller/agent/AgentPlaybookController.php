@@ -66,6 +66,9 @@ final class AgentPlaybookController extends BaseController
                     $data[$field] = $input[$field];
                 }
             }
+            if (array_key_exists('change_note', $input)) {
+                $data['change_note'] = $input['change_note'];
+            }
             $result = $this->service()->create((int)$actor['organization_id'], (int)$actor['id'], $data);
             if (isset($result['error'])) {
                 return $this->serviceError($result);
@@ -103,6 +106,9 @@ final class AgentPlaybookController extends BaseController
                 if (array_key_exists($field, $input)) {
                     $data[$field] = $input[$field];
                 }
+            }
+            if (array_key_exists('change_note', $input)) {
+                $data['change_note'] = $input['change_note'];
             }
             $result = $this->service()->update(
                 (int)$actor['organization_id'],
@@ -144,6 +150,112 @@ final class AgentPlaybookController extends BaseController
                 'PLAYBOOK_DELETED',
                 $this->t('agent_playbook/messages.deleted', 'Custom MCP playbook deleted'),
                 ['deleted' => true]
+            );
+        });
+    }
+
+    public function versions(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $result = $this->service()->versions((int)$actor['organization_id'], (string)($params['public_id'] ?? ''));
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'PLAYBOOK_VERSION_LIST',
+            $this->t('agent_playbook/messages.versions', 'Custom MCP playbook versions loaded'),
+            $result
+        );
+    }
+
+    public function version(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $result = $this->service()->version(
+            (int)$actor['organization_id'],
+            (string)($params['public_id'] ?? ''),
+            (int)($params['version'] ?? 0)
+        );
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'PLAYBOOK_VERSION_DETAIL',
+            $this->t('agent_playbook/messages.version_detail', 'Custom MCP playbook version loaded'),
+            $result
+        );
+    }
+
+    public function diff(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $input = $this->request()->allInput();
+        $from = array_key_exists('from', $input) && $input['from'] !== '' ? (int)$input['from'] : null;
+        $to = array_key_exists('to', $input) && $input['to'] !== '' ? (int)$input['to'] : null;
+        $result = $this->service()->diff(
+            (int)$actor['organization_id'],
+            (string)($params['public_id'] ?? ''),
+            $from,
+            $to
+        );
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'PLAYBOOK_VERSION_DIFF',
+            $this->t('agent_playbook/messages.diff', 'Custom MCP playbook version diff loaded'),
+            $result
+        );
+    }
+
+    public function restore(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        return $this->withIdempotency(function () use ($params, $actor): JsonResponse {
+            $input = $this->request()->allInput();
+            $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'playbook');
+            if ($precondition !== null) {
+                return $precondition;
+            }
+            $rowVersion = (int)($input['row_version'] ?? 0);
+            if ($rowVersion < 1) {
+                $message = $this->t('agent_playbook/messages.version_required', 'row_version is required.');
+                return $this->error('ROW_VERSION_REQUIRED', $message, 428, ['row_version' => [$message]]);
+            }
+            $restoreInput = [];
+            if (array_key_exists('change_note', $input)) {
+                $restoreInput['change_note'] = $input['change_note'];
+            }
+            $result = $this->service()->restore(
+                (int)$actor['organization_id'],
+                (int)$actor['id'],
+                (string)($params['public_id'] ?? ''),
+                $rowVersion,
+                (int)($input['version'] ?? 0),
+                $restoreInput
+            );
+            if (isset($result['error'])) {
+                return $this->serviceError($result);
+            }
+            $playbook = $result['playbook'] ?? null;
+            return $this->success(
+                'PLAYBOOK_RESTORED',
+                $this->t('agent_playbook/messages.restored', 'Custom MCP playbook restored'),
+                ['playbook' => $playbook],
+                200,
+                ['row_version' => (int)($playbook['row_version'] ?? 1)]
             );
         });
     }
@@ -193,6 +305,7 @@ final class AgentPlaybookController extends BaseController
         $code = (string)($result['error'] ?? 'PLAYBOOK_FAILED');
         $message = match ($code) {
             'PLAYBOOK_NOT_FOUND' => $this->t('agent_playbook/messages.not_found', 'Custom MCP playbook not found.'),
+            'PLAYBOOK_VERSION_NOT_FOUND' => $this->t('agent_playbook/messages.version_not_found', 'Custom MCP playbook version not found.'),
             'PLAYBOOK_ACCESS_DENIED' => $this->t('agent_playbook/messages.access_denied', 'Access denied.'),
             'PLAYBOOK_VERSION_CONFLICT' => $this->t('agent_playbook/messages.version_conflict', 'The playbook was changed by another request. Reload and try again.'),
             'PLAYBOOK_NAME_TAKEN' => $this->t('agent_playbook/messages.name_taken', 'A playbook with this name already exists.'),
@@ -202,10 +315,10 @@ final class AgentPlaybookController extends BaseController
                 : $this->t('agent_playbook/messages.operation_failed', 'Playbook operation failed.'),
         };
         $status = match (true) {
-            $code === 'PLAYBOOK_NOT_FOUND' => 404,
+            $code === 'PLAYBOOK_NOT_FOUND', $code === 'PLAYBOOK_VERSION_NOT_FOUND' => 404,
             $code === 'PLAYBOOK_ACCESS_DENIED' => 403,
             $code === 'PLAYBOOK_VERSION_CONFLICT', $code === 'PLAYBOOK_NAME_TAKEN' => 409,
-            $code === 'PLAYBOOK_NAME_RESERVED', str_starts_with($code, 'INVALID_PLAYBOOK_') => 422,
+            $code === 'PLAYBOOK_NAME_RESERVED', $code === 'INVALID_PLAYBOOK_VERSION', str_starts_with($code, 'INVALID_PLAYBOOK_') => 422,
             default => 400,
         };
         $meta = [];

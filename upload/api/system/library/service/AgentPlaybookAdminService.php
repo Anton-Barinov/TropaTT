@@ -69,6 +69,7 @@ final class AgentPlaybookAdminService
             if ($this->repo->findByOrganizationAndName($organizationId, $name) !== null) {
                 return ['error' => 'PLAYBOOK_NAME_TAKEN'];
             }
+            $changeNote = $this->normalizeChangeNote($input['change_note'] ?? null);
             $now = gmdate('Y-m-d H:i:s');
             $publicId = 'pbk_' . bin2hex(random_bytes(8));
             try {
@@ -99,6 +100,9 @@ final class AgentPlaybookAdminService
                 'request_id' => $this->requestId,
             ]);
             $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+            if ($row !== null) {
+                $this->snapshotVersion($organizationId, $row, 1, $actorId, $changeNote);
+            }
             return ['playbook' => $this->formatRow($row ?? [])];
         } catch (InvalidArgumentException $e) {
             return ['error' => $e->getMessage()];
@@ -140,6 +144,7 @@ final class AgentPlaybookAdminService
             if ($fields === []) {
                 return ['error' => 'INVALID_PLAYBOOK_UPDATE'];
             }
+            $changeNote = $this->normalizeChangeNote($input['change_note'] ?? null);
             $result = $this->repo->updateByPublicId(
                 $organizationId,
                 $publicId,
@@ -156,6 +161,10 @@ final class AgentPlaybookAdminService
                     'error' => 'PLAYBOOK_VERSION_CONFLICT',
                     'current_row_version' => $result['current_row_version'],
                 ];
+            }
+            if (is_array($result['row'] ?? null)) {
+                $newVersion = (int)($result['row']['row_version'] ?? ($expectedRowVersion + 1));
+                $this->snapshotVersion($organizationId, $result['row'], $newVersion, $actorId, $changeNote);
             }
             $this->logger->info('agent_playbook_updated', [
                 'organization_id' => $organizationId,
@@ -185,6 +194,180 @@ final class AgentPlaybookAdminService
             ]);
         }
         return $deleted;
+    }
+
+    /** @return array<string,mixed> */
+    public function versions(int $organizationId, string $publicId): array
+    {
+        if ($organizationId <= 0 || !$this->validPublicId($publicId)) {
+            return ['error' => 'INVALID_PLAYBOOK_ID'];
+        }
+        $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+        if ($row === null) {
+            return ['error' => 'PLAYBOOK_NOT_FOUND'];
+        }
+        $versions = array_map(
+            fn(array $version): array => $this->formatVersion($version),
+            $this->repo->listVersions($organizationId, (int)$row['id'])
+        );
+        return ['versions' => $versions, 'current_row_version' => (int)$row['row_version'], 'public_id' => $publicId];
+    }
+
+    /** @return array<string,mixed> */
+    public function version(int $organizationId, string $publicId, int $version): array
+    {
+        if ($organizationId <= 0 || !$this->validPublicId($publicId)) {
+            return ['error' => 'INVALID_PLAYBOOK_ID'];
+        }
+        if ($version < 1) {
+            return ['error' => 'INVALID_PLAYBOOK_VERSION'];
+        }
+        $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+        if ($row === null) {
+            return ['error' => 'PLAYBOOK_NOT_FOUND'];
+        }
+        $snapshot = $this->repo->findVersion($organizationId, (int)$row['id'], $version);
+        if ($snapshot === null) {
+            return ['error' => 'PLAYBOOK_VERSION_NOT_FOUND'];
+        }
+        return ['version' => $this->formatVersion($snapshot), 'public_id' => $publicId];
+    }
+
+    /** @return array<string,mixed> */
+    public function diff(int $organizationId, string $publicId, ?int $fromVersion, ?int $toVersion): array
+    {
+        if ($organizationId <= 0 || !$this->validPublicId($publicId)) {
+            return ['error' => 'INVALID_PLAYBOOK_ID'];
+        }
+        $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+        if ($row === null) {
+            return ['error' => 'PLAYBOOK_NOT_FOUND'];
+        }
+        $all = $this->repo->listVersions($organizationId, (int)$row['id']);
+        if ($all === []) {
+            return ['error' => 'PLAYBOOK_VERSION_NOT_FOUND'];
+        }
+        $maxVersion = max(array_map(static fn(array $v): int => (int)$v['version'], $all));
+        $toVersion = $toVersion ?? $maxVersion;
+        $fromVersion = $fromVersion ?? max(1, $toVersion - 1);
+        if ($fromVersion < 1 || $toVersion < 1) {
+            return ['error' => 'INVALID_PLAYBOOK_VERSION'];
+        }
+        $old = $this->repo->findVersion($organizationId, (int)$row['id'], $fromVersion);
+        $new = $this->repo->findVersion($organizationId, (int)$row['id'], $toVersion);
+        if ($old === null || $new === null) {
+            return ['error' => 'PLAYBOOK_VERSION_NOT_FOUND'];
+        }
+        $changes = [];
+        $anyChanged = false;
+        foreach (['title', 'description', 'body_markdown'] as $field) {
+            $oldText = (string)($old[$field] ?? '');
+            $newText = (string)($new[$field] ?? '');
+            $changed = $oldText !== $newText;
+            $anyChanged = $anyChanged || $changed;
+            $changes[$field] = [
+                'changed' => $changed,
+                'diff' => $changed ? KnowledgeTextDiffService::lineDiff($oldText, $newText) : [],
+            ];
+        }
+        $oldEnabled = (int)($old['is_enabled'] ?? 1) === 1;
+        $newEnabled = (int)($new['is_enabled'] ?? 1) === 1;
+        $enabledChanged = $oldEnabled !== $newEnabled;
+        $anyChanged = $anyChanged || $enabledChanged;
+        $changes['is_enabled'] = ['changed' => $enabledChanged, 'old' => $oldEnabled, 'new' => $newEnabled];
+        return [
+            'public_id' => $publicId,
+            'from_version' => $fromVersion,
+            'to_version' => $toVersion,
+            'changed' => $anyChanged,
+            'changes' => $changes,
+            'from' => $this->formatVersion($old),
+            'to' => $this->formatVersion($new),
+        ];
+    }
+
+    /** @param array<string,mixed> $input @return array<string,mixed> */
+    public function restore(int $organizationId, int $actorId, string $publicId, int $expectedRowVersion, int $version, array $input = []): array
+    {
+        if ($organizationId <= 0 || $actorId <= 0) {
+            return ['error' => 'PLAYBOOK_ACCESS_DENIED'];
+        }
+        if (!$this->validPublicId($publicId)) {
+            return ['error' => 'INVALID_PLAYBOOK_ID'];
+        }
+        if ($expectedRowVersion < 1 || $version < 1) {
+            return ['error' => 'INVALID_PLAYBOOK_ROW_VERSION'];
+        }
+        $row = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+        if ($row === null) {
+            return ['error' => 'PLAYBOOK_NOT_FOUND'];
+        }
+        $snapshot = $this->repo->findVersion($organizationId, (int)$row['id'], $version);
+        if ($snapshot === null) {
+            return ['error' => 'PLAYBOOK_VERSION_NOT_FOUND'];
+        }
+        $note = $this->normalizeChangeNote($input['change_note'] ?? null);
+        $restoreNote = trim('Restored from v' . $version . ($note !== null ? ': ' . $note : ''));
+        return $this->update($organizationId, $actorId, $publicId, $expectedRowVersion, [
+            'title' => (string)$snapshot['title'],
+            'description' => (string)$snapshot['description'],
+            'body_markdown' => (string)$snapshot['body_markdown'],
+            'is_enabled' => (int)$snapshot['is_enabled'],
+            'change_note' => $restoreNote,
+        ]);
+    }
+
+    /** @param array<string,mixed> $row */
+    private function snapshotVersion(int $organizationId, array $row, int $version, int $actorId, ?string $changeNote): void
+    {
+        $this->repo->insertVersion([
+            'public_id' => 'pbv_' . bin2hex(random_bytes(8)),
+            'playbook_id' => (int)($row['id'] ?? 0),
+            'organization_id' => $organizationId,
+            'version' => $version,
+            'name' => (string)($row['name'] ?? ''),
+            'title' => (string)($row['title'] ?? ''),
+            'description' => (string)($row['description'] ?? ''),
+            'body_markdown' => (string)($row['body_markdown'] ?? ''),
+            'is_enabled' => (int)($row['is_enabled'] ?? 1),
+            'change_note' => $changeNote,
+            'created_by_user_id' => $actorId,
+            'created_at' => (string)($row['updated_at'] ?? gmdate('Y-m-d H:i:s')),
+        ]);
+    }
+
+    private function normalizeChangeNote(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('INVALID_PLAYBOOK_CHANGE_NOTE');
+        }
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        if (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0") || mb_strlen($value, 'UTF-8') > 500) {
+            throw new InvalidArgumentException('INVALID_PLAYBOOK_CHANGE_NOTE');
+        }
+        return $value;
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function formatVersion(array $row): array
+    {
+        return [
+            'public_id' => (string)($row['public_id'] ?? ''),
+            'version' => (int)($row['version'] ?? 1),
+            'name' => (string)($row['name'] ?? ''),
+            'title' => (string)($row['title'] ?? ''),
+            'description' => (string)($row['description'] ?? ''),
+            'body_markdown' => (string)($row['body_markdown'] ?? ''),
+            'is_enabled' => ((int)($row['is_enabled'] ?? 0)) === 1,
+            'change_note' => ($row['change_note'] ?? null) !== null ? (string)$row['change_note'] : null,
+            'created_at' => (string)($row['created_at'] ?? ''),
+        ];
     }
 
     private function normalizeName(mixed $value): string

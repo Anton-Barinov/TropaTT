@@ -6,7 +6,7 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1051 条路由定义（按方法计 1207 个 method×route 操作；生成 1191 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1061 条路由定义（按方法计 1216 个 method×route 操作；生成 1200 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -676,36 +676,41 @@ Authorization: Bearer <token>
 
 ### 代理经验
 
-按当前工作空间和所有者隔离的结构化经验条目（外部客户门户用户会被拒绝）。`PATCH`/`PUT` 与 `feedback` 需要 `row_version` 或 `expected_row_version` / `If-Match`；过期版本返回带 `meta.current_row_version` 的 `409 EXPERIENCE_VERSION_CONFLICT`。
+按当前工作空间和所有者隔离的结构化经验条目（外部客户门户用户会被拒绝）。`PATCH`/`PUT` 与 `feedback` 需要 `row_version` 或 `expected_row_version` / `If-Match`；过期版本返回带 `meta.current_row_version` 的 `409 EXPERIENCE_VERSION_CONFLICT`。 记录条目会返回 `possible_duplicates`（规范化词元相似度与相同 `transfer_key`），`duplicates` 列出候选对，`merge` 将重复项标记为已替代（需要重复项的 `row_version`/`If-Match`），之后列表/搜索默认隐藏，除非传 `include_superseded=true`。条目包含 `lifecycle`（`age_days`、`decay_factor`、`quality_score`、`stale`），`overview.quality` 提供活跃/已替代/过期/高质量数量、平均质量、反馈覆盖率与重复对数量。
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |------|------|------|:---:|------|------|
-| GET | `/api/v1/agent-experience/overview` | 经验概览 | 是 | self | 总条目数、`outcome` 分组、适用性汇总及已使用的 `context_type` |
+| GET | `/api/v1/agent-experience/overview` | 经验概览 | 是 | self | 总条目数、`outcome` 分组、适用性汇总、已使用的 `context_type` 及 `quality` 生命周期指标 |
+| GET | `/api/v1/agent-experience/duplicates` | 重复候选 | 是 | self | 可选 `threshold`（0.1–0.99，默认 0.65）；仅针对所有者活跃条目的候选对 |
 | GET | `/api/v1/agent-experience` | 列表/搜索 | 是 | self | 过滤：`query`、`transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`、`limit`、`page` |
 | POST | `/api/v1/agent-experience` | 记录条目 | 是 | self | 字段：`context_type`、`transfer_key`、`outcome`、`confidence`、`situation`、`action_taken`、`expected_result`、`actual_result`、`lesson`、`tags`、`project_public_id`、`task_public_id`、`metadata`；项目/任务关联需要相应权限和对象级访问 |
 | GET | `/api/v1/agent-experience/{public_id}` | 条目详情 | 是 | self | 仅当前工作空间中自己的条目 |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | 更新条目 | 是 | self | 使用 `row_version`（或 `If-Match`）进行乐观并发控制 |
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | 适用性反馈 | 是 | self | `row_version`、`applied`（`true`/`false`）、可选 `note`；更新 `applicability` 计数 |
+| POST | `/api/v1/agent-experience/{public_id}/merge` | 合并重复项 | 是 | self | 规范条目 `{public_id}`；`duplicate_public_id`、重复项的 `row_version`/`If-Match`、可选 `note`；将重复项标记为已替代 |
 | DELETE | `/api/v1/agent-experience/{public_id}` | 删除条目 | 是 | self | 不可恢复 |
 
 ### 项目课程（带审核的团队课程）
 
-项目课程存储在 `project_lessons` 表中，按工作空间和项目隔离（通过 `ProjectService::get` 检查对象级访问，外部客户门户用户会被拒绝）。具有项目访问权限的成员可以提交课程（`pending`）；项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝。已批准的课程对项目所有可读成员可见；`pending`/`rejected` 提案仅作者和审核人可见。作者编辑已拒绝课程会重新提交审核；已批准课程只能由审核人修改。`PATCH`/`PUT`、`approve` 和 `reject` 需要 `row_version`（版本过期返回带 `meta.current_row_version` 的 `409 LESSON_VERSION_CONFLICT`），`reject` 必须提供 `note`。可选字段 `source_experience_public_id`（`exp_...`）将课程关联到作者在同一工作空间中的个人经验条目：服务器会验证条目归属，只有课程作者可以更改或清除该关联（审核人不可）。
+项目课程存储在 `project_lessons` 表中，按工作空间和项目隔离（通过 `ProjectService::get` 检查对象级访问，外部客户门户用户会被拒绝）。具有项目访问权限的成员可以提交课程（`pending`）；项目审核人（项目创建者、负责人、团队负责人或拥有工作空间级 `project.manage` 的用户）可以批准或拒绝。已批准的课程对项目所有可读成员可见；`pending`/`rejected` 提案仅作者和审核人可见。作者编辑已拒绝课程会重新提交审核；已批准课程只能由审核人修改。`PATCH`/`PUT`、`approve` 和 `reject` 需要 `row_version`（版本过期返回带 `meta.current_row_version` 的 `409 LESSON_VERSION_CONFLICT`），`reject` 必须提供 `note`。可选字段 `source_experience_public_id`（`exp_...`）将课程关联到作者在同一工作空间中的个人经验条目：服务器会验证条目归属，只有课程作者可以更改或清除该关联（审核人不可）。 可选字段 `task_public_id`（`tsk_...`）将课程关联到同一项目中可访问的任务（通过 `TaskService` 校验）。提交会返回 `possible_duplicates`；审核人可查看 `duplicates`、`metrics`（状态、批准率、过期已批准、任务/经验关联覆盖率、重复对）并执行 `merge`（规范 `{public_id}`、`duplicate_public_id`、重复项 `row_version`/`If-Match`）。已替代课程从列表中隐藏；响应包含 decay/freshness `lifecycle` 与 `superseded_by_public_id`。
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |------|------|------|:---:|------|------|
 | GET | `/api/v1/projects/{project_public_id}/lessons` | 项目课程列表 | 是 | `project.manage` / `project.view` | 过滤：`status`（默认 `approved`，可选 `pending`、`rejected`、`all`）、`query`、`tag`、`transfer_key`、`limit`、`page`；非审核人仅见已批准课程及自己的提案 |
-| POST | `/api/v1/projects/{project_public_id}/lessons` | 提交课程 | 是 | `project.manage` / `project.view` | 字段：`title`（≤200）、`situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）、可选 `source_experience_public_id`（自己的经验条目）；创建为 `pending` |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | 提交课程 | 是 | `project.manage` / `project.view` | 字段：`title`（≤200）、`situation`（≤4000）、`lesson`（≤4000）、`tags`（≤20）、`transfer_key`（≤160）、可选 `source_experience_public_id`（自己的经验条目）、可选 `task_public_id`（同一项目中可访问的任务）；创建为 `pending` 并返回 `possible_duplicates` |
+| GET | `/api/v1/projects/{project_public_id}/lessons/duplicates` | 课程重复候选 | 是 | `project.manage` / `project.view` | 可选 `threshold`；针对当前用户可见课程的候选对 |
+| GET | `/api/v1/projects/{project_public_id}/lessons/metrics` | 课程质量指标 | 是 | `project.manage` / `project.view` | 活跃/已替代数量、状态分布、批准率、过期已批准、任务/经验关联覆盖率、重复对 |
 | GET | `/api/v1/project-lessons/{public_id}` | 课程详情 | 是 | `project.manage` / `project.view` | 仅可访问项目；`pending`/`rejected` 仅作者和审核人可见 |
 | PATCH, PUT | `/api/v1/project-lessons/{public_id}` | 更新课程 | 是 | `project.manage` / `project.view` | 作者仅可编辑 `pending`/`rejected`（编辑 `rejected` 会重新提交为 `pending`）；审核人可编辑任意状态；需要 `row_version` / `If-Match` |
 | POST | `/api/v1/project-lessons/{public_id}/approve` | 批准课程 | 是 | `project.manage` | 仅项目审核人；`row_version`，可选 `note`；`pending` → `approved` |
 | POST | `/api/v1/project-lessons/{public_id}/reject` | 拒绝课程 | 是 | `project.manage` | 仅项目审核人；`row_version` 和必填 `note`；`pending` → `rejected` |
+| POST | `/api/v1/project-lessons/{public_id}/merge` | 合并重复课程 | 是 | `project.manage` | 仅项目审核人；规范 `{public_id}`、`duplicate_public_id`、重复项 `row_version`/`If-Match`；将重复项标记为已替代 |
 | DELETE | `/api/v1/project-lessons/{public_id}` | 删除课程 | 是 | `project.manage` / `project.view` | 作者仅可撤回自己的 `pending`/`rejected`；已批准课程仅审核人可删除（软删除） |
 
 ### 自定义 MCP playbook
 
 
-工作空间自定义 playbook 提示词管理（权限 `settings.manage`）。内置名称（`experience_transfer`、`bug_fix`、`spec_change`、`swarm_plan`、`review_gate`）已保留；`name` 创建后不可修改；`PATCH`/`PUT` 需要 `row_version` / `expected_row_version` / `If-Match`（API 密钥默认必须，过期版本返回带 `meta.current_row_version` 的 `409 PLAYBOOK_VERSION_CONFLICT`）。
+工作空间自定义 playbook 提示词管理（权限 `settings.manage`）。内置名称（`experience_transfer`、`bug_fix`、`spec_change`、`swarm_plan`、`review_gate`）已保留；`name` 创建后不可修改；`PATCH`/`PUT` 需要 `row_version` / `expected_row_version` / `If-Match`（API 密钥默认必须，过期版本返回带 `meta.current_row_version` 的 `409 PLAYBOOK_VERSION_CONFLICT`）。 每次创建/更新都会保存不可变版本；历史支持列出版本、读取版本、任意两版本的逐行差异，以及将版本恢复为新修订（需要当前 `row_version`/`If-Match`）。
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |------|------|------|:---:|------|------|
@@ -714,6 +719,10 @@ Authorization: Bearer <token>
 | GET | `/api/v1/admin/agent-playbooks/{public_id}` | 详情 | 是 | `settings.manage` | 仅当前工作空间 |
 | PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | 更新 | 是 | `settings.manage` | `title`、`description`、`body_markdown`、`is_enabled`；必需 `row_version` / `If-Match` |
 | DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | 删除 | 是 | `settings.manage` | 从 `prompts/list` 和 `prompts/get` 中移除 |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions` | 版本历史 | 是 | `settings.manage` | 带 `change_note` 与 `current_row_version` 的不可变快照 |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/versions/{version}` | 版本快照 | 是 | `settings.manage` | 指定版本的完整快照 |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}/diff` | 版本差异 | 是 | `settings.manage` | 查询参数 `from`、`to`（默认最新一对）；字段变更标记与行级差异操作 |
+| POST | `/api/v1/admin/agent-playbooks/{public_id}/restore` | 恢复版本 | 是 | `settings.manage` | 请求体 `version`、当前 `row_version`/`If-Match`、可选 `change_note`；创建新修订 |
 
 ### 工时记录
 

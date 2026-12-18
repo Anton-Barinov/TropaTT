@@ -86,6 +86,7 @@ $requiredTables = [
     'knowledge_spaces',
     'knowledge_pages',
     'knowledge_entity_links',
+    'agent_playbook_versions',
 ];
 $requiredColumns = [
     'import_jobs' => ['attempts', 'dead_letter'],
@@ -100,6 +101,9 @@ $requiredColumns = [
     'webhook_subscriptions' => ['row_version'],
     'automation_rules' => ['row_version'],
     'custom_fields' => ['row_version'],
+    'agent_experience' => ['superseded_by_public_id', 'superseded_at'],
+    'project_lessons' => ['superseded_by_public_id', 'superseded_at', 'task_public_id'],
+    'agent_playbook_versions' => ['change_note', 'body_markdown'],
 ];
 
 $check = $pdo->prepare(

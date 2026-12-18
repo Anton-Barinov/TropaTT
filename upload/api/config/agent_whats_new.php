@@ -5,6 +5,21 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'knowledge-lifecycle-versions-dedup-decay',
+            'since' => '2026-12-18',
+            'title' => 'Knowledge lifecycle: playbook versions, duplicate merges, decay and quality metrics',
+            'summary' => 'Custom MCP playbooks now snapshot every change into immutable versions with change_note, line-level diff and restore (GET /api/v1/admin/agent-playbooks/{public_id}/versions, .../versions/{version}, .../diff?from=&to=, POST .../restore). Agent experience episodes and project lessons detect near-duplicates (record/propose return possible_duplicates), expose duplicates/merge/metrics endpoints and MCP actions (crm_agent_experience and crm_project_lesson), hide superseded records from lists unless include_superseded=true, and report decay/freshness lifecycle plus quality metrics (stale, duplicate pairs, feedback/link coverage). Project lessons accept an accessible task_public_id in the same project.',
+            'for_agents' => 'Before recording a new experience episode or proposing a lesson, check possible_duplicates or action=duplicates; if it duplicates an existing record, merge with action=merge and the duplicate row_version instead of creating parallel knowledge. Read action=metrics/overview to prioritize fresh, high-quality guidance and treat stale or superseded entries as historical. Use playbook version history/diff/restore to review changes, and pass task_public_id only for tasks visible to the actor in the same project.',
+            'permission' => 'project.view',
+            'write_permission' => 'project.manage',
+            'resource' => 'tropatt://server/whats-new',
+            'tools' => [
+                'crm_agent_experience',
+                'crm_project_lesson',
+                'crm_get_agent_updates',
+            ],
+        ],
+        [
             'id' => 'optimistic-locking-saved-views',
             'since' => '2026-12-18',
             'title' => 'Strict optimistic locking for saved views',

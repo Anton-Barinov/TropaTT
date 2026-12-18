@@ -53,6 +53,9 @@ final class AgentExperienceController extends BaseController
                 $filters[$field] = $input[$field];
             }
         }
+        if (!empty($input['include_superseded'])) {
+            $filters['include_superseded'] = true;
+        }
         $limit = isset($input['limit']) && is_numeric($input['limit'])
             ? max(1, min(100, (int)$input['limit']))
             : 20;
@@ -132,7 +135,7 @@ final class AgentExperienceController extends BaseController
             return $this->success(
                 'AGENT_EXPERIENCE_CREATED',
                 $this->t('agent/messages.created', 'Experience episode recorded'),
-                ['episode' => $episode],
+                ['episode' => $episode, 'possible_duplicates' => $result['possible_duplicates'] ?? []],
                 201,
                 ['row_version' => (int)($episode['row_version'] ?? 1)]
             );
@@ -247,6 +250,67 @@ final class AgentExperienceController extends BaseController
                 ['episode' => $episode],
                 200,
                 ['row_version' => (int)($episode['row_version'] ?? 1)]
+            );
+        });
+    }
+
+    public function duplicates(): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $input = $this->request()->allInput();
+        $threshold = isset($input['threshold']) && is_numeric($input['threshold']) ? (float)$input['threshold'] : 0.65;
+        $result = $this->service()->duplicates((int)$actor['organization_id'], (int)$actor['id'], $threshold);
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        return $this->success(
+            'AGENT_EXPERIENCE_DUPLICATES',
+            $this->t('agent/messages.duplicates', 'Experience duplicate candidates loaded'),
+            $result
+        );
+    }
+
+    public function merge(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        return $this->withIdempotency(function () use ($params, $actor): JsonResponse {
+            $input = $this->request()->allInput();
+            $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'experience');
+            if ($precondition !== null) {
+                return $precondition;
+            }
+            $rowVersion = (int)($input['row_version'] ?? 0);
+            if ($rowVersion < 1) {
+                $message = $this->t('agent/messages.version_required', 'row_version is required.');
+                return $this->error('ROW_VERSION_REQUIRED', $message, 428, ['row_version' => [$message]]);
+            }
+            $duplicateId = trim((string)($input['duplicate_public_id'] ?? ''));
+            if ($duplicateId === '') {
+                $message = $this->t('agent/messages.validation_error', 'Validation error.');
+                return $this->error('EXPERIENCE_VALIDATION_ERROR', $message, 422, ['duplicate_public_id' => [$message]]);
+            }
+            $note = array_key_exists('note', $input) && $input['note'] !== null ? (string)$input['note'] : null;
+            $result = $this->service()->merge(
+                (int)$actor['organization_id'],
+                (int)$actor['id'],
+                (string)($params['public_id'] ?? ''),
+                $duplicateId,
+                $rowVersion,
+                $note
+            );
+            if (isset($result['error'])) {
+                return $this->serviceError($result);
+            }
+            return $this->success(
+                'AGENT_EXPERIENCE_MERGED',
+                $this->t('agent/messages.merged', 'Experience duplicate merged'),
+                $result
             );
         });
     }
@@ -368,6 +432,8 @@ final class AgentExperienceController extends BaseController
             'EXPERIENCE_NOT_FOUND' => $this->t('agent/messages.not_found', 'Experience episode not found.'),
             'EXPERIENCE_ACCESS_DENIED' => $this->t('agent/messages.access_denied', 'Access denied.'),
             'EXPERIENCE_VERSION_CONFLICT' => $this->t('agent/messages.version_conflict', 'The episode was changed by another request. Reload and try again.'),
+            'EXPERIENCE_ALREADY_SUPERSEDED' => $this->t('agent/messages.already_superseded', 'The episode was already superseded by a canonical episode.'),
+            'EXPERIENCE_SUPERSEDED_TARGET' => $this->t('agent/messages.superseded_target', 'Cannot merge into an episode that was itself superseded.'),
             'EXPERIENCE_ENTITY_NOT_FOUND' => $this->t('agent/messages.entity_not_found', 'Linked CRM entity was not found or access is denied.'),
             default => str_starts_with($code, 'INVALID_EXPERIENCE_') || str_starts_with($code, 'EXPERIENCE_VALIDATION')
                 ? $this->t('agent/messages.validation_error', 'Validation error.')
@@ -376,7 +442,7 @@ final class AgentExperienceController extends BaseController
         $status = match (true) {
             $code === 'EXPERIENCE_NOT_FOUND' => 404,
             $code === 'EXPERIENCE_ACCESS_DENIED' => 403,
-            $code === 'EXPERIENCE_VERSION_CONFLICT' => 409,
+            $code === 'EXPERIENCE_VERSION_CONFLICT', $code === 'EXPERIENCE_ALREADY_SUPERSEDED', $code === 'EXPERIENCE_SUPERSEDED_TARGET' => 409,
             $code === 'EXPERIENCE_ENTITY_NOT_FOUND' => 422,
             str_starts_with($code, 'INVALID_EXPERIENCE_') => 422,
             default => 400,
