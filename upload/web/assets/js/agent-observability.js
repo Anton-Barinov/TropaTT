@@ -215,7 +215,7 @@ window.CRM.observability = (function () {
   }
 
   function renderRuns(items) {
-    var body = byId('obsRunsBody');
+    var body = byId('obsDurableRunsBody');
     if (!body) return;
     if (!Array.isArray(items) || !items.length) {
       emptyRow(body, 6, obsT('durable_runs_empty', 'No durable agent runs found.'));
@@ -279,7 +279,7 @@ window.CRM.observability = (function () {
   }
 
   function loadRuns() {
-    var body = byId('obsRunsBody');
+    var body = byId('obsDurableRunsBody');
     if (!body) return Promise.resolve();
     var filterEl = byId('obsRunsStatusFilter');
     var status = filterEl ? String(filterEl.value || '').trim() : '';

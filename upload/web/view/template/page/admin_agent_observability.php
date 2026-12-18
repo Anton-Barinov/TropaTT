@@ -112,7 +112,7 @@
           <th data-i18n="agent_observability.th_error_code"><?= htmlspecialchars($t('agent_observability.th_error_code', 'Ошибка'), ENT_QUOTES, 'UTF-8') ?></th>
           <th data-i18n="agent_observability.th_updated"><?= htmlspecialchars($t('agent_observability.th_updated', 'Обновлён'), ENT_QUOTES, 'UTF-8') ?></th>
           <th data-i18n="agent_observability.th_actions"><?= htmlspecialchars($t('agent_observability.th_actions', 'Действия'), ENT_QUOTES, 'UTF-8') ?></th>
-        </tr></thead><tbody id="obsRunsBody"></tbody></table></div>
+        </tr></thead><tbody id="obsDurableRunsBody"></tbody></table></div>
       </details>
     </main>
   </div>
