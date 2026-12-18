@@ -1,0 +1,17 @@
+parameters:
+    level: 5
+    paths:
+        - upload/api/system/library/service/ResourceKeyBindingPolicy.php
+        - upload/api/system/library/service/AgentRunRunner.php
+        - upload/api/system/library/service/AgentRunService.php
+        - upload/api/system/library/service/AgentExperienceService.php
+        - upload/api/system/library/service/AgentObservabilityService.php
+        - upload/api/system/library/service/ApiClientService.php
+        - upload/api/system/library/service/TaskBulkService.php
+        - upload/api/system/library/service/ApprovalService.php
+    scanDirectories:
+        - upload/api/system
+        - upload/api/model
+        - upload/api/controller
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false
