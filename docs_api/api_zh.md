@@ -1988,3 +1988,302 @@ Web cron (`web/cron.php?key=<CRON_SECRET_KEY>`) 每分钟由主机面板或外�
 
 **要求：** 服务器需出站 HTTPS 连接到浏览器推送服务；`openssl` 需支持 `prime256v1` 用于 VAPID。已弃用的别名 `/api/v1/notification/push-*` 已从 OpenAPI 中移除。
 
+---
+
+## 补充端点索引（与 `api_en.md` 同步）
+
+以下端点直接同步自 [api_en.md](api_en.md) 与当前 `routes.php`，以确保中文文档覆盖全部 `/api/v1/` 路径（精确契约请同时参考 [contracts.md](contracts.md)）。
+
+| 方法 | 路径 | 说明 | 认证 | 权限 | 备注 |
+|---|---|---|---|---|---|
+| GET | `/api/v1/languages` | Public languages list | No | — | List of enabled locales with display names |
+| GET | `/api/v1/api-clients/options` | Permission catalog + grantable codes for the admin UI | Yes | `api_client.view` | `catalog` (all permission codes), `grantable_codes` (what the actor may grant) |
+| GET | `/api/v1/projects/{public_id}/statuses` | Project workflow statuses | Yes | `project.manage`, `project.view` | Returns the effective project workflow (`mode`, `items`) |
+| POST | `/api/v1/projects/{project_public_id}/client-chat` | Create project client chat | Yes | `project.manage` | — |
+| POST | `/api/v1/projects/{project_public_id}/client-chat/participants` | Add client chat participant | Yes | `project.manage` | — |
+| DELETE | `/api/v1/projects/{project_public_id}/client-chat/participants/{user_public_id}` | Remove chat participant | Yes | `project.manage` | — |
+| GET | `/api/v1/tasks/sidebar` | Task sidebar stats | Yes | `task.manage` | — |
+| GET | `/api/v1/cycles/velocity` | Cycle velocity metrics | Yes | `task.manage` | — |
+| GET | `/api/v1/cycles/{public_id}/burndown` | Burndown chart data | Yes | `task.manage` | — |
+| GET | `/api/v1/cycles/{public_id}/capacity` | Team capacity analysis | Yes | `task.manage` | — |
+| GET | `/api/v1/cycles/{public_id}/scope` | Scope change metrics | Yes | `task.manage` | — |
+| GET | `/api/v1/clients/{public_id}/files` | Client files | Yes | `client.manage`, `counterparty.manage` | Files attached to the counterparty/client |
+| GET | `/api/v1/projects/{public_id}/files` | Project files | Yes | `project.manage`, `task.manage` | Files attached to the project |
+| GET | `/api/v1/visual-editor/image/{year}/{month}/{name}` | Visual editor image stream | Yes | — | Authenticated binary stream |
+| GET | `/api/v1/dashboard/insights` | Dashboard widget metrics | Yes | `task.manage` | `widget` = `my_workload_efficiency` \| `tasks_actual_time` \| `my_kpi_scorecard` \| `assignee_department_load` \| `tasks_completion_velocity` \| `workload_efficiency_management` \| `streams_load_efficiency` \| `stream_detail_load_efficiency`, `period` = 7 \| 30 \| 90, `project_public_id` for the stream detail |
+| GET | `/api/v1/search/task` 🔄 | Search tasks (alias) | Yes | `task.manage` | — |
+| GET | `/api/v1/search/project` 🔄 | Search projects (alias) | Yes | `task.manage` | — |
+| GET | `/api/v1/search/client` 🔄 | Search clients (alias) | Yes | `task.manage` | — |
+| GET | `/api/v1/history/entity` 🔄 | Entity history (alias) | Yes | `logs.view` | — |
+| GET | `/api/v1/logs/all-errors` | All system errors | Yes | `logs.view` | — |
+| GET | `/api/v1/logs/module-errors` | Module errors | Yes | `logs.view` | — |
+| GET | `/api/v1/logs/server-errors` | Server error logs | Yes | `logs.view` | — |
+| GET | `/api/v1/workflow/rule/logs` | Workflow rule logs | Yes | `settings.manage` | — |
+| POST | `/api/v1/approval/approve/{public_id}` | Approve request | Yes | `approval.manage` | — |
+| POST | `/api/v1/approval/reject/{public_id}` | Reject request | Yes | `approval.manage` | — |
+| POST | `/api/v1/approval/request` | Submit approval request | Yes | `approval.manage` | — |
+| GET | `/api/v1/export/download/{public_id}` | Download export file | Yes | `export.manage` | — |
+| GET | `/api/v1/export/status` | Export jobs status | Yes | `export.manage` | — |
+| GET | `/api/v1/export/status/{public_id}` | Single export status | Yes | `export.manage` | — |
+| GET | `/api/v1/import/status` | Import jobs status | Yes | `import.manage` | — |
+| GET | `/api/v1/import/status/{public_id}` | Single import status | Yes | `import.manage` | — |
+| GET | `/api/v1/knowledge/team-materials-counts` | Team materials count | Yes | `knowledge.view` | — |
+| GET | `/api/v1/knowledge/entities/{entity_type}/{entity_public_id}/team-pages` | Entity team pages | Yes | `knowledge.view` | — |
+| GET | `/api/v1/knowledge/pages/{public_id}/permissions` | Page permissions | Yes | `knowledge.permission_manage` | — |
+| DELETE | `/api/v1/knowledge/page-permissions/{permission_id}` | Delete page permission | Yes | `knowledge.permission_manage` | — |
+| GET | `/api/v1/specs/overview` | Specification workspace overview | Yes | `spec.view` | Workspace-scoped (`organization_public_id` or active workspace; root may omit); returns `stats` (`specs`, `active_specs`, `requirements`, `active_changes`, `changes_by_status`, `open_tasks`, `done_tasks`), `recent_changes` and `recent_events` |
+| GET | `/api/v1/specs` | List specifications | Yes | `spec.view` | Filters: `status` (`active` or `deprecated`), `project_public_id`, `q` (max 200, matches title, purpose or slug); pagination `page`, `limit` (default 50, max 100); items include `open_changes_count` |
+| POST | `/api/v1/specs/import` | Import specification from Markdown | Yes | `spec.manage` | Requires `markdown` (max 512 KB, `# Title` and `## Requirements` format; title may be overridden with `title`); optional `project_public_id`, `slug`; max 500 requirements; idempotent; returns `201` and `row_version` |
+| GET | `/api/v1/specs/{public_id}` | Specification details | Yes | `spec.view` | Includes requirements with strength (`must`, `should`, `may`), Given/When/Then scenarios and `row_version` |
+| GET | `/api/v1/specs/{public_id}/export` | Export specification as Markdown | Yes | `spec.view` | Returns `markdown`, `spec_public_id`, `slug` and `title` |
+| GET | `/api/v1/spec-changes` | List change proposals | Yes | `spec.view` | Filters: `status` (`draft`, `review`, `approved`, `in_progress`, `done`, `cancelled`, `archived`), `project_public_id`, `spec_public_id`, `label`, `q` (max 200); `include_archived`; archived changes are excluded by default; pagination `page`, `limit` (default 100, max 100); non-archived items include `conflict_count` |
+| GET | `/api/v1/spec-changes/{public_id}` | Change proposal details | Yes | `spec.view` | Includes targets, deltas, conflict count, tasks and `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/export` | Export change proposal as Markdown | Yes | `spec.view` | Returns stored Markdown for archived changes and rendered Markdown otherwise |
+| POST | `/api/v1/spec-changes/{public_id}/archive` | Archive change proposal | Yes | `spec.manage` | Verifies `row_version`; rejects open tasks (`422 SPEC_TASKS_INCOMPLETE` unless `force`/`allow_incomplete_tasks`) and missing deltas (`422 SPEC_NO_DELTAS`); detects requirement conflicts (`409 SPEC_CONFLICT` with `errors.conflicts`); applies `ADDED`/`MODIFIED`/`REMOVED` deltas atomically to living specifications; idempotent; returns `row_version` |
+| GET | `/api/v1/spec-changes/{public_id}/events` | Change proposal events | Yes | `spec.view` | Newest first; `limit` default 100, max 200 |
+| POST | `/api/v1/spec-changes/{public_id}/targets` | Save change target | Yes | `spec.manage` | Target the linked specification by `spec_public_id`, `target_slug` or `title`; optional `title`, `purpose_markdown`; archive links the target or creates the specification by `target_slug` |
+| DELETE | `/api/v1/spec-change-targets/{public_id}` | Delete change target | Yes | `spec.manage` | Removes the target and its deltas from an editable change (`409 SPEC_ALREADY_ARCHIVED` after archive) |
+| POST | `/api/v1/spec-change-targets/{public_id}/deltas` | Save requirement delta | Yes | `spec.manage` | `op`: `ADDED`, `MODIFIED` or `REMOVED`; `requirement_key` required for `MODIFIED`/`REMOVED`; `title` and `statement_markdown` required for `ADDED`; optional `strength` (`must`, `should`, `may`) and `scenarios`; validates base requirement and conflicts |
+| DELETE | `/api/v1/spec-change-deltas/{public_id}` | Delete requirement delta | Yes | `spec.manage` | Removes a delta from an editable change |
+| POST | `/api/v1/spec-changes/{public_id}/tasks` | Add implementation task | Yes | `spec.manage` | Requires `title` (max 255); optional `details` (max 5000), `is_done`, `sort_order`; max 500 tasks per change; returns `201` |
+| PATCH, PUT | `/api/v1/spec-change-tasks/{public_id}` | Update implementation task | Yes | `spec.manage` | Updates `title`, `details`, `is_done`, `sort_order`; returns task, progress and change metadata |
+| POST | `/api/v1/intake-items/bulk` | Bulk intake items | Yes | `intake.manage` | — |
+| POST | `/api/v1/ai/suggestions/{public_id}/preview-apply` | Preview apply | Yes | `ai.use` | — |
+| POST | `/api/v1/modules/queue/tick` | Process module jobs queue batch | Yes | `settings.manage` | Body: `limit`, `max_seconds` |
+| GET | `/api/v1/modules/diagnostics` | System diagnostics for all modules | Yes | `settings.manage` | — |
+| GET | `/api/v1/chats/{public_id}/ai-run` | AI execution status and plan | Yes | `chat.use` | Participant and originating actor only; internal context never returned |
+| POST | `/api/v1/chats/{public_id}/ai-run/step` | Advance, resume, confirm or cancel AI execution | Yes | `chat.use` | Body: `run_public_id`, `action` (`step`, `resume`, `confirm`, `cancel`), `confirmation_token` for confirm; one provider turn; persisted checkpoints and atomic lease |
+| GET | `/api/v1/chats/{public_id}/messages/{message_public_id}/history` | Message edit history | Yes | `chat.use` | Audit trail |
+| GET | `/api/v1/security/invitations/list` 🔄 | — | Yes | user.manage | — |
+| POST | `/api/v1/security/invitations/create` 🔄 | — | Yes | user.manage | — |
+| GET | `/api/v1/security/sessions/list` 🔄 | — | Yes |  | — |
+| DELETE | `/api/v1/security/sessions/revoke/{public_id}` | — | Yes |  | — |
+| POST | `/api/v1/security/devices/revoke` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/security/invitations/get/{public_id}` | — | Yes | user.manage | — |
+| POST | `/api/v1/security/password-reset/request` 🔄 | — | No |  | — |
+| POST | `/api/v1/project/create` 🔄 | — | Yes | project.manage | — |
+| GET | `/api/v1/project/list` 🔄 | — | Yes | project.manage | — |
+| GET | `/api/v1/project/get/{public_id}` | — | Yes | project.manage | — |
+| PATCH, PUT | `/api/v1/project/update/{public_id}` | — | Yes | project.manage | — |
+| DELETE | `/api/v1/project/delete/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/project/timeline/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/project/summary/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/project/milestones-summary/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/project/risks/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/project/workload/{public_id}` | — | Yes | project.manage | — |
+| POST | `/api/v1/task/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/task/list` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/task/board` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/task/bulk/update` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/task/move/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/task/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/task/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/task/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/task/tags/{task_public_id}` | — | Yes | task.manage | — |
+| POST | `/api/v1/task/tag/attach/{task_public_id}/{tag_public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/task/tag/detach/{task_public_id}/{tag_public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/task/subtasks/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/task/checklists/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/template/task/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/template/task/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/template/project/list` 🔄 | — | Yes | project.manage | — |
+| POST | `/api/v1/template/project/create` 🔄 | — | Yes | project.manage | — |
+| GET | `/api/v1/recurring/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/recurring/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/custom-field/list` 🔄 | — | Yes | settings.manage | — |
+| POST | `/api/v1/custom-field/create` 🔄 | — | Yes | settings.manage | — |
+| GET | `/api/v1/workflow/rule/list` 🔄 | — | Yes | settings.manage | — |
+| POST | `/api/v1/workflow/rule/create` 🔄 | — | Yes | settings.manage | — |
+| PATCH, PUT | `/api/v1/workflow/rule/update/{public_id}` | — | Yes | settings.manage | — |
+| GET | `/api/v1/sla/list` 🔄 | — | Yes | settings.manage | — |
+| POST | `/api/v1/sla/create` 🔄 | — | Yes | settings.manage | — |
+| PATCH, PUT | `/api/v1/sla/update/{public_id}` | — | Yes | settings.manage | — |
+| GET | `/api/v1/sla/report/get` 🔄 | — | Yes | settings.manage | — |
+| GET | `/api/v1/approval/list` 🔄 | — | Yes | approval.manage | — |
+| GET | `/api/v1/recycle-bin/list` 🔄 | — | Yes | recycle_bin.manage | — |
+| POST | `/api/v1/recycle-bin/restore/{public_id}` | — | Yes | recycle_bin.manage | — |
+| DELETE, POST | `/api/v1/recycle-bin/purge/{public_id}` | — | Yes | recycle_bin.manage | — |
+| POST | `/api/v1/import/create` 🔄 | — | Yes | import.manage | — |
+| POST | `/api/v1/export/create` 🔄 | — | Yes | export.manage | — |
+| POST | `/api/v1/comment/add/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/comment/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/comment/delete/{public_id}` | — | Yes |  | — |
+| GET | `/api/v1/comment/draft/get/{public_id}` | — | Yes | task.manage | — |
+| POST, PUT, PATCH | `/api/v1/comment/draft/save/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/comment/draft/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/notification/list` 🔄 | — | Yes |  | — |
+| POST | `/api/v1/notification/create` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/notification/counters` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/notification/push-subscriptions` 🔄 | — | Yes |  | — |
+| DELETE | `/api/v1/notification/push-subscriptions/{public_id}` | — | Yes |  | — |
+| POST | `/api/v1/notification/push-test` 🔄 | — | Yes |  | — |
+| POST | `/api/v1/notification/mark-all-read` 🔄 | — | Yes |  | — |
+| PATCH, PUT | `/api/v1/notification/read/{public_id}` | — | Yes |  | — |
+| PATCH, PUT | `/api/v1/notification/unread/{public_id}` | — | Yes |  | — |
+| GET | `/api/v1/reminder/list` 🔄 | — | Yes |  | — |
+| POST | `/api/v1/reminder/create` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/reminder/get/{public_id}` | — | Yes |  | — |
+| PATCH, PUT | `/api/v1/reminder/update/{public_id}` | — | Yes |  | — |
+| DELETE | `/api/v1/reminder/delete/{public_id}` | — | Yes |  | — |
+| GET | `/api/v1/calendar/event/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/calendar/event/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/calendar/event/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/calendar/event/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/calendar/event/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/calendar/day` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/calendar/week` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/calendar/month` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/worklog/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/worklog/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/worklog/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/worklog/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/worklog/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/dashboard/get-summary` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/analytics/get-summary` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/analytics/get-projects` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/analytics/get-users` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/search/all` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/mention/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/mention/add` 🔄 | — | Yes | task.manage | — |
+| DELETE | `/api/v1/mention/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/reaction/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/reaction/add` 🔄 | — | Yes | task.manage | — |
+| DELETE | `/api/v1/reaction/remove/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/subscription/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/subscription/create` 🔄 | — | Yes | task.manage | — |
+| DELETE | `/api/v1/subscription/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/favorite/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/favorite/create` 🔄 | — | Yes | task.manage | — |
+| DELETE | `/api/v1/favorite/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/view/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/view/save` 🔄 | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/view/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/view/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/activity/list` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/setting/get` 🔄 | — | Yes | settings.manage | — |
+| GET | `/api/v1/setting/get/{name}` | — | Yes | settings.manage | — |
+| POST, PUT, PATCH | `/api/v1/setting/set` 🔄 | — | Yes | settings.manage | — |
+| POST, PUT, PATCH | `/api/v1/setting/set/{name}` | — | Yes | settings.manage | — |
+| GET | `/api/v1/retention/get` 🔄 | — | Yes | settings.manage | — |
+| POST, PUT, PATCH | `/api/v1/retention/set` 🔄 | — | Yes | settings.manage | — |
+| GET | `/api/v1/feature-flags/list` 🔄 | — | Yes | feature_flag.manage | — |
+| PATCH, PUT | `/api/v1/feature-flags/update/{public_id}` | — | Yes | feature_flag.manage | — |
+| GET | `/api/v1/organization/list` 🔄 | — | Yes | organization.manage | — |
+| POST | `/api/v1/organization/create` 🔄 | — | Yes | organization.manage | — |
+| GET | `/api/v1/organization/get/{public_id}` | — | Yes | organization.manage | — |
+| PATCH, PUT | `/api/v1/organization/update/{public_id}` | — | Yes | organization.manage | — |
+| DELETE | `/api/v1/organization/delete/{public_id}` | — | Yes | organization.manage | — |
+| GET | `/api/v1/status/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/status/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/status/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/status/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/status/delete/{public_id}` | — | Yes | task.manage | — |
+| POST | `/api/v1/status/remap-delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/admin/role-matrix/get` 🔄 | — | Yes | role.manage | — |
+| POST, PUT, PATCH | `/api/v1/admin/role-matrix/set` 🔄 | — | Yes | role.manage | — |
+| GET | `/api/v1/admin/widget/summary` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/admin/widget/system` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/api-client/list` 🔄 | — | Yes | api_client.view | — |
+| POST | `/api/v1/api-client/create` 🔄 | — | Yes | api_client.manage | — |
+| GET | `/api/v1/api-client/get/{public_id}` | — | Yes | api_client.view | — |
+| PATCH, PUT, POST | `/api/v1/api-client/update/{public_id}` | — | Yes | api_client.manage | — |
+| DELETE, POST | `/api/v1/api-client/delete/{public_id}` | — | Yes | api_client.manage | — |
+| GET | `/api/v1/api-client/keys/{public_id}` | — | Yes | api_client.view | — |
+| POST | `/api/v1/api-client/key/issue/{public_id}` | — | Yes | api_client.manage | — |
+| POST | `/api/v1/api-client/key/rotate/{public_id}` | — | Yes | api_client.manage | — |
+| POST, DELETE | `/api/v1/api-client/key/revoke/{public_id}` | — | Yes | api_client.manage | — |
+| GET | `/api/v1/api-client/key/usage/{public_id}` | — | Yes | api_client.view | — |
+| GET | `/api/v1/ops/system/get` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/ops/metrics/get` 🔄 | — | Yes | logs.view | — |
+| POST | `/api/v1/ops/jobs/run-now` 🔄 | Run queued jobs | Yes | logs.view | Root only. Also runs up to five workspace-scoped module jobs within an eight-second batch budget; response includes `module_jobs` counts (`processed`, `completed`, `retrying`, `failed`, `paused`). |
+| POST | `/api/v1/telemetry/frontend-event/create` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/webhook/list` 🔄 | — | Yes | webhook.manage | — |
+| POST | `/api/v1/webhook/create` 🔄 | — | Yes | webhook.manage | — |
+| PATCH, PUT, POST | `/api/v1/webhook/update/{public_id}` | — | Yes | webhook.manage | — |
+| DELETE, POST | `/api/v1/webhook/delete/{public_id}` | — | Yes | webhook.manage | — |
+| GET | `/api/v1/webhook/deliveries` 🔄 | — | Yes | webhook.manage | — |
+| GET | `/api/v1/webhook/deliveries/{public_id}` | — | Yes | webhook.manage | — |
+| POST | `/api/v1/webhook/test/{public_id}` | — | Yes | webhook.manage | — |
+| GET | `/api/v1/priority/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/priority/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/priority/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/priority/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/priority/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/tag/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/tag/create` 🔄 | — | Yes | task.manage | — |
+| GET | `/api/v1/tag/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/tag/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/tag/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/milestone/list` 🔄 | — | Yes | project.manage | — |
+| POST | `/api/v1/milestone/create` 🔄 | — | Yes | project.manage | — |
+| GET | `/api/v1/milestone/get/{public_id}` | — | Yes | project.manage | — |
+| PATCH, PUT | `/api/v1/milestone/update/{public_id}` | — | Yes | project.manage | — |
+| DELETE | `/api/v1/milestone/delete/{public_id}` | — | Yes | project.manage | — |
+| GET | `/api/v1/dependency/list` 🔄 | — | Yes | task.manage | — |
+| POST | `/api/v1/dependency/create` 🔄 | — | Yes | task.manage | — |
+| DELETE | `/api/v1/dependency/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/subtask/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/subtask/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/subtask/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/checklist/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/checklist/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/checklist/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/checklist/items/{public_id}` | — | Yes | task.manage | — |
+| POST | `/api/v1/checklist/item/add/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/checklist/item/get/{public_id}` | — | Yes | task.manage | — |
+| PATCH, PUT | `/api/v1/checklist/item/update/{public_id}` | — | Yes | task.manage | — |
+| DELETE | `/api/v1/checklist/item/delete/{public_id}` | — | Yes | task.manage | — |
+| GET | `/api/v1/user/list` 🔄 | — | Yes | user.view | — |
+| GET | `/api/v1/user/get/{public_id}` | — | Yes | user.view | — |
+| POST | `/api/v1/user/create` 🔄 | — | Yes | user.manage | — |
+| PATCH, PUT | `/api/v1/user/update/{public_id}` | — | Yes | user.manage | — |
+| DELETE | `/api/v1/user/delete/{public_id}` | — | Yes | user.manage | — |
+| GET | `/api/v1/user/tokens/{public_id}` | — | Yes | user.view | — |
+| POST | `/api/v1/user/tokens/rotate/{public_id}` | — | Yes | user.manage | — |
+| GET | `/api/v1/user/activity/{public_id}` | — | Yes | user.view | — |
+| GET | `/api/v1/role/list` 🔄 | — | Yes | role.view | — |
+| POST | `/api/v1/role/create` 🔄 | — | Yes | role.manage | — |
+| PATCH, PUT | `/api/v1/role/update/{public_id}` | — | Yes | role.manage | — |
+| DELETE | `/api/v1/role/delete/{public_id}` | — | Yes | role.manage | — |
+| GET | `/api/v1/permission/list` 🔄 | — | Yes | role.view | — |
+| GET | `/api/v1/logs/audit/list` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/audit/get-list` 🔄 | — | Yes | logs.view | — |
+| GET | `/api/v1/audit/by-user/{public_id}` | — | Yes | logs.view | — |
+| GET | `/api/v1/audit/by-entity/{entity_type}/{public_id}` | — | Yes | logs.view | — |
+| GET | `/api/v1/team/list` 🔄 | — | Yes | team.manage | — |
+| POST | `/api/v1/team/create` 🔄 | — | Yes | team.manage | — |
+| GET | `/api/v1/team/get/{public_id}` | — | Yes | team.manage | — |
+| PATCH, PUT | `/api/v1/team/update/{public_id}` | — | Yes | team.manage | — |
+| DELETE | `/api/v1/team/delete/{public_id}` | — | Yes | team.manage | — |
+| GET | `/api/v1/department/list` 🔄 | — | Yes | department.manage | — |
+| POST | `/api/v1/department/create` 🔄 | — | Yes | department.manage | — |
+| GET | `/api/v1/department/get/{public_id}` | — | Yes | department.manage | — |
+| PATCH, PUT | `/api/v1/department/update/{public_id}` | — | Yes | department.manage | — |
+| DELETE | `/api/v1/department/delete/{public_id}` | — | Yes | department.manage | — |
+| GET | `/api/v1/company/list` 🔄 | — | Yes | company.manage | — |
+| POST | `/api/v1/company/create` 🔄 | — | Yes | company.manage | — |
+| GET | `/api/v1/company/get/{public_id}` | — | Yes | company.manage | — |
+| PATCH, PUT | `/api/v1/company/update/{public_id}` | — | Yes | company.manage | — |
+| DELETE | `/api/v1/company/delete/{public_id}` | — | Yes | company.manage | — |
+| GET | `/api/v1/client/list` 🔄 | — | Yes | client.manage | — |
+| POST | `/api/v1/client/create` 🔄 | — | Yes | client.manage | — |
+| GET | `/api/v1/client/get/{public_id}` | — | Yes | client.manage | — |
+| PATCH, PUT | `/api/v1/client/update/{public_id}` | — | Yes | client.manage | — |
+| DELETE | `/api/v1/client/delete/{public_id}` | — | Yes | client.manage | — |
+| GET | `/api/v1/client/cabinet/projects` 🔄 | — | Yes | client.manage | — |
+| GET | `/api/v1/client/cabinet/project/{public_id}` | — | Yes | client.manage | — |
+| GET | `/api/v1/client/cabinet/project/{public_id}/tasks` | — | Yes | client.manage | — |
+| GET | `/api/v1/contact/list` 🔄 | — | Yes | contact.manage | — |
+| POST | `/api/v1/contact/create` 🔄 | — | Yes | contact.manage | — |
+| GET | `/api/v1/contact/get/{public_id}` | — | Yes | contact.manage | — |
+| PATCH, PUT | `/api/v1/contact/update/{public_id}` | — | Yes | contact.manage | — |
+| DELETE | `/api/v1/contact/delete/{public_id}` | — | Yes | contact.manage | — |
+| GET | `/api/v1/profile/get` 🔄 | — | Yes |  | — |
+| PATCH, PUT, POST | `/api/v1/profile/update` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/profile/preferences/get` 🔄 | — | Yes |  | — |
+| PATCH, PUT, POST | `/api/v1/profile/preferences/set` 🔄 | — | Yes |  | — |
+| POST | `/api/v1/profile/password/change` 🔄 | — | Yes |  | — |
+| GET | `/api/v1/ideas/{public_id}/analysis/status` | — | Yes | idea.read | Analysis job status; each running step includes `is_stale` when its worker lease has expired |
+| POST | `/api/v1/ideas/queue/run-worker` | — | Yes | idea.manage | Run queued idea analysis worker |
+| POST | `/api/v1/ideas/{public_id}/analysis/run-async` | — | Yes | idea.manage | Start asynchronous idea analysis |
+| POST | `/api/v1/ideas/{public_id}/analysis/run-worker` | — | Yes | idea.manage | Run idea analysis worker |

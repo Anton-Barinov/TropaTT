@@ -206,7 +206,8 @@ final class AgentExperienceService
                 || (is_string($filters['search_mode'] ?? null) && strtolower(trim((string)$filters['search_mode'])) === 'semantic');
 
             if ($useSemantic && isset($normalized['query']) && $normalized['query'] !== '') {
-                $candidates = $this->repo->searchCandidates($organizationId, $ownerUserId, $normalized, 250);
+                $maxPool = 500;
+                $candidates = $this->repo->searchCandidates($organizationId, $ownerUserId, $normalized, $maxPool);
                 $ranked = $this->rankSemanticCandidates($candidates, $normalized['query']);
                 $total = count($ranked);
                 $slice = array_slice($ranked, $offset, $limit);
@@ -222,6 +223,8 @@ final class AgentExperienceService
                     'limit' => $limit,
                     'offset' => $offset,
                     'search_mode' => 'semantic',
+                    'candidate_count' => count($candidates),
+                    'candidates_truncated' => count($candidates) >= $maxPool,
                 ];
             }
 
@@ -843,9 +846,9 @@ final class AgentExperienceService
     }
 
     /**
-     * Local memory-bounded semantic ranker combining RU/EN token overlap,
-     * bilingual term mapping, character 3-gram typo similarity, quality,
-     * recency, and supersession penalty.
+     * Local memory-bounded semantic ranker combining IDF-weighted RU/EN token
+     * matching, expanded bilingual term mapping, character 3-gram cosine
+     * similarity, quality, recency, and supersession penalty.
      *
      * @param list<array<string,mixed>> $candidates
      * @return list<array{row:array<string,mixed>,signals:array<string,float>}>
@@ -854,10 +857,14 @@ final class AgentExperienceService
     {
         $queryLower = mb_strtolower(trim($query), 'UTF-8');
         $queryTokens = $this->expandBilingualTokens($this->semanticTokens($queryLower));
-        $queryTrigrams = $this->charTrigrams($queryLower);
+        $queryTrigramVec = $this->charTrigramVector($queryLower);
+        $queryTrigramNorm = $this->vectorNorm($queryTrigramVec);
         $now = time();
 
-        $scored = [];
+        // Pre-pass: build document token sets, trigram vectors, and IDF weights.
+        $prepared = [];
+        $docFreq = [];
+        $docCount = max(1, count($candidates));
         foreach ($candidates as $row) {
             $tags = json_decode((string)($row['tags_json'] ?? '[]'), true);
             $tagText = is_array($tags) ? implode(' ', array_map('strval', $tags)) : '';
@@ -871,15 +878,42 @@ final class AgentExperienceService
                 (string)($row['context_type'] ?? ''),
                 $tagText,
             ]), 'UTF-8');
-
             $docTokens = $this->expandBilingualTokens($this->semanticTokens($haystack));
+            foreach ($docTokens as $dt) {
+                $docFreq[$dt] = ($docFreq[$dt] ?? 0) + 1;
+            }
+            $prepared[] = [
+                'row' => $row,
+                'haystack' => $haystack,
+                'tokens' => $docTokens,
+                'token_set' => array_flip($docTokens),
+                'tri_vec' => $this->charTrigramVector($haystack),
+            ];
+        }
+
+        $queryIdfSum = 0.0;
+        $queryIdfMap = [];
+        foreach ($queryTokens as $qt) {
+            $df = $docFreq[$qt] ?? 0;
+            $idf = log(1.0 + (($docCount - $df + 0.5) / ($df + 0.5)));
+            $queryIdfMap[$qt] = max(0.25, $idf);
+            $queryIdfSum += $queryIdfMap[$qt];
+        }
+
+        $scored = [];
+        foreach ($prepared as $doc) {
+            $row = $doc['row'];
+            $haystack = $doc['haystack'];
+            $docTokens = $doc['tokens'];
+            $docSet = $doc['token_set'];
+
             $tokenScore = 0.0;
-            if ($queryTokens !== [] && $docTokens !== []) {
-                $docSet = array_flip($docTokens);
-                $hits = 0.0;
+            if ($queryTokens !== [] && $docTokens !== [] && $queryIdfSum > 0.0) {
+                $weightedHits = 0.0;
                 foreach ($queryTokens as $qt) {
+                    $w = $queryIdfMap[$qt];
                     if (isset($docSet[$qt])) {
-                        $hits += 1.0;
+                        $weightedHits += $w;
                         continue;
                     }
                     $qLen = mb_strlen($qt, 'UTF-8');
@@ -887,30 +921,31 @@ final class AgentExperienceService
                         $prefix = mb_substr($qt, 0, max(4, $qLen - 2), 'UTF-8');
                         foreach ($docTokens as $dt) {
                             if (str_starts_with($dt, $prefix)) {
-                                $hits += 0.7;
+                                $weightedHits += $w * 0.72;
                                 break;
                             }
                         }
                     }
                 }
-                $tokenScore = min(1.0, $hits / max(1.0, (float)count($queryTokens)));
+                $tokenScore = min(1.0, $weightedHits / $queryIdfSum);
             }
 
-            $docTrigrams = $this->charTrigrams($haystack);
-            $trigramScore = 0.0;
-            if ($queryTrigrams !== [] && $docTrigrams !== []) {
-                $docTriSet = array_flip($docTrigrams);
-                $triHits = 0;
-                foreach ($queryTrigrams as $tri) {
-                    if (isset($docTriSet[$tri])) {
-                        $triHits++;
+            $cosineScore = 0.0;
+            if ($queryTrigramNorm > 0.0 && $doc['tri_vec'] !== []) {
+                $dot = 0.0;
+                foreach ($queryTrigramVec as $tri => $qv) {
+                    if (isset($doc['tri_vec'][$tri])) {
+                        $dot += $qv * $doc['tri_vec'][$tri];
                     }
                 }
-                $trigramScore = $triHits / max(1, count($queryTrigrams));
+                $docNorm = $this->vectorNorm($doc['tri_vec']);
+                if ($docNorm > 0.0) {
+                    $cosineScore = min(1.0, $dot / ($queryTrigramNorm * $docNorm));
+                }
             }
 
             $exactBonus = str_contains($haystack, $queryLower) ? 0.25 : 0.0;
-            $match = min(1.0, 0.6 * $tokenScore + 0.4 * $trigramScore + $exactBonus);
+            $match = min(1.0, 0.58 * $tokenScore + 0.42 * $cosineScore + $exactBonus);
             if ($match < 0.08) {
                 continue;
             }
@@ -933,6 +968,8 @@ final class AgentExperienceService
                 'row' => $row,
                 'signals' => [
                     'match' => round($match, 4),
+                    'idf_token' => round($tokenScore, 4),
+                    'cosine_trigram' => round($cosineScore, 4),
                     'quality' => round($quality, 4),
                     'freshness' => round($freshness, 4),
                     'superseded_penalty' => $supersededPenalty,
@@ -991,6 +1028,19 @@ final class AgentExperienceService
             'токен' => 'token', 'token' => 'токен',
             'ключ' => 'key', 'key' => 'ключ',
             'версия' => 'version', 'version' => 'версия',
+            'аренда' => 'lease', 'lease' => 'аренда',
+            'блокировка' => 'lock', 'lock' => 'блокировка',
+            'миграция' => 'migration', 'migration' => 'миграция',
+            'очередь' => 'queue', 'queue' => 'очередь',
+            'инъекция' => 'injection', 'injection' => 'инъекция',
+            'экспорт' => 'export', 'export' => 'экспорт',
+            'импорт' => 'import', 'import' => 'импорт',
+            'клиент' => 'client', 'client' => 'клиент',
+            'контрагент' => 'counterparty', 'counterparty' => 'контрагент',
+            'пользователь' => 'user', 'user' => 'пользователь',
+            'роль' => 'role', 'role' => 'роль',
+            'права' => 'permission', 'permission' => 'права',
+            'доступ' => 'access', 'access' => 'доступ',
         ];
         $expanded = $tokens;
         foreach ($tokens as $token) {
@@ -1003,19 +1053,33 @@ final class AgentExperienceService
         return array_values(array_unique($expanded));
     }
 
-    /** @return list<string> */
-    private function charTrigrams(string $text): array
+    /** @return array<string,float> */
+    private function charTrigramVector(string $text): array
     {
         $clean = preg_replace('/\s+/u', ' ', trim($text)) ?? '';
         $len = mb_strlen($clean, 'UTF-8');
         if ($len < 3) {
-            return $clean !== '' ? [$clean] : [];
+            return $clean !== '' ? [$clean => 1.0] : [];
         }
-        $limit = min($len, 400);
-        $trigrams = [];
+        $limit = min($len, 600);
+        $vec = [];
         for ($i = 0; $i <= $limit - 3; $i++) {
-            $trigrams[] = mb_substr($clean, $i, 3, 'UTF-8');
+            $tri = mb_substr($clean, $i, 3, 'UTF-8');
+            $vec[$tri] = ($vec[$tri] ?? 0.0) + 1.0;
         }
-        return array_values(array_unique($trigrams));
+        foreach ($vec as $k => $count) {
+            $vec[$k] = 1.0 + log($count);
+        }
+        return $vec;
+    }
+
+    /** @param array<string,float> $vec */
+    private function vectorNorm(array $vec): float
+    {
+        $sum = 0.0;
+        foreach ($vec as $v) {
+            $sum += $v * $v;
+        }
+        return sqrt($sum);
     }
 }
