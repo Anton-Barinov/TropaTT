@@ -293,8 +293,18 @@ window.CRM.adminApiClients = (function () {
       ? '<button class="btn btn-sm crm-btn-danger-soft" data-key-revoke="' + esc(id) + '" type="button">' + esc(t('admin_api_clients.revoke_btn', 'Отозвать')) + '</button>'
       : '<span class="text-muted small">' + esc(statusLabel) + '</span>';
     var keyDisplay = key.key_preview ? String(key.key_preview) : maskKey(id);
+    var bindingHtml = '';
+    if (key.bound_resource_type && key.bound_resource_public_id) {
+      var bType = String(key.bound_resource_type);
+      var bId = String(key.bound_resource_public_id);
+      var bLabel = bType === 'project'
+        ? t('admin_api_clients.binding_project', 'Проект')
+        : (bType === 'task' ? t('admin_api_clients.binding_task', 'Задача') : bType);
+      bindingHtml = '<div class="mt-1"><span class="crm-badge info font-monospace small">'
+        + esc(bLabel + ': ' + bId) + '</span></div>';
+    }
     return '<tr>'
-      + '<td><div class="crm-key-name">' + esc(name) + '</div><div class="crm-entity-id font-monospace small">' + esc(keyDisplay) + '</div></td>'
+      + '<td><div class="crm-key-name">' + esc(name) + '</div><div class="crm-entity-id font-monospace small">' + esc(keyDisplay) + '</div>' + bindingHtml + '</td>'
       + '<td><span class="crm-badge ' + statusClass + '">' + esc(statusLabel) + '</span></td>'
       + '<td>' + scopeChipsHtml(key.scopes, t('admin_api_clients.full_access_short', 'full access')) + '<div class="crm-key-scopes-title small text-muted">' + esc(scopesLabel) + '</div></td>'
       + '<td>' + esc(formatDate(key.created_at)) + '</td>'
@@ -654,6 +664,9 @@ window.CRM.adminApiClients = (function () {
     var ttlSelect = form && form.querySelector('[name="ttl"]');
     if (ttlSelect) ttlSelect.value = '90';
     toggleKeyExpiry();
+    var bindingSelect = form && form.querySelector('[name="bound_resource_type"]');
+    if (bindingSelect) bindingSelect.value = '';
+    toggleKeyResourceBinding();
     var fullBox = document.getElementById('apcKeyFullAccess');
     if (fullBox) fullBox.checked = false;
     toggleKeyScopeBlock();
@@ -668,6 +681,19 @@ window.CRM.adminApiClients = (function () {
     var expiryWrap = document.getElementById('apcKeyExpiryWrap');
     if (!ttlSelect || !expiryWrap) return;
     expiryWrap.classList.toggle('d-none', String(ttlSelect.value || '') !== 'custom');
+  }
+
+  function toggleKeyResourceBinding() {
+    var sel = document.querySelector('#apcKeyForm [name="bound_resource_type"]');
+    var wrap = document.getElementById('apcKeyBoundResourceIdWrap');
+    var input = document.querySelector('#apcKeyForm [name="bound_resource_public_id"]');
+    if (!sel || !wrap) return;
+    var val = String(sel.value || '').trim();
+    wrap.classList.toggle('d-none', val === '');
+    if (input) {
+      input.placeholder = val === 'project' ? 'prj_...' : (val === 'task' ? 'tsk_...' : t('admin_api_clients.placeholder_resource_public_id', 'prj_... или tsk_...'));
+      if (val === '') input.value = '';
+    }
   }
 
   function toggleKeyScopeBlock() {
@@ -722,8 +748,18 @@ window.CRM.adminApiClients = (function () {
     var scopes = fullAccess ? [] : readScopePicker('apcKeyScopesBlock');
     var expiresAt = computeExpiresAt();
     if (expiresAt === null) return;
+    var boundType = String((form.querySelector('[name="bound_resource_type"]') || {}).value || '').trim();
+    var boundId = String((form.querySelector('[name="bound_resource_public_id"]') || {}).value || '').trim();
+    if (boundType !== '' && boundId === '') {
+      notify(t('admin_api_clients.binding_id_required', 'Укажите Public ID ресурса для привязки'), 'warning');
+      return;
+    }
     var body = { name: name, scopes: scopes, full_access: fullAccess };
     if (expiresAt) body.expires_at = expiresAt;
+    if (boundType !== '' && boundId !== '') {
+      body.bound_resource_type = boundType;
+      body.bound_resource_public_id = boundId;
+    }
     var submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
     req('api/v1/api-clients/' + encodeURIComponent(clientId) + '/keys', { method: 'POST', body: body })
@@ -908,6 +944,11 @@ window.CRM.adminApiClients = (function () {
     if (ttlSelect && ttlSelect.dataset.bound !== '1') {
       ttlSelect.addEventListener('change', toggleKeyExpiry);
       ttlSelect.dataset.bound = '1';
+    }
+    var bindingSelect = keyForm && keyForm.querySelector('[name="bound_resource_type"]');
+    if (bindingSelect && bindingSelect.dataset.bound !== '1') {
+      bindingSelect.addEventListener('change', toggleKeyResourceBinding);
+      bindingSelect.dataset.bound = '1';
     }
     var keyFullBox = document.getElementById('apcKeyFullAccess');
     if (keyFullBox && keyFullBox.dataset.bound !== '1') {

@@ -236,8 +236,20 @@ return [
 ## 8. 静态资源与安全规范
 
 - **静态资源:** 支持全局加载 (`assets.css`, `assets.js`) 以及按路由按需加载 (`assets.css_routes`, `assets.js_routes`)。
-- **静态代码审查 (`ModuleCodeValidator`):** 严禁执行系统命令 (`exec`, `passthru`, `system`) 及危险文件写入函数 (`file_put_contents`, `unlink`)。
-- **熔断保护 (`ModuleCircuitBreaker`):** 连续 5 次故障自动开启熔断 (`OPEN`)，60 秒后自动半开 (`HALF_OPEN`) 试探恢复。
+- **共享主机分发:** CSS/JS 通过 `upload/web/module-asset.php?f=...` 输出，避免共享主机上的 `403 Forbidden`。
+
+---
+
+## 9. 数据库迁移与表结构生命周期
+
+迁移文件放在 `api/migrations/` 下，安装/升级时按顺序执行并记录在 `module_migrations` 表中：
+- `001_create_tables.sql`（升级）与 `001_create_tables_rollback.sql`（回滚）
+- `001_init.up.sql`（升级）与 `001_init.down.sql`（回滚）
+
+要求：
+- 迁移必须幂等并兼容 MySQL 8.0+ / MariaDB 10.4+。
+- 不要修改已发布的迁移，新增变更请创建新编号文件。
+- 租户表须包含 `organization_id` 与对应索引；SQL 中不要重复使用同名命名占位符。
 
 ---
 
@@ -247,6 +259,30 @@ return [
 
 - **手动触发队列处理:** `POST /api/v1/modules/queue/tick` 可由管理员触发批次处理。
 - **状态监控与诊断:** `GET /api/v1/modules/diagnostics` 提供队列任务量 (`pending`, `failed`, `paused_legacy`) 与健康日志汇总。
+
+---
+
+## 11. 安全、静态代码验证与故障隔离 (Circuit Breaker)
+
+- **静态代码审查 (`ModuleCodeValidator`):** 严禁执行系统命令 (`eval`, `exec`, `passthru`, `system`, `shell_exec`, `proc_open`, `pcntl_exec`) 及危险文件写入函数 (`file_put_contents`, `unlink`, `rmdir`, `chmod`, `chown`)。
+- **熔断保护 (`ModuleCircuitBreaker`):** 连续 5 次故障自动开启熔断 (`OPEN`)，60 秒后自动半开 (`HALF_OPEN`) 试探恢复。
+- **权限与隔离:** 所有 REST 路由、MCP 工具与后台任务都必须校验 `required_permissions`、`ModuleExecutionContext` 与 `organization_id`。非 root 不得暴露 `cost_rate`、`bill_rate`、`cost_amount`、`bill_amount`。
+- **上传与外呼:** 上传须校验大小、MIME/签名、生成随机文件名并阻止路径穿越/符号链接；外呼须校验 SSRF 并禁用自动重定向 (`CURLOPT_FOLLOWLOCATION = false`)。
+
+---
+
+## 12. 打包、版本管理与远程安装
+
+- 使用根目录包含 `manifest.json` 的扁平 ZIP 包（语义化 `version`、唯一 `name`、权限、路由、静态资源及可选 `mcp_tools`）。
+- 通过 `ModuleRemoteInstaller::installFromUrl()` 从 URL 安装时会执行 SSRF 防护、压缩包路径安全检查以及 `MODULE_SIGNING_KEY` 签名验证（缺失则 fail-closed）。
+- 官方市场包通过 TLS 与 SHA-256 哈希固定校验。
+- 解压后自动设置目录 `0755`、文件 `0644`，并在可用时调用 `opcache_reset()`。
+
+---
+
+## 13. 参考示例模块：Acme Telegram Notifier
+
+完整示例源码与清单结构见 [modules_en.md](modules_en.md)、[modules_ru.md](modules_ru.md) 以及 [examples/modules/](examples/modules/) 目录（包含 `manifest.json`、服务提供者、事件监听、迁移与路由示例）。
 
 ---
 

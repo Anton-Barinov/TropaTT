@@ -309,12 +309,17 @@ Declared in `manifest.json` under `assets`:
 
 ## 9. Database Migrations and Schema Lifecycle
 
-Migrations are located in `api/migrations/`.
+Migrations live in `api/migrations/` and run transactionally during install/upgrade, recorded in `module_migrations`.
 Supported file conventions:
 - `001_create_tables.sql` (up) and `001_create_tables_rollback.sql` (down)
 - `001_init.up.sql` (up) and `001_init.down.sql` (down)
 
-All executions are recorded transactionally in `module_migrations`.
+Guidelines:
+- Keep migrations idempotent and MySQL 8.0+ / MariaDB 10.4+ compatible.
+- Never alter an already released migration; add a new numbered file.
+- Include explicit `organization_id` scoping columns and indexes on tenant-owned tables.
+- Do not rely on `PDO::ATTR_EMULATE_PREPARES` being enabled — use distinct placeholder names in queries.
+- See the detailed Russian reference in [modules_ru.md](modules_ru.md) and the example modules under [examples/modules/](examples/modules/).
 
 ---
 
@@ -332,12 +337,18 @@ All executions are recorded transactionally in `module_migrations`.
 
 - **`ModuleCodeValidator`**: Lexical analysis disallows `eval`, `exec`, `system`, `shell_exec`, `passthru`, `popen`, `proc_open`, `pcntl_exec`, `assert`, `create_function`, `include`, `file_put_contents`, `unlink`, `rmdir`, `chmod`, `chown`, `dl`, `ffi`.
 - **`ModuleCircuitBreaker`**: 5 consecutive failures switch state to `OPEN`, isolating the module. After 60 seconds, `HALF_OPEN` permits trial requests.
+- **Asset Delivery**: Serve CSS/JS via `upload/web/module-asset.php?f=...` to avoid Apache/shared-hosting `403 Forbidden` rules on module directories.
+- **RBAC & Workspace Isolation**: Enforce `required_permissions`, `ModuleExecutionContext`, and `organization_id` scoping on every REST route, MCP tool, and background job. Do not expose `cost_rate`, `bill_rate`, `cost_amount`, or `bill_amount` to non-root actors.
+- **File Uploads & External Calls**: Validate request size, MIME/signature, generated filenames, and deny traversal/symlinks. Outbound HTTP requests must validate URLs against private/loopback IPs (SSRF) and disable automatic redirects (`CURLOPT_FOLLOWLOCATION = false`).
 
 ---
 
 ## 12. Packaging, Versioning, and Remote Installation
 
-Package as a flat ZIP archive containing `manifest.json` at root. Installable via `ModuleRemoteInstaller::installFromUrl()` with SSRF protection.
+- Package as a flat ZIP archive containing `manifest.json` at the archive root (semantic `version`, unique `name`, declared permissions, routes, assets, and optional `mcp_tools`).
+- Direct URL/ZIP installs via `ModuleRemoteInstaller::installFromUrl()` enforce SSRF protection, archive safety checks (no path traversal or symlinks), and `MODULE_SIGNING_KEY` signature verification (fail-closed when missing).
+- Official marketplace packages are verified using TLS + SHA-256 hash pinning.
+- After unpacking, the installer sets `0755` on directories, `0644` on files, and resets OPcache when `opcache_reset()` is available.
 
 ---
 
