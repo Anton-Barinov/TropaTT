@@ -33,6 +33,7 @@ final class McpSafetyPolicyService
             'update_recurring_rule' => 'crm_update_recurring_rule',
         ],
         'crm_people' => [
+            'update_user' => 'crm_update_user',
             'update_team' => 'crm_update_team',
             'update_department' => 'crm_update_department',
         ],

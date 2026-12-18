@@ -2109,7 +2109,7 @@ MD;
                 'payout_rate' => ['type' => 'number'],
                 'token' => ['type' => 'string'],
             ], ['login', 'password']);
-            $tools[] = $this->tool('crm_update_user', 'Update a CRM user by public id.', [
+            $tools[] = $this->tool('crm_update_user', 'Update a CRM user by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'email' => ['type' => 'string'],
                 'full_name' => ['type' => 'string'],
@@ -2121,7 +2121,7 @@ MD;
                 'cost_rate' => ['type' => 'number'],
                 'bill_rate' => ['type' => 'number'],
                 'payout_rate' => ['type' => 'number'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_user', 'Soft-delete a CRM user by public id.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -4289,8 +4289,8 @@ $tools[] = $this->tool(
                 'token' => ['type' => 'string', 'description' => 'Login token factor value.'],
                 'items' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true], 'description' => 'Ordered menu items.'],
                 'team_type' => ['type' => 'string', 'description' => 'Team type: team or department.'],
-                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update_team/update_department.'],
-                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on team and department updates.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update_user/update_team/update_department.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on user, team and department updates.'],
                 'parent_public_id' => ['type' => 'string', 'description' => 'Parent team public_id.'],
                 'manager_user_public_id' => ['type' => 'string', 'description' => 'Team manager user public_id.'],
                 'member_user_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Team member user public_ids.'],
@@ -21730,6 +21730,7 @@ $tools[] = $this->tool(
                     (int)($actor['id'] ?? 0),
                     ((int)($actor['organization_id'] ?? 0)) > 0 ? (int)$actor['organization_id'] : null
                 ),
+                'user' => $this->container->get('service.user')->get($publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;

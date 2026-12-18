@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\User;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -19,7 +20,7 @@ final class UserManagementRepository
         $offset = ($page - 1) * $limit;
 
         $items = $this->buildListQuery($filters)
-            ->select(['users.id', 'users.public_id', 'users.login', 'users.email', 'users.full_name', 'users.locale', 'users.is_active', 'users.is_root', 'users.cost_rate', 'users.bill_rate', 'users.payout_rate', 'users.created_by_user_id', 'users.created_at', 'users.updated_at'])
+            ->select(['users.id', 'users.public_id', 'users.login', 'users.email', 'users.full_name', 'users.locale', 'users.is_active', 'users.is_root', 'users.cost_rate', 'users.bill_rate', 'users.payout_rate', 'users.created_by_user_id', 'users.created_at', 'users.updated_at', 'users.row_version'])
             ->orderBy('created_at', 'DESC')
             ->limit($limit)
             ->offset($offset)
@@ -34,7 +35,7 @@ final class UserManagementRepository
     {
         return (new QueryBuilder($this->pdo))
             ->from('users')
-            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'cost_rate', 'bill_rate', 'payout_rate', 'created_by_user_id', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'cost_rate', 'bill_rate', 'payout_rate', 'created_by_user_id', 'created_at', 'updated_at', 'row_version'])
             ->where('public_id', '=', $publicId)
             ->whereNull('deleted_at')
             ->first();
@@ -44,7 +45,7 @@ final class UserManagementRepository
     {
         return (new QueryBuilder($this->pdo))
             ->from('users')
-            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'cost_rate', 'bill_rate', 'payout_rate', 'created_by_user_id', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'cost_rate', 'bill_rate', 'payout_rate', 'created_by_user_id', 'created_at', 'updated_at', 'row_version'])
             ->where('id', '=', $id)
             ->first();
     }
@@ -105,21 +106,28 @@ final class UserManagementRepository
 
     public function create(array $payload): int
     {
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         return (new QueryBuilder($this->pdo))
             ->from('users')
             ->insertGetId($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
-        return (new QueryBuilder($this->pdo))
+        $set['row_version'] = new Expression('row_version + 1');
+        $query = (new QueryBuilder($this->pdo))
             ->from('users')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
     public function softDelete(string $publicId, string $deletedAt): bool
@@ -132,7 +140,13 @@ final class UserManagementRepository
                 'is_active' => 0,
                 'deleted_at' => $deletedAt,
                 'updated_at' => $deletedAt,
+                'row_version' => new Expression('row_version + 1'),
             ]) > 0;
+    }
+
+    public function getPdo(): PDO
+    {
+        return $this->pdo;
     }
 
     public function roleCodesByUserId(int $userId): array

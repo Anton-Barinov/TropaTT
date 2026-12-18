@@ -161,6 +161,7 @@ final class MigrationManager
             new TeamCommentRowVersionMigration(),
             new ProjectLessonMigration(),
             new RecurringOrganizationRowVersionMigration(),
+            new UserRowVersionMigration(),
         ];
     }
 

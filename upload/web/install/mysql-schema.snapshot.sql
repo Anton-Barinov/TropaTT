@@ -3707,6 +3707,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `avatar_path` varchar(512) DEFAULT NULL,
   `avatar_mime` varchar(64) DEFAULT NULL,
   `avatar_updated_at` datetime DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   UNIQUE KEY `login` (`login`),
@@ -4204,7 +4205,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW()),
 ('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW()),
 ('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW()),
-('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW());
+('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW()),
+('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW());
 
 
 -- Baseline core permissions

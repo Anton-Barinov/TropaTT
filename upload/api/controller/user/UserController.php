@@ -202,7 +202,11 @@ final class UserController extends BaseController
         }
         $actor = $this->organizationScopedActor((array)$auth['user']);
 
-        $input = $this->validatedInput(['email', 'full_name', 'locale', 'cost_rate', 'bill_rate', 'payout_rate', 'is_active', 'password', 'token', 'is_root', 'role_public_ids', 'team_public_id', 'team_public_ids', 'external_role']);
+        $input = $this->validatedInput(['email', 'full_name', 'locale', 'cost_rate', 'bill_rate', 'payout_rate', 'is_active', 'password', 'token', 'is_root', 'role_public_ids', 'team_public_id', 'team_public_ids', 'external_role', 'row_version', 'expected_row_version']);
+        $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'user');
+        if ($precondition !== null) {
+            return $precondition;
+        }
 
         // External guest role (observer/executor) may only be set to the two
         // known portal roles; anything else is rejected instead of silently
@@ -271,6 +275,13 @@ final class UserController extends BaseController
         $result = $service->update((string)$params['public_id'], $input, $actor);
 
         if (!$result['ok']) {
+            if ((string)($result['code'] ?? '') === 'ROW_VERSION_CONFLICT') {
+                $currentVersion = (int)($result['current_row_version'] ?? 0);
+                return $this->rowVersionConflict(
+                    $this->t('common/messages.row_version_conflict'),
+                    $currentVersion > 0 ? ['row_version' => $currentVersion] : null
+                );
+            }
             $status = in_array((string)$result['code'], ['USER_NOT_FOUND'], true) ? 404 : 403;
             return $this->error((string)$result['code'], $this->t('user/messages.update_failed'), $status, ['user' => [(string)$result['code']]]);
         }
