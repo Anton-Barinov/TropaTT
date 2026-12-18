@@ -39,6 +39,12 @@ final class McpSafetyPolicyService
             'update_page' => 'crm_update_knowledge_page',
             'update_space' => 'crm_update_knowledge_space',
         ],
+        'crm_crm' => [
+            'update_client' => 'crm_update_client',
+            'update_counterparty' => 'crm_update_counterparty',
+            'update_company' => 'crm_update_company',
+            'update_contact' => 'crm_update_contact',
+        ],
     ];
 
     /** @var array<string,mixed> */

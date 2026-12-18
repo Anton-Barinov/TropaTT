@@ -178,7 +178,7 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`) support optimistic concurrency control via the integer field `row_version`:
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`) support optimistic concurrency control via the integer field `row_version`:
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.

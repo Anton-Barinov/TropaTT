@@ -884,6 +884,7 @@ CREATE TABLE IF NOT EXISTS `contacts` (
   `updated_at` datetime DEFAULT NULL,
   `user_id` int(11) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_contacts_created_by` (`created_by_user_id`),
@@ -964,6 +965,7 @@ CREATE TABLE IF NOT EXISTS `counterparties` (
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `address_actual` text DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_counterparties_type` (`counterparty_type`),
@@ -4142,7 +4144,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261217_000012_mcp_task_progress', 'Add progress counters to MCP Tasks for status updates on long-running operations', NOW()),
 ('20261217_000013_mcp_task_credential_policy', 'Add encrypted credential policy column to MCP Tasks', NOW()),
 ('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW()),
-('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW());
+('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW()),
+('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW());
 
 
 -- Baseline core permissions

@@ -126,6 +126,10 @@ final class ClientController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'client');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $errors = $this->validateClientPayload($input, false, $current);
         if ($errors !== []) {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, $errors);
@@ -135,6 +139,10 @@ final class ClientController extends BaseController
             $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
         } catch (Throwable $e) {
             throw $e;
+        }
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
         }
         if (!$item) {
             return $this->error('CLIENT_NOT_FOUND', $this->t('client/messages.not_found'), 404, [

@@ -176,7 +176,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案）的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`）的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。

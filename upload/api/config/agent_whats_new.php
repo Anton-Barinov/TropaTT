@@ -5,6 +5,23 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'optimistic-locking-crm-records',
+            'since' => '2026-12-18',
+            'title' => 'Strict optimistic locking for clients, counterparties, companies and contacts',
+            'summary' => 'counterparties and contacts now carry row_version. REST updates accept row_version/expected_row_version/If-Match and API-key updates require it by default; stale writes return 409 ROW_VERSION_CONFLICT with meta.current_row_version. MCP tools crm_update_client/counterparty/company/contact and crm_crm update_client/update_counterparty/update_company/update_contact enforce a positive row_version/expected_row_version or If-Match and return current_row_version on conflicts.',
+            'for_agents' => 'Before updating a client, counterparty, company or contact, read the record with crm_get_client/crm_get_counterparty/crm_get_company/crm_get_contact (or list) and pass its row_version (or expected_row_version/If-Match) on the update. On ROW_VERSION_CONFLICT reload the record, reconcile changes and retry with the new current_row_version instead of overwriting.',
+            'permission' => '',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_update_client',
+                'crm_update_counterparty',
+                'crm_update_company',
+                'crm_update_contact',
+                'crm_crm',
+            ],
+        ],
+        [
             'id' => 'agent-experience-and-playbooks',
             'since' => '2026-12-18',
             'title' => 'Structured transferable experience and built-in MCP engineering playbooks',

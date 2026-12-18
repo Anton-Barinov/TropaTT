@@ -101,9 +101,19 @@ final class CompanyController extends BaseController
         }
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'company');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+
         /** @var CompanyService $service */
         $service = $this->container->get('service.company');
-        $item = $service->update((string)$params['public_id'], $this->request()->allInput(), $authUser['user']);
+        $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$item) {
             return $this->error('COMPANY_NOT_FOUND', $this->t('company/messages.not_found'), 404, [
                 'company' => [$this->t('company/messages.not_found')],

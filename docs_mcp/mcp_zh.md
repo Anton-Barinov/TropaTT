@@ -159,7 +159,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 严格乐观并发
 
-针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，以及 `crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set` 和 `crm_update_estimate_option`。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，`crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set`、`crm_update_estimate_option`，以及 `crm_update_client`、`crm_update_counterparty`、`crm_update_company`、`crm_update_contact` 和 `crm_crm` 对应动作（`update_client`、`update_counterparty`、`update_company`、`update_contact`）。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
 
 ### 破坏性操作审批
 

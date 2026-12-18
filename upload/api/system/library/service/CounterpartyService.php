@@ -107,17 +107,29 @@ final class CounterpartyService
         return $this->get($publicId, $actor) ?? [];
     }
 
-    public function update(string $publicId, array $input, array $actor): array
+    /** @return array<string,mixed>|string */
+    public function update(string $publicId, array $input, array $actor): array|string
     {
         $current = $this->get($publicId, $actor);
         if (!$current) {
             throw new \RuntimeException('COUNTERPARTY_NOT_FOUND');
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($current['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = $this->extractCounterpartySet($input, false);
         if ($set !== []) {
             $set['updated_at'] = gmdate('Y-m-d H:i:s');
-            $this->counterparties->updateByPublicId($publicId, $set, $this->organizationId($actor));
+            $updatedRow = $this->counterparties->updateByPublicId($publicId, $set, $this->organizationId($actor), $expectedRowVersion);
+            if (!$updatedRow && $expectedRowVersion !== null) {
+                return 'ROW_VERSION_CONFLICT';
+            }
             $this->semanticIndex?->removeEntityDocument('counterparty', $publicId);
         }
 

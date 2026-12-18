@@ -121,10 +121,16 @@ final class ContactController extends BaseController
         }
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'contact');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+
         /** @var ContactService $service */
         $service = $this->container->get('service.contact');
         try {
-            $item = $service->update((string)$params['public_id'], $this->request()->allInput(), $authUser['user']);
+            $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
         } catch (Throwable $e) {
             if ($e->getMessage() === 'COMPANY_NOT_FOUND') {
                 return $this->error('COMPANY_NOT_FOUND', $this->t('contact/messages.company_not_found'), 422, [
@@ -142,6 +148,10 @@ final class ContactController extends BaseController
                 ]);
             }
             throw $e;
+        }
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
         }
         if (!$item) {
             return $this->error('CONTACT_NOT_FOUND', $this->t('contact/messages.not_found'), 404, [

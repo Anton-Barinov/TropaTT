@@ -127,6 +127,10 @@ final class CounterpartyController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'counterparty');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $input = $this->normalizeCounterpartyRequisites($input);
         $errors = $this->validateCounterpartyPayload($input, false, $current);
         if ($errors !== []) {
@@ -142,6 +146,10 @@ final class CounterpartyController extends BaseController
                 ]);
             }
             throw $e;
+        }
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
         }
 
         $this->invalidateCache('counterparty');
