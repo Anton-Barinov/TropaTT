@@ -296,7 +296,16 @@ final class AgentRunRunner
                 continue;
             }
             if (!in_array($tool, ['crm_get_current_user', 'crm_get_agent_updates', 'crm_get_task', 'crm_get_project'], true)
-                && !in_array($errorCode, ['VALIDATION_ERROR', 'FORBIDDEN', 'UNAUTHORIZED', 'VERSION_CONFLICT', 'PRECONDITION_REQUIRED'], true)) {
+                && !in_array($errorCode, [
+                    'VALIDATION_ERROR',
+                    'FORBIDDEN',
+                    'UNAUTHORIZED',
+                    'VERSION_CONFLICT',
+                    'ROW_VERSION_CONFLICT',
+                    'PRECONDITION_REQUIRED',
+                    'RESOURCE_KEY_SCOPE_DENIED',
+                    'ROOT_MCP_ACCESS_DENIED',
+                ], true)) {
                 return $this->unknownOutcome($run, $step);
             }
             $maxAttempts = max(1, (int)($step['max_attempts'] ?? 1));
