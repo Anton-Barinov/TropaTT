@@ -137,38 +137,62 @@ final class AgentConfigHealthService
             'unscoped_keys' => 0,
             'root_bound_unscoped_keys' => 0,
             'keys_without_expiry' => 0,
+            'keys_without_resource_binding' => 0,
+            'expired_keys' => 0,
         ];
         if ($this->pdo !== null) {
             try {
                 $stmt = $this->pdo->query(
-                    'SELECT k.scopes AS key_scopes, c.scopes AS client_scopes, k.expires_at, u.is_root AS user_is_root
+                    'SELECT k.scopes AS key_scopes, c.scopes AS client_scopes, k.expires_at, k.bound_resource_public_id, u.is_root AS user_is_root
                      FROM api_keys k
                      JOIN api_clients c ON c.id = k.client_id
                      LEFT JOIN users u ON u.id = k.user_id
                      WHERE k.revoked_at IS NULL AND (c.is_active IS NULL OR c.is_active = 1)'
                 );
-                if ($stmt !== false) {
-                    $keyStats['available'] = true;
-                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                        $keyStats['active_keys']++;
-                        $keyScopes = $this->decodeScopes($row['key_scopes'] ?? null);
-                        $clientScopes = $this->decodeScopes($row['client_scopes'] ?? null);
-                        $unrestricted = $this->isUnrestricted($keyScopes) && $this->isUnrestricted($clientScopes);
-                        if ($unrestricted) {
-                            $keyStats['unscoped_keys']++;
-                            if ((int)($row['user_is_root'] ?? 0) === 1) {
-                                $keyStats['root_bound_unscoped_keys']++;
-                            }
-                        } else {
-                            $keyStats['scoped_keys']++;
+                $hasBindingCol = true;
+            } catch (\Throwable) {
+                $hasBindingCol = false;
+                try {
+                    $stmt = $this->pdo->query(
+                        'SELECT k.scopes AS key_scopes, c.scopes AS client_scopes, k.expires_at, u.is_root AS user_is_root
+                         FROM api_keys k
+                         JOIN api_clients c ON c.id = k.client_id
+                         LEFT JOIN users u ON u.id = k.user_id
+                         WHERE k.revoked_at IS NULL AND (c.is_active IS NULL OR c.is_active = 1)'
+                    );
+                } catch (\Throwable) {
+                    $stmt = false;
+                }
+            }
+            if ($stmt !== false) {
+                $keyStats['available'] = true;
+                $nowTs = time();
+                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    $keyStats['active_keys']++;
+                    $keyScopes = $this->decodeScopes($row['key_scopes'] ?? null);
+                    $clientScopes = $this->decodeScopes($row['client_scopes'] ?? null);
+                    $unrestricted = $this->isUnrestricted($keyScopes) && $this->isUnrestricted($clientScopes);
+                    if ($unrestricted) {
+                        $keyStats['unscoped_keys']++;
+                        if ((int)($row['user_is_root'] ?? 0) === 1) {
+                            $keyStats['root_bound_unscoped_keys']++;
                         }
-                        if (trim((string)($row['expires_at'] ?? '')) === '') {
-                            $keyStats['keys_without_expiry']++;
+                    } else {
+                        $keyStats['scoped_keys']++;
+                    }
+                    $expRaw = trim((string)($row['expires_at'] ?? ''));
+                    if ($expRaw === '') {
+                        $keyStats['keys_without_expiry']++;
+                    } else {
+                        $expTs = strtotime($expRaw . ' UTC');
+                        if ($expTs !== false && $expTs <= $nowTs) {
+                            $keyStats['expired_keys']++;
                         }
                     }
+                    if (!$hasBindingCol || trim((string)($row['bound_resource_public_id'] ?? '')) === '') {
+                        $keyStats['keys_without_resource_binding']++;
+                    }
                 }
-            } catch (\Throwable) {
-                $keyStats['available'] = false;
             }
         }
         if ($keyStats['available'] && $keyStats['unscoped_keys'] > 0) {

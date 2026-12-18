@@ -114,6 +114,16 @@
           <th data-i18n="agent_observability.th_actions"><?= htmlspecialchars($t('agent_observability.th_actions', 'Действия'), ENT_QUOTES, 'UTF-8') ?></th>
         </tr></thead><tbody id="obsDurableRunsBody"></tbody></table></div>
       </details>
+      <details class="crm-card crm-section-card crm-observability-panel mt-3" open>
+        <summary data-i18n="agent_observability.config_risks_title"><?= htmlspecialchars($t('agent_observability.config_risks_title', 'Риски конфигурации и API-ключей'), ENT_QUOTES, 'UTF-8') ?></summary>
+        <div id="obsConfigHealthMeta" class="small text-muted px-2 pt-2"></div>
+        <div class="table-responsive"><table class="table crm-table mb-0"><thead><tr>
+          <th data-i18n="agent_observability.th_check"><?= htmlspecialchars($t('agent_observability.th_check', 'Проверка'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_value"><?= htmlspecialchars($t('agent_observability.th_value', 'Значение'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_status"><?= htmlspecialchars($t('agent_observability.th_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></th>
+        </tr></thead><tbody id="obsConfigHealthBody"></tbody></table></div>
+        <div id="obsConfigWarningsWrap" class="p-2 d-none"></div>
+      </details>
     </main>
   </div>
 </div>

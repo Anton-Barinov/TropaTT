@@ -214,6 +214,110 @@ window.CRM.observability = (function () {
       });
   }
 
+  function isRunExpired(run) {
+    var st = String((run && run.status) || '');
+    if (st === 'completed' || st === 'failed' || st === 'cancelled') return false;
+    var raw = String((run && run.expires_at) || '').trim();
+    if (!raw) return false;
+    var iso = raw.indexOf('T') !== -1 ? raw : raw.replace(' ', 'T') + 'Z';
+    var ts = Date.parse(iso);
+    return !isNaN(ts) && ts <= Date.now();
+  }
+
+  function renderStepsDetail(detailCell, steps) {
+    clear(detailCell);
+    if (!Array.isArray(steps) || !steps.length) {
+      var empty = document.createElement('div');
+      empty.className = 'small text-muted p-2';
+      empty.textContent = obsT('steps_empty', 'No step metadata available.');
+      detailCell.appendChild(empty);
+      return;
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'table-responsive p-2 bg-light-subtle';
+    var tbl = document.createElement('table');
+    tbl.className = 'table table-sm mb-0';
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    [
+      obsT('th_step_index', '#'),
+      obsT('th_tool', 'Tool'),
+      obsT('th_status', 'Status'),
+      obsT('th_attempts', 'Attempts'),
+      obsT('th_error_code', 'Error'),
+      obsT('th_approval', 'Approval')
+    ].forEach(function (label) {
+      var th = document.createElement('th');
+      th.textContent = label;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    tbl.appendChild(thead);
+    var tb = document.createElement('tbody');
+    steps.forEach(function (s) {
+      var tr = document.createElement('tr');
+      var errCode = s && s.error && s.error.code ? String(s.error.code) : '—';
+      var vals = [
+        String(Number((s && s.step_index) || 0) + 1),
+        String((s && s.tool) || '—'),
+        String((s && s.status) || '—'),
+        String(Number((s && s.attempts) || 0)) + '/' + String(Number((s && s.max_attempts) || 1)),
+        errCode
+      ];
+      vals.forEach(function (v, idx) {
+        var td = document.createElement('td');
+        if (idx === 1 || idx === 4) td.className = 'font-monospace small';
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      var apTd = document.createElement('td');
+      var apId = s && s.approval_public_id ? String(s.approval_public_id).trim() : '';
+      if (apId) {
+        var link = document.createElement('a');
+        link.className = 'font-monospace small';
+        link.href = 'index.php?route=approvals';
+        link.textContent = apId;
+        apTd.appendChild(link);
+      } else {
+        apTd.textContent = '—';
+      }
+      tr.appendChild(apTd);
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    detailCell.appendChild(wrap);
+  }
+
+  function toggleRunSteps(publicId, tr, btn) {
+    if (!publicId || !tr || !tr.parentNode) return;
+    var next = tr.nextSibling;
+    if (next && next.classList && next.classList.contains('obs-steps-row') && next.getAttribute('data-run-id') === publicId) {
+      next.parentNode.removeChild(next);
+      if (btn) btn.textContent = obsT('runs_action_steps', 'Steps');
+      return;
+    }
+    var detailTr = document.createElement('tr');
+    detailTr.className = 'obs-steps-row';
+    detailTr.setAttribute('data-run-id', publicId);
+    var detailTd = document.createElement('td');
+    detailTd.colSpan = 6;
+    detailTd.className = 'p-0';
+    detailTd.textContent = obsT('loading_panel', 'Loading...');
+    detailTr.appendChild(detailTd);
+    tr.parentNode.insertBefore(detailTr, tr.nextSibling);
+    if (btn) btn.textContent = obsT('runs_action_hide_steps', 'Hide');
+    apiRequest('api/v1/agent-runs/' + encodeURIComponent(publicId), { noCache: true })
+      .then(function (envelope) {
+        var run = envelope && envelope.data && envelope.data.run ? envelope.data.run : {};
+        renderStepsDetail(detailTd, run.steps || []);
+      })
+      .catch(function (error) {
+        detailTd.className = 'small text-danger p-2';
+        detailTd.textContent = error && error.message ? String(error.message) : obsT('error_generic', 'Operation failed');
+      });
+  }
+
   function renderRuns(items) {
     var body = byId('obsDurableRunsBody');
     if (!body) return;
@@ -224,6 +328,7 @@ window.CRM.observability = (function () {
     clear(body);
     items.forEach(function (run) {
       var tr = document.createElement('tr');
+      var expired = isRunExpired(run);
       var idCell = document.createElement('td');
       var titleDiv = document.createElement('div');
       titleDiv.textContent = String(run.title || '—');
@@ -235,7 +340,15 @@ window.CRM.observability = (function () {
       tr.appendChild(idCell);
 
       var statusCell = document.createElement('td');
-      statusCell.textContent = String(run.status || '—');
+      var stSpan = document.createElement('span');
+      stSpan.textContent = String(run.status || '—');
+      statusCell.appendChild(stSpan);
+      if (expired) {
+        var expBadge = document.createElement('span');
+        expBadge.className = 'crm-badge warning ms-1 small';
+        expBadge.textContent = obsT('runs_badge_expired', 'expired');
+        statusCell.appendChild(expBadge);
+      }
       tr.appendChild(statusCell);
 
       var stepCell = document.createElement('td');
@@ -257,25 +370,78 @@ window.CRM.observability = (function () {
       var st = String(run.status || '');
       var rv = Number(run.row_version || 1);
       var pid = String(run.public_id || '');
-      function addBtn(label, action) {
+      function addBtn(label, handler) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-sm crm-btn-secondary';
         btn.textContent = label;
-        btn.addEventListener('click', function () { runAction(pid, action, rv, btn); });
+        btn.addEventListener('click', function () { handler(btn); });
         actCell.appendChild(btn);
       }
-      if (st === 'pending' || st === 'waiting_approval' || st === 'running') {
-        addBtn(obsT('runs_action_tick', 'Tick'), 'tick');
-        addBtn(obsT('runs_action_cancel', 'Cancel'), 'cancel');
+      addBtn(obsT('runs_action_steps', 'Steps'), function (btn) { toggleRunSteps(pid, tr, btn); });
+      if (!expired && (st === 'pending' || st === 'waiting_approval' || st === 'running')) {
+        addBtn(obsT('runs_action_tick', 'Tick'), function (btn) { runAction(pid, 'tick', rv, btn); });
+        addBtn(obsT('runs_action_cancel', 'Cancel'), function (btn) { runAction(pid, 'cancel', rv, btn); });
       } else if (st === 'failed' || st === 'cancelled') {
-        addBtn(obsT('runs_action_retry', 'Retry'), 'retry');
-      } else {
-        actCell.textContent = '—';
+        addBtn(obsT('runs_action_retry', 'Retry'), function (btn) { runAction(pid, 'retry', rv, btn); });
       }
       tr.appendChild(actCell);
       body.appendChild(tr);
     });
+  }
+
+  function loadConfigHealth() {
+    var body = byId('obsConfigHealthBody');
+    if (!body) return Promise.resolve();
+    var meta = byId('obsConfigHealthMeta');
+    var warnWrap = byId('obsConfigWarningsWrap');
+    return apiRequest('api/v1/health/agent-config', { noCache: true })
+      .then(function (envelope) {
+        var cfg = envelope && envelope.data && envelope.data.config ? envelope.data.config : {};
+        var checks = cfg.checks || {};
+        var keys = checks.scoped_api_keys || checks.api_keys || {};
+        if (meta) {
+          meta.textContent = (cfg.profile ? String(cfg.profile) + ' · ' : '') + String(cfg.status || 'unknown');
+        }
+        clear(body);
+        var rows = [
+          [obsT('cfg_active_keys', 'Active API keys'), String(Number(keys.active_keys || 0)), 'info'],
+          [obsT('cfg_unscoped_keys', 'Unscoped active keys'), String(Number(keys.unscoped_keys || 0)), Number(keys.unscoped_keys || 0) > 0 ? 'warning' : 'ok'],
+          [obsT('cfg_keys_no_expiry', 'Active keys without TTL'), String(Number(keys.keys_without_expiry || 0)), Number(keys.keys_without_expiry || 0) > 0 ? 'warning' : 'ok'],
+          [obsT('cfg_keys_no_binding', 'Active keys without resource binding'), String(Number(keys.keys_without_resource_binding || 0)), Number(keys.keys_without_resource_binding || 0) > 0 ? 'warning' : 'ok'],
+          [obsT('cfg_keys_expired', 'Expired unrevoked keys'), String(Number(keys.expired_keys || 0)), Number(keys.expired_keys || 0) > 0 ? 'warning' : 'ok']
+        ];
+        rows.forEach(function (r) {
+          var tr = document.createElement('tr');
+          var c1 = document.createElement('td'); c1.textContent = r[0];
+          var c2 = document.createElement('td'); c2.className = 'font-monospace'; c2.textContent = r[1];
+          var c3 = document.createElement('td');
+          var b = document.createElement('span');
+          b.className = 'crm-badge ' + (r[2] === 'warning' ? 'warning' : (r[2] === 'ok' ? 'success' : 'info'));
+          b.textContent = r[2] === 'warning' ? obsT('cfg_status_risk', 'risk') : (r[2] === 'ok' ? obsT('cfg_status_ok', 'ok') : obsT('cfg_status_info', 'info'));
+          c3.appendChild(b);
+          tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+          body.appendChild(tr);
+        });
+        if (warnWrap) {
+          var warnings = Array.isArray(cfg.warnings) ? cfg.warnings : [];
+          clear(warnWrap);
+          if (!warnings.length) {
+            warnWrap.classList.add('d-none');
+          } else {
+            warnWrap.classList.remove('d-none');
+            warnings.forEach(function (w) {
+              var div = document.createElement('div');
+              div.className = 'small text-muted mb-1';
+              div.textContent = '[' + String(w.severity || 'warning') + '] ' + String(w.code || '') + ': ' + String(w.message || '');
+              warnWrap.appendChild(div);
+            });
+          }
+        }
+      })
+      .catch(function (error) {
+        emptyRow(body, 3, error && error.message ? String(error.message) : obsT('error_load', 'Could not load'));
+      });
   }
 
   function loadRuns() {
@@ -325,7 +491,7 @@ window.CRM.observability = (function () {
       });
     }
     var refresh = byId('obsRefreshBtn');
-    if (refresh) refresh.addEventListener('click', function () { load(); loadRuns(); });
+    if (refresh) refresh.addEventListener('click', function () { load(); loadRuns(); loadConfigHealth(); });
     var jsonBtn = byId('obsExportJsonBtn');
     if (jsonBtn) jsonBtn.addEventListener('click', function () { exportTelemetry('json'); });
     var csvBtn = byId('obsExportCsvBtn');
@@ -336,10 +502,11 @@ window.CRM.observability = (function () {
     if (runsRefresh) runsRefresh.addEventListener('click', loadRuns);
     load();
     loadRuns();
+    loadConfigHealth();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { load: load, loadRuns: loadRuns, exportTelemetry: exportTelemetry };
+  return { load: load, loadRuns: loadRuns, loadConfigHealth: loadConfigHealth, exportTelemetry: exportTelemetry };
 })();
