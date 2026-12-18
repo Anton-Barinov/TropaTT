@@ -264,7 +264,7 @@ TropaTT works for anyone managing clients and executing work — regardless of t
 
 **Agent experience & team lessons.** Record structured experience episodes (context, action, expected/actual result, outcome, reusable lesson, transfer keys, tags, confidence and applicability feedback) in the owner- and workspace-isolated Agent experience workspace (`route=agent-experience`, REST `/api/v1/agent-experience`, MCP `crm_agent_experience`). Promote an episode into a moderated project lesson (`route=project-lessons`, REST `/api/v1/projects/{project_public_id}/lessons`, MCP `crm_project_lesson`): project members propose lessons, project moderators approve or reject them with a note, approved lessons are visible to the project team, and the author can keep an optional provenance link to their own experience episode. Episodes and lessons detect duplicate candidates, support moderator/owner merges that supersede duplicates, expose decay/freshness lifecycle and quality metrics (stale/duplicate/stale-approved/link coverage), and lessons can link an accessible task in the same project.
 
-**Custom MCP playbooks & Agent Card.** Workspace administrators can publish custom MCP prompt playbooks (`route=admin-agent-playbooks`, REST `/api/v1/admin/agent-playbooks`) alongside five built-in engineering playbooks via `prompts/list` and `prompts/get`; every playbook change is versioned with line diffs and restore. Agent discovery uses the A2A Agent Card at `/.well-known/agent-card.json` (v0.3 schema) and OAuth 2.1 protected-resource / authorization-server metadata.
+**Custom MCP playbooks & Agent Card.** Workspace administrators can publish custom MCP prompt playbooks (`route=admin-agent-playbooks`, REST `/api/v1/admin/agent-playbooks`) alongside five built-in engineering playbooks via `prompts/list` and `prompts/get`; every playbook change is versioned with line diffs and restore. The MCP observability dashboard (`route=admin-agent-observability`, `GET /api/v1/ops/agent-observability`) shows runs, lock conflicts, AI token spend estimates and async tasks, with bounded JSON/CSV telemetry export; CLI benchmarks cover the MCP catalog and representative database queries. Agent discovery uses the A2A Agent Card at `/.well-known/agent-card.json` (v0.3 schema) and OAuth 2.1 protected-resource / authorization-server metadata.
 
 **Personal planning.** My Day and My Week views — for both solo prioritization and team coordination. AI-generated plans based on your actual tasks, deadlines, and calendar.
 
@@ -423,7 +423,7 @@ TropaTT's automation and API are production-grade. Built for teams that need the
 - **API clients and keys** — programmatic access with scoped permissions.
 - **Background jobs** — scheduled and queued for imports, exports, AI workflows.
 - **Module system** — extend business logic without touching core. 19 CLI commands.
-- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1061 core route records / 1216 method-level operations; modules add their own).
+- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1063 core route records / 1218 method-level operations; modules add their own).
 - **Zero Documentation Drift** — release gate strictly enforces 100% parity between routes.php and API documentation.
 - **OpenAPI 3.1 spec** — generated from route config, never out of sync with reality.
 - **Agent-native REST APIs** — structured experience (`/api/v1/agent-experience`), project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and the A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -578,7 +578,7 @@ No. TropaTT removes vendor-side limits, not physics. Performance depends on PHP 
 Yes. TropaTT is released under the AGPL-3.0 license. You are free to use it commercially for your business, agency, and clients with zero fees.
 
 **API access?**
-Generated REST API endpoints (1061 core route records / 1216 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
+Generated REST API endpoints (1063 core route records / 1218 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
 
 **Can I customize it?**
 Yes. PHP/MySQL stack, modules, REST API, webhooks, workflow rules, custom fields, roles, permissions.
@@ -595,7 +595,7 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 
 | Metric | Value |
 |---|---|
-| API endpoints | 1061 core route records (1216 method-level operations; installed modules add their own routes) |
+| API endpoints | 1063 core route records (1218 method-level operations; installed modules add their own routes) |
 | MCP tools | 746 tools + 9 resources + 5 built-in prompts/workspace custom playbooks — Model Context Protocol server for AI agents (62-tool default `core` profile, including SDD workflow and `crm_get_agent_updates`) |
 | Spec-driven development | Living specifications + change proposals with ADDED/MODIFIED/REMOVED deltas, conflict-safe atomic archive, task checklists, Markdown import/export, web UI, REST API and MCP |
 | Web routes | 80 routes |
@@ -908,7 +908,7 @@ TropaTT подходит всем, кто управляет клиентами 
 
 **Опыт агентов и командные уроки.** Записывайте структурированные эпизоды опыта (контекст, действие, ожидаемый/фактический результат, вывод, ключи переноса, теги, уверенность и оценку применимости) в изолированном по workspace и владельцу разделе «Опыт агентов» (`route=agent-experience`, REST `/api/v1/agent-experience`, MCP `crm_agent_experience`). Превращайте эпизод в модерируемый урок проекта (`route=project-lessons`, REST `/api/v1/projects/{project_public_id}/lessons`, MCP `crm_project_lesson`): участники проекта предлагают уроки, модераторы проекта одобряют или отклоняют их с комментарием, одобренные уроки видны команде проекта, а автор может сохранить необязательную ссылку на свой исходный эпизод опыта. Эпизоды и уроки находят кандидатов в дубликаты, поддерживают объединение с заменой дубликата, отдают decay/freshness жизненный цикл и метрики качества (устаревшие, дубликаты, покрытие ссылками), а урок может ссылаться на доступную задачу того же проекта.
 
-**Пользовательские MCP-плейбуки и Agent Card.** Администраторы рабочего пространства публикуют собственные MCP-плейбуки (`route=admin-agent-playbooks`, REST `/api/v1/admin/agent-playbooks`) вместе с пятью встроенными инженерными плейбуками через `prompts/list` и `prompts/get`; каждое изменение плейбука версионируется с построчным diff и восстановлением. Для обнаружения агентов используются A2A Agent Card `/.well-known/agent-card.json` (схема v0.3) и метаданные OAuth 2.1 protected-resource / authorization-server.
+**Пользовательские MCP-плейбуки и Agent Card.** Администраторы рабочего пространства публикуют собственные MCP-плейбуки (`route=admin-agent-playbooks`, REST `/api/v1/admin/agent-playbooks`) вместе с пятью встроенными инженерными плейбуками через `prompts/list` и `prompts/get`; каждое изменение плейбука версионируется с построчным diff и восстановлением. Дашборд наблюдаемости MCP (`route=admin-agent-observability`, `GET /api/v1/ops/agent-observability`) показывает запуски, конфликты блокировки, оценку расходов AI по токенам и асинхронные задачи, поддерживает ограниченный экспорт телеметрии JSON/CSV; CLI-бенчмарки измеряют каталог MCP и репрезентативные запросы БД. Для обнаружения агентов используются A2A Agent Card `/.well-known/agent-card.json` (схема v0.3) и метаданные OAuth 2.1 protected-resource / authorization-server.
 
 **Персональное планирование.** «Мой день» и «Моя неделя» — для индивидуальной и командной приоритизации. AI-планы на день и неделю на основе ваших реальных задач, сроков и календаря.
 
@@ -1067,7 +1067,7 @@ AI-анализ идей · Декомпозиция задач · План на
 - **API-клиенты и ключи** — программный доступ с точечными правами (scopes).
 - **Фоновые задачи** — очереди импорта, экспорта, уведомлений и ИИ-обработки.
 - **Модульная система** — расширение логики без вмешательства в ядро, 19 консольных команд.
-- **Сгенерированные эндпоинты REST API** — 1061 запись маршрутов ядра (1216 операций на уровне методов; модули добавляют свои).
+- **Сгенерированные эндпоинты REST API** — 1063 запись маршрутов ядра (1218 операций на уровне методов; модули добавляют свои).
 - **Контроль документации (Zero Drift)** — строгий гейт CI, гарантирующий 100% соответствие кода и документации.
 - **Спецификация OpenAPI 3.1** — актуальная автогенерируемая схема API.
 - **Агентные REST API** — структурированный опыт (`/api/v1/agent-experience`), уроки проектов (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), пользовательские плейбуки (`/api/v1/admin/agent-playbooks`), метаданные OAuth 2.1 и A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -1225,7 +1225,7 @@ TropaTT полностью открыта. Разворачивайте сист
 
 | Метрика | Значение |
 |---|---|
-| API эндпоинты | 1061 запись маршрутов ядра (1216 операций на уровне методов; установленные модули добавляют свои) |
+| API эндпоинты | 1063 запись маршрутов ядра (1218 операций на уровне методов; установленные модули добавляют свои) |
 | MCP инструменты | 746 инструментов + 9 ресурсов + 5 встроенных промптов/пользовательские playbook-промпты — сервер Model Context Protocol для ИИ-агентов (62-инструментальный профиль `core` по умолчанию, включая SDD workflow и `crm_get_agent_updates`) |
 | Spec-driven development | Живые спецификации и предложения изменений с дельтами ADDED/MODIFIED/REMOVED, конфликтобезопасный атомарный архив, задачи, импорт/экспорт Markdown, веб-UI, REST API и MCP |
 | Веб-маршруты | 80 маршрутов |
@@ -1537,7 +1537,7 @@ TropaTT 专为管理客户资源并执行业务交付的各类组织量身打造
 
 **代理经验与团队课程。** 在按工作空间与所有者隔离的“代理经验”工作区（`route=agent-experience`、REST `/api/v1/agent-experience`、MCP `crm_agent_experience`）记录结构化经验条目（情境、动作、预期/实际结果、结论、迁移键、标签、置信度与适用性反馈）。可将条目提交为带审核的项目课程（`route=project-lessons`、REST `/api/v1/projects/{project_public_id}/lessons`、MCP `crm_project_lesson`）：项目成员提交课程，项目审核人批准或拒绝并填写意见，已批准课程对项目团队可见，作者还可保留指向自己经验条目的可选来源关联。 经验与课程可发现重复候选、支持合并并将重复项标记为已替代，提供衰减/新鲜度生命周期与质量指标（过期、重复、过期已批准与关联覆盖率），课程还可关联同一项目中可访问的任务。
 
-**自定义 MCP playbook 与 Agent Card。** 工作空间管理员可通过 `prompts/list` 与 `prompts/get` 发布自定义 MCP 提示词 playbook（`route=admin-agent-playbooks`、REST `/api/v1/admin/agent-playbooks`），与 5 个内置工程 playbook 并存；每次修改都会保存版本历史、支持行级差异与恢复。智能体发现使用 A2A Agent Card `/.well-known/agent-card.json`（v0.3 模式）及 OAuth 2.1 protected-resource / authorization-server 元数据。
+**自定义 MCP playbook 与 Agent Card。** 工作空间管理员可通过 `prompts/list` 与 `prompts/get` 发布自定义 MCP 提示词 playbook（`route=admin-agent-playbooks`、REST `/api/v1/admin/agent-playbooks`），与 5 个内置工程 playbook 并存；每次修改都会保存版本历史、支持行级差异与恢复。 MCP 可观测性面板（`route=admin-agent-observability`、`GET /api/v1/ops/agent-observability`）显示运行、锁冲突、AI Token 费用估算和异步任务，并支持有界 JSON/CSV 遥测导出；CLI 基准测试覆盖 MCP 目录和代表性数据库查询。智能体发现使用 A2A Agent Card `/.well-known/agent-card.json`（v0.3 模式）及 OAuth 2.1 protected-resource / authorization-server 元数据。
 
 **个人规划（My Day / My Week）。** “我的今日”与“我的本周”视图 —— 兼顾个人执行专注与跨团队协同。AI 基于真实任务截止时间与日历排期，自动提炼每日执行重点。
 
@@ -1694,7 +1694,7 @@ TropaTT 具备企业级的自动化与系统集成能力，专为融入复杂的
 - **API 客户端与令牌** — 支持基于 Scope 细粒度权限的第三方系统接入凭证管理。
 - **后台异步调度中心** — 稳定处理大批量数据导入导出、消息队列与 AI 耗时计算。
 - **模块化插件架构** — 保持核心微内核纯净，通过 19 个命令行指令快捷扩展业务逻辑。
-- **标准化 REST API 矩阵** — 核心共 1061 条路由定义（按方法计 1216 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
+- **标准化 REST API 矩阵** — 核心共 1063 条路由定义（按方法计 1218 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
 - **文档零漂移保障机制（Zero Documentation Drift）** — CI 发布门禁严格校验路由代码与技术文档的 100% 同步。
 - **OpenAPI 3.1 规范** — 根据实际路由配置全自动生成机器可读的 OpenAPI 规范定义。
 - **面向智能体的 REST API** — 结构化经验（`/api/v1/agent-experience`）、项目课程（`/api/v1/projects/{project_public_id}/lessons`、`/api/v1/project-lessons/{public_id}`）、自定义 playbook（`/api/v1/admin/agent-playbooks`）、OAuth 2.1 元数据及 A2A Agent Card（`/.well-known/agent-card.json`、`/api/v1/agent-card`）。
@@ -1852,7 +1852,7 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 
 | 核心指标 | 数据详情 |
 |---|---|
-| API 接口规模 | 核心 1061 条路由定义（按方法计 1216 个操作；已安装模块可追加路由） |
+| API 接口规模 | 核心 1063 条路由定义（按方法计 1218 个操作；已安装模块可追加路由） |
 | MCP 智能体工具 | 746 个原生工具 + 9 个数据资源 + 5 个内置提示词/工作空间自定义 playbook —— 面向自主 AI 代理的标准通信底座（默认 `core` 配置文件 62 个工具，含 SDD 工作流与 `crm_get_agent_updates`） |
 | 规范驱动开发 | 活跃规范与变更提案、ADDED/MODIFIED/REMOVED 需求增量、冲突安全原子归档、任务清单、Markdown 导入导出、Web UI、REST API 与 MCP |
 | Web 前端路由 | 80 条路由 |

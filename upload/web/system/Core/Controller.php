@@ -75,6 +75,7 @@ abstract class Controller
         'agent_experience',
         'project_lessons',
         'agent_playbooks',
+        'agent_observability',
         'docs',
         'recurring',
         'recycle_bin',

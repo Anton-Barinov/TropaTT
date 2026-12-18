@@ -53,6 +53,8 @@ return [
         'get_ops_metrics' => ['mode' => 'all', 'permissions' => ['settings.manage']],
         'get_ops_system' => ['mode' => 'all', 'permissions' => ['settings.manage']],
         'get_agent_config_health' => ['mode' => 'all', 'permissions' => ['settings.manage']],
+        'get_agent_observability' => ['mode' => 'any', 'permissions' => ['logs.view', 'settings.manage']],
+        'export_agent_telemetry' => ['mode' => 'any', 'permissions' => ['logs.view', 'settings.manage']],
         'get_setting' => ['mode' => 'all', 'permissions' => ['settings.manage']],
         'install_module' => ['mode' => 'all', 'permissions' => ['module.install']],
         'issue_api_client_key' => ['mode' => 'all', 'permissions' => ['api_client.manage']],

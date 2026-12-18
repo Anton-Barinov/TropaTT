@@ -60,6 +60,9 @@ jobs:
       - name: Migration and installer snapshot contract
         run: php upload/api/scripts/migration_contract_check.php
 
+      - name: MCP catalog load benchmark smoke
+        run: php upload/api/scripts/benchmark_mcp_catalog.php --iterations=3 --max-avg-ms=5000
+
   mysql-smoke:
     name: MySQL snapshot, migrations and API fixtures
     runs-on: ubuntu-latest

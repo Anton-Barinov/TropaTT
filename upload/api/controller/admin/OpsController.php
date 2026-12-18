@@ -10,6 +10,7 @@ use Api\System\Library\Module\ModuleJobDispatcher;
 use Api\System\Library\Service\ExportService;
 use Api\System\Library\Service\ImportService;
 use Api\System\Library\Service\NotificationPushService;
+use Api\System\Library\Service\AgentObservabilityService;
 use Api\System\Library\Service\OpsService;
 use Api\System\Library\Service\WebhookService;
 
@@ -294,5 +295,83 @@ final class OpsController extends BaseController
         $payload = $service->metrics();
 
         return $this->success('OPS_METRICS', $this->t('admin/messages.ops_system'), $payload);
+    }
+
+    public function observability(): \Api\System\Library\Http\JsonResponse
+    {
+        if (($contextError = $this->rejectInvalidOrganizationContext()) !== null) {
+            return $contextError;
+        }
+        if (!$this->canViewObservability()) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $input = $this->request()->allInput();
+        $hours = isset($input['hours']) && is_numeric($input['hours']) ? (int)$input['hours'] : 24;
+        $actor = $this->organizationScopedActor((array)($this->user()['user'] ?? []));
+        $payload = $this->observabilityService()->dashboard($actor, $hours);
+        return $this->success('OPS_OBSERVABILITY', $this->t('admin/messages.ops_system'), $payload);
+    }
+
+    public function exportObservability(): \Api\System\Library\Http\JsonResponse|\Api\System\Library\Http\RawDownloadResponse
+    {
+        if (($contextError = $this->rejectInvalidOrganizationContext()) !== null) {
+            return $contextError;
+        }
+        if (!$this->canViewObservability()) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $input = $this->request()->allInput();
+        $actor = $this->organizationScopedActor((array)($this->user()['user'] ?? []));
+        $result = $this->observabilityService()->export($actor, $input);
+        if (isset($result['error'])) {
+            $code = (string)$result['error'];
+            return $this->error($code, $this->t('common/messages.validation_error'), 422);
+        }
+        $filename = preg_replace('/[^A-Za-z0-9._-]/', '', (string)($result['filename'] ?? 'telemetry.json')) ?: 'telemetry.json';
+        return new \Api\System\Library\Http\RawDownloadResponse(
+            (string)($result['content'] ?? ''),
+            200,
+            [
+                'Content-Type' => (string)($result['content_type'] ?? 'application/octet-stream'),
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Cache-Control' => 'no-store',
+            ]
+        );
+    }
+
+    private function canViewObservability(): bool
+    {
+        if ($this->isRoot()) {
+            return true;
+        }
+        $auth = $this->user();
+        if (!$auth || !isset($auth['user'])) {
+            return false;
+        }
+        if (!$this->container->has('service.authz')) {
+            return false;
+        }
+        $authz = $this->container->get('service.authz');
+        if (!is_object($authz) || !method_exists($authz, 'hasAnyPermissions')) {
+            return false;
+        }
+        return (bool)$authz->hasAnyPermissions((array)$auth['user'], ['logs.view', 'settings.manage']);
+    }
+
+    private function observabilityService(): AgentObservabilityService
+    {
+        if ($this->container->has('service.agent_observability')) {
+            $service = $this->container->get('service.agent_observability');
+            if ($service instanceof AgentObservabilityService) {
+                return $service;
+            }
+        }
+        $pdo = $this->container->get('db.pdo');
+        $settings = $this->container->has('service.setting') ? $this->container->get('service.setting') : null;
+        return new AgentObservabilityService(
+            $pdo,
+            new \Api\System\Library\Service\McpLedgerService($pdo),
+            $settings instanceof \Api\System\Library\Service\SettingService ? $settings : null
+        );
     }
 }

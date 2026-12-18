@@ -180,7 +180,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 审计与错误处理
 
-包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`、`oauth_client_id`）。每次 MCP 工具调用还会写入带索引的 `mcp_action_ledger` 表（actor、credential、workspace、OAuth 客户端、transport、tool/action、参数哈希、状态、结果/错误码、`dry_run`、approval id、request/correlation id、耗时）；绝不保存原始参数值或密钥。保留期由 `CRM_MCP_LEDGER_RETENTION_DAYS`（默认 30，范围 1–365）控制，过期行会惰性清理。仅 root 可用的 `crm_list_mcp_activity`（权限 `logs.view`；过滤 `tool`、`actor_public_id`、`organization_public_id`、`status`、`result_code`、`from`、`to`、`limit`、`page`）可查询该日志，`crm_get_ops_metrics` / `GET /api/v1/ops/metrics` 包含 `metrics.mcp_24h` 摘要（调用数、错误数、错误率、限流、审批、dry-run、耗时均值/p95、热门工具、最近错误）。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。
+包括 MCP 调用在内的所有 HTTP 请求都会记录到 `request_logs`，其中包含不含敏感信息的 `mcp` 摘要：JSON-RPC method、tool、mega-tool action、规范化参数的 SHA-256、每次调用的 `is_error`/错误码以及安全控制元数据（`dry_run`、`approval_public_id`）。摘要还记录 `auth` 身份（`transport`、`actor_public_id`、`api_key_public_id`、`organization_public_id`、`oauth_client_id`）。每次 MCP 工具调用还会写入带索引的 `mcp_action_ledger` 表（actor、credential、workspace、OAuth 客户端、transport、tool/action、参数哈希、状态、结果/错误码、`dry_run`、approval id、request/correlation id、耗时）；绝不保存原始参数值或密钥。保留期由 `CRM_MCP_LEDGER_RETENTION_DAYS`（默认 30，范围 1–365）控制，过期行会惰性清理。仅 root 可用的 `crm_list_mcp_activity`（权限 `logs.view`；过滤 `tool`、`actor_public_id`、`organization_public_id`、`status`、`result_code`、`from`、`to`、`limit`、`page`）可查询该日志，`crm_get_ops_metrics` / `GET /api/v1/ops/metrics` 包含 `metrics.mcp_24h` 摘要（调用数、错误数、错误率、限流、审批、dry-run、耗时均值/p95、热门工具、最近错误）。AI 操作同时由 AiJobService/AiAuditService 记录；导入/导出与工作流运行也会记录。工具意外异常和控制器调用失败都会带 request id 写入日志，并向客户端返回通用的 `TOOL_EXECUTION_FAILED`，不暴露内部异常详情。 Root 和按工作空间隔离的 `GET /api/v1/ops/agent-observability`（以及 `crm_admin` 动作 `get_agent_observability`、`export_agent_telemetry`，权限 `logs.view` 或 `settings.manage`）提供按窗口统计的 MCP 调用/错误/延迟、按请求分组的运行、异步 MCP 任务、按代码/来源的乐观锁冲突，以及按提供商/动作的 AI Token/延迟/费用估算；`export` 返回仅含安全元数据的有界 JSON/CSV 附件（`section=mcp_ledger|ai_usage|runs|conflicts`）。非 root 仅限当前工作空间（REST 冲突仅自身请求），无工作空间时 fail-closed；类似公式的 CSV 单元格会加前缀中和。
 
 ### 不可信内容来源标记
 
@@ -1061,6 +1061,8 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_clear_cache` | 清除缓存 | settings.manage | 删除 |
 | `crm_get_ops_system` | 系统快照 | settings.manage | 无 |
 | `crm_get_ops_metrics` | 获取运维指标 | settings.manage | 无 |
+| `crm_admin/get_agent_observability` | MCP 可观测性仪表盘（运行、冲突、AI 成本、异步任务；按窗口，非 root 仅当前工作空间） | logs.view / settings.manage | 无 |
+| `crm_admin/export_agent_telemetry` | 有界 JSON/CSV 遥测附件导出（`hours`、`format`、`section`、`limit`） | logs.view / settings.manage | 无 |
 | `crm_run_ops_jobs` | 运行队列 | settings.manage | 执行 |
 | `crm_get_core_version` | 获取核心版本 | settings.manage | 无 |
 | `crm_get_core_update_status` | 获取核心更新状态 | settings.manage | 无 |

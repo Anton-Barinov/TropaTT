@@ -5,6 +5,20 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'mcp-observability-telemetry-benchmarks',
+            'since' => '2026-12-18',
+            'title' => 'MCP observability dashboard, telemetry export and load benchmarks',
+            'summary' => 'Added GET /api/v1/ops/agent-observability and crm_admin actions get_agent_observability/export_agent_telemetry (permission logs.view or settings.manage) with a windowed dashboard of MCP calls, runs grouped by request id, async MCP task statuses, optimistic-locking conflict counts by code/source, and AI token/cost estimates by provider/action. GET /api/v1/ops/agent-observability/export streams bounded JSON or CSV attachments (sections mcp_ledger, ai_usage, runs, conflicts) with safe metadata only. Non-root actors are scoped to their active workspace and REST conflicts to their own requests; root sees all workspaces. Added the admin page route=admin-agent-observability and CLI benchmarks upload/api/scripts/benchmark_mcp_catalog.php and benchmark_db.php.',
+            'for_agents' => 'Use crm_admin action=get_agent_observability (hours 1-168) to inspect error/conflict hotspots and AI token cost before scaling autonomous work, then action=export_agent_telemetry for bounded JSON/CSV evidence. Telemetry never includes prompts, raw arguments or secrets. Run the catalog/DB benchmark scripts during performance reviews; do not run write load tests against production.',
+            'permission' => 'logs.view',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/whats-new',
+            'tools' => [
+                'crm_admin',
+                'crm_get_agent_updates',
+            ],
+        ],
+        [
             'id' => 'knowledge-lifecycle-versions-dedup-decay',
             'since' => '2026-12-18',
             'title' => 'Knowledge lifecycle: playbook versions, duplicate merges, decay and quality metrics',

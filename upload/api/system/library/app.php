@@ -27,6 +27,7 @@ use Api\System\Library\Module\ModuleNotificationDispatcher;
 use Api\System\Library\Module\ModuleFeatureFlags;
 
 use Api\System\Library\Http\JsonResponse;
+use Api\System\Library\Http\RawDownloadResponse;
 use Api\System\Library\Http\RawJsonResponse;
 use Api\System\Library\Http\RawTextResponse;
 use Api\System\Library\Http\Request;
@@ -179,7 +180,7 @@ final class App
         return $this->container;
     }
 
-    public function run(): JsonResponse|RawJsonResponse|RawTextResponse
+    public function run(): JsonResponse|RawJsonResponse|RawTextResponse|RawDownloadResponse
     {
         $this->boot();
 
@@ -745,6 +746,20 @@ final class App
                     );
                 }
                 $resultCode = 'RAW_TEXT_RESPONSE';
+                return $result;
+            }
+
+            if ($result instanceof RawDownloadResponse) {
+                $statusCode = $result->status();
+                if ($statusCode < 400) {
+                    \Api\System\Library\Security\SessionCookieHelper::renewRequestCookiesIfEligible(
+                        $this->config,
+                        $request,
+                        is_array($authForCookieRenewal) ? $authForCookieRenewal : null,
+                        $routePath
+                    );
+                }
+                $resultCode = 'RAW_DOWNLOAD_RESPONSE';
                 return $result;
             }
 
@@ -2029,6 +2044,11 @@ final class App
         ));
         $this->container->factory('service.mcp_ledger', fn(Container $c) => new \Api\System\Library\Service\McpLedgerService(
             $c->get('db.pdo')
+        ));
+        $this->container->factory('service.agent_observability', fn(Container $c) => new \Api\System\Library\Service\AgentObservabilityService(
+            $c->get('db.pdo'),
+            $c->get('service.mcp_ledger'),
+            $c->has('service.setting') ? $c->get('service.setting') : null
         ));
         $this->container->factory('service.mcp_concurrency', fn(Container $c) => new \Api\System\Library\Service\McpConcurrencyService(
             $c->get('db.pdo')

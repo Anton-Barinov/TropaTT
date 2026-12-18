@@ -4663,7 +4663,7 @@ $tools[] = $this->tool(
                     'get_module_migrations', 'get_module_errors', 'clear_module_errors', 'get_module_diagnostics', 'tick_module_queue', 'purge_module',
                     'get_marketplace_catalog', 'get_marketplace_categories', 'get_marketplace_module', 'install_marketplace_module',
                     'get_core_version', 'get_core_update_status', 'check_core_update',
-                    'get_ops_system', 'get_ops_metrics', 'get_agent_config_health', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
+                    'get_ops_system', 'get_ops_metrics', 'get_agent_config_health', 'get_agent_observability', 'export_agent_telemetry', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
                     'list_server_errors', 'list_module_error_logs', 'list_all_error_logs',
                     'list_languages', 'list_admin_languages', 'toggle_language', 'set_default_language', 'delete_language',
                     'list_project_statuses', 'create_project_status', 'save_project_statuses', 'remap_delete_status',
@@ -4785,6 +4785,9 @@ $tools[] = $this->tool(
                 'start_at_to' => ['type' => 'string', 'description' => 'Scheduled start range end.'],
                 'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
                 'created_since' => ['type' => 'string', 'description' => 'Only records created since this timestamp.'],
+                'hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 168, 'default' => 24, 'description' => 'Observability window in hours for get_agent_observability/export_agent_telemetry.'],
+                'format' => ['type' => 'string', 'enum' => ['json', 'csv'], 'default' => 'json', 'description' => 'Telemetry export format for export_agent_telemetry.'],
+                'section' => ['type' => 'string', 'enum' => ['all', 'mcp_ledger', 'ai_usage', 'runs', 'conflicts'], 'default' => 'all', 'description' => 'Telemetry export section for export_agent_telemetry (CSV supports mcp_ledger, ai_usage, runs or conflicts).'],
             ],
             ['action']
         );
@@ -7762,6 +7765,8 @@ $tools[] = $this->tool(
             'get_ops_system' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsSystem()),
             'get_ops_metrics' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsMetrics()),
             'get_agent_config_health' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmGetAgentConfigHealth())),
+            'get_agent_observability' => $this->withPermissionAny(['logs.view', 'settings.manage'], fn() => $this->toolResult($this->crmGetAgentObservability($args))),
+            'export_agent_telemetry' => $this->withPermissionAny(['logs.view', 'settings.manage'], fn() => $this->toolResult($this->crmExportAgentTelemetry($args))),
             'list_cron_tasks' => $this->crmListCronTasks(),
             'list_cron_executions' => $this->crmListCronExecutions($args),
             'run_due_cron' => $this->crmRunDueCron(),
@@ -7938,6 +7943,54 @@ $tools[] = $this->tool(
             $pdo = null;
         }
         return (new \Api\System\Library\Service\AgentConfigHealthService($pdo))->report();
+    }
+
+    private function crmGetAgentObservability(array $arguments): array
+    {
+        $hours = isset($arguments['hours']) && is_numeric($arguments['hours']) ? (int)$arguments['hours'] : 24;
+        $service = $this->observabilityService();
+        return $service->dashboard($this->organizationScopedActor($this->actor()), $hours);
+    }
+
+    private function crmExportAgentTelemetry(array $arguments): array
+    {
+        $filters = [
+            'hours' => isset($arguments['hours']) && is_numeric($arguments['hours']) ? (int)$arguments['hours'] : 24,
+            'format' => isset($arguments['format']) ? (string)$arguments['format'] : 'json',
+            'section' => isset($arguments['section']) ? (string)$arguments['section'] : 'all',
+            'limit' => isset($arguments['limit']) && is_numeric($arguments['limit'])
+                ? max(1, min(500, (int)$arguments['limit']))
+                : 100,
+        ];
+        $service = $this->observabilityService();
+        $result = $service->export($this->organizationScopedActor($this->actor()), $filters);
+        if (isset($result['error'])) {
+            return $result;
+        }
+        return [
+            'format' => (string)($result['format'] ?? ''),
+            'filename' => (string)($result['filename'] ?? ''),
+            'content_type' => (string)($result['content_type'] ?? ''),
+            'size_bytes' => (int)($result['size_bytes'] ?? 0),
+            'content' => (string)($result['content'] ?? ''),
+        ];
+    }
+
+    private function observabilityService(): \Api\System\Library\Service\AgentObservabilityService
+    {
+        if ($this->container->has('service.agent_observability')) {
+            $service = $this->container->get('service.agent_observability');
+            if ($service instanceof \Api\System\Library\Service\AgentObservabilityService) {
+                return $service;
+            }
+        }
+        $pdo = $this->pdo();
+        $settings = $this->container->has('service.setting') ? $this->container->get('service.setting') : null;
+        return new \Api\System\Library\Service\AgentObservabilityService(
+            $pdo,
+            new \Api\System\Library\Service\McpLedgerService($pdo),
+            $settings instanceof \Api\System\Library\Service\SettingService ? $settings : null
+        );
     }
 
     private function crmGetDashboardWidgets(): array
