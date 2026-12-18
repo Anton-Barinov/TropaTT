@@ -31,7 +31,7 @@
         <span data-i18n="agent_observability.hint"><?= htmlspecialchars($t('agent_observability.hint', 'Показаны только безопасные метаданные: без промптов, аргументов, секретов и персональных данных. Нерушинные пользователи видят своё рабочее пространство.'), ENT_QUOTES, 'UTF-8') ?></span>
       </div>
       <div class="crm-card crm-section-card crm-observability-toolbar">
-        <label class="form-label small mb-1" for="obsHoursSelect" data-i18n="agent_observability.window_label"><?= htmlspecialchars($t('agent_observability.window_label', 'Окно'), ENT_QUOTES, 'UTF-8') ?></label>
+        <label class="form-label small mb-0" for="obsHoursSelect" data-i18n="agent_observability.window_label"><?= htmlspecialchars($t('agent_observability.window_label', 'Окно'), ENT_QUOTES, 'UTF-8') ?></label>
         <select id="obsHoursSelect" class="form-select form-select-sm" aria-label="<?= htmlspecialchars($t('agent_observability.window_label', 'Окно'), ENT_QUOTES, 'UTF-8') ?>">
           <option value="1">1 h</option>
           <option value="6">6 h</option>
