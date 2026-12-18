@@ -295,7 +295,7 @@ final class ProjectController extends BaseController
             return $precondition;
         }
         if ($purgeRequested && (isset($input['row_version']) || !empty($authUser['user']['api_key_public_id']))) {
-            return $this->error('PURGE_NOT_SUPPORTED', 'Versioned permanent deletion is unavailable.', 403);
+            return $this->error('PURGE_NOT_SUPPORTED', $this->t('common/messages.purge_not_supported'), 403);
         }
         if ($purgeRequested) {
             /** @var PurgeService $purge */
