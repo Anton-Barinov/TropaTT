@@ -399,7 +399,7 @@ window.CRM.observability = (function () {
       .then(function (envelope) {
         var cfg = envelope && envelope.data && envelope.data.config ? envelope.data.config : {};
         var checks = cfg.checks || {};
-        var keys = checks.api_keys || {};
+        var keys = checks.scoped_api_keys || checks.api_keys || {};
         if (meta) {
           meta.textContent = (cfg.profile ? String(cfg.profile) + ' · ' : '') + String(cfg.status || 'unknown');
         }
