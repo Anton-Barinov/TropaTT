@@ -23,4 +23,4 @@ jobs:
         run: composer global require --no-interaction --no-progress phpstan/phpstan:^2.0
 
       - name: Run PHPStan on critical services and policies
-        run: ~/.composer/vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress
+        run: ~/.composer/vendor/bin/phpstan analyse --configuration=.github/phpstan.neon --no-progress
