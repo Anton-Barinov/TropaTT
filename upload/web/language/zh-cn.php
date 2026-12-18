@@ -8573,7 +8573,7 @@ return array (
     'revoke_confirm' => '撤销密钥？',
     'save_btn' => '保存',
     'scopes_count' => '权限',
-    'scopes_hint' => '限制权限',
+    'scopes_hint' => '默认密钥仅限只读权限。可手动选择权限，或勾选完全访问；不能授予超出自己的权限。',
     'select_client_first' => '请先选择客户',
     'th_key_name' => '密钥',
     'th_key_status' => '状态',

@@ -6,7 +6,7 @@
 
 > Последнее обновление: 2026-12-18. Источник данных: `upload/api/config/routes.php` и файлы маршрутов модулей.
 >
-> **Инвентарь маршрутов (2026-12-18):** ядро API: 1051 запись маршрутов (1206 операций method×route; 1190 операций OpenAPI и 16 явных внутренних исключений). Веб: 80 маршрутов. Legacy CRUD-алиасы помечены 🔄 и описаны там, где актуальны.
+> **Инвентарь маршрутов (2026-12-18):** ядро API: 1051 запись маршрутов (1207 операций method×route; 1191 операций OpenAPI и 16 явных внутренних исключений). Веб: 80 маршрутов. Legacy CRUD-алиасы помечены 🔄 и описаны там, где актуальны.
 
 ## Обзор
 
@@ -182,7 +182,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 - При получении сущности клиент фиксирует её `row_version` (также возвращается в `meta.row_version` ответа).
 - При отправке изменений (`PATCH` / `PUT`) передаётся `row_version`, его алиас `expected_row_version` или HTTP-заголовок `If-Match: "3"` (weak `W/"3"` допускается).
 - Некорректное/противоречивое предусловие возвращает `400 INVALID_ROW_VERSION`. Если сущность успела измениться другим пользователем, сервер возвращает `409 ROW_VERSION_CONFLICT` (для спецификаций — `409 SPEC_VERSION_CONFLICT`) с `meta.current_row_version`.
-- **Мутации с аутентификацией по API-ключу по умолчанию требуют предусловие версии**; без него возвращается `428 ROW_VERSION_REQUIRED` с `meta.required`. Запросы веб-интерфейса с cookie-аутентификацией сохраняют необязательное предусловие. Отключается через `CRM_REST_REQUIRE_ROW_VERSION=0`.
+- **Мутации с аутентификацией по API-ключу по умолчанию требуют предусловие версии**; без него возвращается `428 ROW_VERSION_REQUIRED` с `meta.required`. Запросы веб-интерфейса с cookie-аутентификацией сохраняют необязательное предусловие. Строгое требование обязательно и не отключается переменными окружения (устаревшее значение `CRM_REST_REQUIRE_ROW_VERSION` игнорируется).
 
 ### Алиасы статусов задач и быстрые фильтры
 
@@ -232,6 +232,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/health/status` | Базовая проверка здоровья | Да | — | Статус сервиса |
 | GET | `/api/v1/health/deep` | Глубокая проверка здоровья | Да (только root) | — | Проверка БД, кэша, AI |
+| GET | `/api/v1/health/agent-config` | Проверка конфигурации для агентов | Да | `settings.manage` | Безопасный отчёт: root MCP политика, строгие предусловия, approvals для outbound/экспорта, mutation-контракт, scoped-ключи; без секретов |
 | GET | `/api/v1/version` | Версия CRM (публичный) | Нет | — | Текущая версия без авторизации; содержит объект `documentation` со ссылками на доки API/MCP/Modules |
 | GET | `/api/v1/languages` | Список доступных языков | Нет | — | Публичный список активных локалей с названиями |
 | GET | `/api/v1/agent-card` | Манифест A2A Agent Card | Нет | — | RFC 8615 карточка агента и открытий протоколов |
@@ -322,12 +323,12 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/api-clients` 🔄 | Список API-клиентов | Да | `api_client.view` | Каждый элемент: keys_count, active_keys_count |
 | GET | `/api/v1/api-clients/options` 🔄 | Опции API-клиентов | Да | `api_client.view` | — |
-| POST | `/api/v1/api-clients` 🔄 | Создание API-клиента | Да | `api_client.manage` | Автоматически выдаёт первый ключ (api_key + plain_key, показывается однократно). Тело: title, is_active, необязательно scopes (массив кодов прав), key_name, key_expires_at |
+| POST | `/api/v1/api-clients` 🔄 | Создание API-клиента | Да | `api_client.manage` | Автоматически выдаёт первый ключ (api_key + plain_key, показывается однократно). Тело: title, is_active, необязательно scopes, full_access (явное разрешение полного доступа; по умолчанию false), key_name, key_expires_at. Без scopes сохраняется read-only пресет в пределах прав создателя |
 | GET | `/api/v1/api-clients/{public_id}` 🔄 | Детали API-клиента | Да | `api_client.view` | — |
-| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Обновление API-клиента | Да | `api_client.manage` | — |
+| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Обновление API-клиента | Да | `api_client.manage` | title, is_active, scopes, full_access |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | Удаление API-клиента | Да | `api_client.manage` | — |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | Список ключей клиента | Да | `api_client.view` | — |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Выпуск ключа | Да | `api_client.manage` | — |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Выпуск ключа | Да | `api_client.manage` | name, scopes, full_access (по умолчанию false), expires_at; plain_key возвращается один раз |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | Ротация ключа | Да | `api_client.manage` | — |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | Отзыв ключа | Да | `api_client.manage` | — |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | Использование ключа | Да | `api_client.view` | — |

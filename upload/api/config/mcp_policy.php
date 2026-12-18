@@ -7,14 +7,6 @@ if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     exit;
 }
 
-$flag = static function (string $env, bool $default): bool {
-    $raw = getenv($env);
-    if ($raw === false || trim((string)$raw) === '') {
-        return $default;
-    }
-    return !in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true);
-};
-
 $approvalTtl = (int)(getenv('CRM_MCP_APPROVAL_TTL') ?: 900);
 $approvalTtl = max(60, min(86400, $approvalTtl));
 
@@ -24,7 +16,10 @@ return [
     // (or the If-Match HTTP header) so lost updates fail with a structured
     // conflict instead of silently overwriting a newer record.
     'concurrency' => [
-        'enabled' => $flag('CRM_MCP_REQUIRE_ROW_VERSION', true),
+        // Mandatory: strict optimistic concurrency cannot be disabled by an
+        // environment variable. A legacy opt-out would silently allow lost
+        // updates for agent-driven writes.
+        'enabled' => true,
         'tools' => [
             'crm_update_task' => ['entity' => 'task', 'id_keys' => ['public_id', 'task_public_id']],
             'crm_move_task' => ['entity' => 'task', 'id_keys' => ['public_id', 'task_public_id']],
@@ -73,7 +68,9 @@ return [
     // single-use approval record created through Approvals (crm_action_approval)
     // bound to actor + workspace + tool + canonical arguments hash + TTL.
     'approvals' => [
-        'enabled' => $flag('CRM_MCP_APPROVAL_REQUIRED', true),
+        // Mandatory: destructive and outbound/export actions always go through
+        // the human approval workflow.
+        'enabled' => true,
         'ttl_seconds' => $approvalTtl,
         'control_args' => ['dry_run', 'approval_public_id'],
         'mega_tools' => ['crm_task', 'crm_project', 'crm_people', 'crm_crm', 'crm_time', 'crm_knowledge', 'crm_ai', 'crm_admin', 'crm_chat'],
@@ -104,6 +101,40 @@ return [
             'crm_delete_subscription',
             'crm_delete_comment_draft',
             'crm_delete_mention',
+        ],
+        // Data leaving the installation (webhooks, exports, invitations and
+        // push tests) also requires a human approval. `dry_run` previews work
+        // the same way as for destructive actions.
+        'outbound_tools' => [
+            'crm_create_webhook',
+            'crm_update_webhook',
+            'crm_test_webhook',
+            'crm_create_export_job',
+            'crm_download_export_job',
+            'crm_retry_export_job',
+            'crm_export_knowledge_all',
+            'crm_export_knowledge_page',
+            'crm_export_knowledge_space',
+            'crm_export_spec',
+            'crm_export_spec_change',
+            'crm_create_invitation',
+            'crm_resend_organization_invitation',
+            'crm_invite_external_user',
+            'crm_send_push_test',
+        ],
+        'outbound_mega_actions' => [
+            'create_webhook',
+            'update_webhook',
+            'test_webhook',
+            'create_export_job',
+            'download_export_job',
+            'retry_export_job',
+            'export_all',
+            'export_page',
+            'export_space',
+            'create_invitation',
+            'resend_organization_invitation',
+            'invite_external_user',
         ],
         'destructive_mega_actions' => [
             'delete',

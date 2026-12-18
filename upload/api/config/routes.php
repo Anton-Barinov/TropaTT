@@ -21,6 +21,7 @@ return [
     // health
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/status', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'status', 'auth' => true, 'authz_note' => 'self-service: any authenticated user'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/deep', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'deep', 'auth' => true, 'authz_note' => 'root-only: checks is_root in controller (DB, cache, AI diagnostics)'],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/health/agent-config', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'agentConfig', 'auth' => true, 'required_permissions' => ['settings.manage'], 'authz_note' => 'admin/root-only configuration health report (no secrets)'],
 
     // public version check (no auth required)
     ['methods' => ['GET'], 'pattern' => '/api/v1/version', 'controller' => Api\Controller\System\CoreVersionController::class, 'action' => 'show', 'auth' => false],

@@ -6,6 +6,7 @@ namespace Api\Controller\Health;
 use Api\Controller\Common\BaseController;
 use Api\System\Library\Database\ConnectionManager;
 use Api\System\Library\Security\EnvironmentCapabilities;
+use Api\System\Library\Service\AgentConfigHealthService;
 use Throwable;
 
 final class HealthController extends BaseController
@@ -15,6 +16,30 @@ final class HealthController extends BaseController
         return $this->success('HEALTH_OK', $this->t('health/messages.status'), [
             'status' => 'ok',
             'version' => 'v1',
+        ]);
+    }
+
+    public function agentConfig(): \Api\System\Library\Http\JsonResponse
+    {
+        if (!$this->user()) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $pdo = null;
+        try {
+            $candidate = $this->container->get('db.pdo');
+            if ($candidate instanceof \PDO) {
+                $pdo = $candidate;
+            }
+        } catch (Throwable) {
+            $pdo = null;
+        }
+        $report = (new AgentConfigHealthService($pdo))->report();
+        return $this->success('AGENT_CONFIG_HEALTH', $this->t('health/messages.agent_config'), [
+            'config' => $report,
         ]);
     }
 
@@ -177,6 +202,20 @@ final class HealthController extends BaseController
             ];
         }
 
+        $agentConfig = null;
+        try {
+            $healthPdo = null;
+            if ($this->container->has('db.pdo')) {
+                $candidatePdo = $this->container->get('db.pdo');
+                if ($candidatePdo instanceof \PDO) {
+                    $healthPdo = $candidatePdo;
+                }
+            }
+            $agentConfig = (new AgentConfigHealthService($healthPdo))->report();
+        } catch (Throwable) {
+            $agentConfig = null;
+        }
+
         return $this->success(
             $degraded ? 'HEALTH_DEEP_DEGRADED' : 'HEALTH_DEEP_OK',
             $degraded ? $this->t('health/messages.deep_degraded') : $this->t('health/messages.deep_ok'),
@@ -192,6 +231,7 @@ final class HealthController extends BaseController
                 'degraded_mode' => $degraded,
                 'details' => $checks,
                 'environment' => $environment,
+                'agent_config' => $agentConfig,
             ]
         );
     }

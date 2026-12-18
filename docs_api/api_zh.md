@@ -6,7 +6,7 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1051 条路由定义（按方法计 1206 个 method×route 操作；生成 1190 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1051 条路由定义（按方法计 1207 个 method×route 操作；生成 1191 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -182,7 +182,7 @@ Authorization: Bearer <token>
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。
-- **通过 API 密钥认证的变更默认要求版本前置条件**；缺失时返回 `428 ROW_VERSION_REQUIRED` 及 `meta.required`。Cookie 认证的 Web UI 请求保持前置条件可选。可通过 `CRM_REST_REQUIRE_ROW_VERSION=0` 关闭 API 密钥的强制要求。
+- **通过 API 密钥认证的变更默认要求版本前置条件**；缺失时返回 `428 ROW_VERSION_REQUIRED` 及 `meta.required`。Cookie 认证的 Web UI 请求保持前置条件可选。该强制要求不可通过环境变量关闭（旧的 `CRM_REST_REQUIRE_ROW_VERSION` 值将被忽略）。
 
 ### 任务状态别名与快速过滤
 
@@ -230,6 +230,7 @@ Authorization: Bearer <token>
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/health/status` | 基本健康检查 | 是 | — | 服务状态 |
 | GET | `/api/v1/health/deep` | 深度健康检查 | 是（仅root） | — | 检查数据库、缓存、AI |
+| GET | `/api/v1/health/agent-config` | 代理配置健康检查 | 是 | `settings.manage` | 安全报告：root MCP 策略、严格前置条件、出站/导出审批、mutation 契约、API 密钥范围；不含密钥 |
 | GET | `/api/v1/version` | CRM 版本（公开） | 否 | — | 无需认证的当前版本；包含 `documentation` 对象，提供 API/MCP/Modules 文档链接 |
 | GET | `/api/v1/agent-card` | A2A Agent Card 清单 | 否 | — | RFC 8615 代理协议发现卡片 |
 | POST | `/api/v1/mcp` | Model Context Protocol | 是（按工具委托RBAC） | — | 面向 AI 代理的 JSON-RPC |
@@ -318,12 +319,12 @@ Authorization: Bearer <token>
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/api-clients` 🔄 | API 客户端列表 | 是 | `api_client.view` | — |
-| POST | `/api/v1/api-clients` 🔄 | 创建API 客户端 | 是 | `api_client.manage` | — |
+| POST | `/api/v1/api-clients` 🔄 | 创建API 客户端 | 是 | `api_client.manage` | 自动签发首个密钥；可传 scopes、full_access（显式允许无限制访问，默认 false）；未传 scopes 时使用只读预设 |
 | GET | `/api/v1/api-clients/{public_id}` 🔄 | API 客户端详情 | 是 | `api_client.view` | — |
-| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | 更新API 客户端 | 是 | `api_client.manage` | — |
+| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | 更新API 客户端 | 是 | `api_client.manage` | title、is_active、scopes、full_access |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | 删除API 客户端 | 是 | `api_client.manage` | — |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | 客户端密钥列表 | 是 | `api_client.view` | — |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | 签发密钥 | 是 | `api_client.manage` | — |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | 签发密钥 | 是 | `api_client.manage` | name、scopes、full_access（默认 false）、expires_at；plain_key 仅返回一次 |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | 轮换密钥 | 是 | `api_client.manage` | — |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | 撤销密钥 | 是 | `api_client.manage` | — |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | 密钥使用 | 是 | `api_client.view` | — |

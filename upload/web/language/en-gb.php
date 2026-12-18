@@ -8394,7 +8394,7 @@ return array (
     'full_access_like_me' => 'Full access — same as mine',
     'full_access_client' => 'Same rights as the client (default)',
     'active_keys_short' => 'keys',
-    'scopes_hint' => 'Untick to pick sections manually. You cannot grant more rights than your own.',
+    'scopes_hint' => 'By default the key is limited to read-only sections. Pick sections manually or tick full access; you cannot grant more rights than your own.',
     'no_grantable_scopes' => 'No sections available to grant',
     'modal_client_title' => 'Client',
     'modal_client_create' => 'New client',

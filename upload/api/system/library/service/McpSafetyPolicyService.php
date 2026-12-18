@@ -177,7 +177,7 @@ final class McpSafetyPolicyService
         if (!$this->approvalEnabled() || $this->isExemptTool($toolName)) {
             return false;
         }
-        if ($this->isDestructiveToolName($toolName)) {
+        if ($this->isDestructiveToolName($toolName) || $this->isOutboundToolName($toolName)) {
             return true;
         }
         if ($this->isMegaTool($toolName)) {
@@ -189,11 +189,25 @@ final class McpSafetyPolicyService
             if (in_array($action, $explicit, true)) {
                 return true;
             }
+            $outbound = array_map('strval', (array)($this->config['approvals']['outbound_mega_actions'] ?? []));
+            if (in_array($action, $outbound, true)) {
+                return true;
+            }
             foreach ((array)($this->config['approvals']['destructive_mega_action_prefixes'] ?? []) as $prefix) {
                 $prefix = (string)$prefix;
                 if ($prefix !== '' && str_starts_with($action, $prefix)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    private function isOutboundToolName(string $toolName): bool
+    {
+        foreach ((array)($this->config['approvals']['outbound_tools'] ?? []) as $name) {
+            if ($toolName === (string)$name) {
+                return true;
             }
         }
         return false;
