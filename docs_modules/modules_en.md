@@ -397,6 +397,9 @@ Guidelines:
 
 ---
 
+### Reference Source (`ServiceProvider` and full example)
+The full runnable reference connector (manifest, service provider, event subscribers, queue jobs, workspace-scoped migrations, REST routes, and MCP tools) lives in [`docs_modules/examples/modules/crm.fixture-connector/`](examples/modules/crm.fixture-connector).
+
 ## 14. Model Context Protocol (MCP) Tools for AI Agents
 
 TropaTT CRM provides native integration with autonomous AI agents via the Model Context Protocol (MCP). Extension modules can declare their own tools, automatically discoverable and callable by AI agents.

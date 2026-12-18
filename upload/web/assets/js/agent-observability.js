@@ -214,6 +214,107 @@ window.CRM.observability = (function () {
       });
   }
 
+  function renderRuns(items) {
+    var body = byId('obsDurableRunsBody');
+    if (!body) return;
+    if (!Array.isArray(items) || !items.length) {
+      emptyRow(body, 6, obsT('durable_runs_empty', 'No durable agent runs found.'));
+      return;
+    }
+    clear(body);
+    items.forEach(function (run) {
+      var tr = document.createElement('tr');
+      var idCell = document.createElement('td');
+      var titleDiv = document.createElement('div');
+      titleDiv.textContent = String(run.title || '—');
+      var idDiv = document.createElement('div');
+      idDiv.className = 'small font-monospace text-muted';
+      idDiv.textContent = String(run.public_id || '');
+      idCell.appendChild(titleDiv);
+      idCell.appendChild(idDiv);
+      tr.appendChild(idCell);
+
+      var statusCell = document.createElement('td');
+      statusCell.textContent = String(run.status || '—');
+      tr.appendChild(statusCell);
+
+      var stepCell = document.createElement('td');
+      stepCell.textContent = String(Number(run.current_step || 0)) + '/' + String(Number(run.total_steps || 0));
+      tr.appendChild(stepCell);
+
+      var errCell = document.createElement('td');
+      errCell.className = 'font-monospace small';
+      errCell.textContent = run.last_error_code ? String(run.last_error_code) : '—';
+      tr.appendChild(errCell);
+
+      var updCell = document.createElement('td');
+      updCell.className = 'small text-muted';
+      updCell.textContent = String(run.updated_at || run.created_at || '—');
+      tr.appendChild(updCell);
+
+      var actCell = document.createElement('td');
+      actCell.className = 'd-flex flex-wrap gap-1';
+      var st = String(run.status || '');
+      var rv = Number(run.row_version || 1);
+      var pid = String(run.public_id || '');
+      function addBtn(label, action) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm crm-btn-secondary';
+        btn.textContent = label;
+        btn.addEventListener('click', function () { runAction(pid, action, rv, btn); });
+        actCell.appendChild(btn);
+      }
+      if (st === 'pending' || st === 'waiting_approval' || st === 'running') {
+        addBtn(obsT('runs_action_tick', 'Tick'), 'tick');
+        addBtn(obsT('runs_action_cancel', 'Cancel'), 'cancel');
+      } else if (st === 'failed' || st === 'cancelled') {
+        addBtn(obsT('runs_action_retry', 'Retry'), 'retry');
+      } else {
+        actCell.textContent = '—';
+      }
+      tr.appendChild(actCell);
+      body.appendChild(tr);
+    });
+  }
+
+  function loadRuns() {
+    var body = byId('obsDurableRunsBody');
+    if (!body) return Promise.resolve();
+    var filterEl = byId('obsRunsStatusFilter');
+    var status = filterEl ? String(filterEl.value || '').trim() : '';
+    var query = { limit: 20 };
+    if (status) query.status = status;
+    setText('obsRunsNotice', obsT('loading_panel', 'Loading...'));
+    return apiRequest('api/v1/agent-runs', { query: query, noCache: true })
+      .then(function (envelope) {
+        var items = envelope && envelope.data && Array.isArray(envelope.data.items) ? envelope.data.items : [];
+        renderRuns(items);
+        setText('obsRunsNotice', '');
+      })
+      .catch(function (error) {
+        emptyRow(body, 6, obsT('error_load', 'Could not load runs'));
+        setText('obsRunsNotice', error && error.message ? String(error.message) : obsT('error_generic', 'Operation failed'));
+      });
+  }
+
+  function runAction(publicId, action, rowVersion, btn) {
+    if (!publicId) return;
+    if (btn) btn.disabled = true;
+    var payload = action === 'tick' ? { max_seconds: 5 } : { row_version: rowVersion };
+    setText('obsRunsNotice', '');
+    apiRequest('api/v1/agent-runs/' + encodeURIComponent(publicId) + '/' + action, { method: 'POST', body: payload })
+      .then(function (envelope) {
+        var code = envelope && envelope.data && envelope.data.tick_status ? String(envelope.data.tick_status) : action;
+        setText('obsRunsNotice', publicId + ': ' + code);
+        return loadRuns();
+      })
+      .catch(function (error) {
+        setText('obsRunsNotice', error && error.message ? String(error.message) : obsT('error_generic', 'Operation failed'));
+        if (btn) btn.disabled = false;
+      });
+  }
+
   function init() {
     var select = byId('obsHoursSelect');
     if (select) {
@@ -224,16 +325,21 @@ window.CRM.observability = (function () {
       });
     }
     var refresh = byId('obsRefreshBtn');
-    if (refresh) refresh.addEventListener('click', load);
+    if (refresh) refresh.addEventListener('click', function () { load(); loadRuns(); });
     var jsonBtn = byId('obsExportJsonBtn');
     if (jsonBtn) jsonBtn.addEventListener('click', function () { exportTelemetry('json'); });
     var csvBtn = byId('obsExportCsvBtn');
     if (csvBtn) csvBtn.addEventListener('click', function () { exportTelemetry('csv'); });
+    var runsFilter = byId('obsRunsStatusFilter');
+    if (runsFilter) runsFilter.addEventListener('change', loadRuns);
+    var runsRefresh = byId('obsRunsRefreshBtn');
+    if (runsRefresh) runsRefresh.addEventListener('click', loadRuns);
     load();
+    loadRuns();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { load: load, exportTelemetry: exportTelemetry };
+  return { load: load, loadRuns: loadRuns, exportTelemetry: exportTelemetry };
 })();

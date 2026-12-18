@@ -84,13 +84,32 @@ final class AgentRunRunner
         if (in_array($currentStatus, ['completed', 'failed', 'cancelled'], true)) {
             return ['tick_status' => 'already_terminal', 'run' => $runRow];
         }
+        $expiresAt = trim((string)($runRow['expires_at'] ?? ''));
+        if ($expiresAt !== '') {
+            $expTs = strtotime($expiresAt . ' UTC');
+            if ($expTs !== false && $expTs <= time()) {
+                return ['tick_status' => 'expired', 'run' => $runRow];
+            }
+        }
         $maxSeconds = max(1.0, min(10.0, $maxSeconds));
         $claim = $this->runs->claimRunByPublicId($publicId, $actor, max(20, (int)ceil($maxSeconds) + 15));
         if ($claim === null) {
             $refreshed = $this->runs->get($publicId, $actor);
+            $refreshedRow = is_array($refreshed['run'] ?? null) ? $refreshed['run'] : $runRow;
+            $refStatus = (string)($refreshedRow['status'] ?? '');
+            if (in_array($refStatus, ['completed', 'failed', 'cancelled'], true)) {
+                return ['tick_status' => 'already_terminal', 'run' => $refreshedRow];
+            }
+            $refExp = trim((string)($refreshedRow['expires_at'] ?? ''));
+            if ($refExp !== '') {
+                $refExpTs = strtotime($refExp . ' UTC');
+                if ($refExpTs !== false && $refExpTs <= time()) {
+                    return ['tick_status' => 'expired', 'run' => $refreshedRow];
+                }
+            }
             return [
                 'tick_status' => 'busy',
-                'run' => is_array($refreshed['run'] ?? null) ? $refreshed['run'] : $runRow,
+                'run' => $refreshedRow,
             ];
         }
         $startedAt = microtime(true);

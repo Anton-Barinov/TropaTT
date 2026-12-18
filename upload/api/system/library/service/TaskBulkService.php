@@ -65,8 +65,27 @@ final class TaskBulkService
                 return 'ASSIGNEE_NOT_FOUND';
             }
             $assigneeRaw = is_string($assigneeRaw) ? trim($assigneeRaw) : $assigneeRaw;
-            if (is_numeric($assigneeRaw) || $assigneeRaw === null) {
-                $assigneeUserId = (int)$assigneeRaw ?: null;
+            if ($assigneeRaw === null || $assigneeRaw === '') {
+                $assigneeUserId = null;
+            } elseif (is_numeric($assigneeRaw)) {
+                $candidateId = (int)$assigneeRaw;
+                if ($candidateId < 0) {
+                    return 'ASSIGNEE_NOT_FOUND';
+                }
+                if ($candidateId === 0) {
+                    $assigneeUserId = null;
+                } else {
+                    $orgId = (int)($actor['organization_id'] ?? 0);
+                    $isRoot = !empty($actor['is_root']);
+                    if (!$isRoot && $orgId <= 0) {
+                        return 'ASSIGNEE_NOT_FOUND';
+                    }
+                    $assignee = $this->users->findByIdInOrganization($candidateId, $orgId > 0 ? $orgId : null);
+                    if (!$assignee || (int)($assignee['is_active'] ?? 0) !== 1) {
+                        return 'ASSIGNEE_NOT_FOUND';
+                    }
+                    $assigneeUserId = (int)$assignee['id'];
+                }
             } else {
                 $assigneePublicId = trim((string)$assigneeRaw);
                 if ($assigneePublicId !== '') {

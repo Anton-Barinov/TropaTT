@@ -1,0 +1,26 @@
+name: PHPStan Static Analysis (dev-only)
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  phpstan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, mbstring, json, curl, openssl
+          coverage: none
+
+      - name: Install PHPStan (CI runner only, never committed)
+        run: composer global require --no-interaction --no-progress phpstan/phpstan:^2.0
+
+      - name: Run PHPStan on critical services and policies
+        run: ~/.composer/vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress
