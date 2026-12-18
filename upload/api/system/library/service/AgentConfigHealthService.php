@@ -57,7 +57,7 @@ final class AgentConfigHealthService
         $rootRaw = getenv('CRM_MCP_DENY_ROOT');
         $rootExplicitOff = $rootRaw !== false && trim((string)$rootRaw) !== ''
             && in_array(strtolower(trim((string)$rootRaw)), ['0', 'false', 'off', 'no'], true);
-        $rootDeniedDefault = !$rootExplicitOff;
+        $rootDeniedDefault = AgentProfile::hardened() || !$rootExplicitOff;
         if (!$rootDeniedDefault) {
             $warnings[] = [
                 'code' => 'ROOT_MCP_ALLOWED_BY_ENV',
@@ -75,7 +75,7 @@ final class AgentConfigHealthService
                 'message' => 'Strict MCP optimistic concurrency is disabled in config/mcp_policy.php.',
             ];
         }
-        $ignoredSwitches = [];
+        $ignoredSwitches = $rootExplicitOff && AgentProfile::hardened() ? ['CRM_MCP_DENY_ROOT'] : [];
         foreach (['CRM_MCP_REQUIRE_ROW_VERSION', 'CRM_REST_REQUIRE_ROW_VERSION', 'CRM_MCP_APPROVAL_REQUIRED'] as $env) {
             $raw = getenv($env);
             if ($raw !== false && trim((string)$raw) !== ''
@@ -86,6 +86,9 @@ final class AgentConfigHealthService
 
         // 3. Outbound/export approval coverage.
         $sampleOutbound = [
+            ['crm_execute_ai_action', []],
+            ['crm_ai', ['action' => 'execute_action']],
+            ['crm_admin', ['action' => 'export_agent_telemetry']],
             ['crm_create_webhook', []],
             ['crm_update_webhook', []],
             ['crm_test_webhook', []],
@@ -146,7 +149,7 @@ final class AgentConfigHealthService
                 );
                 if ($stmt !== false) {
                     $keyStats['available'] = true;
-                    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         $keyStats['active_keys']++;
                         $keyScopes = $this->decodeScopes($row['key_scopes'] ?? null);
                         $clientScopes = $this->decodeScopes($row['client_scopes'] ?? null);
@@ -197,6 +200,7 @@ final class AgentConfigHealthService
         $status = $warnings === [] ? 'healthy' : ($hasCritical ? 'critical' : 'needs_attention');
 
         return [
+            'profile' => AgentProfile::hardened() ? 'agent-hardened' : 'standard',
             'status' => $status,
             'ok' => $warnings === [],
             'generated_at' => gmdate('c'),

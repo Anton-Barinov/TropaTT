@@ -186,6 +186,8 @@ abstract class BaseController
         $resolved = $provided ?? $headerVersion;
         if ($resolved !== null) {
             $input['row_version'] = $resolved;
+        } else {
+            unset($input['row_version']);
         }
 
         $apiKeyAuth = trim((string)($actor['api_key_public_id'] ?? '')) !== '';

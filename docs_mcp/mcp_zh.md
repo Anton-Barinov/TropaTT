@@ -1,5 +1,9 @@
 # TropaTT MCP 服务器参考
 
+[兼容性与升级](../docs_api/compatibility.md) · [HTTP 操作](../docs_api/contracts.md) · [MCP 操作](../docs_mcp/contracts.md)
+
+`focus` 提供八个任务工具，实际可见范围取决于权限。新安装默认启用 `agent-hardened`。更新个人资料、子任务、便签或费率时请核对各操作的版本及审批要求。编辑后的工作手册由另一位管理员审核启用。指标支持 `format=prometheus` 和 `format=otlp`。客户端负责规划和评估，cron 执行指定步骤。
+
 > TropaTT CRM 内置 MCP（Model Context Protocol）服务器的完整文档。
 
 先通过默认的 `core` 配置调用 `tools/list`，查看 `crm_task` 的输入结构。读取任务时传入 `{"action":"get","public_id":"<task_public_id>"}`。拥有 `task.view` 的用户可以读取授权范围内的任务。执行 `update` 需要 `task.manage` 权限，更新版本化记录时还要提供当前版本。工具可见并不代表有权访问每条记录。

@@ -272,29 +272,38 @@ final class SubtaskService
                 $taskSet['project_id'] = $projectId;
             }
         }
-        if ($taskSet !== []) {
-            $taskSet['updated_at'] = gmdate('Y-m-d H:i:s');
-            $this->subtasks->updateTaskByPublicId((string)$current['public_id'], $taskSet);
-
-            if ($this->shouldSyncParentDates($input) && !empty($current['parent_task_id']) && !empty($current['parent_task_public_id'])) {
-                $this->syncParentDateBounds((int)$current['parent_task_id'], (string)$current['parent_task_public_id']);
+        $expected = (int)($input['row_version'] ?? $current['row_version']);
+        if ($expected !== (int)$current['row_version']) {
+            return 'ROW_VERSION_CONFLICT';
+        }
+        if ($taskSet !== [] || array_key_exists('sort_order', $input)) {
+            $written = $this->subtasks->atomic(function () use ($current, $taskSet, $input, $expected): bool {
+                $id = (string)$current['public_id'];
+                $taskSet['updated_at'] = gmdate('Y-m-d H:i:s');
+                if (!$this->subtasks->updateTaskByPublicId($id, $taskSet, $expected)) {
+                    return false;
+                }
+                if (array_key_exists('sort_order', $input)) {
+                    $this->subtasks->updateRelationByChildTaskPublicId($id, [
+                        'sort_order' => max(0, (int)$input['sort_order']),
+                        'updated_at' => $taskSet['updated_at'],
+                    ]);
+                }
+                if ($this->shouldSyncParentDates($input) && !empty($current['parent_task_id']) && !empty($current['parent_task_public_id'])) {
+                    $this->syncParentDateBounds((int)$current['parent_task_id'], (string)$current['parent_task_public_id']);
+                }
+                return true;
+            });
+            if (!$written) {
+                return 'ROW_VERSION_CONFLICT';
             }
-        }
-
-        $relationSet = [];
-        if (array_key_exists('sort_order', $input)) {
-            $relationSet['sort_order'] = max(0, (int)$input['sort_order']);
-        }
-        if ($relationSet !== []) {
-            $relationSet['updated_at'] = gmdate('Y-m-d H:i:s');
-            $this->subtasks->updateRelationByChildTaskPublicId((string)$current['public_id'], $relationSet);
         }
 
         $updated = $this->subtasks->findByPublicId((string)$current['public_id']);
         return $updated ? $this->sanitizeSubtask($updated) : null;
     }
 
-    public function delete(string $publicId, array $actor): bool
+    public function delete(string $publicId, array $actor, ?int $expected = null): bool|string
     {
         $current = $this->subtasks->findByPublicId($publicId);
         if (!$current) {
@@ -310,10 +319,14 @@ final class SubtaskService
             return false;
         }
 
-        $deletedAt = gmdate('Y-m-d H:i:s');
-        $this->subtasks->deleteRelationByChildTaskPublicId((string)$current['public_id']);
-
-        return $this->subtasks->softDeleteTaskByPublicId((string)$current['public_id'], $deletedAt);
+        return $this->subtasks->atomic(function () use ($current, $expected): bool|string {
+            $id = (string)$current['public_id'];
+            if (!$this->subtasks->softDeleteTaskByPublicId($id, gmdate('Y-m-d H:i:s'), $expected ?? (int)$current['row_version'])) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+            $this->subtasks->deleteRelationByChildTaskPublicId($id);
+            return true;
+        });
     }
 
     /** @param array<string,mixed> $subtask */

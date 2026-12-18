@@ -97,6 +97,10 @@ final class StickyNoteController extends BaseController
         $authUser = $this->user();
         $actor = $authUser ? $this->organizationScopedActor((array)($authUser['user'] ?? [])) : [];
         $isRoot = !empty($actor['is_root']);
+        $precondition = $this->enforceRowVersionPrecondition($payload, $actor, 'sticky_note');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $result = $this->service()->update((string)$params['public_id'], $payload, (int)($actor['id'] ?? 0), $isRoot, $actor);
 
         if (isset($result['error'])) {
@@ -119,7 +123,12 @@ final class StickyNoteController extends BaseController
         $authUser = $this->user();
         $actor = $authUser ? $this->organizationScopedActor((array)($authUser['user'] ?? [])) : [];
         $isRoot = !empty($actor['is_root']);
-        $result = $this->service()->delete((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor);
+        $payload = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($payload, $actor, 'sticky_note');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        $result = $this->service()->delete((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor, $payload['row_version'] ?? null);
 
         if (isset($result['error'])) {
             return $this->errorResponse($result);
@@ -140,7 +149,12 @@ final class StickyNoteController extends BaseController
         $authUser = $this->user();
         $actor = $authUser ? $this->organizationScopedActor((array)($authUser['user'] ?? [])) : [];
         $isRoot = !empty($actor['is_root']);
-        $result = $this->service()->archive((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor);
+        $payload = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($payload, $actor, 'sticky_note');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        $result = $this->service()->archive((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor, $payload['row_version'] ?? null);
 
         if (isset($result['error'])) {
             return $this->errorResponse($result);
@@ -162,7 +176,12 @@ final class StickyNoteController extends BaseController
         $authUser = $this->user();
         $actor = $authUser ? $this->organizationScopedActor((array)($authUser['user'] ?? [])) : [];
         $isRoot = !empty($actor['is_root']);
-        $result = $this->service()->unarchive((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor);
+        $payload = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($payload, $actor, 'sticky_note');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        $result = $this->service()->unarchive((string)$params['public_id'], (int)($actor['id'] ?? 0), $isRoot, $actor, $payload['row_version'] ?? null);
 
         if (isset($result['error'])) {
             return $this->errorResponse($result);
@@ -254,6 +273,9 @@ final class StickyNoteController extends BaseController
     private function errorResponse(array $result): JsonResponse
     {
         $code = (string)$result['error'];
+        if ($code === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => $result['current_row_version']]);
+        }
         $status = self::ERROR_MAP[$code] ?? 400;
 
         $message = match ($code) {

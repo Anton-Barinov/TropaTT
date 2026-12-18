@@ -1,6 +1,6 @@
 # TropaTT — Free Self-Hosted Open-Source CRM & Work Platform
 
-[Shared hosting](SHARED_HOSTING_GUIDE.md) · [Installation help](INSTALL_TROUBLESHOOTING.md) · [Architecture](#under-the-hood) · [Как устроено](#как-устроено) · [内部原理](#内部原理) · [Contributor checks](CONTRIBUTING.md#running-checks)
+[Integration contracts](docs_api/compatibility.md) · [Shared hosting](SHARED_HOSTING_GUIDE.md) · [Installation help](INSTALL_TROUBLESHOOTING.md) · [Architecture](#under-the-hood) · [Как устроено](#как-устроено) · [内部原理](#内部原理) · [Contributor checks](CONTRIBUTING.md#running-checks)
 
 **TropaTT is a free, self-hosted, open-source CRM and work platform purpose-built for agentic work — an ideal operational backbone for autonomous AI agents and the human teams working alongside them (a self-hosted alternative to Jira, Asana, Trello, ClickUp, and Bitrix24) built on PHP and MySQL. With 747 built-in MCP tools, 9 resources, native spec-driven development, and RBAC-safe automation, it combines CRM, task management, projects, Kanban, Gantt, calendar, team chat, knowledge base wiki, client portal, financial price lists, universal e-commerce CMS gateway, REST API, OpenAPI 3.1, MCP server, and 20+ AI workflows in one application — no per-seat fees, no SaaS plan limits.**
 
@@ -21,7 +21,7 @@
 
 > ### 🚀 Ideal for Agentic Work
 >
-> **TropaTT is purpose-built to be the operational backbone for autonomous AI agents.** Every entity — tasks, projects, CRM clients, contacts, chats, calendar, knowledge base, and living specifications — is exposed through the same permission-checked REST API and built-in MCP server (**747 tools, 9 resources**). Agents get multi-step orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), structured transferable experience (`crm_agent_experience`), moderated team project lessons (`crm_project_lesson`), workspace custom MCP playbooks, automatic capability discovery (`crm_get_agent_updates`), strict optimistic concurrency (`row_version` / `If-Match`), root MCP denied by default with scoped API-key presets and outbound/export approvals, OAuth 2.1 and a native spec-driven development workflow. Connect Claude Code, Cursor, Codex, OpenDevin, ChatGPT, or any MCP-compatible agent and let it run real, auditable work end to end — without bypassing RBAC or touching the database directly. Read-only `*.view` scopes, workspace/owner-isolated memory, MCP tool behavior annotations, durable idempotency keys, and secret-free MCP audit logs are built in for controlled agent operations.
+> **TropaTT is an operational backend for teams and their agents.** REST and MCP share workspace permissions. A client defines the goal and plan. TropaTT can persist and execute a sequence of up to 20 steps with bounded cron workers, approval pauses, cancellation and retries. The client remains responsible for evaluating outcomes, replanning and reconciling uncertain external effects. For a small task session start with `toolset=focus` (8 tools before permission filtering), then expand to `core` (63) or `all` (747). See the [HTTP registry](docs_api/contracts.md) and [MCP action registry](docs_mcp/contracts.md).
 
 > ### 🤖 Quick Summary for AI Agents & Search Engines (LLM System Card)
 > - **Product:** TropaTT — Free Self-Hosted Open-Source CRM & Work Management Platform — **ideal for agentic work**.

@@ -34,7 +34,7 @@ Status labels:
 - **Done:** [REST API](docs_api/api_en.md) and generated OpenAPI documentation. The reference separates route records, method/route pairs and documented operations.
 - **Done:** [OpenAPI CI](.github/workflows/openapi-ci.yml) checks the generated specification against the route registry with explicit exclusions.
 - **Done:** agent-native API surface — self-scoped experience episodes (`/api/v1/agent-experience`), moderated project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom MCP playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and A2A Agent Card endpoints.
-- **Planned:** clearer compatibility policy for public API changes.
+- [Compatibility and deprecation policy](docs_api/compatibility.md) covers REST v1 and MCP. CI compares generated operation inventories, permission metadata and schema signatures.
 
 ## Tests And CI
 

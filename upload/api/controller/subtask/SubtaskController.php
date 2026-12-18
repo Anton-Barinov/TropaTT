@@ -146,9 +146,16 @@ final class SubtaskController extends BaseController
             }
         }
 
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'subtask');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
         $item = $service->update((string)$params['public_id'], $input, $auth['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $service->get((string)$params['public_id'], $auth['user']));
+        }
         if ($item === 'DESCRIPTION_TOO_LONG') {
             return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
                 'description' => [$this->t('subtask/messages.max_8000')],
@@ -178,9 +185,17 @@ final class SubtaskController extends BaseController
         }
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'subtask');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
-        $ok = $service->delete((string)$params['public_id'], $auth['user']);
+        $ok = $service->delete((string)$params['public_id'], $auth['user'], $input['row_version'] ?? null);
+        if ($ok === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $service->get((string)$params['public_id'], $auth['user']));
+        }
         if (!$ok) {
             return $this->error('SUBTASK_NOT_FOUND', $this->t('subtask/messages.not_found'), 404);
         }

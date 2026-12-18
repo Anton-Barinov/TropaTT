@@ -104,7 +104,8 @@ try {
         $check(isset($properties['row_version']), "{$tool} schema is missing row_version");
         $check(isset($properties['expected_row_version']), "{$tool} schema is missing expected_row_version");
         $check(trim((string)($entry['entity'] ?? '')) !== '', "{$tool} policy has no entity name");
-        $check(($entry['id_keys'] ?? []) !== [], "{$tool} policy has no id_keys");
+        $self = $tool === 'crm_update_profile' && ($entry['target'] ?? '') === 'self';
+        $check($self || ($entry['id_keys'] ?? []) !== [], "{$tool} policy has no id_keys");
         $check(isset($permissions[$tool]), "{$tool} is missing from config/mcp_permissions.php");
 
         $sampleArgs = [];

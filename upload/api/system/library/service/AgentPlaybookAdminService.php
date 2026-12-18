@@ -57,6 +57,7 @@ final class AgentPlaybookAdminService
         }
         try {
             $name = $this->normalizeName($input['name'] ?? null);
+            $this->rejectSecrets($name);
             if ((new AgentPlaybookService())->isBuiltinName($name)) {
                 return ['error' => 'PLAYBOOK_NAME_RESERVED'];
             }
@@ -66,6 +67,9 @@ final class AgentPlaybookAdminService
             $enabled = array_key_exists('is_enabled', $input)
                 ? $this->normalizeEnabled($input['is_enabled'])
                 : 1;
+            if (AgentProfile::hardened()) {
+                $enabled = 0;
+            }
             if ($this->repo->findByOrganizationAndName($organizationId, $name) !== null) {
                 return ['error' => 'PLAYBOOK_NAME_TAKEN'];
             }
@@ -145,6 +149,31 @@ final class AgentPlaybookAdminService
                 return ['error' => 'INVALID_PLAYBOOK_UPDATE'];
             }
             $changeNote = $this->normalizeChangeNote($input['change_note'] ?? null);
+            if (AgentProfile::hardened()) {
+                $current = $this->repo->findByOrganizationAndPublicId($organizationId, $publicId);
+                if ($current === null) {
+                    return ['error' => 'PLAYBOOK_NOT_FOUND'];
+                }
+                if ((int)$current['row_version'] !== $expectedRowVersion) {
+                    return ['error' => 'PLAYBOOK_VERSION_CONFLICT', 'current_row_version' => (int)$current['row_version']];
+                }
+                $edited = false;
+                foreach (['title', 'description', 'body_markdown'] as $key) {
+                    $edited = $edited || (isset($fields[$key]) && $fields[$key] !== $current[$key]);
+                }
+                if ($edited) {
+                    $fields['is_enabled'] = 0;
+                } elseif (!empty($fields['is_enabled']) && empty($current['is_enabled'])) {
+                    if ($actorId === (int)($current['updated_by_user_id'] ?? $current['created_by_user_id'])) {
+                        return ['error' => 'INVALID_PLAYBOOK_SELF_APPROVAL'];
+                    }
+                    foreach (['name', 'title', 'description', 'body_markdown'] as $key) {
+                        $this->rejectSecrets((string)$current[$key]);
+                    }
+                } elseif (empty($current['is_enabled'])) {
+                    return ['error' => 'INVALID_PLAYBOOK_UPDATE'];
+                }
+            }
             $result = $this->repo->updateByPublicId(
                 $organizationId,
                 $publicId,
@@ -306,7 +335,11 @@ final class AgentPlaybookAdminService
         if ($snapshot === null) {
             return ['error' => 'PLAYBOOK_VERSION_NOT_FOUND'];
         }
-        $note = $this->normalizeChangeNote($input['change_note'] ?? null);
+        try {
+            $note = $this->normalizeChangeNote($input['change_note'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            return ['error' => $e->getMessage()];
+        }
         $restoreNote = trim('Restored from v' . $version . ($note !== null ? ': ' . $note : ''));
         return $this->update($organizationId, $actorId, $publicId, $expectedRowVersion, [
             'title' => (string)$snapshot['title'],
@@ -351,6 +384,7 @@ final class AgentPlaybookAdminService
         if (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0") || mb_strlen($value, 'UTF-8') > 500) {
             throw new InvalidArgumentException('INVALID_PLAYBOOK_CHANGE_NOTE');
         }
+        $this->rejectSecrets($value);
         return $value;
     }
 
@@ -397,7 +431,16 @@ final class AgentPlaybookAdminService
         if (!mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0") || mb_strlen($value, 'UTF-8') > $maxChars) {
             throw new InvalidArgumentException($error);
         }
+        $this->rejectSecrets($value);
         return $value;
+    }
+
+    private function rejectSecrets(string $value): void
+    {
+        $pattern = '~-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:apk_|gh[pousr]_|github_pat_|sk-|xox[baprs]-)[A-Za-z0-9_-]{16,}|\bBearer\s+[A-Za-z0-9._+/=-]{16,}|\b(?:api[_-]?key|password|secret|access_token)\s*[:=]\s*["\']?[^\s"\']{12,}~i';
+        if (preg_match($pattern, $value) !== 0) {
+            throw new InvalidArgumentException('INVALID_PLAYBOOK_SECRET');
+        }
     }
 
     private function normalizeEnabled(mixed $value): int

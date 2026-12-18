@@ -57,13 +57,16 @@ try {
     }
 
     $versionedTables = [
-        'users', 'projects', 'tasks', 'comments', 'teams', 'organizations', 'recurring_rules', 'saved_views',
-        'counterparties', 'contacts', 'ideas', 'calendar_events', 'milestones', 'chat_messages', 'work_logs',
-        'webhook_subscriptions', 'automation_rules', 'custom_fields', 'project_lessons', 'agent_experience', 'agent_playbooks',
+        'agent_experience', 'agent_playbooks', 'automation_rules', 'calendar_events', 'chat_messages', 'comments',
+        'contacts', 'counterparties', 'custom_fields', 'estimate_options', 'estimate_sets', 'ideas',
+        'intake_items', 'knowledge_pages', 'knowledge_spaces', 'milestones', 'organizations', 'project_lessons',
+        'project_modules', 'projects', 'rate_card_lines', 'rate_cards', 'recurring_rules', 'saved_views',
+        'spec_changes', 'specifications', 'sticky_notes', 'task_estimates', 'task_relations_v2', 'tasks',
+        'teams', 'users', 'webhook_subscriptions', 'work_cycles', 'work_logs',
     ];
     foreach ($versionedTables as $table) {
         $check(
-            (bool)preg_match('/CREATE TABLE IF NOT EXISTS `' . preg_quote($table, '/') . '`.*?`row_version` int\(10\) unsigned NOT NULL DEFAULT 1/s', $snapshot),
+            (bool)preg_match('/CREATE TABLE IF NOT EXISTS `' . preg_quote($table, '/') . '`[^;]*?`row_version` int(?:\(\d+\))?(?: unsigned)? NOT NULL DEFAULT 1\b/i', $snapshot),
             'versioned table is missing row_version column in snapshot: ' . $table
         );
     }

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 return [
+    'secret' => '请从文本或变更说明中移除疑似凭证。',
+    'review' => '另一位管理员须审核并启用此草稿。',
     'list' => '自定义 MCP playbook 已加载',
     'detail' => '自定义 MCP playbook 已加载',
     'created' => '自定义 MCP playbook 已创建',

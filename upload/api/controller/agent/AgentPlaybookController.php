@@ -304,6 +304,8 @@ final class AgentPlaybookController extends BaseController
     {
         $code = (string)($result['error'] ?? 'PLAYBOOK_FAILED');
         $message = match ($code) {
+            'INVALID_PLAYBOOK_SECRET' => $this->t('agent_playbook/messages.secret'),
+            'INVALID_PLAYBOOK_SELF_APPROVAL' => $this->t('agent_playbook/messages.review'),
             'PLAYBOOK_NOT_FOUND' => $this->t('agent_playbook/messages.not_found', 'Custom MCP playbook not found.'),
             'PLAYBOOK_VERSION_NOT_FOUND' => $this->t('agent_playbook/messages.version_not_found', 'Custom MCP playbook version not found.'),
             'PLAYBOOK_ACCESS_DENIED' => $this->t('agent_playbook/messages.access_denied', 'Access denied.'),

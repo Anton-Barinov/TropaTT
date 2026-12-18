@@ -156,12 +156,22 @@ final class McpTaskRunner
         if ($policy !== null) {
             if (!empty($policy['scope_restricted'])) {
                 $codes = is_array($policy['permission_codes'] ?? null) ? array_values(array_map('strval', $policy['permission_codes'])) : [];
+                if (empty($user['is_root'])) {
+                    if (!$container->has('repository.auth')) {
+                        return null;
+                    }
+                    $allowed = $container->get('repository.auth')->permissionCodesByUserId($userId);
+                    $codes = array_values(array_intersect($codes, $allowed));
+                    if (!$codes) {
+                        return null;
+                    }
+                }
                 $user['is_root'] = false;
                 $user['scope_restricted'] = true;
                 $user['permission_codes'] = $codes;
             }
             $credentialPublicId = trim((string)($policy['credential_public_id'] ?? ''));
-            if ($credentialPublicId !== '' && !$this->credentialStillActive($credentialPublicId, $userId)) {
+            if ($credentialPublicId !== '' && !$this->credentialStillActive($credentialPublicId, $userId, $user)) {
                 $this->logError($container, 'mcp_task_credential_revoked', ['task_id' => $taskId]);
                 return null;
             }
@@ -189,25 +199,44 @@ final class McpTaskRunner
         return $user;
     }
 
-    private function credentialStillActive(string $credentialPublicId, int $userId): bool
+    private function credentialStillActive(string $credentialPublicId, int $userId, array &$user): bool
     {
         try {
             if (str_starts_with($credentialPublicId, 'apk_')) {
                 $stmt = $this->tasks->pdo()->prepare(
-                    'SELECT 1 FROM api_keys WHERE public_id = :public_id AND user_id = :user_id AND revoked_at IS NULL
-                       AND (expires_at IS NULL OR expires_at > :now) LIMIT 1'
+                    'SELECT k.scopes, c.scopes AS client_scopes FROM api_keys k
+                     JOIN api_clients c ON c.id = k.client_id AND c.is_active = 1
+                     WHERE k.public_id = :public_id AND k.user_id = :user_id AND k.revoked_at IS NULL
+                       AND (k.expires_at IS NULL OR k.expires_at > :now) LIMIT 1'
                 );
                 $stmt->execute([':public_id' => $credentialPublicId, ':user_id' => $userId, ':now' => gmdate('Y-m-d H:i:s')]);
-                return $stmt->fetchColumn() !== false;
+                $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+                if (!$row) {
+                    return false;
+                }
+                foreach ($row as $json) {
+                    $scope = json_decode((string)($json ?? '[]'), true);
+                    if (!is_array($scope)) {
+                        return false;
+                    }
+                    if ($scope === [] || $scope === ['*']) {
+                        continue;
+                    }
+                    $user['permission_codes'] = array_values(array_intersect($user['permission_codes'] ?? [], $scope));
+                    if (!$user['permission_codes']) {
+                        return false;
+                    }
+                }
+                return !AgentProfile::hardened() || !empty($user['scope_restricted']);
             }
             if (str_starts_with($credentialPublicId, 'oauth:')) {
                 $tokenPublicId = substr($credentialPublicId, 6);
                 $stmt = $this->tasks->pdo()->prepare(
                     'SELECT 1 FROM oauth_tokens t
                      INNER JOIN oauth_clients c ON c.client_id = t.client_id AND c.is_active = 1
-                     WHERE t.public_id = :public_id AND t.user_id = :user_id AND t.revoked_at IS NULL LIMIT 1'
+                     WHERE t.public_id = :public_id AND t.user_id = :user_id AND t.revoked_at IS NULL AND t.access_expires_at > :now LIMIT 1'
                 );
-                $stmt->execute([':public_id' => $tokenPublicId, ':user_id' => $userId]);
+                $stmt->execute([':public_id' => $tokenPublicId, ':user_id' => $userId, ':now' => gmdate('Y-m-d H:i:s')]);
                 return $stmt->fetchColumn() !== false;
             }
         } catch (Throwable) {

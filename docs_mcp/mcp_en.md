@@ -1,5 +1,9 @@
 # TropaTT MCP Server Reference
 
+[Compatibility and upgrade guide](../docs_api/compatibility.md) · [HTTP operations](../docs_api/contracts.md) · [MCP actions](../docs_mcp/contracts.md)
+
+Use `focus` for eight task tools before permission filtering. New web installations enable `agent-hardened`. Check versions and approvals per operation, including profile updates, subtasks, sticky notes and rates. A second administrator enables edited playbooks. Metrics support `format=prometheus` and `format=otlp`. The client plans and reviews the steps executed by cron.
+
 > Complete documentation of the MCP (Model Context Protocol) server built into TropaTT CRM.
 
 Start with `tools/list` in the default `core` profile. Find `crm_task` and inspect its input schema. To read a task, pass `{"action":"get","public_id":"<task_public_id>"}` as the tool arguments. A caller with `task.view` can read an accessible task. The `update` action requires `task.manage` and a current version for versioned writes. Visibility in the catalog grants no access to individual records.

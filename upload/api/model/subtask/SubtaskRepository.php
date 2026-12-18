@@ -61,7 +61,27 @@ final class SubtaskRepository
             ->insert($payload);
     }
 
-    public function updateTaskByPublicId(string $publicId, array $set): bool
+    public function atomic(callable $operation): mixed
+    {
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $result = $operation();
+            if ($own) {
+                $this->pdo->commit();
+            }
+            return $result;
+        } catch (\Throwable $e) {
+            if ($own && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updateTaskByPublicId(string $publicId, array $set, ?int $expected = null): bool
     {
         if ($set === []) {
             return false;
@@ -69,11 +89,14 @@ final class SubtaskRepository
 
         $set['row_version'] = new Expression('row_version + 1');
 
-        return (new QueryBuilder($this->pdo))
+        $query = (new QueryBuilder($this->pdo))
             ->from('tasks')
             ->where('public_id', '=', $publicId)
-            ->whereNull('deleted_at')
-            ->update($set) > 0;
+            ->whereNull('deleted_at');
+        if ($expected !== null) {
+            $query->where('row_version', '=', $expected);
+        }
+        return $query->update($set) > 0;
     }
 
     public function updateRelationByChildTaskPublicId(string $childTaskPublicId, array $set): bool
@@ -108,13 +131,16 @@ final class SubtaskRepository
             ->delete() > 0;
     }
 
-    public function softDeleteTaskByPublicId(string $publicId, string $deletedAt): bool
+    public function softDeleteTaskByPublicId(string $publicId, string $deletedAt, ?int $expected = null): bool
     {
-        return (new QueryBuilder($this->pdo))
+        $query = (new QueryBuilder($this->pdo))
             ->from('tasks')
             ->where('public_id', '=', $publicId)
-            ->whereNull('deleted_at')
-            ->update([
+            ->whereNull('deleted_at');
+        if ($expected !== null) {
+            $query->where('row_version', '=', $expected);
+        }
+        return $query->update([
                 'deleted_at' => $deletedAt,
                 'updated_at' => $deletedAt,
                 'row_version' => new Expression('row_version + 1'),

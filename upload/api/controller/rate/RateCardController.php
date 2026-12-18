@@ -5,6 +5,7 @@ namespace Api\Controller\Rate;
 
 use Api\Controller\Common\BaseController;
 use Api\System\Library\Database\Builder\QueryBuilder;
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Security\FinancialFieldPolicy;
 use Api\System\Library\Support\Ulid;
 
@@ -23,7 +24,7 @@ final class RateCardController extends BaseController
         $q = (new QueryBuilder($pdo))
             ->from('rate_cards c')
             ->select([
-                'c.public_id', 'c.title', 'c.description', 'c.currency_code',
+                'c.public_id', 'c.row_version', 'c.title', 'c.description', 'c.currency_code',
                 'c.is_default', 'c.is_archived', 'c.created_at', 'c.updated_at',
                 '(SELECT COUNT(*) FROM rate_card_lines l WHERE l.rate_card_id = c.id AND l.deleted_at IS NULL) AS line_count',
                 '(SELECT COUNT(*) FROM rate_card_assignments a WHERE a.rate_card_id = c.id AND a.deleted_at IS NULL) AS assignment_count',
@@ -90,8 +91,11 @@ final class RateCardController extends BaseController
     public function update(array $params): \Api\System\Library\Http\JsonResponse
     {
         if ($error = $this->rejectInvalidOrganizationContext()) return $error;
-        $pid = (string)$params['public_id'];
         $input = $this->request()->allInput();
+        if ($error = $this->enforceRowVersionPrecondition($input, $this->user()['user'] ?? [], 'rate_card')) {
+            return $error;
+        }
+        $pid = (string)$params['public_id'];
         $pdo = $this->container->get('db.pdo');
 
         $card = $this->findCard($pdo, $pid);
@@ -102,24 +106,28 @@ final class RateCardController extends BaseController
         if (array_key_exists('description', $input)) $set['description'] = $input['description'];
         if (array_key_exists('currency_code', $input)) $set['currency_code'] = $input['currency_code'];
         if (array_key_exists('is_default', $input)) {
-            $pdo->beginTransaction();
-            try {
-                if (!empty($input['is_default'])) $this->clearDefaultCard($pdo);
-                $set['is_default'] = (int)(!empty($input['is_default']));
-                $q = (new QueryBuilder($pdo))->from('rate_cards')->where('public_id', '=', $pid);
-                $this->applyOrganizationScope($q, 'organization_id');
-                $q->update($set);
-                $pdo->commit();
-            } catch (\Throwable $e) {
-                if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                throw $e;
-            }
-        } else {
-            $q = (new QueryBuilder($pdo))->from('rate_cards')->where('public_id', '=', $pid);
-            $this->applyOrganizationScope($q, 'organization_id');
-            $q->update($set);
+            $set['is_default'] = (int)!empty($input['is_default']);
         }
-
+        $set['row_version'] = new Expression('row_version + 1');
+        $pdo->beginTransaction();
+        try {
+            $q = (new QueryBuilder($pdo))->from('rate_cards')->where('public_id', '=', $pid)
+                ->whereNull('deleted_at')->where('row_version', '=', $input['row_version'] ?? $card['row_version']);
+            $this->applyOrganizationScope($q, 'organization_id');
+            if ($q->update($set) !== 1) {
+                $pdo->rollBack();
+                return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $this->findCard($pdo, $pid));
+            }
+            if (!empty($set['is_default'])) {
+                $this->clearDefaultCard($pdo, $pid);
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
         $this->invalidateCache('worklog');
         return $this->success('RATE_CARD_UPDATED', '');
     }
@@ -127,6 +135,10 @@ final class RateCardController extends BaseController
     public function archive(array $params): \Api\System\Library\Http\JsonResponse
     {
         if ($error = $this->rejectInvalidOrganizationContext()) return $error;
+        $input = $this->request()->allInput();
+        if ($error = $this->enforceRowVersionPrecondition($input, $this->user()['user'] ?? [], 'rate_card')) {
+            return $error;
+        }
         $pid = (string)$params['public_id'];
         $pdo = $this->container->get('db.pdo');
         $card = $this->findCard($pdo, $pid);
@@ -134,18 +146,28 @@ final class RateCardController extends BaseController
 
         $now = gmdate('Y-m-d H:i:s');
 
-        // Cascade soft-delete active assignments before archiving
-        $assignments = (new QueryBuilder($pdo))->from('rate_card_assignments')
-            ->where('rate_card_id', '=', (int)$card['id'])->where('deleted_at', 'IS', null)
-            ;
-        $this->applyOrganizationScope($assignments, 'organization_id');
-        $assignments->update(['deleted_at' => $now, 'updated_at' => $now]);
-
-        $cardUpdate = (new QueryBuilder($pdo))->from('rate_cards')->where('public_id', '=', $pid);
-        $this->applyOrganizationScope($cardUpdate, 'organization_id');
-        $cardUpdate->update([
-            'is_archived' => 1, 'updated_at' => $now,
-        ]);
+        $set = ['is_archived' => 1, 'updated_at' => $now];
+        $set['row_version'] = new Expression('row_version + 1');
+        $pdo->beginTransaction();
+        try {
+            $q = (new QueryBuilder($pdo))->from('rate_cards')->where('public_id', '=', $pid)
+                ->whereNull('deleted_at')->where('row_version', '=', $input['row_version'] ?? $card['row_version']);
+            $this->applyOrganizationScope($q, 'organization_id');
+            if ($q->update($set) !== 1) {
+                $pdo->rollBack();
+                return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $this->findCard($pdo, $pid));
+            }
+            $assignments = (new QueryBuilder($pdo))->from('rate_card_assignments')
+                ->where('rate_card_id', '=', (int)$card['id'])->whereNull('deleted_at');
+            $this->applyOrganizationScope($assignments, 'organization_id');
+            $assignments->update(['deleted_at' => $now, 'updated_at' => $now]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
         $this->invalidateCache('worklog');
         return $this->success('RATE_CARD_ARCHIVED', '');
     }
@@ -160,7 +182,7 @@ final class RateCardController extends BaseController
 
         $linesQuery = (new QueryBuilder($this->container->get('db.pdo')))->from('rate_card_lines l')
             ->leftJoin('users u', 'u.id', '=', 'l.user_id')
-            ->select(['l.public_id', 'l.user_id', 'u.public_id AS user_public_id', 'u.login', 'u.full_name', 'l.role_code',
+            ->select(['l.public_id', 'l.row_version', 'l.user_id', 'u.public_id AS user_public_id', 'u.login', 'u.full_name', 'l.role_code',
                 'l.activity_code', 'l.cost_rate', 'l.bill_rate', 'l.payout_rate',
                 'l.currency_code', 'l.effective_from', 'l.effective_to', 'l.note'])
             ->where('l.rate_card_id', '=', (int)$card['id'])
@@ -227,13 +249,16 @@ final class RateCardController extends BaseController
     public function updateLine(array $params): \Api\System\Library\Http\JsonResponse
     {
         if ($error = $this->rejectInvalidOrganizationContext()) return $error;
-        $pid = (string)$params['public_id'];
         $input = $this->request()->allInput();
+        if ($error = $this->enforceRowVersionPrecondition($input, $this->user()['user'] ?? [], 'rate_card_line')) {
+            return $error;
+        }
+        $pid = (string)$params['public_id'];
         $input = $this->normalizeLineUserRef($input);
         $pdo = $this->container->get('db.pdo');
         $lineQuery = (new QueryBuilder($pdo))->from('rate_card_lines')->where('public_id', '=', $pid);
         $this->applyOrganizationScope($lineQuery, 'organization_id');
-        $line = $lineQuery->first();
+        $line = $lineQuery->whereNull('deleted_at')->first();
         if (!$line) return $this->error('NOT_FOUND', $this->t('common/messages.not_found'), 404);
 
         $errKey = $this->lineValidationError(array_merge($line, $input), (int)$line['rate_card_id'], $pid);
@@ -248,7 +273,11 @@ final class RateCardController extends BaseController
         }
         $lineUpdate = (new QueryBuilder($pdo))->from('rate_card_lines')->where('public_id', '=', $pid);
         $this->applyOrganizationScope($lineUpdate, 'organization_id');
-        $lineUpdate->update($set);
+        $set['row_version'] = new Expression('row_version + 1');
+        $lineUpdate->whereNull('deleted_at')->where('row_version', '=', $input['row_version'] ?? $line['row_version']);
+        if ($lineUpdate->update($set) !== 1) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $lineQuery->first());
+        }
         $this->invalidateCache('worklog');
         return $this->success('LINE_UPDATED', '');
     }
@@ -256,19 +285,28 @@ final class RateCardController extends BaseController
     public function deleteLine(array $params): \Api\System\Library\Http\JsonResponse
     {
         if ($error = $this->rejectInvalidOrganizationContext()) return $error;
+        $input = $this->request()->allInput();
+        if ($error = $this->enforceRowVersionPrecondition($input, $this->user()['user'] ?? [], 'rate_card_line')) {
+            return $error;
+        }
         $pid = (string)$params['public_id'];
         $pdo = $this->container->get('db.pdo');
         $lineQuery = (new QueryBuilder($pdo))->from('rate_card_lines')
             ->where('public_id', '=', $pid)->where('deleted_at', 'IS', null);
         $this->applyOrganizationScope($lineQuery, 'organization_id');
-        $line = $lineQuery->first();
+        $line = $lineQuery->whereNull('deleted_at')->first();
         if (!$line) return $this->error('NOT_FOUND', $this->t('common/messages.not_found'), 404);
         $lineDelete = (new QueryBuilder($pdo))->from('rate_card_lines')->where('public_id', '=', $pid);
         $this->applyOrganizationScope($lineDelete, 'organization_id');
-        $lineDelete->update([
+        $set = [
             'deleted_at' => gmdate('Y-m-d H:i:s'),
             'updated_at' => gmdate('Y-m-d H:i:s'),
-        ]);
+        ];
+        $set['row_version'] = new Expression('row_version + 1');
+        $lineDelete->whereNull('deleted_at')->where('row_version', '=', $input['row_version'] ?? $line['row_version']);
+        if ($lineDelete->update($set) !== 1) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $lineQuery->first());
+        }
         $this->invalidateCache('worklog');
         return $this->success('LINE_DELETED', '');
     }
@@ -355,11 +393,14 @@ final class RateCardController extends BaseController
 
     // ── Helpers ──
 
-    private function clearDefaultCard(\PDO $pdo): void
+    private function clearDefaultCard(\PDO $pdo, ?string $except = null): void
     {
         $q = (new QueryBuilder($pdo))->from('rate_cards')->where('is_default', '=', 1);
         $this->applyOrganizationScope($q, 'organization_id');
-        $q->update(['is_default' => 0]);
+        if ($except !== null) {
+            $q->where('public_id', '!=', $except);
+        }
+        $q->update(['is_default' => 0, 'row_version' => new Expression('row_version + 1')]);
     }
 
     private function findCard(\PDO $pdo, string $publicId): ?array

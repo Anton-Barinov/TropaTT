@@ -139,6 +139,10 @@ final class StickyNoteService
             return ['error' => 'FORBIDDEN'];
         }
 
+        $expected = isset($payload['row_version']) ? (int)$payload['row_version'] : null;
+        if ($expected !== null && $expected !== (int)$note['row_version']) {
+            return ['error' => 'ROW_VERSION_CONFLICT', 'current_row_version' => (int)$note['row_version']];
+        }
         $updateAllowed = ['title', 'body', 'color', 'background_color', 'visibility', 'is_pinned', 'sort_order', 'meta_json'];
         $set = [];
 
@@ -168,9 +172,9 @@ final class StickyNoteService
             $set['body'] = $this->sanitizeBody((string)$set['body']);
         }
 
-        $ok = $this->repo->updateByPublicId($publicId, $set, $organizationId);
+        $ok = $this->repo->updateByPublicId($publicId, $set, $organizationId, $expected ?? (int)$note['row_version']);
         if (!$ok) {
-            return ['error' => 'STICKY_NOTE_NOT_FOUND'];
+            return $this->writeConflict($publicId, $organizationId);
         }
 
         $this->logger->info('sticky_note_updated', [
@@ -183,7 +187,15 @@ final class StickyNoteService
         return $this->repo->findByPublicId($publicId, $organizationId) ?? ['error' => 'INTERNAL_ERROR'];
     }
 
-    public function delete(string $publicId, int $actorUserId, bool $isRoot, array $actor = []): array
+    private function writeConflict(string $publicId, ?int $organizationId): array
+    {
+        $current = $this->repo->findByPublicId($publicId, $organizationId);
+        return $current
+            ? ['error' => 'ROW_VERSION_CONFLICT', 'current_row_version' => (int)$current['row_version']]
+            : ['error' => 'STICKY_NOTE_NOT_FOUND'];
+    }
+
+    public function delete(string $publicId, int $actorUserId, bool $isRoot, array $actor = [], ?int $expected = null): array
     {
         $organizationId = $this->organizationId($actor);
         $note = $this->repo->findByPublicId($publicId, $organizationId);
@@ -195,9 +207,9 @@ final class StickyNoteService
             return ['error' => 'FORBIDDEN'];
         }
 
-        $ok = $this->repo->softDeleteByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
+        $ok = $this->repo->softDeleteByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId, $expected ?? (int)$note['row_version']);
         if (!$ok) {
-            return ['error' => 'STICKY_NOTE_NOT_FOUND'];
+            return $this->writeConflict($publicId, $organizationId);
         }
 
         $this->logger->info('sticky_note_deleted', [
@@ -209,7 +221,7 @@ final class StickyNoteService
         return ['success' => true, 'public_id' => $publicId];
     }
 
-    public function archive(string $publicId, int $actorUserId, bool $isRoot, array $actor = []): array
+    public function archive(string $publicId, int $actorUserId, bool $isRoot, array $actor = [], ?int $expected = null): array
     {
         $organizationId = $this->organizationId($actor);
         $note = $this->repo->findByPublicId($publicId, $organizationId);
@@ -221,9 +233,9 @@ final class StickyNoteService
             return ['error' => 'FORBIDDEN'];
         }
 
-        $ok = $this->repo->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
+        $ok = $this->repo->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId, $expected ?? (int)$note['row_version']);
         if (!$ok) {
-            return ['error' => 'STICKY_NOTE_NOT_FOUND'];
+            return $this->writeConflict($publicId, $organizationId);
         }
 
         $this->logger->info('sticky_note_archived', [
@@ -235,7 +247,7 @@ final class StickyNoteService
         return ['success' => true, 'public_id' => $publicId];
     }
 
-    public function unarchive(string $publicId, int $actorUserId, bool $isRoot, array $actor = []): array
+    public function unarchive(string $publicId, int $actorUserId, bool $isRoot, array $actor = [], ?int $expected = null): array
     {
         $organizationId = $this->organizationId($actor);
         $note = $this->repo->findByPublicId($publicId, $organizationId);
@@ -247,9 +259,9 @@ final class StickyNoteService
             return ['error' => 'FORBIDDEN'];
         }
 
-        $ok = $this->repo->unarchiveByPublicId($publicId, $organizationId);
+        $ok = $this->repo->unarchiveByPublicId($publicId, $organizationId, $expected ?? (int)$note['row_version']);
         if (!$ok) {
-            return ['error' => 'STICKY_NOTE_NOT_FOUND'];
+            return $this->writeConflict($publicId, $organizationId);
         }
 
         $this->logger->info('sticky_note_unarchived', [

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Api\System\Library\Service;
 
+require_once __DIR__ . '/AgentProfile.php';
+
 use Api\Model\ApiClient\ApiClientRepository;
 use Api\Model\Auth\AuthRepository;
 use Api\Model\Permission\PermissionRepository;
@@ -29,6 +31,8 @@ final class ApiClientService
             'idea.view', 'intake.view', 'knowledge.view', 'project.view',
             'spec.view', 'task.view',
         ],
+        'intake_writer' => ['intake.view', 'intake.create'],
+        'knowledge_author' => ['knowledge.view', 'knowledge.create', 'knowledge.edit'],
         'agent_core' => [
             'chat.use', 'client.view', 'company.view', 'contact.view',
             'counterparty.view', 'idea.manage', 'idea.view', 'intake.create',
@@ -375,8 +379,6 @@ final class ApiClientService
         }
 
         $now = gmdate('Y-m-d H:i:s');
-        $this->repository->revokeKey($keyPublicId, $now);
-
         $currentScopes = is_array($current['scopes'] ?? null) ? $current['scopes'] : [];
         if ($this->truthy($input['full_access'] ?? false)) {
             $scopes = [];
@@ -386,6 +388,17 @@ final class ApiClientService
             $scopes = $currentScopes;
         }
 
+        if (AgentProfile::hardened() && ($scopes === [] || in_array('*', $scopes, true))) {
+            return ['ok' => false, 'code' => 'SCOPES_REQUIRED'];
+        }
+        if (AgentProfile::hardened()) {
+            $resolved = $this->resolveStoredScopes(['scopes' => $scopes], $actor, $current['client_scopes'] ?? []);
+            if (!$resolved['ok']) {
+                return $resolved;
+            }
+            $scopes = $resolved['scopes'];
+        }
+        $this->repository->revokeKey($keyPublicId, $now);
         $plain = 'apk_' . $this->tokens->generate(32);
         $newPublicId = Ulid::generate('apk');
         $rotatePayload = [
@@ -519,6 +532,9 @@ final class ApiClientService
         $keyScopes = is_array($key['scopes'] ?? null) ? $key['scopes'] : [];
         $restricted = $this->restrictionApplied($clientScopes, $keyScopes);
 
+        if (AgentProfile::hardened() && !$restricted) {
+            return null;
+        }
         $effectiveCodes = $baseCodes;
         foreach ([$clientScopes, $keyScopes] as $restriction) {
             $codes = is_array($restriction) ? $restriction : [];
@@ -612,7 +628,9 @@ final class ApiClientService
             'ok' => true,
             'catalog' => $catalog,
             'grantable_codes' => array_values(array_unique($grantable)),
-            'presets' => self::SCOPE_PRESETS,
+            'presets' => AgentProfile::hardened()
+                ? array_diff_key(self::SCOPE_PRESETS, ['full' => true, 'agent_core' => true])
+                : self::SCOPE_PRESETS,
             'default_preset' => self::DEFAULT_SCOPE_PRESET,
         ];
     }
@@ -640,6 +658,9 @@ final class ApiClientService
         $fullAccess = $this->truthy($input['full_access'] ?? false)
             || in_array('*', $requested, true);
 
+        if ($fullAccess && AgentProfile::hardened()) {
+            return ['ok' => false, 'code' => 'SCOPES_REQUIRED'];
+        }
         if ($fullAccess) {
             return ['ok' => true, 'scopes' => [], 'expires_at' => $expiresAt];
         }

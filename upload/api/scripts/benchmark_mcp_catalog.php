@@ -64,6 +64,7 @@ $cases = [
     'toolDefinitions' => static fn(): mixed => $call('toolDefinitions'),
     'toolsForToolset:all' => static fn(): mixed => $call('toolsForToolset', ['all']),
     'toolsForToolset:core' => static fn(): mixed => $call('toolsForToolset', ['core']),
+    'tools/list:focus(100)' => static fn(): mixed => $call('listTools', [['toolset' => 'focus', 'limit' => 100]]),
     'tools/list:core(100)' => static fn(): mixed => $call('listTools', [['toolset' => 'core', 'limit' => 100]]),
     'tools/list:all(200)' => static fn(): mixed => $call('listTools', [['toolset' => 'all', 'limit' => 200]]),
     'tools/listToolsets' => static fn(): mixed => $call('listToolsets'),

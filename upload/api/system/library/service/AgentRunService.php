@@ -251,7 +251,9 @@ final class AgentRunService
         $result = $this->repo->listRuns($organizationId, $actorUserId, $filters, $limit, $offset);
         $items = [];
         foreach ($result['items'] as $run) {
-            $items[] = $this->formatRun($run, null, false);
+            if ($this->canReadCredential($run, $actor)) {
+                $items[] = $this->formatRun($run, null, false);
+            }
         }
         return ['items' => $items, 'total' => $result['total'], 'limit' => $limit, 'offset' => $offset];
     }
@@ -535,7 +537,24 @@ final class AgentRunService
         if (!$ctx['is_root'] && (int)$run['actor_user_id'] !== $ctx['actor_id']) {
             return ['error' => 'AGENT_RUN_NOT_FOUND'];
         }
+        if (!$this->canReadCredential($run, $actor)) {
+            return ['error' => 'AGENT_RUN_NOT_FOUND'];
+        }
         return ['run' => $run];
+    }
+
+    private function canReadCredential(array $run, array $actor): bool
+    {
+        $id = trim((string)($actor['api_key_public_id'] ?? ''));
+        if ($id === '') {
+            return empty($actor['scope_restricted']);
+        }
+        $policy = $this->decrypt((string)($run['credential_payload'] ?? ''));
+        if (!is_array($policy) || ($policy['credential_public_id'] ?? '') !== $id) {
+            return false;
+        }
+        return empty($actor['scope_restricted']) || (!empty($policy['scope_restricted'])
+            && !array_diff($policy['permission_codes'] ?? [], $actor['permission_codes'] ?? []));
     }
 
     /** @return array{items:list<string>}|array{error:string} */
