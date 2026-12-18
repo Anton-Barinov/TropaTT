@@ -16,7 +16,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 | Notifications | Legacy only |
 | MCP tools | Permission-filtered and module-dependent; see `tools/listToolsets` for live counts |
 | MCP resources | 9 (permission-filtered) + 4 entity URI templates (`resources/templates/list`) |
-| MCP prompts | 5 built-in engineering playbooks (`prompts/list`, `prompts/get`) |
+| MCP prompts | 5 built-in + workspace custom playbooks (`prompts/list`, `prompts/get`) |
 
 ---
 
@@ -1358,7 +1358,7 @@ The server exposes built-in read-only engineering playbooks through `prompts/lis
 | `swarm_plan` | `goal` | Decompose work into disjoint verifiable slices, coordinate the swarm through leases/claims/events (or lease/journal/chat when swarm capability is not accepted) and preserve architecture integrity |
 | `review_gate` | `change` | Independent review of exact diff, tests, security, shared-hosting constraints and documentation before merge/deploy |
 
-`prompts/get` returns a single instruction message; a supplied argument is appended as explicitly marked untrusted user context (max 2000 chars). Unknown prompts or invalid arguments return JSON-RPC `-32602`.
+`prompts/get` returns a single instruction message; a supplied argument is appended as explicitly marked untrusted user context (max 2000 chars). Unknown prompts or invalid arguments return JSON-RPC `-32602`. Workspace administrators (`settings.manage`) can create custom playbooks in Administration → MCP playbooks or via REST `/api/v1/admin/agent-playbooks` (`GET/POST`, `GET/PATCH/DELETE /{public_id}`). Built-in prompt names are reserved and cannot be overridden; custom names match `[a-z0-9][a-z0-9_-]{2,63}` and are immutable after creation. A custom playbook exposes one optional `context` argument; `{{context}}` in the body is replaced with that context, and without a placeholder the context is appended as untrusted data. Only enabled playbooks of the active workspace appear in `prompts/list` and `prompts/get`.
 
 ---
 

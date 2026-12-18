@@ -1125,6 +1125,13 @@ return [
     ['methods' => ['PATCH', 'PUT'], 'pattern' => '/api/v1/spec-change-tasks/{public_id}', 'controller' => Api\Controller\Spec\SpecController::class, 'action' => 'updateTask', 'auth' => true, 'required_permissions' => ['spec.manage']],
     ['methods' => ['DELETE'], 'pattern' => '/api/v1/spec-change-tasks/{public_id}', 'controller' => Api\Controller\Spec\SpecController::class, 'action' => 'deleteTask', 'auth' => true, 'required_permissions' => ['spec.manage']],
 
+    // ── Custom MCP playbooks (workspace admin, settings.manage) ──
+    ['methods' => ['GET'], 'pattern' => '/api/v1/admin/agent-playbooks', 'controller' => Api\Controller\Agent\AgentPlaybookController::class, 'action' => 'list', 'auth' => true, 'required_permissions' => ['settings.manage']],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/admin/agent-playbooks', 'controller' => Api\Controller\Agent\AgentPlaybookController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['settings.manage']],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/admin/agent-playbooks/{public_id}', 'controller' => Api\Controller\Agent\AgentPlaybookController::class, 'action' => 'get', 'auth' => true, 'required_permissions' => ['settings.manage']],
+    ['methods' => ['PATCH', 'PUT'], 'pattern' => '/api/v1/admin/agent-playbooks/{public_id}', 'controller' => Api\Controller\Agent\AgentPlaybookController::class, 'action' => 'update', 'auth' => true, 'required_permissions' => ['settings.manage']],
+    ['methods' => ['DELETE'], 'pattern' => '/api/v1/admin/agent-playbooks/{public_id}', 'controller' => Api\Controller\Agent\AgentPlaybookController::class, 'action' => 'delete', 'auth' => true, 'required_permissions' => ['settings.manage']],
+
     // ── Agent experience (self-scoped, workspace + owner isolated) ──
     ['methods' => ['GET'], 'pattern' => '/api/v1/agent-experience/overview', 'controller' => Api\Controller\Agent\AgentExperienceController::class, 'action' => 'overview', 'auth' => true, 'authz_note' => 'self-service: aggregate counters for the authenticated actor own experience episodes in the active workspace'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/agent-experience', 'controller' => Api\Controller\Agent\AgentExperienceController::class, 'action' => 'list', 'auth' => true, 'authz_note' => 'self-service: only the authenticated actor own experience episodes in the active workspace; filters/pagination only refine the owner-scoped query'],

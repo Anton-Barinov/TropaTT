@@ -699,7 +699,20 @@ Self-scoped API структурированных эпизодов опыта (
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Оценка применимости | Да | self | `row_version`, `applied` (`true`/`false`), необязательный `note`; обновляет счётчики `applicability` |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Удалить эпизод | Да | self | Без возможности восстановления |
 
+### Пользовательские MCP-плейбуки
+
+Управление пользовательскими playbook-промптами рабочего пространства (право `settings.manage`). Встроенные имена (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) зарезервированы; `name` после создания не изменяется; `PATCH`/`PUT` требует `row_version` / `expected_row_version` / `If-Match` (для API-key обязательно, при расхождении — `409 PLAYBOOK_VERSION_CONFLICT` с `meta.current_row_version`).
+
+| Метод | Endpoint | Назначение | Auth | Permissions | Описание |
+|-------|----------|------------|:---:|-------------|----------|
+| GET | `/api/v1/admin/agent-playbooks` | Список плейбуков | Да | `settings.manage` | Все пользовательские плейбуки активного workspace, включая отключённые |
+| POST | `/api/v1/admin/agent-playbooks` | Создать плейбук | Да | `settings.manage` | Поля `name` (`[a-z0-9][a-z0-9_-]{2,63}`), `title`, `description`, `body_markdown`, `is_enabled` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}` | Плейбук | Да | `settings.manage` | Только своего workspace |
+| PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | Обновить плейбук | Да | `settings.manage` | `title`, `description`, `body_markdown`, `is_enabled`; обязательный `row_version` / `If-Match` |
+| DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | Удалить плейбук | Да | `settings.manage` | Плейбук исчезает из `prompts/list` и `prompts/get` |
+
 ### Worklogs
+
 
 
 | Метод | Endpoint | Назначение | Auth | Permissions | Описание |

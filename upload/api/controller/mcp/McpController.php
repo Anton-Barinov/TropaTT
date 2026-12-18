@@ -793,7 +793,33 @@ final class McpController extends BaseController
     /** @return list<array<string,mixed>> */
     private function listPrompts(): array
     {
-        return (new \Api\System\Library\Service\AgentPlaybookService())->list();
+        return $this->playbookService()->list($this->promptOrganizationId());
+    }
+
+    private function playbookService(): \Api\System\Library\Service\AgentPlaybookService
+    {
+        if ($this->container->has('service.agent_playbook')) {
+            $service = $this->container->get('service.agent_playbook');
+            if ($service instanceof \Api\System\Library\Service\AgentPlaybookService) {
+                return $service;
+            }
+        }
+        try {
+            if ($this->container->has('db.pdo')) {
+                return new \Api\System\Library\Service\AgentPlaybookService(
+                    new \Api\Model\Agent\AgentPlaybookRepository($this->pdo())
+                );
+            }
+        } catch (\Throwable) {
+        }
+        return new \Api\System\Library\Service\AgentPlaybookService();
+    }
+
+    private function promptOrganizationId(): ?int
+    {
+        $actor = $this->actor();
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        return $organizationId > 0 ? $organizationId : null;
     }
 
     /** @param array<string,mixed> $params @return array<string,mixed> */
@@ -816,7 +842,7 @@ final class McpController extends BaseController
             ];
         }
         try {
-            return (new \Api\System\Library\Service\AgentPlaybookService())->get(trim($name), $arguments);
+            return $this->playbookService()->get(trim($name), $arguments, $this->promptOrganizationId());
         } catch (\InvalidArgumentException $e) {
             $code = $e->getMessage();
             return [

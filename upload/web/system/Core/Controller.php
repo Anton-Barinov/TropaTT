@@ -73,6 +73,7 @@ abstract class Controller
         'knowledge',
         'specs',
         'agent_experience',
+        'agent_playbooks',
         'docs',
         'recurring',
         'recycle_bin',

@@ -113,6 +113,9 @@ $needsSpecs = in_array($currentRoute, [
 $needsAgentExperience = in_array($currentRoute, [
   'agent-experience',
 ], true);
+$needsAgentPlaybooks = in_array($currentRoute, [
+  'admin-agent-playbooks',
+], true);
 $needsProjectModules = in_array($currentRoute, [
   'project-modules',
   'project-detail',
@@ -132,6 +135,7 @@ $needsPageApiBindings = !in_array($currentRoute, [
   'module-wip-limit',
   'specs',
   'agent-experience',
+  'admin-agent-playbooks',
 ], true);
 // WEB-TM-001: modals.js injects the global #createTaskModal, #createProjectModal,
 // and #calendarEventModal on every route, and navigation.js renders the header
@@ -236,6 +240,9 @@ $needsPublicAuthForms = in_array($currentRoute, [
 <?php endif; ?>
 <?php if ($needsAgentExperience): ?>
 <script defer src="assets/js/agent-experience.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php endif; ?>
+<?php if ($needsAgentPlaybooks): ?>
+<script defer src="assets/js/agent-playbooks.js?v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <?php if ($needsProjectModules): ?>
 <script defer src="assets/js/project-modules.js?v=<?= urlencode($assetsVersion) ?>"></script>

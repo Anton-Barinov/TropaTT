@@ -703,7 +703,20 @@ Self-scoped structured experience episodes, isolated to the active workspace and
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Applicability feedback | Yes | self | `row_version`, `applied` (`true`/`false`), optional `note`; updates `applicability` counters |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Delete episode | Yes | self | Irreversible |
 
+### Custom MCP playbooks
+
+Workspace custom playbook prompt management (permission `settings.manage`). Built-in names (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) are reserved; `name` is immutable after creation; `PATCH`/`PUT` requires `row_version` / `expected_row_version` / `If-Match` (required for API-key callers; stale versions return `409 PLAYBOOK_VERSION_CONFLICT` with `meta.current_row_version`).
+
+| Method | Endpoint | Purpose | Auth | Permissions | Description |
+|--------|----------|---------|:---:|-------------|-------------|
+| GET | `/api/v1/admin/agent-playbooks` | List playbooks | Yes | `settings.manage` | All custom playbooks of the active workspace, including disabled ones |
+| POST | `/api/v1/admin/agent-playbooks` | Create playbook | Yes | `settings.manage` | Fields: `name` (`[a-z0-9][a-z0-9_-]{2,63}`), `title`, `description`, `body_markdown`, `is_enabled` |
+| GET | `/api/v1/admin/agent-playbooks/{public_id}` | Playbook details | Yes | `settings.manage` | Own workspace only |
+| PATCH, PUT | `/api/v1/admin/agent-playbooks/{public_id}` | Update playbook | Yes | `settings.manage` | `title`, `description`, `body_markdown`, `is_enabled`; required `row_version` / `If-Match` |
+| DELETE | `/api/v1/admin/agent-playbooks/{public_id}` | Delete playbook | Yes | `settings.manage` | Disappears from `prompts/list` and `prompts/get` |
+
 ### Worklogs
+
 
 
 | Method | Endpoint | Description | Auth | Permissions | Notes |
