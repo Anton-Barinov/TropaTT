@@ -94,7 +94,7 @@ Minimal example (`crm.position-example`):
 
 ### 3.1 Catalog
 
-Event names live in one place — `Api\System\Library\Module\ModuleEvents` — so module authors never hard-code a typo.
+Event names live in one place — `Api\System\Library\Module\ModuleEvents` (68 constants) — so module authors never hard-code a typo.
 
 | Event | Dispatched from | Payload |
 |---|---|---|
@@ -104,7 +104,8 @@ Event names live in one place — `Api\System\Library\Module\ModuleEvents` — s
 | `task.assignee_changed` | `TaskController` | `task_id`, `task_public_id`, `old_assignee_id`, `new_assignee_id`, `status_code`, `actor_id` |
 | `task.deleted` | `TaskController` | `task_id`, `task_public_id`, `status_code`, `assignee_id`, `actor_id` |
 | `comment.added` | `TaskController` | `comment_public_id`, `task_public_id`, `project_public_id`, `author_id`, `actor_id` |
-| `file.uploaded` | `FileController`, `KnowledgeController`, `ChatController` | `file_public_id`, `entity_type`, `entity_public_id`, `uploader_public_id`, `size_bytes`, `actor_id` |
+| `chat.message_created` / `chat.message_updated` / `chat.message_deleted` | `ChatController`, `McpController` | `chat_public_id`, `message_public_id`, `actor_id` |
+| `file.uploaded` | `FileController`, `KnowledgeController`, `ChatController`, `McpController` | `file_public_id`, `entity_type`, `entity_public_id`, `uploader_public_id`, `size_bytes`, `actor_id` |
 | `tag.created` / `tag.updated` / `tag.deleted` | `TagController` | `tag_public_id`, `code`, `title`, `actor_id` |
 | `status.created` / `status.updated` / `status.deleted` | `StatusController` | `status_public_id`, `scope`, `code`, `title`, `actor_id` |
 | `priority.created` / `priority.updated` / `priority.deleted` | `PriorityController` | `priority_public_id`, `code`, `title`, `actor_id` |
@@ -317,7 +318,7 @@ final class PingTool implements ModuleMcpToolInterface
 
 ### 8.2 Profiles and discovery
 
-- **Default profile (`core`)**: Contains only the core 27 mega-tools. Module tools are excluded to prevent token bloat and inadvertent prompt contamination.
+- **Default profile (`core`)**: Contains 63 curated core tools (profile, search, dashboard, notifications and the core mega-tools). Module tools are excluded to prevent token bloat and inadvertent prompt contamination.
 - **Discovery profiles**:
   - `all`: Core tools + all tools of all active modules.
   - `modules`: Tools of all active modules only.
@@ -338,13 +339,12 @@ Background jobs must implement `Api\System\Library\Module\WorkspaceModuleJobInte
 ```php
 namespace Module\Crm\FixtureConnector\Job;
 
-use Api\System\Library\Container;
 use Api\System\Library\Module\ModuleExecutionContext;
 use Api\System\Library\Module\WorkspaceModuleJobInterface;
 
 final class SyncIntakeJob implements WorkspaceModuleJobInterface
 {
-    public function handle(array $payload, ModuleExecutionContext $context, Container $container): void
+    public function handle(array $payload, ModuleExecutionContext $context): void
     {
         $orgId = $context->organizationId;
         // All database mutations must be scoped to $orgId
@@ -354,7 +354,7 @@ final class SyncIntakeJob implements WorkspaceModuleJobInterface
 
 ### 9.2 Dispatching jobs
 
-Dispatch jobs using `ModuleJobDispatcher::dispatch()` with an immutable `ModuleExecutionContext`:
+Dispatch jobs through a `ModuleJobDispatcher` instance with an immutable `ModuleExecutionContext`:
 
 ```php
 $context = new ModuleExecutionContext(
@@ -366,18 +366,20 @@ $context = new ModuleExecutionContext(
     correlationId: $correlationId
 );
 
-ModuleJobDispatcher::dispatch(
-    container: $container,
+$dispatcher = new ModuleJobDispatcher($pdo);
+$jobId = $dispatcher->dispatch(
     moduleName: 'crm.fixture-connector',
-    handlerClass: SyncIntakeJob::class,
+    jobName: SyncIntakeJob::class,
     payload: ['intake_public_id' => $id],
     context: $context
 );
 ```
 
+`dispatch()` is non-static and accepts `(string $moduleName, string $jobName, array $payload, int $delay = 0, ?ModuleExecutionContext $context = null, ?string $idempotencyKey = null): int`. It requires a `PDO` in the constructor and rejects a missing or mismatched context.
+
 ### 9.3 Shared-hosting execution and observability
 
-- **Batch processing**: Jobs are executed in bounded batches (default: 25 jobs or 15 seconds) during scheduled cron or manual ticks.
+- **Batch processing**: Jobs are executed in bounded batches through `ModuleJobDispatcher::runBatch(int $limit = 5, float $maxSeconds = 8.0)` (default: up to 5 jobs or 8 seconds) during scheduled cron or manual ticks.
 - **Manual tick API**: `POST /api/v1/modules/queue/tick` allows processing pending jobs on systems where system cron is unavailable or delayed.
 - **Diagnostics API**: `GET /api/v1/modules/diagnostics` provides health status, pending/failed/paused counts, and error summaries per module.
 - **Paused legacy jobs**: Older jobs created without an authorized workspace context are marked as `paused_legacy` for manual review, preventing cross-tenant leakage.
@@ -405,7 +407,7 @@ ModuleJobDispatcher::dispatch(
 
 **Modules are trusted.** Module code executes in the same PHP process as the core, with the same filesystem permissions, database access, and network capabilities. There is **no sandbox, no isolation, no resource limits** enforced on module code at runtime.
 
-For deferred work, module authors must pass an explicit `ModuleExecutionContext` to `ModuleJobDispatcher::dispatch()`. Build the context from an authorized workspace resolver, never from an unchecked request field. A handler must live under its own `Module\\Vendor\\Name\\...` namespace, have a no-argument constructor, and implement `WorkspaceModuleJobInterface`. The worker rechecks the module's active state and the stored workspace identity. Existing rows with no authoritative context pause as `paused_legacy`. The web/CLI cron and root-only admin job runner execute short batches; no daemon, Redis or shell access is needed on shared hosting. Without cron, interactive work remains available and an administrator can run the pending jobs manually.
+For deferred work, module authors must pass an explicit `ModuleExecutionContext` to the instance method `ModuleJobDispatcher::dispatch()`. Build the context from an authorized workspace resolver, never from an unchecked request field. A handler must live under its own `Module\\Vendor\\Name\\...` namespace, have a no-argument constructor, and implement `WorkspaceModuleJobInterface`. The worker rechecks the module's active state and the stored workspace identity. Existing rows with no authoritative context pause as `paused_legacy`. The web/CLI cron and root-only admin job runner execute short batches; no daemon, Redis or shell access is needed on shared hosting. Without cron, interactive work remains available and an administrator can run the pending jobs manually.
 
 This is an **explicitly accepted design trade-off** (2026-08-25, C-1). The barriers that do exist are:
 

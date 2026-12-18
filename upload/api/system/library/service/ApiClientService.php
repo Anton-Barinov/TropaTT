@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Api\System\Library\Service;
 
 require_once __DIR__ . '/AgentProfile.php';
+require_once __DIR__ . '/ResourceKeyBindingPolicy.php';
 
 use Api\Model\ApiClient\ApiClientRepository;
 use Api\Model\Auth\AuthRepository;
@@ -321,6 +322,24 @@ final class ApiClientService
             return $scopeResult;
         }
 
+        $binding = ResourceKeyBindingPolicy::validateBinding(
+            $input['bound_resource_type'] ?? null,
+            $input['bound_resource_public_id'] ?? null
+        );
+        if (!$binding['ok']) {
+            return ['ok' => false, 'code' => 'INVALID_RESOURCE_BINDING'];
+        }
+        if ($binding['type'] !== null && $binding['public_id'] !== null) {
+            $boundTarget = $this->repository->findBoundResource(
+                $binding['type'],
+                $binding['public_id'],
+                $this->organizationId($actor)
+            );
+            if ($boundTarget === null) {
+                return ['ok' => false, 'code' => 'BOUND_RESOURCE_NOT_FOUND'];
+            }
+        }
+
         $plain = 'apk_' . $this->tokens->generate(32);
         $keyPublicId = Ulid::generate('apk');
         $now = gmdate('Y-m-d H:i:s');
@@ -332,6 +351,8 @@ final class ApiClientService
             'key_hash' => $this->tokens->hash($plain),
             'key_preview' => $this->keyPreview($plain),
             'scopes' => json_encode($scopeResult['scopes'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'bound_resource_type' => $binding['type'],
+            'bound_resource_public_id' => $binding['public_id'],
             'expires_at' => $this->normalizeExpiresAt($input['expires_at'] ?? null),
             'revoked_at' => null,
             'created_at' => $now,
@@ -398,6 +419,24 @@ final class ApiClientService
             }
             $scopes = $resolved['scopes'];
         }
+        $currentBinding = ResourceKeyBindingPolicy::validateBinding(
+            $current['bound_resource_type'] ?? null,
+            $current['bound_resource_public_id'] ?? null
+        );
+        if (!$currentBinding['ok']) {
+            return ['ok' => false, 'code' => 'INVALID_RESOURCE_BINDING'];
+        }
+        if (array_key_exists('bound_resource_type', $input) || array_key_exists('bound_resource_public_id', $input)) {
+            $requestedBinding = ResourceKeyBindingPolicy::validateBinding(
+                $input['bound_resource_type'] ?? null,
+                $input['bound_resource_public_id'] ?? null
+            );
+            if (!$requestedBinding['ok']
+                || $requestedBinding['type'] !== $currentBinding['type']
+                || $requestedBinding['public_id'] !== $currentBinding['public_id']) {
+                return ['ok' => false, 'code' => 'RESOURCE_BINDING_IMMUTABLE'];
+            }
+        }
         $this->repository->revokeKey($keyPublicId, $now);
         $plain = 'apk_' . $this->tokens->generate(32);
         $newPublicId = Ulid::generate('apk');
@@ -409,6 +448,8 @@ final class ApiClientService
             'key_hash' => $this->tokens->hash($plain),
             'key_preview' => $this->keyPreview($plain),
             'scopes' => json_encode($scopes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'bound_resource_type' => $currentBinding['type'],
+            'bound_resource_public_id' => $currentBinding['public_id'],
             'expires_at' => $this->normalizeExpiresAt($input['expires_at'] ?? ($current['expires_at'] ?? null)),
             'revoked_at' => null,
             'created_at' => $now,
@@ -528,9 +569,18 @@ final class ApiClientService
         // scope sets mean "no restriction" (inherit the user's perms); a stored
         // '*' also means unrestricted (full access). The key can therefore
         // never exceed the account that issued it, only narrow it.
+        $bindingCheck = ResourceKeyBindingPolicy::validateBinding(
+            $key['bound_resource_type'] ?? null,
+            $key['bound_resource_public_id'] ?? null
+        );
+        if (!$bindingCheck['ok']) {
+            // Fail closed when stored resource binding metadata is partial or malformed.
+            return null;
+        }
+
         $clientScopes = is_array($key['client_scopes'] ?? null) ? $key['client_scopes'] : [];
         $keyScopes = is_array($key['scopes'] ?? null) ? $key['scopes'] : [];
-        $restricted = $this->restrictionApplied($clientScopes, $keyScopes);
+        $restricted = $this->restrictionApplied($clientScopes, $keyScopes) || $bindingCheck['type'] !== null;
 
         if (AgentProfile::hardened() && !$restricted) {
             return null;
@@ -574,6 +624,8 @@ final class ApiClientService
             // Credential identity exposed to MCP quotas/audit (never the raw key).
             'api_key_public_id' => (string)($key['public_id'] ?? ''),
             'api_client_public_id' => (string)($key['client_public_id'] ?? ''),
+            'bound_resource_type' => $bindingCheck['type'],
+            'bound_resource_public_id' => $bindingCheck['public_id'],
         ];
 
         return [
@@ -771,6 +823,9 @@ final class ApiClientService
      */
     private function actorCanManage(array $actor): bool
     {
+        if (ResourceKeyBindingPolicy::isBoundActor($actor)) {
+            return false;
+        }
         if ((bool)($actor['is_root'] ?? false)) {
             return true;
         }

@@ -568,7 +568,7 @@ final class ProjectService
         return $updated;
     }
 
-    public function delete(string $publicId, array $actor): bool
+    public function delete(string $publicId, array $actor, ?int $expectedRowVersion = null): bool|string
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         $project = $this->projects->findByPublicId($publicId, $organizationId);
@@ -579,6 +579,9 @@ final class ProjectService
             return false;
         }
 
+        if ($expectedRowVersion !== null && ($expectedRowVersion !== (int)($project['row_version'] ?? 0) || !empty($project['archived_at']))) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         // DELETE is idempotent: a project that is already archived counts as deleted.
         // The archive statement carries `whereNull('archived_at')`, so a repeated
         // DELETE used to answer 404 and nobody could confirm the project was gone —
@@ -594,7 +597,7 @@ final class ProjectService
             $this->pdo->beginTransaction();
         }
         try {
-            $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId);
+            $archived = $this->projects->archiveByPublicId($publicId, gmdate('Y-m-d H:i:s'), $organizationId, $expectedRowVersion);
             if ($archived && class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
                 $snapshotOrgId = (int)($organizationId ?? ($project['organization_id'] ?? 0));
                 $roleSnapshot = ($snapshotOrgId > 0 && $this->pdo !== null && class_exists(\Api\System\Library\Module\ModuleRoleVersions::class))
@@ -630,7 +633,7 @@ final class ProjectService
             $this->chats?->archiveSystemChatFor(null, (int)($project['id'] ?? 0));
         }
 
-        return $archived;
+        return !$archived && $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : $archived;
     }
 
     /** @param array<string,mixed> $project */

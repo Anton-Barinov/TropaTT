@@ -1591,11 +1591,12 @@ MD;
             ], ['task_public_id']);
             $tools[] = $this->tool('crm_bulk_update_tasks', 'Bulk update multiple tasks at once (status, assignee, priority).', [
                 'task_public_ids' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'row_versions' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'integer', 'minimum' => 1], 'description' => 'Required for bulk_update in task_public_ids order. Use distinct IDs.'],
                 'status' => ['type' => 'string'],
                 'assignee_user_id' => ['type' => 'integer', 'description' => 'Legacy internal numeric user id. Prefer assignee_user_public_id.'],
                 'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee as public usr_... id (recommended).'],
                 'priority' => ['type' => 'string', 'enum' => ['low', 'normal', 'high', 'urgent']],
-            ], ['task_public_ids']);
+            ], ['task_public_ids', 'row_versions']);
             $tools[] = $this->tool('crm_create_project', 'Create a new CRM project.', [
                 'title' => ['type' => 'string'],
                 'description' => ['type' => 'string'],
@@ -4104,6 +4105,7 @@ $tools[] = $this->tool(
                 'target_status_code' => ['type' => 'string', 'description' => 'Target status for move action.'],
                 'position' => ['type' => 'integer', 'description' => 'Position on Kanban board for move action.'],
                 'task_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Array of task public_ids for bulk_update.'],
+                'row_versions' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'integer', 'minimum' => 1], 'description' => 'Required for bulk_update in task_public_ids order. Use distinct IDs.'],
                 'add_tag_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Bulk update: tag public ids to attach to every listed task.'],
                 'remove_tag_public_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Bulk update: tag public ids to detach from every listed task.'],
                 'related_task_public_id' => ['type' => 'string', 'description' => 'Related task for relations.'],
@@ -6050,6 +6052,14 @@ $tools[] = $this->tool(
                 'error' => 'Root/platform credentials are not allowed for MCP tool calls while CRM_MCP_DENY_ROOT is enabled. Use a scoped API key or OAuth token.',
                 'code' => 'ROOT_MCP_ACCESS_DENIED',
             ]);
+        }
+        $boundActor = $this->actor($arguments);
+        if (!\Api\System\Library\Service\ResourceKeyBindingPolicy::allowsMcpTool($boundActor, $name, $arguments)) {
+            return $this->toolResult([
+                'error' => 'RESOURCE_KEY_SCOPE_DENIED',
+                'code' => 'RESOURCE_KEY_SCOPE_DENIED',
+                'message' => 'API key is bound to a specific resource and cannot access this tool or target.',
+            ], true);
         }
 
         // Advisory-only prompt-injection telemetry. User-controlled CRM text
@@ -11346,6 +11356,10 @@ $tools[] = $this->tool(
 
     private function crmBulkUpdateTasks(array $arguments): array
     {
+        $versionError = \Api\System\Library\Service\TaskBulkService::versionError($arguments, true);
+        if ($versionError !== null) {
+            return ['error' => $versionError, 'code' => $versionError, 'status' => $versionError === 'ROW_VERSION_REQUIRED' ? 428 : 400];
+        }
         $taskPublicIds = (array)($arguments['task_public_ids'] ?? []);
         if ($taskPublicIds === []) {
             return ['error' => 'task_public_ids is required.'];
@@ -11381,6 +11395,7 @@ $tools[] = $this->tool(
         $result = $this->invokeControllerTool(TaskController::class, 'bulkUpdate', [
             'task_public_ids' => $taskPublicIds,
             'changes' => $changes,
+            'row_versions' => $arguments['row_versions'],
         ], 'POST');
         if (isset($result['error'])) {
             return $result;
@@ -11389,6 +11404,7 @@ $tools[] = $this->tool(
         return [
             'summary' => $result['summary'] ?? [],
             'updated' => count((array)($result['updated'] ?? [])),
+            'skipped_items' => $result['skipped'] ?? [],
             'skipped' => count((array)($result['skipped'] ?? [])),
         ];
     }

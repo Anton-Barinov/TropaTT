@@ -170,13 +170,16 @@ final class ProjectRepository
         return $qb->update($set) > 0;
     }
 
-    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null): bool
+    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         $qb = (new QueryBuilder($this->pdo))
             ->from('projects')
             ->where('public_id', '=', $publicId)
             ->whereNull('archived_at');
         $this->applyOrganizationScope($qb, null, $organizationId);
+        if ($expectedRowVersion !== null) {
+            $qb->where('row_version', '=', $expectedRowVersion);
+        }
         return $qb->update([
                 'archived_at' => $archivedAt,
                 'updated_at' => $archivedAt,

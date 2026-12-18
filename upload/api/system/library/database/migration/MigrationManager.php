@@ -167,6 +167,7 @@ final class MigrationManager
             new ExtendedEntityRowVersionMigration(),
             new KnowledgeLifecycleMigration(),
             new AgentRunsMigration(),
+            new ApiKeyResourceBindingMigration(),
         ];
     }
 

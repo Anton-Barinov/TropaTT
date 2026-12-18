@@ -48,11 +48,15 @@ final class AgentRunRunner
                 }
             } catch (Throwable $e) {
                 $currentStep = $this->runs->findNextOpenStep((int)$run['id']);
-                $this->runs->failRun($run, (int)($currentStep['step_index'] ?? ($run['current_step'] ?? 0)), 'AGENT_RUN_INTERNAL_ERROR', 'Internal worker error.');
+                if (($currentStep['status'] ?? '') === 'running') {
+                    $this->unknownOutcome($run, $currentStep);
+                } else {
+                    $this->runs->failRun($run, (int)($currentStep['step_index'] ?? ($run['current_step'] ?? 0)), 'AGENT_RUN_INTERNAL_ERROR', 'Internal worker error.');
+                }
                 $summary['failed']++;
                 $this->log($container, 'agent_run_worker_failed', [
                     'run_public_id' => (string)($run['public_id'] ?? ''),
-                    'error' => $e->getMessage(),
+                    'error' => get_class($e),
                 ]);
             }
         }
@@ -66,11 +70,6 @@ final class AgentRunRunner
         if (!empty($run['cancel_requested']) || $this->runs->isCancelRequested($runId)) {
             $this->runs->cancelRunAndSteps($run, (int)($run['current_step'] ?? 0), 'Cancelled by actor.');
             return 'cancelled';
-        }
-        $actor = $this->taskRunner->resolveActor($container, $run, 'run_' . (string)($run['public_id'] ?? ''));
-        if ($actor === null) {
-            $this->runs->failRun($run, (int)($run['current_step'] ?? 0), 'AGENT_RUN_ACTOR_UNAVAILABLE', 'Run actor or workspace is no longer active.');
-            return 'failed';
         }
         $policy = new McpSafetyPolicyService();
         $approvalService = null;
@@ -98,6 +97,13 @@ final class AgentRunRunner
             }
             $stepIndex = (int)$step['step_index'];
             $stepId = (int)$step['id'];
+            if ($step['status'] === 'running') {
+                return $this->unknownOutcome($run, $step);
+            }
+            if ($step['status'] === 'failed') {
+                $this->runs->failRun($run, $stepIndex, (string)$step['error_code'], (string)$step['error_message']);
+                return 'failed';
+            }
             $tool = (string)$step['tool'];
             if (!empty($step['next_attempt_at'])) {
                 $nextTs = strtotime((string)$step['next_attempt_at'] . ' UTC');
@@ -106,10 +112,20 @@ final class AgentRunRunner
                     return 'processed';
                 }
             }
+            $actor = $this->taskRunner->resolveActor($container, $run, 'run_' . (string)($run['public_id'] ?? ''));
+            if ($actor === null) {
+                $this->runs->failRun($run, (int)($run['current_step'] ?? 0), 'AGENT_RUN_ACTOR_UNAVAILABLE', 'Run actor or workspace is no longer active.');
+                return 'failed';
+            }
             $arguments = $this->runs->decodeArguments($step);
             if ($arguments === null) {
-                $this->runs->failStep($stepId, 'AGENT_RUN_ARGUMENTS_UNAVAILABLE', 'Step arguments could not be decoded.');
+                $this->runs->failStep($run, $stepId, 'AGENT_RUN_ARGUMENTS_UNAVAILABLE', 'Step arguments could not be decoded.');
                 $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_ARGUMENTS_UNAVAILABLE', 'Step arguments could not be decoded.');
+                return 'failed';
+            }
+            if (!ResourceKeyBindingPolicy::allowsMcpTool($actor, $tool, $arguments)) {
+                $this->runs->failStep($run, $stepId, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
+                $this->runs->failRun($run, $stepIndex, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
                 return 'failed';
             }
 
@@ -119,7 +135,7 @@ final class AgentRunRunner
             $approvalPublicId = trim((string)($step['approval_public_id'] ?? ''));
             if ($policyRequires || $storedRequires) {
                 if ($approvalService === null) {
-                    $this->runs->failStep($stepId, 'APPROVAL_UNAVAILABLE', 'Approval service is unavailable.');
+                    $this->runs->failStep($run, $stepId, 'APPROVAL_UNAVAILABLE', 'Approval service is unavailable.');
                     $this->runs->failRun($run, $stepIndex, 'APPROVAL_UNAVAILABLE', 'Approval service is unavailable.');
                     return 'failed';
                 }
@@ -127,7 +143,7 @@ final class AgentRunRunner
                 if ($approvalPublicId === '') {
                     $reviewers = $this->runs->reviewersForRun($run);
                     if ($reviewers === []) {
-                        $this->runs->failStep($stepId, 'AGENT_RUN_REVIEWERS_REQUIRED', 'Approval reviewers are required for this step.');
+                        $this->runs->failStep($run, $stepId, 'AGENT_RUN_REVIEWERS_REQUIRED', 'Approval reviewers are required for this step.');
                         $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_REVIEWERS_REQUIRED', 'Approval reviewers are required for this step.');
                         return 'failed';
                     }
@@ -146,17 +162,17 @@ final class AgentRunRunner
                     );
                     if (empty($requested['ok'])) {
                         $code = (string)($requested['code'] ?? 'AGENT_RUN_APPROVAL_REQUEST_FAILED');
-                        $this->runs->failStep($stepId, $code, 'Approval request could not be created.');
+                        $this->runs->failStep($run, $stepId, $code, 'Approval request could not be created.');
                         $this->runs->failRun($run, $stepIndex, $code, 'Approval request could not be created.');
                         return 'failed';
                     }
                     $approvalPublicId = (string)($requested['approval']['public_id'] ?? '');
                     if ($approvalPublicId === '') {
-                        $this->runs->failStep($stepId, 'AGENT_RUN_APPROVAL_REQUEST_FAILED', 'Approval request did not return an id.');
+                        $this->runs->failStep($run, $stepId, 'AGENT_RUN_APPROVAL_REQUEST_FAILED', 'Approval request did not return an id.');
                         $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_APPROVAL_REQUEST_FAILED', 'Approval request did not return an id.');
                         return 'failed';
                     }
-                    $this->runs->setStepWaitingApproval($stepId, $approvalPublicId);
+                    $this->runs->setStepWaitingApproval($run, $stepId, $approvalPublicId);
                     $this->runs->updateRunWithClaim($run, [
                         'status' => 'waiting_approval',
                         'claim_token' => null,
@@ -179,7 +195,7 @@ final class AgentRunRunner
                         ]);
                         return 'waiting_approval';
                     }
-                    $this->runs->failStep($stepId, $code, 'Approval validation failed: ' . $code);
+                    $this->runs->failStep($run, $stepId, $code, 'Approval validation failed: ' . $code);
                     $this->runs->failRun($run, $stepIndex, $code, 'Approval validation failed: ' . $code);
                     return 'failed';
                 }
@@ -189,22 +205,25 @@ final class AgentRunRunner
                     $consumed = $approvalService->consumeActionApproval($approvalPublicId, $tool, $argumentsHash, $actor, null);
                     if (!(bool)($consumed['ok'] ?? false)) {
                         $code = (string)($consumed['code'] ?? 'APPROVAL_ALREADY_USED');
-                        $this->runs->failStep($stepId, $code, 'Approval could not be consumed.');
+                        $this->runs->failStep($run, $stepId, $code, 'Approval could not be consumed.');
                         $this->runs->failRun($run, $stepIndex, $code, 'Approval could not be consumed.');
                         return 'failed';
                     }
                 }
             }
 
-            if (!$this->runs->startStepAttempt($step)) {
+            if (!$this->runs->startStepAttempt($run, $step)) {
                 $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_STEP_CLAIM_FAILED', 'Could not start step attempt.');
                 return 'failed';
             }
-            $this->runs->updateRunWithClaim($run, [
+            if (!$this->runs->updateRunWithClaim($run, [
                 'status' => 'running',
+                'lease_expires_at' => gmdate('Y-m-d H:i:s', time() + 120),
                 'current_step' => $stepIndex,
                 'status_message' => 'Running step ' . ($stepIndex + 1) . '/' . max(1, $stepsCount) . ': ' . $tool,
-            ]);
+            ])) {
+                return 'failed';
+            }
             $rowForExecution = $run;
             $rowForExecution['tool'] = $tool;
             $rowForExecution['task_id'] = (string)$step['public_id'];
@@ -218,23 +237,25 @@ final class AgentRunRunner
             [$ok, $errorCode, $errorMessage, $payload] = $this->interpretToolResult($result);
             $attempts = (int)($step['attempts'] ?? 0) + 1;
             if ($ok) {
-                if (!$this->runs->completeStep($stepId, $payload)) {
-                    $this->runs->failStep($stepId, 'AGENT_RUN_RESULT_STORE_FAILED', 'Step result could not be stored.');
-                    $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_RESULT_STORE_FAILED', 'Step result could not be stored.');
-                    return 'failed';
+                if (!$this->runs->completeStep($run, $stepId, $payload)) {
+                    return $this->unknownOutcome($run, $step);
                 }
                 continue;
+            }
+            if (!in_array($tool, ['crm_get_current_user', 'crm_get_agent_updates', 'crm_get_task', 'crm_get_project'], true)
+                && !in_array($errorCode, ['VALIDATION_ERROR', 'FORBIDDEN', 'UNAUTHORIZED', 'VERSION_CONFLICT', 'PRECONDITION_REQUIRED'], true)) {
+                return $this->unknownOutcome($run, $step);
             }
             $maxAttempts = max(1, (int)($step['max_attempts'] ?? 1));
             if (AgentRunService::isRetryableCode($errorCode) && $attempts < $maxAttempts) {
                 $delay = max(0, (int)($step['retry_delay_seconds'] ?? 0));
                 $backoff = $delay > 0 ? min(3600, $delay * max(1, $attempts)) : 0;
                 $nextAttemptAt = gmdate('Y-m-d H:i:s', time() + $backoff);
-                $this->runs->scheduleStepRetry($stepId, $errorCode, $errorMessage, $nextAttemptAt);
+                $this->runs->scheduleStepRetry($run, $stepId, $errorCode, $errorMessage, $nextAttemptAt);
                 $this->runs->releaseRun($run, $stepIndex, 'pending', 'Retrying step in ' . $backoff . 's (' . $errorCode . ').');
                 return 'retried';
             }
-            $this->runs->failStep($stepId, $errorCode, $errorMessage);
+            $this->runs->failStep($run, $stepId, $errorCode, $errorMessage);
             $this->runs->failRun($run, $stepIndex, $errorCode, $errorMessage);
             return 'failed';
         }
@@ -243,6 +264,9 @@ final class AgentRunRunner
     /** @param array<string,mixed> $result @return array{0:bool,1:string,2:string,3:array<string,mixed>} */
     private function interpretToolResult(array $result): array
     {
+        if (!isset($result['structuredContent']) && !isset($result['content']) && !isset($result['jsonrpc_error'])) {
+            return [false, 'INVALID_TOOL_RESPONSE', 'Missing tool result.', []];
+        }
         if (isset($result['jsonrpc_error'])) {
             $code = (int)($result['code'] ?? -32603);
             return [false, 'MCP_JSONRPC_' . abs($code), (string)($result['message'] ?? 'MCP protocol error.'), []];
@@ -270,6 +294,14 @@ final class AgentRunRunner
             }
         }
         return [false, trim($codeCandidate), $message !== '' ? $message : 'Tool execution failed.', $structured];
+    }
+
+    private function unknownOutcome(array $run, array $step): string
+    {
+        $message = 'Check the target system before creating a new run. Automatic and manual retries are disabled.';
+        $this->runs->failStep($run, (int)$step['id'], 'AGENT_RUN_OUTCOME_UNKNOWN', $message);
+        $this->runs->failRun($run, (int)$step['step_index'], 'AGENT_RUN_OUTCOME_UNKNOWN', $message);
+        return 'failed';
     }
 
     /** @param array<string,mixed> $context */

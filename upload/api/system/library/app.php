@@ -391,6 +391,31 @@ final class App
                 }
             }
 
+            $authForResourceGate = $this->container->has('auth_user') ? $this->container->get('auth_user') : null;
+            if (is_array($authForResourceGate)
+                && is_array($authForResourceGate['user'] ?? null)
+                && \Api\System\Library\Service\ResourceKeyBindingPolicy::isBoundActor($authForResourceGate['user'])
+                && ($matched['pattern'] ?? '') !== '/api/v1/mcp') {
+                if (!\Api\System\Library\Service\ResourceKeyBindingPolicy::allowsRestRoute(
+                    $authForResourceGate['user'],
+                    $request->method,
+                    (string)($matched['pattern'] ?? ''),
+                    $params,
+                    $request->allInput()
+                )) {
+                    $response = JsonResponse::error(
+                        code: 'RESOURCE_KEY_SCOPE_DENIED',
+                        message: 'API key is bound to a specific resource and cannot access this endpoint or target.',
+                        status: 403,
+                        requestId: $request->requestId,
+                        correlationId: $request->correlationId
+                    );
+                    $statusCode = 403;
+                    $resultCode = 'RESOURCE_KEY_SCOPE_DENIED';
+                    return $response;
+                }
+            }
+
             if ($moduleName !== null && $moduleName !== '') {
                 if (!empty($matched['workspace_required']) && ($matched['auth'] ?? true)) {
                     $authForModule = $this->container->has('auth_user') ? $this->container->get('auth_user') : null;

@@ -2,7 +2,9 @@
 
 This page helps you resolve the most common installation failures when setting up TropaTT on your own server.
 
-> **Before you start:** Make sure your environment meets the [requirements](README.md#getting-started): PHP 8.1+, MySQL-compatible database, writable `api/` configuration and `storage/` directories.
+> **Before you start:** Make sure your environment meets the [requirements](README.md#getting-started): PHP 8.1+, MySQL 8.0+ or MariaDB 10.4+, writable `api/` configuration and `storage_api/` directories.
+
+> **Version checks:** The browser installer checks PHP `>= 8.1`, required extensions and writable paths, but it does **not** check the MySQL/MariaDB server version. Verify the database version in your hosting panel before installing.
 
 ---
 
@@ -83,29 +85,19 @@ CREATE DATABASE your_database;
 
 ### "Storage directory is not writable" or "Config directory is not writable"
 
-**Symptoms:** The installer reports that `storage/` or `api/` directories are not writable.
+**Symptoms:** The installer reports that `storage_api/` or `api/` directories are not writable.
 
 **Required permissions:** The web server user (e.g., `www-data`, `nobody`, `apache`) needs write access to:
-- `storage/` — runtime data, sessions, cache
-- `api/` — configuration files
+- `storage_api/` — runtime data, sessions, cache, logs, uploads and updates
+- `api/` — configuration files and `.install.lock`
+
+`storage/` is covered by the bundled package for the `web/cron.php` lock (`storage/cron_web.lock`), CLI logs and fallback language cache (`storage/cache/`); make it writable if those fallbacks are used.
 
 **Fixes:**
 
-1. **Set correct ownership** — Find your web server user and set ownership:
-   ```bash
-   # Find web server user
-   ps aux | grep -E 'apache|httpd|nginx|php-fpm'
-   # Set ownership (replace www-data with your server user)
-   chown -R www-data:www-data storage/ api/
-   ```
-
-2. **Set correct permissions** — If you cannot change ownership:
-   ```bash
-   chmod -R 755 storage/ api/
-   chmod -R 775 storage/sessions/ 2>/dev/null
-   ```
-
-3. **Shared hosting** — Use your hosting panel's file manager or FTP client. Right-click the `storage/` and `api/` directories and set permissions to 755 or 775. Some hosts have a "Permissions" or "CHMOD" option.
+1. Identify the PHP worker account in your hosting panel. The HTTP server and PHP can run as different users.
+2. Allow that account to create the configuration and lock files and to write runtime data. On a per-site PHP account, keep private runtime directories accessible only to the owner (0700) and private files at 0600. Keep existing access restrictions in place.
+3. If PHP runs under another account, ask the provider for a site-specific group or ACL. Avoid recursive permission changes to application code.
 
 ### "Cannot write .env file"
 
@@ -124,19 +116,9 @@ PHP runs as a different user (e.g., `www-data`).
 
 **Fixes:**
 
-1. **Set the same owner as the working directories** (compare with `storage/`, which normally
-already works):
-   ```bash
-   ps aux | grep -E 'apache|httpd|nginx|php-fpm'   # find the web server user
-   chown -R www-data:www-data api/ web/           # replace www-data with your server user
-   ```
-2. **Or set wider permissions (shared hosting):**
-   ```bash
-   chmod -R 775 api/ web/
-   ```
-   Via a hosting panel: select `api/` and `web/` and set permissions to 775 (or "write" for
-the group) recursively if the panel offers it.
-3. Re-run the safety check on the Updates page. After it passes, the update works normally.
+1. Check the exact paths reported by the updater and confirm you have a current backup.
+2. Grant the updater temporary write access only to the required paths. Avoid granting other tenants access to configuration or runtime data.
+3. Re-run the safety check, apply the update and restore the usual permissions.
 
 ---
 
@@ -155,7 +137,7 @@ the group) recursively if the panel offers it.
 
 2. **Missing JSON extension** — The dashboard loads data via API calls. Without the `json` extension, API responses fail. Enable `php-json` through your hosting panel.
 
-3. **ModSecurity blocking API requests** — Some shared hosting providers enable ModSecurity rules that block API requests. Ask your host to disable ModSecurity for your domain, or check the `.htaccess` file.
+3. **ModSecurity blocking API requests** — Some shared hosting providers enable ModSecurity rules that block API requests. Ask the provider to review the matched rule and the specific blocked request before making a narrow exception.
 
 ### "Unknown column 'is_external'" (or another missing column) — database not migrated
 
@@ -202,10 +184,10 @@ migrations automatically (and can roll back on failure).
 
 **Symptoms:** Login succeeds but pages reload as if you are not logged in.
 
-**Fix:** Ensure the `storage/sessions/` directory exists and is writable:
+**Fix:** Ensure the `storage_api/sessions/` directory exists and is writable:
 ```bash
-mkdir -p storage/sessions/
-chmod 755 storage/sessions/
+mkdir -p storage_api/sessions/
+chmod 700 storage_api/sessions/
 ```
 
 ---
@@ -246,7 +228,7 @@ chmod 755 storage/sessions/
 ```
 SITE_URL=https://yoursite.com
 ```
-Then clear any cache in `storage/cache/`.
+Then clear any cache in `storage_api/cache/` (and the fallback language cache in `storage/cache/`, if present).
 
 ---
 
@@ -307,7 +289,7 @@ complete HTTP `429` answer (with `Retry-After`), not a TLS EOF.
 
 1. **PHP not processing `.php` files** — Check with your hosting provider that `.php` files are configured to execute.
 
-2. **Installer is locked** — If you previously ran the installer, the lock file `storage/install.lock` blocks re-installation. Delete this file to re-run the installer.
+2. **Installer is locked** — If you previously ran the installer, the lock files `api/.install.lock` and `storage_api/install.lock` block re-installation. A working `api/.env` can cause the installer to recreate the lock. Use Updates for an existing installation. For a fresh install, use a separate empty directory and database.
 
 3. **Wrong document root** — Ensure the web server's document root points to the TropaTT root (where `index.php` lives), not to a subdirectory.
 
@@ -337,7 +319,7 @@ complete HTTP `429` answer (with `Retry-After`), not a TLS EOF.
 
 1. Create a MySQL database in the hosting panel.
 2. Open the "File Manager" and upload the archive, then extract it.
-3. Set permissions 755 on `storage/` and `api/` directories through the panel.
+3. Verify that the site PHP account can write to `storage_api/` and `api/`.
 
 ---
 

@@ -3766,8 +3766,10 @@ font-size: 0.72rem;
   color: var(--crm-accent-strong) !important;
 }
 
-.crm-tasks-page .crm-task-row-meta a.crm-task-project-link,
-.crm-tasks-page .crm-task-row-meta a.crm-task-project-link:hover {
+/* Must beat .crm-content .table.crm-table a in ui.css (0,3,1) in both normal and :hover states
+   so font-weight does not flip 650 <-> 400 on hover and cause flex-wrap layout jitter. */
+.crm-content .crm-tasks-page .crm-task-row-meta a.crm-task-project-link,
+.crm-content .crm-tasks-page .crm-task-row-meta a.crm-task-project-link:hover {
   font-size: 0.75rem;
   font-weight: 400 !important;
   color: var(--crm-text-muted) !important;
@@ -3781,7 +3783,7 @@ font-size: 0.72rem;
   white-space: nowrap;
 }
 
-.crm-tasks-page .crm-task-row-meta a.crm-task-project-link:hover {
+.crm-content .crm-tasks-page .crm-task-row-meta a.crm-task-project-link:hover {
   color: var(--crm-accent-strong) !important;
 }
 

@@ -348,9 +348,12 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
   `created_at` datetime DEFAULT NULL,
   `key_preview` varchar(64) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `bound_resource_type` varchar(32) DEFAULT NULL,
+  `bound_resource_public_id` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
-  KEY `idx_api_keys_organization` (`organization_id`)
+  KEY `idx_api_keys_organization` (`organization_id`),
+  KEY `idx_api_keys_bound_resource` (`bound_resource_type`, `bound_resource_public_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4315,6 +4318,7 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000011_extended_entity_row_version', 'Add row_version optimistic locking columns to extended core entities', NOW()),
 ('20261218_000012_knowledge_lifecycle', 'Create agent_playbook_versions and add superseded/task link lifecycle columns to agent_experience and project_lessons', NOW()),
 ('20261218_000013_agent_runs', 'Create agent_runs and agent_run_steps tables for durable asynchronous agent orchestration', NOW()),
+('20261218_000014_api_key_resource_binding', 'Add bound_resource_type and bound_resource_public_id columns and index to api_keys', NOW()),
 ('20261010_000001_install_granular_permissions', 'Seed language_pack.install and module.install permissions; grant to settings.manage roles', NOW()),
 ('20261026_000001_webhook_source_event_id', 'Make webhook outbox inserts idempotent per subscription and source event', NOW()),
 ('20261027_000001_knowledge_comment_sources', 'Add workspace-scoped idempotency index for imported knowledge comments', NOW()),

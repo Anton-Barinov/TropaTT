@@ -31,7 +31,7 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_get_comment_draft` | all task.manage | — | — | 79e7e00fa0b0233bc0e6ee0c | Get the saved comment draft for a task. |
 | `crm_save_comment_draft` | all task.manage | — | — | f3ee50e50142346a1e564404 | Save a comment draft for a task. |
 | `crm_delete_comment_draft` | all task.manage | — | — | 48bbd04a50edc0d122bf8fd3 | Delete the saved comment draft for a task. |
-| `crm_delete_task` | all task.manage | — | yes | 8bb2c1d82e361aafe3c0799b | Soft-delete a CRM task. Creators can delete their own tasks. Root and admin users can delete any task. |
+| `crm_delete_task` | all task.manage | strict task | yes | 75280f00f59bab75a84fd09a | Soft-delete a CRM task. Creators can delete their own tasks. Root and admin users can delete any task. |
 | `crm_list_task_comments` | all task.manage | — | — | 32092c066db9cabd352e7d23 | List comments on a task. |
 | `crm_update_comment` | all task.manage | strict comment | — | 1188d6b4c579cc90a45f02ab | Update a task comment. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency. |
 | `crm_delete_comment` | all task.manage | — | yes | 9c394cbefcbb57e3aeefc773 | Delete a task comment. |
@@ -43,10 +43,10 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_get_task_board` | any task.manage, task.view | — | — | d58515d5f373310eb322eb51 | Get Kanban board view for tasks grouped by status columns. |
 | `crm_get_task_by_key` | any task.manage, task.view | — | — | 5e2c7d28550fde5b96a77b7a | Get a task by its human-readable key (e.g. TASK-123). |
 | `crm_list_task_activity` | all task.manage | — | — | 3eb46ba139bf4a4d65016bc6 | List activity/change history for a task. |
-| `crm_bulk_update_tasks` | all task.manage | — | — | 55e5caf1f5960897243de3df | Bulk update multiple tasks at once (status, assignee, priority). |
+| `crm_bulk_update_tasks` | all task.manage | — | — | 0dcea1045655f300a26cf71a | Bulk update multiple tasks at once (status, assignee, priority). |
 | `crm_create_project` | all project.manage | — | — | c0080d57419615971be40f4f | Create a new CRM project. |
 | `crm_update_project` | all project.manage | strict project | — | a8a1c20656b4e9a25acfba94 | Update an existing CRM project. |
-| `crm_delete_project` | all project.manage | — | yes | fbc6036f969cc45478598c5a | Soft-delete a CRM project. |
+| `crm_delete_project` | all project.manage | strict project | yes | 6eb3438eb0ae5c4cab386f94 | Soft-delete a CRM project. |
 | `crm_delete_dependency` | all task.manage | — | yes | 769332e8f514952d2ca03256 | Delete a task dependency. |
 | `crm_delete_worklog` | all task.manage | — | yes | eac8225a99d598ca7a721bdb | Delete a worklog entry. |
 | `crm_duplicate_intake_item` | all intake.manage | — | — | 94de8295c0e88faf5fd85714 | Mark an intake item as a duplicate of another intake item or task. |
@@ -638,81 +638,81 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_delete_mention` | any task.manage, project.manage | — | — | 474a7f5642e0f762c6d71e13 | Delete a mention by public id when CRM rules allow it. |
 | `crm_get_activity_feed` | any task.manage, project.manage, logs.view | — | — | e58d3cd30064a5c3949c15cc | Get the activity feed visible to the current CRM user. |
 | `crm_get_activity_history` | any task.manage, project.manage, logs.view | — | — | b6a3cb976ae4bd9afa154780 | Get activity history for a visible entity. |
-| `crm_task/list` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc | Unified task management. Use this tool for ALL task operations: list, get, create, update, delete, move, bulk update, board view, get by key, comments, subtasks, tags, checklists, dependencies, relations, estimates, saved views, recurring rules, reminders, SLA, workflow rules, approvals, and task files. When the user asks about tasks, always start here. For product behaviour or requirement changes, first check living specifications and record deltas via the specification tools (crm_get_spec_overview, crm_create_spec_change, crm_save_spec_delta, crm_archive_spec_change). Returns task data with public_id (tsk_...), title, status, priority, assignee, project. |
-| `crm_task/get` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/get_by_key` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update` | all task.manage | strict task | — | 152d8122cfb5906577cdbb89 |  |
-| `crm_task/delete` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/move` | all task.manage | strict task | — | 152d8122cfb5906577cdbb89 |  |
-| `crm_task/bulk_update` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/board` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/activity` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/list_files` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/upload_file` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_file` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_comments` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/add_comment` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_comment` | all task.manage | strict comment | — | 8e97b2bc0e9e87197d3920ee |  |
-| `crm_task/delete_comment` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/get_comment_draft` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/save_comment_draft` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_comment_draft` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_subtasks` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_subtask` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_subtask` | all task.manage | strict subtask | — | 6e4334f821216eae587549fc |  |
-| `crm_task/delete_subtask` | all task.manage | strict subtask | yes | 6e4334f821216eae587549fc |  |
-| `crm_task/list_tags` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/attach_tag` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/detach_tag` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_checklists` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/list_checklist_items` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_checklist` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_checklist` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/create_checklist_item` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_checklist_item` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_checklist` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_checklist_item` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_dependencies` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_dependency` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_dependency` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_relations` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_relation` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_relation` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_estimates` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/assign_estimate` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/remove_estimate` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_saved_views` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/get_saved_view` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_saved_view` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_saved_view` | all task.manage | strict saved_view | — | ede13f74b8c3a7c518dea432 |  |
-| `crm_task/delete_saved_view` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/archive_saved_view` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_recurring_rules` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_recurring_rule` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_recurring_rule` | all task.manage | strict recurring_rule | — | 5d9dd60fd8f022b6baaa026a |  |
-| `crm_task/delete_recurring_rule` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_reminders` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_reminder` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/update_reminder` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/delete_reminder` | all task.manage | — | yes | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/list_sla_policies` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/create_sla_policy` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/assign_sla` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/get_sla_report` | any task.manage, task.view | — | — | 7108e4ca05056459226221fc |  |
-| `crm_task/list_workflow_rules` | all settings.manage | — | — | 6de8b006eb1b5d096c43e88c |  |
-| `crm_task/create_workflow_rule` | all settings.manage | — | — | 6de8b006eb1b5d096c43e88c |  |
-| `crm_task/list_approvals` | all approval.manage | — | — | d054c26500ce8048f6f7bac6 |  |
-| `crm_task/create_approval` | all approval.manage | — | — | d054c26500ce8048f6f7bac6 |  |
-| `crm_task/approve` | all approval.manage | — | — | d054c26500ce8048f6f7bac6 |  |
-| `crm_task/reject` | all approval.manage | — | — | d054c26500ce8048f6f7bac6 |  |
-| `crm_task/get_sidebar` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
-| `crm_task/save_sidebar` | all task.manage | — | — | a57bc562635eb0b00ea28d19 |  |
+| `crm_task/list` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee | Unified task management. Use this tool for ALL task operations: list, get, create, update, delete, move, bulk update, board view, get by key, comments, subtasks, tags, checklists, dependencies, relations, estimates, saved views, recurring rules, reminders, SLA, workflow rules, approvals, and task files. When the user asks about tasks, always start here. For product behaviour or requirement changes, first check living specifications and record deltas via the specification tools (crm_get_spec_overview, crm_create_spec_change, crm_save_spec_delta, crm_archive_spec_change). Returns task data with public_id (tsk_...), title, status, priority, assignee, project. |
+| `crm_task/get` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/get_by_key` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update` | all task.manage | strict task | — | fcda8d8c50a56563789fd604 |  |
+| `crm_task/delete` | all task.manage | strict task | yes | fcda8d8c50a56563789fd604 |  |
+| `crm_task/move` | all task.manage | strict task | — | fcda8d8c50a56563789fd604 |  |
+| `crm_task/bulk_update` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/board` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/activity` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/list_files` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/upload_file` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_file` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_comments` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/add_comment` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_comment` | all task.manage | strict comment | — | 0ad8c2c02194701c986f7ed1 |  |
+| `crm_task/delete_comment` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/get_comment_draft` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/save_comment_draft` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_comment_draft` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_subtasks` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_subtask` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_subtask` | all task.manage | strict subtask | — | d2ff90422a07fa11ea4ef716 |  |
+| `crm_task/delete_subtask` | all task.manage | strict subtask | yes | d2ff90422a07fa11ea4ef716 |  |
+| `crm_task/list_tags` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/attach_tag` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/detach_tag` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_checklists` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/list_checklist_items` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_checklist` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_checklist` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/create_checklist_item` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_checklist_item` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_checklist` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_checklist_item` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_dependencies` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_dependency` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_dependency` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_relations` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_relation` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_relation` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_estimates` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/assign_estimate` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/remove_estimate` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_saved_views` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/get_saved_view` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_saved_view` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_saved_view` | all task.manage | strict saved_view | — | f1861e37ac87874be897f067 |  |
+| `crm_task/delete_saved_view` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/archive_saved_view` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_recurring_rules` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_recurring_rule` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_recurring_rule` | all task.manage | strict recurring_rule | — | 1f25ab64898dbae82eb64853 |  |
+| `crm_task/delete_recurring_rule` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_reminders` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_reminder` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/update_reminder` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/delete_reminder` | all task.manage | — | yes | a562347fe390ce14a7f997fd |  |
+| `crm_task/list_sla_policies` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/create_sla_policy` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/assign_sla` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/get_sla_report` | any task.manage, task.view | — | — | 1c18e236e349c18f62b113ee |  |
+| `crm_task/list_workflow_rules` | all settings.manage | — | — | 200bf2f059599d70e80bbb2e |  |
+| `crm_task/create_workflow_rule` | all settings.manage | — | — | 200bf2f059599d70e80bbb2e |  |
+| `crm_task/list_approvals` | all approval.manage | — | — | 8660ab0583913b5f09b46d75 |  |
+| `crm_task/create_approval` | all approval.manage | — | — | 8660ab0583913b5f09b46d75 |  |
+| `crm_task/approve` | all approval.manage | — | — | 8660ab0583913b5f09b46d75 |  |
+| `crm_task/reject` | all approval.manage | — | — | 8660ab0583913b5f09b46d75 |  |
+| `crm_task/get_sidebar` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
+| `crm_task/save_sidebar` | all task.manage | — | — | a562347fe390ce14a7f997fd |  |
 | `crm_project/list` | any project.manage, project.view | — | — | 8c5c10e9fefeced8af247e49 | Unified project management. Use this for ALL project operations: list, get, create, update, delete, summary, risks, timeline, workload, estimate summaries, milestones, cycles/sprints, project modules, templates, client cabinet. When the user asks about projects, start here. Before changing specified product behaviour, check living specifications and record change deltas with the spec tools. Returns project data with public_id (prj_...), title, status, client. |
 | `crm_project/get` | any project.manage, project.view | — | — | 8c5c10e9fefeced8af247e49 |  |
 | `crm_project/create` | all project.manage | — | — | a6744b3eaf67602039a1b0c8 |  |
 | `crm_project/update` | all project.manage | strict project | — | 12c8204d1b2352c8a4f6343c |  |
-| `crm_project/delete` | all project.manage | — | yes | a6744b3eaf67602039a1b0c8 |  |
+| `crm_project/delete` | all project.manage | strict project | yes | 12c8204d1b2352c8a4f6343c |  |
 | `crm_project/summary` | all project.manage | — | — | a6744b3eaf67602039a1b0c8 |  |
 | `crm_project/risks` | all project.manage | — | — | a6744b3eaf67602039a1b0c8 |  |
 | `crm_project/timeline` | all project.manage | — | — | a6744b3eaf67602039a1b0c8 |  |

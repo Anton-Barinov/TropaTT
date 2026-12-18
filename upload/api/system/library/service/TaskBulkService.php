@@ -15,8 +15,34 @@ final class TaskBulkService
     ) {
     }
 
+    public static function versionError(array $payload, bool $required): ?string
+    {
+        if (!array_key_exists('row_versions', $payload)) {
+            return $required ? 'ROW_VERSION_REQUIRED' : null;
+        }
+        $ids = $payload['task_public_ids'] ?? null;
+        $versions = $payload['row_versions'];
+        if (!is_array($ids) || !array_is_list($ids) || !$ids || count($ids) > 100
+            || !is_array($versions) || !array_is_list($versions) || count($ids) !== count($versions)) {
+            return 'INVALID_ROW_VERSION';
+        }
+        $seen = [];
+        foreach ($ids as $i => $id) {
+            if (!is_string($id) || $id === '' || $id !== trim($id) || isset($seen[$id])
+                || !is_int($versions[$i]) || $versions[$i] < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            $seen[$id] = true;
+        }
+        return null;
+    }
+
     public function apply(array $payload, array $actor): array|string
     {
+        $error = self::versionError($payload, trim((string)($actor['api_key_public_id'] ?? '')) !== '');
+        if ($error !== null) {
+            return $error;
+        }
         $taskPublicIds = array_values(array_unique(array_filter(
             array_map(static fn($id): string => trim((string)$id), (array)($payload['task_public_ids'] ?? [])),
             static fn(string $id): bool => $id !== ''
@@ -60,7 +86,7 @@ final class TaskBulkService
         $updated = [];
         $skipped = [];
 
-        foreach ($taskPublicIds as $taskPublicId) {
+        foreach ($taskPublicIds as $index => $taskPublicId) {
             $task = $this->tasks->get($taskPublicId, $actor);
             if (!$task) {
                 $skipped[] = [
@@ -71,6 +97,9 @@ final class TaskBulkService
             }
 
             $updateInput = [];
+            if (isset($payload['row_versions'])) {
+                $updateInput['row_version'] = $payload['row_versions'][$index];
+            }
             if (array_key_exists('status', $changes)) {
                 $updateInput['status'] = (string)$changes['status'];
             }

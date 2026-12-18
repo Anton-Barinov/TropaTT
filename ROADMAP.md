@@ -33,13 +33,13 @@ Status labels:
 
 - **Done:** [REST API](docs_api/api_en.md) and generated OpenAPI documentation. The reference separates route records, method/route pairs and documented operations.
 - **Done:** [OpenAPI CI](.github/workflows/openapi-ci.yml) checks the generated specification against the route registry with explicit exclusions.
-- **Done:** agent-native API surface — self-scoped experience episodes (`/api/v1/agent-experience`), moderated project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom MCP playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and A2A Agent Card endpoints.
+- **Done:** agent-native API surface — self-scoped experience episodes (`/api/v1/agent-experience`), durable asynchronous agent runs (`/api/v1/agent-runs`), moderated project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom MCP playbooks with version history and restore (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and A2A Agent Card endpoints.
 - [Compatibility and deprecation policy](docs_api/compatibility.md) covers REST v1 and MCP. CI compares generated operation inventories, permission metadata and schema signatures.
 
 ## Tests And CI
 
 - **Done:** custom test runner and integration test workflow in maintainer environment.
-- **Done:** [Public checks](CONTRIBUTING.md#public-ci-checks) cover PHP syntax, access control, financial fields, MCP, OAuth, migrations, MySQL installation and OpenAPI. Frontend npm scripts report a skip when their test files are absent.
+- **Done:** [Public checks](CONTRIBUTING.md#public-ci-checks) cover PHP syntax, access control, financial fields, MCP mutation and concurrency contracts, RBAC route/tool registry, OAuth 2.1 PKCE/token/refresh/revocation, migration and installer snapshot contracts, MySQL 8 installation/migration/API fixture smoke test, MCP catalog load benchmark, OpenAPI consistency and web frontend unit tests. Frontend npm scripts report a skip when their test files are absent.
 - **Needs feedback:** which checks contributors can realistically run on shared hosting and local setups.
 
 ## Documentation
@@ -58,7 +58,9 @@ Status labels:
 ## AI Workflows And Agent Native Primitives
 
 - **Done:** AI-assisted workflows including idea analysis, plans, summaries, risk review, and semantic search.
-- **Done:** structured transferable agent experience (`crm_agent_experience`), moderated project team lessons (`crm_project_lesson`), workspace custom MCP playbooks, five built-in engineering prompts, modern `2026-07-28` + legacy MCP protocols, OAuth 2.1, and A2A Agent Card discovery.
+- **Done:** structured transferable agent experience (`crm_agent_experience`), moderated project team lessons (`crm_project_lesson`), workspace custom MCP playbooks with version history, five built-in engineering prompts, modern `2026-07-28` + legacy MCP protocols, OAuth 2.1, and A2A Agent Card discovery.
+- **Done:** durable asynchronous multi-step agent runs (`crm_agent_run`, `/api/v1/agent-runs`) with encrypted step arguments/results, bounded cron workers, retries/backoff, cancellation and human approval gates; MCP observability dashboard, bounded JSON/CSV telemetry export and catalog/database benchmarks.
+- **Done:** knowledge lifecycle — immutable playbook versions with diffs and restore, duplicate detection and merge, and decay/freshness/quality metrics for experience episodes and project lessons.
 - **In progress:** safer previews, clearer permissions, and better admin configuration guidance.
 - **Needs feedback:** real-world prompts and workflow examples from non-developer users.
 

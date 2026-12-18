@@ -28,6 +28,7 @@ final class McpSafetyPolicyService
     private const MEGA_CONCURRENCY_ACTIONS = [
         'crm_task' => [
             'update' => 'crm_update_task',
+            'delete' => 'crm_delete_task',
             'move' => 'crm_move_task',
             'update_subtask' => 'crm_update_subtask',
             'delete_subtask' => 'crm_delete_subtask',
@@ -42,6 +43,7 @@ final class McpSafetyPolicyService
         ],
         'crm_project' => [
             'update' => 'crm_update_project',
+            'delete' => 'crm_delete_project',
             'update_cycle' => 'crm_update_cycle',
             'update_module' => 'crm_update_project_module',
             'update_milestone' => 'crm_update_milestone',

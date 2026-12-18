@@ -34,4 +34,5 @@ return [
     'client_not_found' => '未找到客户',
     'max_255' => '最多 255 个字符',
     'external_access_only' => '仅限外部访问',
+    'purge_not_supported' => '不支持带版本控制的永久删除。',
 ];

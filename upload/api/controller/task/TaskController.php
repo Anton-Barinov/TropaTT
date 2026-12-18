@@ -590,6 +590,13 @@ final class TaskController extends BaseController
         // diffs stay untouched.
         $input = $this->request()->allInput();
         $purgeRequested = ($input['purge'] ?? null) === '1' || ($input['purge'] ?? null) === 1 || ($input['purge'] ?? null) === true;
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'task');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        if ($purgeRequested && (isset($input['row_version']) || !empty($authUser['user']['api_key_public_id']))) {
+            return $this->error('PURGE_NOT_SUPPORTED', $this->t('common/messages.purge_not_supported'), 403);
+        }
         if ($purgeRequested) {
             /** @var PurgeService $purge */
             $purge = $this->container->get('service.purge');
@@ -615,7 +622,10 @@ final class TaskController extends BaseController
             ]);
         }
 
-        $ok = $service->delete((string)$params['public_id'], $authUser['user']);
+        $ok = $service->delete((string)$params['public_id'], $authUser['user'], $input['row_version'] ?? null);
+        if ($ok === 'ROW_VERSION_CONFLICT') {
+            return $this->rowVersionConflict($this->t('task/messages.row_version_conflict'));
+        }
         if (!$ok) {
             return $this->error('TASK_NOT_FOUND', $this->t('common/messages.task_not_found'), 404, [
                 'task' => [$this->t('common/messages.task_not_found')],
@@ -734,6 +744,10 @@ final class TaskController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $versionError = TaskBulkService::versionError($input, trim((string)($authUser['user']['api_key_public_id'] ?? '')) !== '');
+        if ($versionError !== null) {
+            return $this->error($versionError, 'Provide one positive integer in row_versions per distinct task ID.', $versionError === 'ROW_VERSION_REQUIRED' ? 428 : 400);
+        }
         $taskPublicIds = (array)($input['task_public_ids'] ?? []);
         $changes = (array)($input['changes'] ?? []);
         if (!isset($changes['status']) && isset($changes['status_code']) && is_string($changes['status_code'])) {
