@@ -88,9 +88,14 @@ Update public documentation when behavior changes — including the trilingual `
 
 - `php upload/api/scripts/generate_openapi.php` generates the ignored runtime artifact at `upload/api/docs/openapi/openapi.v1.json`.
 - `php upload/api/scripts/api_coverage_check.php` compares every normal route/method with the generated OpenAPI paths. Install and internal migration routes are explicitly excluded.
-- `php upload/api/scripts/ci_mysql_smoke.php` applies all migrations twice against MySQL and verifies the core tables plus the knowledge-link uniqueness index. Set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the environment; never commit credentials.
+- `php upload/api/scripts/external_users_security_check.php` and `php upload/api/scripts/finance_fields_security_check.php` guard the client-portal allowlist and financial-field disclosure contracts.
+- `php upload/api/scripts/mcp_mutation_contract_check.php` enforces the public MCP mutation contract: every update/move/edit tool must be concurrency-guarded with `row_version`/`If-Match` or explicitly documented as a non-versioned mutation; outbound/export approvals, root MCP deny default, mandatory preconditions and mega-tool action registries are verified as well.
+- `php upload/api/scripts/rbac_contract_check.php` verifies every REST route maps to an existing controller action and declares permissions or an explicit `authz_note`, and that MCP permissions, toolsets and mega-action registries are fail-closed and in sync.
+- `php upload/api/scripts/oauth_contract_check.php` exercises OAuth 2.1 discovery, public PKCE S256 registration, redirect/resource/scope validation, hashed single-use codes/tokens, never-root scope-restricted tokens, rotation and revocation on SQLite in memory.
+- `php upload/api/scripts/migration_contract_check.php` verifies migration-key uniqueness, installer-snapshot seed parity and `row_version` columns without a database.
+- `php upload/api/scripts/ci_mysql_smoke.php` imports the installer MySQL snapshot, verifies zero pending migrations, replays an idempotent migration, checks core tables and extended `row_version` columns and exercises synthetic authenticated API/knowledge fixtures against MySQL. Set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the environment; never commit credentials.
 
-The corresponding workflows are `.github/workflows/openapi-ci.yml` and `.github/workflows/mysql-ci.yml`. The generated OpenAPI JSON remains untracked by design and is regenerated in CI.
+The corresponding workflows are `.github/workflows/php-ci.yml` and `.github/workflows/openapi-ci.yml`. The generated OpenAPI JSON remains untracked by design and is regenerated in CI.
 
 ## Pull Request Checklist
 

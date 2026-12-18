@@ -10,9 +10,9 @@ if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
 
 return [
     // install
-    ['methods' => ['GET'], 'pattern' => '/install/status', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'status', 'auth' => false],
-    ['methods' => ['GET', 'POST'], 'pattern' => '/install/check', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'check', 'auth' => false],
-    ['methods' => ['POST'], 'pattern' => '/install/setup', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'setup', 'auth' => false],
+    ['methods' => ['GET'], 'pattern' => '/install/status', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'status', 'auth' => false, 'authz_note' => 'public installer status preflight'],
+    ['methods' => ['GET', 'POST'], 'pattern' => '/install/check', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'check', 'auth' => false, 'authz_note' => 'public installer database/environment preflight'],
+    ['methods' => ['POST'], 'pattern' => '/install/setup', 'controller' => Api\Controller\Install\InstallController::class, 'action' => 'setup', 'auth' => false, 'authz_note' => 'public first-run installer setup protected by install lock/bootstrap secret'],
     ['methods' => ['GET'], 'pattern' => '/internal/migration/status', 'controller' => Api\Controller\Install\MigrationController::class, 'action' => 'status', 'auth' => true, 'required_permissions' => ['settings.manage']],
     ['methods' => ['POST'], 'pattern' => '/internal/migration/up', 'controller' => Api\Controller\Install\MigrationController::class, 'action' => 'up', 'auth' => true, 'required_permissions' => ['settings.manage']],
     ['methods' => ['GET'], 'pattern' => '/internal/migration/dry-run', 'controller' => Api\Controller\Install\MigrationController::class, 'action' => 'dryRun', 'auth' => true, 'required_permissions' => ['settings.manage']],
@@ -24,14 +24,14 @@ return [
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/agent-config', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'agentConfig', 'auth' => true, 'required_permissions' => ['settings.manage'], 'authz_note' => 'admin/root-only configuration health report (no secrets)'],
 
     // public version check (no auth required)
-    ['methods' => ['GET'], 'pattern' => '/api/v1/version', 'controller' => Api\Controller\System\CoreVersionController::class, 'action' => 'show', 'auth' => false],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/version', 'controller' => Api\Controller\System\CoreVersionController::class, 'action' => 'show', 'auth' => false, 'authz_note' => 'public version endpoint (no secrets)'],
 
     // languages (public list of enabled locales)
-    ['methods' => ['GET'], 'pattern' => '/api/v1/languages', 'controller' => Api\Controller\Language\LanguageController::class, 'action' => 'list', 'auth' => false],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/languages', 'controller' => Api\Controller\Language\LanguageController::class, 'action' => 'list', 'auth' => false, 'authz_note' => 'public enabled locales list'],
 
     // A2A Protocol Agent Card manifest (RFC 8615, Google/LF A2A v0.3, public, no auth required)
-    ['methods' => ['GET'], 'pattern' => '/.well-known/agent-card.json', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false],
-    ['methods' => ['GET'], 'pattern' => '/api/v1/agent-card', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false],
+    ['methods' => ['GET'], 'pattern' => '/.well-known/agent-card.json', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false, 'authz_note' => 'public A2A Agent Card discovery metadata'],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/agent-card', 'controller' => Api\Controller\System\AgentCardController::class, 'action' => 'show', 'auth' => false, 'authz_note' => 'public A2A Agent Card alias'],
 
     // OAuth 2.1 for MCP clients (RFC 9728 PRM, RFC 8414 AS metadata, DCR/PKCE/refresh/revoke)
     ['methods' => ['GET'], 'pattern' => '/.well-known/oauth-protected-resource', 'controller' => Api\Controller\OAuth\OAuthController::class, 'action' => 'protectedResourceMetadata', 'auth' => false, 'authz_note' => 'public OAuth Protected Resource Metadata'],
@@ -56,7 +56,7 @@ return [
     ['methods' => ['GET'], 'pattern' => '/api/v1/core/updates/log/{job_id}', 'controller' => Api\Controller\System\CoreUpdateController::class, 'action' => 'log', 'auth' => true, 'required_permissions' => ['settings.manage']],
 
     // auth
-    ['methods' => ['POST'], 'pattern' => '/api/v1/auth/login', 'controller' => Api\Controller\Auth\AuthController::class, 'action' => 'login', 'auth' => false],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/auth/login', 'controller' => Api\Controller\Auth\AuthController::class, 'action' => 'login', 'auth' => false, 'authz_note' => 'public login endpoint (rate-limited)'],
     ['methods' => ['POST'], 'pattern' => '/api/v1/auth/logout', 'controller' => Api\Controller\Auth\AuthController::class, 'action' => 'logout', 'auth' => true, 'authz_note' => 'self-service: current session', 'external_ok' => true],
     ['methods' => ['GET'], 'pattern' => '/api/v1/auth/me', 'controller' => Api\Controller\Auth\AuthController::class, 'action' => 'me', 'auth' => true, 'authz_note' => 'self-service: current user', 'external_ok' => true],
     ['methods' => ['GET'], 'pattern' => '/api/v1/auth/menu', 'controller' => Api\Controller\Auth\MenuController::class, 'action' => 'list', 'auth' => true, 'authz_note' => 'self-service: current user menu', 'external_ok' => true],
@@ -329,8 +329,8 @@ return [
     ['methods' => ['GET'], 'pattern' => '/api/v1/clients/{public_id}/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'listByClient', 'auth' => true, 'required_permissions' => ['client.manage', 'counterparty.manage']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/projects/{public_id}/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'listByProject', 'auth' => true, 'required_permissions' => ['project.manage', 'task.manage']],
     ['methods' => ['POST'], 'pattern' => '/api/v1/files', 'controller' => Api\Controller\File\FileController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['task.manage', 'project.manage', 'client.manage', 'counterparty.manage'], 'external_ok' => true],
-    ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'get', 'auth' => true, 'external_ok' => true],
-    ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}/download', 'controller' => Api\Controller\File\FileController::class, 'action' => 'download', 'auth' => true, 'binary' => true, 'external_ok' => true],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'get', 'auth' => true, 'external_ok' => true, 'authz_note' => 'object-level: FileService checks uploader/entity access and workspace scope'],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/files/{public_id}/download', 'controller' => Api\Controller\File\FileController::class, 'action' => 'download', 'auth' => true, 'binary' => true, 'external_ok' => true, 'authz_note' => 'object-level: FileService checks uploader/entity access and workspace scope'],
     ['methods' => ['DELETE'], 'pattern' => '/api/v1/files/{public_id}', 'controller' => Api\Controller\File\FileController::class, 'action' => 'delete', 'auth' => true, 'required_permissions' => ['task.manage', 'project.manage', 'client.manage', 'counterparty.manage'], 'authz_note' => 'internal-only: the external portal never deletes files; FileService additionally checks uploader/entity ownership'],
 
     // knowledge base core
@@ -562,7 +562,7 @@ return [
     ['methods' => ['DELETE'], 'pattern' => '/api/v1/worklogs/{public_id}', 'controller' => Api\Controller\Worklog\WorklogController::class, 'action' => 'delete', 'auth' => true, 'required_permissions' => ['task.manage']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/worklogs/task/{public_id}', 'controller' => Api\Controller\Worklog\WorklogController::class, 'action' => 'taskSummary', 'auth' => true, 'required_permissions' => ['task.manage']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/dashboard/summary', 'controller' => Api\Controller\Dashboard\DashboardController::class, 'action' => 'summary', 'auth' => true, 'required_permissions' => ['task.manage']],
-    ['methods' => ['GET'], 'pattern' => '/api/v1/dashboard/widgets', 'controller' => Api\Controller\Dashboard\DashboardController::class, 'action' => 'widgets', 'auth' => true, 'required_permissions' => []],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/dashboard/widgets', 'controller' => Api\Controller\Dashboard\DashboardController::class, 'action' => 'widgets', 'auth' => true, 'required_permissions' => [], 'authz_note' => 'self-service: returns only the current user\'s dashboard widget preferences'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/dashboard/insights', 'controller' => Api\Controller\Dashboard\InsightsController::class, 'action' => 'show', 'auth' => true, 'required_permissions' => ['task.manage']],
     ['methods' => ['PUT'], 'pattern' => '/api/v1/dashboard/widgets', 'controller' => Api\Controller\Dashboard\DashboardController::class, 'action' => 'saveWidgets', 'auth' => true, 'required_permissions' => [], 'authz_note' => 'Updates only the current user\'s dashboard widget preferences'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/analytics/summary', 'controller' => Api\Controller\Analytics\AnalyticsController::class, 'action' => 'summary', 'auth' => true, 'required_permissions' => ['task.manage']],
@@ -677,7 +677,7 @@ return [
     ['methods' => ['POST'], 'pattern' => '/api/v1/ai/jobs/{job_code}/run-once', 'controller' => Api\Controller\Ai\AiJobController::class, 'action' => 'runOnce', 'auth' => true, 'required_permissions' => ['ai.manage_cron_jobs']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/ai/retention-policies', 'controller' => Api\Controller\Ai\AiProviderController::class, 'action' => 'retentionList', 'auth' => true, 'required_permissions' => ['ai.admin']],
     ['methods' => ['PATCH', 'PUT'], 'pattern' => '/api/v1/ai/retention-policies/{policy_code}', 'controller' => Api\Controller\Ai\AiProviderController::class, 'action' => 'retentionUpdate', 'auth' => true, 'required_permissions' => ['ai.admin']],
-    ['methods' => ['GET'], 'pattern' => '/api/v1/organizations/available', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'available', 'auth' => true],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/organizations/available', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'available', 'auth' => true, 'authz_note' => 'self-service: lists only workspaces available to the authenticated user'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/organizations', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'list', 'auth' => true, 'required_permissions' => ['organization.manage']],
     ['methods' => ['POST'], 'pattern' => '/api/v1/organizations', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['organization.manage']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/organizations/{public_id}', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'get', 'auth' => true, 'required_permissions' => ['organization.manage']],
@@ -691,7 +691,7 @@ return [
     ['methods' => ['POST'], 'pattern' => '/api/v1/organizations/{public_id}/invitations', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'createInvitation', 'auth' => true, 'required_permissions' => ['organization.manage']],
     ['methods' => ['POST'], 'pattern' => '/api/v1/organizations/{public_id}/invitations/{invitation_public_id}/resend', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'resendInvitation', 'auth' => true, 'required_permissions' => ['organization.manage']],
     ['methods' => ['DELETE'], 'pattern' => '/api/v1/organizations/{public_id}/invitations/{invitation_public_id}', 'controller' => Api\Controller\Organization\OrganizationController::class, 'action' => 'revokeInvitation', 'auth' => true, 'required_permissions' => ['organization.manage']],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/organizations/{public_id}/invitations/accept', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'acceptOrganization', 'auth' => false],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/organizations/{public_id}/invitations/accept', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'acceptOrganization', 'auth' => false, 'authz_note' => 'public invitation acceptance by one-time token'],
 
     // intake items
     ['methods' => ['GET'], 'pattern' => '/api/v1/intake-items', 'controller' => Api\Controller\Intake\IntakeItemController::class, 'action' => 'list', 'auth' => true, 'required_permissions' => ['intake.view']],
@@ -730,14 +730,14 @@ return [
     ['methods' => ['GET'], 'pattern' => '/api/v1/security/invitations/list', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'list', 'auth' => true, 'required_permissions' => ['user.manage']],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/invitations', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['user.manage']],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/invitations/create', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'create', 'auth' => true, 'required_permissions' => ['user.manage']],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/security/invitations/accept', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'accept', 'auth' => false],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/security/invitations/accept', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'accept', 'auth' => false, 'authz_note' => 'public invitation acceptance by one-time token'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/security/invitations/{public_id}', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'get', 'auth' => true, 'required_permissions' => ['user.manage']],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'requestReset', 'auth' => false],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset/confirm', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'confirm', 'auth' => false],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'requestReset', 'auth' => false, 'authz_note' => 'public password reset request (rate-limited)'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset/confirm', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'confirm', 'auth' => false, 'authz_note' => 'public password reset confirmation by one-time token'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/security/2fa/status', 'controller' => Api\Controller\Security\TwoFactorController::class, 'action' => 'status', 'auth' => true, 'authz_note' => 'self-service: own 2FA status', 'external_ok' => true],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/2fa/enable', 'controller' => Api\Controller\Security\TwoFactorController::class, 'action' => 'enable', 'auth' => true, 'authz_note' => 'self-service: enable own 2FA', 'external_ok' => true],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/2fa/disable', 'controller' => Api\Controller\Security\TwoFactorController::class, 'action' => 'disable', 'auth' => true, 'authz_note' => 'self-service: disable own 2FA (requires current password)', 'external_ok' => true],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/security/2fa/verify', 'controller' => Api\Controller\Security\TwoFactorController::class, 'action' => 'verify', 'auth' => false, 'openapi' => false, 'openapi_note' => 'Excluded because this internal challenge endpoint is not part of the public contract.'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/security/2fa/verify', 'controller' => Api\Controller\Security\TwoFactorController::class, 'action' => 'verify', 'auth' => false, 'openapi' => false, 'openapi_note' => 'Excluded because this internal challenge endpoint is not part of the public contract.', 'authz_note' => 'public two-factor verification challenge endpoint'],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/impersonation/start', 'controller' => Api\Controller\Security\ImpersonationController::class, 'action' => 'start', 'auth' => true, 'required_permissions' => ['user.manage']],
     ['methods' => ['GET'], 'pattern' => '/api/v1/security/impersonation/status', 'controller' => Api\Controller\Security\ImpersonationController::class, 'action' => 'status', 'auth' => true, 'authz_note' => 'self-service: own impersonation state'],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/impersonation/stop', 'controller' => Api\Controller\Security\ImpersonationController::class, 'action' => 'stop', 'auth' => true, 'authz_note' => 'self-service: stop own impersonation'],
@@ -1039,7 +1039,7 @@ return [
     ['methods' => ['DELETE'], 'pattern' => '/api/v1/security/sessions/revoke/{public_id}', 'controller' => Api\Controller\Security\SessionController::class, 'action' => 'revoke', 'auth' => true, 'authz_note' => 'self-service: ownership check in SessionService::revoke'],
     ['methods' => ['POST'], 'pattern' => '/api/v1/security/devices/revoke', 'controller' => Api\Controller\Security\SessionController::class, 'action' => 'revokeDevice', 'auth' => true, 'authz_note' => 'self-service: own device'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/security/invitations/get/{public_id}', 'controller' => Api\Controller\Security\InvitationController::class, 'action' => 'get', 'auth' => true, 'required_permissions' => ['user.manage']],
-    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset/request', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'requestReset', 'auth' => false],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/security/password-reset/request', 'controller' => Api\Controller\Security\PasswordResetController::class, 'action' => 'requestReset', 'auth' => false, 'authz_note' => 'public password reset request alias (rate-limited)'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/profile/get', 'controller' => Api\Controller\Security\ProfileController::class, 'action' => 'me', 'auth' => true, 'authz_note' => 'self-service: own profile'],
     ['methods' => ['PATCH', 'PUT', 'POST'], 'pattern' => '/api/v1/profile/update', 'controller' => Api\Controller\Security\ProfileController::class, 'action' => 'updateMe', 'auth' => true, 'authz_note' => 'self-service: own profile update'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/profile/preferences/get', 'controller' => Api\Controller\Security\ProfileController::class, 'action' => 'getPreferences', 'auth' => true, 'authz_note' => 'self-service: own preferences'],

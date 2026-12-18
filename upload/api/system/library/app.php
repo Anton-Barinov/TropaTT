@@ -994,7 +994,7 @@ final class App
             return;
         }
 
-        if ($this->isProductionEnvironment() && $this->configContainsTestRuntimePath($config)) {
+        if ($this->isProductionEnvironment() && ($this->configContainsTestRuntimePath($config) || $this->configContainsDeveloperPath($config))) {
             return;
         }
 
@@ -1070,6 +1070,17 @@ final class App
         if ($this->configContainsTestRuntimePath($runtimeConfig)) {
             throw new RuntimeException('CONFIG_LOCAL_TEST_RUNTIME_PRODUCTION');
         }
+    }
+
+    private function configContainsDeveloperPath(mixed $value): bool
+    {
+        foreach ($this->flattenConfigValues($value) as $item) {
+            $normalized = str_replace('\\', '/', (string)$item);
+            if (str_starts_with($normalized, '/Users/')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

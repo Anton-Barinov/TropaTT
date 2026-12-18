@@ -4219,7 +4219,13 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW()),
 ('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW()),
 ('20261218_000010_saved_view_row_version', 'Add row_version optimistic locking column to saved_views', NOW()),
-('20261218_000011_extended_entity_row_version', 'Add row_version optimistic locking columns to extended core entities', NOW());
+('20261218_000011_extended_entity_row_version', 'Add row_version optimistic locking columns to extended core entities', NOW()),
+('20261010_000001_install_granular_permissions', 'Seed language_pack.install and module.install permissions; grant to settings.manage roles', NOW()),
+('20261026_000001_webhook_source_event_id', 'Make webhook outbox inserts idempotent per subscription and source event', NOW()),
+('20261027_000001_knowledge_comment_sources', 'Add workspace-scoped idempotency index for imported knowledge comments', NOW()),
+('20261028_000001_status_progress_percent', 'Add progress_percent column to statuses table for deterministic workflow progress', NOW()),
+('20261105_000001_counterparty_requisites_expansion', 'Widen counterparty tax_inn, tax_kpp, tax_ogrn, tax_ogrnip to VARCHAR(32)', NOW()),
+('20261125_000001_task_description_repair', 'Repair damaged task descriptions and restore rich-text formatting', NOW());
 
 
 -- Baseline core permissions

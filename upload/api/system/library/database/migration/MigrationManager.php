@@ -168,6 +168,12 @@ final class MigrationManager
         ];
     }
 
+    /** @return list<string> Registered migration keys in execution order. */
+    public function keys(): array
+    {
+        return array_map(static fn(MigrationInterface $m): string => $m->key(), $this->migrations);
+    }
+
     /** @return array{applied:array<int,string>,pending:array<int,string>,all:array<int,string>} */
     public function status(PDO $pdo, string $driver): array
     {
