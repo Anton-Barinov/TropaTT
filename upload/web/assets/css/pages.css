@@ -8761,6 +8761,16 @@ body[data-page="admin-templates"] .crm-table td {
   word-break: break-all;
 }
 
+.crm-admin-api-page .crm-mcp-config,
+#apcRevealModal .crm-mcp-config {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  background: var(--crm-surface-muted, #f6f8fa);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 .crm-admin-api-page .crm-scope-list {
   display: flex;
   flex-wrap: wrap;
