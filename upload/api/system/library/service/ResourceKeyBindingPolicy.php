@@ -197,10 +197,22 @@ final class ResourceKeyBindingPolicy
     /** @param array<string,mixed> $payload */
     private static function hasTamperedTargeting(string $type, string $boundId, array $payload): bool
     {
-        foreach (['organization_id', 'organization_public_id', 'task_public_ids', 'project_public_ids'] as $forbidden) {
-            if (array_key_exists($forbidden, $payload) && $payload[$forbidden] !== null && $payload[$forbidden] !== '') {
-                return true;
+        $forbiddenKeys = ['organization_id', 'organization_public_id', 'workspace_id', 'task_public_ids', 'project_public_ids', 'project_id', 'task_id'];
+        if ($type === 'task') {
+            $forbiddenKeys[] = 'project_public_id';
+        }
+        foreach ($forbiddenKeys as $forbidden) {
+            if (!array_key_exists($forbidden, $payload)) {
+                continue;
             }
+            $value = $payload[$forbidden];
+            if ($value === null || $value === '' || $value === []) {
+                continue;
+            }
+            if (is_string($value) && trim($value) === '') {
+                continue;
+            }
+            return true;
         }
         $checkKeys = $type === 'project'
             ? ['project_public_id', 'public_id', 'id']
