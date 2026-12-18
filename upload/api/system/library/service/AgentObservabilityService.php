@@ -388,7 +388,7 @@ final class AgentObservabilityService
     }
 
     /**
-     * @param list<mixed> $params
+     * @param array<int|string,mixed> $params
      * @return list<array<string,mixed>>|null null when the table/query fails
      */
     private function fetchRows(string $sql, array $params = []): ?array

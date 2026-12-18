@@ -370,6 +370,7 @@ final class AgentRunService
         return is_array($decoded) ? array_values(array_filter(array_map('strval', $decoded), static fn(string $v): bool => $v !== '')) : [];
     }
 
+    /** @phpstan-impure */
     public function isCancelRequested(int $runId): bool
     {
         return $this->repo->isCancelRequested($runId);
