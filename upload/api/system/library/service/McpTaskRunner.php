@@ -118,7 +118,7 @@ final class McpTaskRunner
      * @param array<string,mixed> $row
      * @return array<string,mixed>|null
      */
-    private function resolveActor(Container $container, array $row, string $taskId = ''): ?array
+    public function resolveActor(Container $container, array $row, string $taskId = ''): ?array
     {
         $userId = (int)($row['actor_user_id'] ?? 0);
         if ($userId <= 0 || !$container->has('repository.user')) {
@@ -224,7 +224,7 @@ final class McpTaskRunner
      * @param array<string,mixed> $arguments
      * @return array<string,mixed>
      */
-    private function executeAsActor(Container $container, array $row, array $actor, array $arguments): array
+    public function executeAsActor(Container $container, array $row, array $actor, array $arguments): array
     {
         $taskId = (string)($row['task_id'] ?? '');
         $hadRequest = $container->has('request');

@@ -6,7 +6,7 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1063 route entries (1218 method×route operations; 1202 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 named routes plus the empty default key. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1068 route entries (1223 method×route operations; 1207 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 named routes plus the empty default key. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -689,6 +689,18 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 | GET | `/api/v1/pages/my-day` | My Day data | Yes | `task.manage` | SPA page data |
 | GET | `/api/v1/pages/kanban` | Kanban data | Yes | `task.manage` | SPA page data |
 | GET | `/api/v1/pages/my-week` | My Week data | Yes | `task.manage` | SPA page data |
+
+### Durable agent runs
+
+Self-scoped durable multi-step runs executed by bounded cron workers. Step arguments and results are encrypted at rest; step tools execute as the submitting actor with fresh account/role/workspace checks. `cancel` and `retry` require `row_version` / `If-Match` (422 validation, 409 conflict with `meta.current_row_version`).
+
+| Method | Endpoint | Purpose | Auth | Permissions | Description |
+|--------|----------|---------|:---:|-------------|-------------|
+| GET | `/api/v1/agent-runs` | List own runs | Yes | self | Filters `status`, pagination `limit`/`page`; root sees all workspaces |
+| POST | `/api/v1/agent-runs` | Queue a run | Yes | self | `title`, ordered `steps` (1–20: `title`, `tool`, `arguments`, `max_attempts` 1–10, `retry_delay_seconds` 0–3600, `requires_approval`), `approval_reviewers` (other workspace users); destructive/outbound steps require approval gates |
+| GET | `/api/v1/agent-runs/{public_id}` | Run details | Yes | self | Run + steps metadata and decrypted result for the owner (no raw arguments) |
+| POST | `/api/v1/agent-runs/{public_id}/cancel` | Cancel run | Yes | self | `row_version` / `If-Match`; cancels open steps immediately |
+| POST | `/api/v1/agent-runs/{public_id}/retry` | Retry failed/cancelled run | Yes | self | `row_version` / `If-Match`; keeps completed steps and reschedules the rest |
 
 ### Agent experience
 

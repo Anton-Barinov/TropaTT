@@ -2063,6 +2063,15 @@ final class App
         $this->container->factory('service.mcp_task_runner', fn(Container $c) => new \Api\System\Library\Service\McpTaskRunner(
             $c->get('service.mcp_tasks')
         ));
+        $this->container->factory('repository.agent_run', fn(Container $c) => new \Api\Model\Agent\AgentRunRepository($c->get('db.pdo')));
+        $this->container->factory('service.agent_run', fn(Container $c) => new \Api\System\Library\Service\AgentRunService(
+            $c->get('repository.agent_run'),
+            $c->get('db.pdo')
+        ));
+        $this->container->factory('service.agent_run_runner', fn(Container $c) => new \Api\System\Library\Service\AgentRunRunner(
+            $c->get('service.agent_run'),
+            $c->get('service.mcp_task_runner')
+        ));
         $this->container->factory('service.web_workers', fn(Container $c) => new \Api\System\Library\Service\WebWorkerService(
             $c->get('db.pdo')
         ));

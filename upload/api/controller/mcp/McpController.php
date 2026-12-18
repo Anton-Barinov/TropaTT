@@ -5091,6 +5091,39 @@ $tools[] = $this->tool(
             ['action']
         );
 
+        $tools[] = $this->tool(
+            'crm_agent_run',
+            'Durable multi-step agent runs executed by bounded cron workers on shared hosting. Create a run with an ordered list of tool steps (1-20); each step executes as the submitting actor with fresh RBAC/workspace checks, encrypted arguments/results, per-step attempts/retry backoff, cancellation and human approval gates for destructive/outbound or explicitly gated steps. Actions: create, get, list, cancel (requires row_version), retry (requires row_version). Approval reviewers must be other active users in the workspace; never include secrets in step arguments or titles.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['create', 'get', 'list', 'cancel', 'retry']],
+                'public_id' => ['type' => 'string', 'pattern' => '^agr_[A-Za-z0-9]{1,60}$', 'description' => 'Run public id (agr_...) for get/cancel/retry.'],
+                'title' => ['type' => 'string', 'maxLength' => 200, 'description' => 'Run title (required for create).'],
+                'steps' => [
+                    'type' => 'array', 'minItems' => 1, 'maxItems' => 20,
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'title' => ['type' => 'string', 'maxLength' => 200],
+                            'tool' => ['type' => 'string', 'maxLength' => 128],
+                            'arguments' => ['type' => 'object', 'additionalProperties' => true],
+                            'max_attempts' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10],
+                            'retry_delay_seconds' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 3600],
+                            'requires_approval' => ['type' => 'boolean'],
+                        ],
+                        'required' => ['tool'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'approval_reviewers' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'pattern' => '^usr_[A-Za-z0-9]{1,60}$'], 'description' => 'Other workspace user public ids who approve gated steps (required when any step needs approval).'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for cancel and retry.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version.'],
+                'status' => ['type' => 'string', 'enum' => ['pending', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled'], 'description' => 'List filter.'],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20],
+                'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
+            ],
+            ['action']
+        );
+
         return array_merge($tools, $this->extendedToolDefinitions());
     }
 
@@ -6784,6 +6817,7 @@ $tools[] = $this->tool(
             'crm_agent_journal' => $this->toolResult($this->crmAgentJournal($arguments)),
             'crm_agent_memory' => $this->toolResult($this->crmAgentMemory($arguments)),
             'crm_agent_experience' => $this->toolResult($this->crmAgentExperience($arguments)),
+            'crm_agent_run' => $this->toolResult($this->crmAgentRun($arguments)),
             'crm_project_lesson' => $this->withPermissionAny(['project.manage', 'project.view'], fn() => $this->toolResult($this->crmProjectLesson($arguments))),
             'crm_chat' => $this->withPermissionAny(['chat.use', 'task.manage', 'project.manage'], fn() => $this->handleMegaTool('crm_chat', $arguments)),
             'crm_get_spec_overview' => $this->withPermission('spec.view', fn() => $this->toolResult($this->crmGetSpecOverview($arguments))),
@@ -10137,6 +10171,70 @@ $tools[] = $this->tool(
             default:
                 return ['error' => 'Unknown action: ' . $action . '. Supported: record, get, search, list, update, feedback, delete, duplicates, merge, metrics.'];
         }
+    }
+
+    private function crmAgentRun(array $arguments): array
+    {
+        $actor = $this->organizationScopedActor($this->actor());
+        if (!empty($actor['is_external']) || (int)($actor['id'] ?? 0) < 1 || (int)($actor['organization_id'] ?? 0) < 1) {
+            return ['error' => 'AGENT_RUN_ACCESS_DENIED'];
+        }
+        $action = trim((string)($arguments['action'] ?? ''));
+        $service = $this->agentRunService();
+        if ($action === 'create') {
+            $input = [];
+            foreach (['title', 'steps', 'approval_reviewers'] as $field) {
+                if (array_key_exists($field, $arguments)) {
+                    $input[$field] = $arguments[$field];
+                }
+            }
+            return $service->create($input, $actor);
+        }
+        if ($action === 'get') {
+            $publicId = trim((string)($arguments['public_id'] ?? ''));
+            if ($publicId === '') {
+                return ['error' => 'public_id is required.'];
+            }
+            return $service->get($publicId, $actor);
+        }
+        if ($action === 'list') {
+            $filters = [];
+            if (isset($arguments['status']) && is_string($arguments['status'])) {
+                $filters['status'] = $arguments['status'];
+            }
+            $limit = isset($arguments['limit']) ? max(1, min(100, (int)$arguments['limit'])) : 20;
+            $page = isset($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
+            return $service->list($actor, $filters, $limit, ($page - 1) * $limit);
+        }
+        if ($action === 'cancel' || $action === 'retry') {
+            $publicId = trim((string)($arguments['public_id'] ?? ''));
+            if ($publicId === '') {
+                return ['error' => 'public_id is required.'];
+            }
+            $rowVersion = (int)($arguments['row_version'] ?? $arguments['expected_row_version'] ?? 0);
+            if ($rowVersion < 1) {
+                return ['error' => 'row_version is required for ' . $action . ' action.'];
+            }
+            return $action === 'cancel'
+                ? $service->cancel($publicId, $actor, $rowVersion)
+                : $service->retry($publicId, $actor, $rowVersion);
+        }
+        return ['error' => 'Unknown action: ' . $action . '. Supported: create, get, list, cancel, retry.'];
+    }
+
+    private function agentRunService(): \Api\System\Library\Service\AgentRunService
+    {
+        if ($this->container->has('service.agent_run')) {
+            $service = $this->container->get('service.agent_run');
+            if ($service instanceof \Api\System\Library\Service\AgentRunService) {
+                return $service;
+            }
+        }
+        $pdo = $this->pdo();
+        return new \Api\System\Library\Service\AgentRunService(
+            new \Api\Model\Agent\AgentRunRepository($pdo),
+            $pdo
+        );
     }
 
     private function experienceService(): \Api\System\Library\Service\AgentExperienceService

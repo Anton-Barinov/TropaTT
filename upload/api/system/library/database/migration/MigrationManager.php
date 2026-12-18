@@ -166,6 +166,7 @@ final class MigrationManager
             new SavedViewRowVersionMigration(),
             new ExtendedEntityRowVersionMigration(),
             new KnowledgeLifecycleMigration(),
+            new AgentRunsMigration(),
         ];
     }
 

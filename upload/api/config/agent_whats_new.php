@@ -5,6 +5,19 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'durable-agent-runs',
+            'since' => '2026-12-18',
+            'title' => 'Durable multi-step agent runs with retries, cancellation and approvals',
+            'summary' => 'Added REST /api/v1/agent-runs and MCP crm_agent_run (create/get/list/cancel/retry). Runs queue 1-20 ordered tool steps executed by bounded cron workers as the submitting actor with encrypted arguments/results, per-step retry limits/backoff, cancellation (row_version required), TTL pruning and human approval gates for destructive/outbound or explicitly gated steps. Approval reviewers must be other active workspace users; run pauses as waiting_approval until approval is granted. New migration 20261218_000013_agent_runs (baseline 147).',
+            'for_agents' => 'Use crm_agent_run create for ordered multi-step work that should survive request timeouts on shared hosting; poll get or list for status/results and pass row_version on cancel/retry. Prefer max_attempts/retry_delay_seconds for transient failures; destructive/outbound steps need approval_reviewers and will wait for a reviewer. Never put secrets in run titles or step arguments.',
+            'permission' => '',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/whats-new',
+            'tools' => [
+                'crm_agent_run',
+            ],
+        ],
+        [
             'id' => 'mcp-observability-telemetry-benchmarks',
             'since' => '2026-12-18',
             'title' => 'MCP observability dashboard, telemetry export and load benchmarks',

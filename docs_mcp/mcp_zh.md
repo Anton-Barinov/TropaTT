@@ -16,7 +16,7 @@ TropaTT CRM 内置一个 MCP 服务器——一个 JSON-RPC 2.0 接口，通过�
 | 协议版本 | `2026-07-28`（stateless）以及 legacy `2025-11-25`、`2025-06-18` |
 | 批量请求 | 仅 legacy（`2025-11-25`、`2025-06-18`） |
 | 通知 | 仅 legacy |
-| MCP 工具 | 完整目录 746 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（62 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
+| MCP 工具 | 完整目录 747 个（`toolset=all`）；`tools/list` 默认返回 core 配置文件（63 个工具，含完整 SDD 工作流、`crm_action_approval` 与 AgentOS 编排工具） |
 | MCP 资源 | 9（按权限过滤）+ 4 个实体 URI 模板（`resources/templates/list`） |
 | MCP Prompts | 5 个内置工程 playbook + 工作空间自定义 playbook（`prompts/list`、`prompts/get`） |
 
@@ -49,6 +49,7 @@ Core 配置文件使用 **mega-tools 与 AgentOS 核心编排工具** — 合并
 | `crm_admin` | 设置、缓存、模块、市场、诊断、cron/ops、语言、项目状态、核心更新、API 客户端、Webhook、日志 | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook + 37 个子操作 |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: 单次请求任务初始化 | 顺序创建任务、DoD、子任务、知识库关联与 QA 关系；部分失败时返回已完成步骤 ID（支持 `density: "compact"`） |
 | `crm_agent_memory` | **AgentOS 2026 Core**: 按工作空间和所有者隔离的持久化代理记忆库 | `get`, `set`, `list`, `delete`, `search`（仅搜索调用者自己的键/值/实体链接）、`export_graph`（关联实体关系图谱）；值最大 1 MiB；可选 `ttl_seconds`（最长 30 天） |
+| `crm_agent_run` | **AgentOS 2026 Core**: 持久化多步骤代理运行 | `create`、`get`、`list`、`cancel`、`retry`；有序步骤（1–20）由有界 cron 工作器以提交者身份执行，参数/结果加密，支持重试/退避、取消（需要 `row_version`）及工作空间审核人审批门 |
 | `crm_agent_experience` | **AgentOS 2026 Core**: 结构化可迁移的代理经验 | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`, `duplicates`, `merge`, `metrics`；条目包含 `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`、可选项目/任务关联与适用性统计；record 返回 `possible_duplicates`，merge 按重复项 `row_version` 标记为已替代，metrics/overview 包含衰减与质量指标；搜索覆盖工作空间内该所有者的全部任务和项目 |
 | `crm_project_lesson` | **AgentOS 2026 Core**: 带审核的团队项目课程 | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`；课程按项目隔离并初始为 `pending`，可关联作者自己的经验条目（`source_experience_public_id`）和同一项目中可访问的任务（`task_public_id`）；propose 返回 `possible_duplicates`，审核人可按重复项 `row_version` 合并重复课程并读取质量/新鲜度指标；仅项目审核人可以批准/拒绝；已批准课程对项目团队可见，`pending`/`rejected` 仅作者和审核人可见；`update`/`approve`/`reject` 需要 `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: 统一代理通信中枢 | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`、参与者、附件、编辑/删除/历史、聊天设置、归档/恢复、AI 运行状态/步骤、项目客户聊天管理，支持结构化 JSON（`message_type: json/datapart`）与紧凑响应模式 |
@@ -202,7 +203,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（746 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、5 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（747 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、5 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -215,14 +216,14 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `admin` | 设置、缓存、模块、核心更新、运维、API 客户端、Webhook、日志、自定义字段、Intake、导入/导出、回收站、AI 配置与任务 |
 | `modules` | 所有当前已启用的扩展模块所提供的工具 |
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
-| `all` | 完整的权限可见目录：746 个核心工具 + 所有已启用模块工具（可选） |
+| `all` | 完整的权限可见目录：747 个核心工具 + 所有已启用模块工具（可选） |
 
 通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（62 个工具）通常在一页内返回。
 
 ### 模块自建 MCP 工具 (Module MCP Tools)
 
 活跃模块可通过 `manifest.json` 中的 `mcp_tools` 声明面向 AI Agent 的专属 MCP 工具：
-- **`core` 配置文件隔离**: 模块工具默认排除在 62 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
+- **`core` 配置文件隔离**: 模块工具默认排除在 63 个工具的 `core` 配置文件之外，防止提示词臃肿及意外命名冲突。
 - **发现与调用**: 可通过请求 `all`、`modules` 或明确指定 `module:<模块名>` 配置文件进行发现与调用。
 - **严格架构校验**: 参数架构严格执行 `additionalProperties: false` 校验。
 - **工作区上下文安全**: 声明 `workspace_required: true` 的工具在执行时强制绑定当前组织的合法 `ModuleExecutionContext`。
@@ -244,7 +245,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |
 | `admin` | 195 | 约 16.0K tokens |
-| `all` | 746 | 约 62K tokens |
+| `all` | 747 | 约 63K tokens |
 
 完整目录比默认 `core` 配置文件贵约 8 倍，因此当会话聚焦于单一领域时，应优先使用窄配置文件。
 
