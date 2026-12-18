@@ -48,10 +48,13 @@ final class AgentExperienceController extends BaseController
         }
         $input = $this->request()->allInput();
         $filters = [];
-        foreach (['query', 'transfer_key', 'outcome', 'context_type', 'tag', 'project_public_id', 'task_public_id'] as $field) {
+        foreach (['query', 'search_mode', 'transfer_key', 'outcome', 'context_type', 'tag', 'project_public_id', 'task_public_id'] as $field) {
             if (isset($input[$field]) && is_string($input[$field]) && trim($input[$field]) !== '') {
                 $filters[$field] = $input[$field];
             }
+        }
+        if (array_key_exists('semantic', $input)) {
+            $filters['semantic'] = $input['semantic'];
         }
         if (!empty($input['include_superseded'])) {
             $filters['include_superseded'] = true;
