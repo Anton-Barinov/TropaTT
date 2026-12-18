@@ -67,7 +67,7 @@ final class TaskBulkService
             $assigneeRaw = is_string($assigneeRaw) ? trim($assigneeRaw) : $assigneeRaw;
             if ($assigneeRaw === null || $assigneeRaw === '') {
                 $assigneeUserId = null;
-            } elseif (is_numeric($assigneeRaw)) {
+            } elseif (is_int($assigneeRaw) || (is_string($assigneeRaw) && ctype_digit($assigneeRaw))) {
                 $candidateId = (int)$assigneeRaw;
                 if ($candidateId < 0) {
                     return 'ASSIGNEE_NOT_FOUND';
@@ -86,10 +86,16 @@ final class TaskBulkService
                     }
                     $assigneeUserId = (int)$assignee['id'];
                 }
+            } elseif (is_float($assigneeRaw) || is_bool($assigneeRaw) || (is_string($assigneeRaw) && is_numeric($assigneeRaw))) {
+                return 'ASSIGNEE_NOT_FOUND';
             } else {
                 $assigneePublicId = trim((string)$assigneeRaw);
                 if ($assigneePublicId !== '') {
                     $orgId = (int)($actor['organization_id'] ?? 0);
+                    $isRoot = !empty($actor['is_root']);
+                    if (!$isRoot && $orgId <= 0) {
+                        return 'ASSIGNEE_NOT_FOUND';
+                    }
                     $assignee = $this->users->findByPublicIdInOrganization($assigneePublicId, $orgId > 0 ? $orgId : null);
                     if (!$assignee || (int)($assignee['is_active'] ?? 0) !== 1) {
                         return 'ASSIGNEE_NOT_FOUND';
