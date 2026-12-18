@@ -1,0 +1,26 @@
+name: Agent Decision Eval (CI Gate)
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  decision-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: json, mbstring
+          coverage: none
+
+      - name: Run agent_decision_eval self-test
+        run: php upload/api/scripts/agent_decision_eval.php --mode=self-test --scenarios=.github/fixtures/agent_eval_scenarios_v1.json
+
+      - name: Run agent_decision_eval compare gate against baseline
+        run: php upload/api/scripts/agent_decision_eval.php --mode=compare --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --baseline=.github/fixtures/agent_eval_baseline.json --decisions=.github/fixtures/agent_eval_baseline.json

@@ -193,18 +193,106 @@ Hook handlers receive the event context **by reference**:
 function (array &$context): void
 ```
 
-All 35+ core events are defined as constants in `Api\System\Library\Module\ModuleEvents`:
-- **Task Lifecycle:** `TASK_CREATED`, `TASK_UPDATED`, `TASK_STATUS_CHANGED`, `TASK_ASSIGNEE_CHANGED`, `TASK_DELETED`
-- **Project Lifecycle:** `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_DELETED`
-- **User Lifecycle:** `USER_CREATED`, `USER_UPDATED`, `USER_DELETED`
-- **Cycle / Sprint:** `CYCLE_CREATED`, `CYCLE_STARTED`, `CYCLE_COMPLETED`, `CYCLE_REOPENED`, `CYCLE_ARCHIVED`, `CYCLE_DELETED`
-- **CRM Entities:** `CLIENT_*`, `COUNTERPARTY_*`, `CONTACT_*`, `COMPANY_*`, `ORGANIZATION_*`
-- **Intake Pipeline:** `INTAKE_CREATED`, `INTAKE_UPDATED`, `INTAKE_ACCEPTED`, `INTAKE_REJECTED`, `INTAKE_REOPENED`, `INTAKE_DELETED`
-- **Calendar:** `CALENDAR_EVENT_CREATED`, `CALENDAR_EVENT_UPDATED`, `CALENDAR_EVENT_DELETED`
-- **Time Tracking:** `WORKLOG_CREATED`, `WORKLOG_UPDATED`, `WORKLOG_DELETED`
-- **Knowledge Base:** `KNOWLEDGE_PAGE_CREATED`, `KNOWLEDGE_PAGE_UPDATED`, `KNOWLEDGE_PAGE_PUBLISHED`, `KNOWLEDGE_PAGE_ARCHIVED`, `KNOWLEDGE_PAGE_DELETED`
-- **Collaboration & Chat:** `COMMENT_ADDED`, `FILE_UPLOADED`, `CHAT_MESSAGE_CREATED`, `CHAT_MESSAGE_UPDATED`, `CHAT_MESSAGE_DELETED`
-- **Web Rendering:** `RENDER_BEFORE`, `RENDER_AFTER`
+### Complete ModuleEvents Constants Catalog (35+ events)
+
+```php
+namespace Api\System\Library\Module;
+
+final class ModuleEvents
+{
+    // Task lifecycle (TaskController)
+    public const TASK_CREATED          = 'task.created';
+    public const TASK_UPDATED          = 'task.updated';
+    public const TASK_STATUS_CHANGED   = 'task.status_changed';
+    public const TASK_ASSIGNEE_CHANGED = 'task.assignee_changed';
+    public const TASK_DELETED          = 'task.deleted';
+
+    // Project lifecycle (ProjectController)
+    public const PROJECT_CREATED       = 'project.created';
+    public const PROJECT_UPDATED       = 'project.updated';
+    public const PROJECT_DELETED       = 'project.deleted';
+
+    // User lifecycle (UserController)
+    public const USER_CREATED          = 'user.created';
+    public const USER_UPDATED          = 'user.updated';
+    public const USER_DELETED          = 'user.deleted';
+
+    // Work cycles / sprints (WorkCycleController)
+    public const CYCLE_CREATED         = 'cycle.created';
+    public const CYCLE_STARTED         = 'cycle.started';
+    public const CYCLE_COMPLETED       = 'cycle.completed';
+    public const CYCLE_REOPENED        = 'cycle.reopened';
+    public const CYCLE_ARCHIVED        = 'cycle.archived';
+    public const CYCLE_DELETED         = 'cycle.deleted';
+
+    // CRM records (clients, counterparties, contacts, companies, organizations)
+    public const CLIENT_CREATED        = 'client.created';
+    public const CLIENT_UPDATED        = 'client.updated';
+    public const CLIENT_DELETED        = 'client.deleted';
+    public const COUNTERPARTY_CREATED  = 'counterparty.created';
+    public const COUNTERPARTY_UPDATED  = 'counterparty.updated';
+    public const COUNTERPARTY_DELETED  = 'counterparty.deleted';
+    public const CONTACT_CREATED       = 'contact.created';
+    public const CONTACT_UPDATED       = 'contact.updated';
+    public const CONTACT_DELETED       = 'contact.deleted';
+    public const COMPANY_CREATED       = 'company.created';
+    public const COMPANY_UPDATED       = 'company.updated';
+    public const COMPANY_DELETED       = 'company.deleted';
+    public const ORGANIZATION_CREATED  = 'organization.created';
+    public const ORGANIZATION_UPDATED  = 'organization.updated';
+    public const ORGANIZATION_DELETED  = 'organization.deleted';
+
+    // Taxonomy and configuration entities
+    public const TAG_CREATED           = 'tag.created';
+    public const TAG_UPDATED           = 'tag.updated';
+    public const TAG_DELETED           = 'tag.deleted';
+    public const STATUS_CREATED        = 'status.created';
+    public const STATUS_UPDATED        = 'status.updated';
+    public const STATUS_DELETED        = 'status.deleted';
+    public const PRIORITY_CREATED      = 'priority.created';
+    public const PRIORITY_UPDATED      = 'priority.updated';
+    public const PRIORITY_DELETED      = 'priority.deleted';
+    public const CUSTOM_FIELD_CREATED  = 'custom_field.created';
+    public const CUSTOM_FIELD_UPDATED  = 'custom_field.updated';
+    public const CUSTOM_FIELD_DELETED  = 'custom_field.deleted';
+
+    // Collaboration, files and chat
+    public const COMMENT_ADDED         = 'comment.added';
+    public const FILE_UPLOADED         = 'file.uploaded';
+    public const CHAT_MESSAGE_CREATED  = 'chat.message_created';
+    public const CHAT_MESSAGE_UPDATED  = 'chat.message_updated';
+    public const CHAT_MESSAGE_DELETED  = 'chat.message_deleted';
+
+    // Intake pipeline (IntakeController / IntakeService)
+    public const INTAKE_CREATED        = 'intake.created';
+    public const INTAKE_UPDATED        = 'intake.updated';
+    public const INTAKE_ACCEPTED       = 'intake.accepted';
+    public const INTAKE_REJECTED       = 'intake.rejected';
+    public const INTAKE_REOPENED       = 'intake.reopened';
+    public const INTAKE_DELETED        = 'intake.deleted';
+
+    // Calendar events (CalendarController)
+    public const CALENDAR_EVENT_CREATED = 'calendar_event.created';
+    public const CALENDAR_EVENT_UPDATED = 'calendar_event.updated';
+    public const CALENDAR_EVENT_DELETED = 'calendar_event.deleted';
+
+    // Worklog (WorklogController / WorklogService)
+    public const WORKLOG_CREATED       = 'worklog.created';
+    public const WORKLOG_UPDATED       = 'worklog.updated';
+    public const WORKLOG_DELETED       = 'worklog.deleted';
+
+    // Knowledge Base (KnowledgeController / KnowledgeService)
+    public const KNOWLEDGE_PAGE_CREATED   = 'knowledge_page.created';
+    public const KNOWLEDGE_PAGE_UPDATED   = 'knowledge_page.updated';
+    public const KNOWLEDGE_PAGE_PUBLISHED = 'knowledge_page.published';
+    public const KNOWLEDGE_PAGE_ARCHIVED  = 'knowledge_page.archived';
+    public const KNOWLEDGE_PAGE_DELETED   = 'knowledge_page.deleted';
+
+    // Core UI rendering (Web\Core\Controller)
+    public const RENDER_BEFORE         = 'render.before';
+    public const RENDER_AFTER          = 'render.after';
+}
+```
 
 ---
 
