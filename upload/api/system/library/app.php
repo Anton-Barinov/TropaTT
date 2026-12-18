@@ -498,11 +498,16 @@ final class App
                             $existing = $idemStore->get($moduleName, $idemOrgId, $routePath, $idempotencyKey);
                             if ($existing && $existing['status'] === 'completed' && is_array($existing['response_payload'])) {
                                 $replayPayload = $existing['response_payload'];
-                                $replayCode = $existing['response_code'] ?: 200;
+                                $replayCode = (int)($existing['response_code'] ?: 200);
+                                header('X-Idempotent-Replay: true');
                                 $response = new JsonResponse(
-                                    $replayPayload,
-                                    $replayCode,
-                                    ['X-Idempotent-Replay' => 'true']
+                                    status: $replayCode,
+                                    success: (bool)($replayPayload['success'] ?? ($replayCode < 400)),
+                                    code: (string)($replayPayload['code'] ?? 'IDEMPOTENT_REPLAY'),
+                                    message: (string)($replayPayload['message'] ?? ''),
+                                    data: is_array($replayPayload['data'] ?? null) ? $replayPayload['data'] : null,
+                                    errors: is_array($replayPayload['errors'] ?? null) ? $replayPayload['errors'] : [],
+                                    meta: is_array($replayPayload['meta'] ?? null) ? $replayPayload['meta'] : []
                                 );
                                 $statusCode = $replayCode;
                                 $resultCode = (string)($replayPayload['code'] ?? 'IDEMPOTENT_REPLAY');

@@ -47,7 +47,7 @@ final class ApiClientRepository
      * null organization (root operating across orgs) keeps the previous,
      * unscoped behaviour. Returns [sql|null, params].
      *
-     * @return array{0:?string,1:array<string,mixed>}
+     * @return array{0:?string,1:array<int|string,mixed>}
      */
     private function organizationScope(?int $organizationId, string $alias = 'api_clients'): array
     {

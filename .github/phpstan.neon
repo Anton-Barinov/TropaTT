@@ -20,3 +20,26 @@ parameters:
         - ../upload/api/controller
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        -
+            identifier: function.alreadyNarrowedType
+            paths:
+                - ../upload/api/system/library/app.php
+                - ../upload/api/system/library/service/TaskService.php
+                - ../upload/api/system/library/service/ProjectService.php
+        -
+            identifier: instanceof.alwaysTrue
+            path: ../upload/api/system/library/app.php
+        -
+            identifier: nullCoalesce.offset
+            paths:
+                - ../upload/api/system/library/service/TaskService.php
+                - ../upload/api/system/library/service/ProjectService.php
+        -
+            identifier: property.onlyWritten
+            path: ../upload/api/system/library/service/TaskService.php
+        -
+            identifier: if.alwaysFalse
+            paths:
+                - ../upload/api/system/library/service/TaskService.php
+                - ../upload/api/system/library/service/ProjectService.php

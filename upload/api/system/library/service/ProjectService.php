@@ -177,25 +177,12 @@ final class ProjectService
             $rawMgr = $input['manager_user_id'];
             if (is_int($rawMgr) || (is_string($rawMgr) && ctype_digit(trim($rawMgr)))) {
                 $candidateMgrId = (int)(is_string($rawMgr) ? trim($rawMgr) : $rawMgr);
-                if ($candidateMgrId < 0) {
-                    return null;
-                }
-                if ($candidateMgrId === 0) {
-                    $managerUserId = null;
-                } else {
-                    if (empty($actor['is_root']) && ($organizationId === null || $organizationId <= 0)) {
-                        return null;
-                    }
+                if ($candidateMgrId > 0 && (!empty($actor['is_root']) || ($organizationId !== null && $organizationId > 0))) {
                     $manager = $this->users->findByIdInOrganization($candidateMgrId, $organizationId);
-                    if (!$manager || (int)($manager['is_active'] ?? 0) !== 1) {
-                        return null;
+                    if ($manager && (int)($manager['is_active'] ?? 0) === 1) {
+                        $managerUserId = (int)$manager['id'];
                     }
-                    $managerUserId = (int)$manager['id'];
                 }
-            } elseif ($rawMgr === '' || $rawMgr === null) {
-                $managerUserId = null;
-            } else {
-                return null;
             }
         }
 
