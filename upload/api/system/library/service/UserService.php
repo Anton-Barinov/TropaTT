@@ -231,6 +231,18 @@ final class UserService
             return ['ok' => false, 'code' => 'FORBIDDEN_ROOT_PROTECTED'];
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($target['row_version'] ?? 0)) {
+                return [
+                    'ok' => false,
+                    'code' => 'ROW_VERSION_CONFLICT',
+                    'current_row_version' => (int)($target['row_version'] ?? 0),
+                ];
+            }
+        }
+
         // SEC-002: financial rates guarded at service layer so both REST and
         // MCP paths cannot mutate them for actors without finance.rate.manage.
         if (!$actorIsRoot && !$this->hasRateManagePerm($actor)) {
@@ -260,6 +272,7 @@ final class UserService
         // value is validated upstream (UserController) to one of the two roles,
         // and App::run()'s external gate keys off this column, so it must never
         // accept arbitrary strings here.
+        $revokeExternalProjectGrants = false;
         $wasExecutor = ($target['external_role'] ?? '') === 'executor';
         if (array_key_exists('external_role', $input)) {
             $extRole = strtolower(trim((string)$input['external_role']));
@@ -268,16 +281,7 @@ final class UserService
                 // M-1: downgrading executor → observer must revoke all project
                 // grants so stale access doesn't silently revive on re-upgrade.
                 if ($wasExecutor && $extRole === 'observer') {
-                    $pdo = $this->users->getPdo();
-                    $pdo->prepare('DELETE FROM external_user_project_access WHERE user_id = :uid')
-                        ->execute([':uid' => (int)$target['id']]);
-                    $this->logger->audit([
-                        'action' => 'executor_demoted_to_observer',
-                        'actor_public_id' => $actor['public_id'] ?? null,
-                        'entity_type' => 'user',
-                        'entity_public_id' => $publicId,
-                        'detail' => 'project_grants_revoked',
-                    ]);
+                    $revokeExternalProjectGrants = true;
                 }
             }
         }
@@ -303,9 +307,10 @@ final class UserService
             $set['is_root'] = $requestedRoot;
         }
 
+        $rolePublicIdsForUpdate = null;
         if (array_key_exists('role_public_ids', $input) && is_array($input['role_public_ids'])) {
-            $rolePublicIds = array_values(array_filter($input['role_public_ids'], 'is_string'));
-            foreach ($rolePublicIds as $rolePublicId) {
+            $rolePublicIdsForUpdate = array_values(array_filter($input['role_public_ids'], 'is_string'));
+            foreach ($rolePublicIdsForUpdate as $rolePublicId) {
                 $role = $this->roles->findByPublicId($rolePublicId);
                 if (!$role) {
                     return ['ok' => false, 'code' => 'ROLE_NOT_FOUND'];
@@ -314,23 +319,55 @@ final class UserService
                     return ['ok' => false, 'code' => 'FORBIDDEN_ROOT_ASSIGN'];
                 }
             }
-
-            $this->users->replaceRoles((int)$target['id'], $rolePublicIds);
         }
 
         $orgId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
         if ($orgId !== null && $orgId <= 0) {
             $orgId = null;
         }
+        $teamPublicIdsForUpdate = null;
         if (array_key_exists('team_public_ids', $input) && is_array($input['team_public_ids'])) {
-            $this->syncUserTeams($publicId, $input['team_public_ids'], $orgId);
-        } else {
-            $this->assignToTeam($publicId, $input['team_public_id'] ?? null, $orgId);
+            $teamPublicIdsForUpdate = $input['team_public_ids'];
         }
 
         $now = gmdate('Y-m-d H:i:s');
         $set['updated_at'] = $now;
-        $this->users->updateByPublicId($publicId, $set);
+        $updatedRow = $this->users->updateByPublicId($publicId, $set, $expectedRowVersion);
+        if (!$updatedRow) {
+            $current = $this->users->findByPublicId($publicId);
+            if ($current === null) {
+                return ['ok' => false, 'code' => 'USER_NOT_FOUND'];
+            }
+            if ($expectedRowVersion !== null) {
+                return [
+                    'ok' => false,
+                    'code' => 'ROW_VERSION_CONFLICT',
+                    'current_row_version' => (int)($current['row_version'] ?? 0),
+                ];
+            }
+        }
+
+        if ($rolePublicIdsForUpdate !== null) {
+            $this->users->replaceRoles((int)$target['id'], $rolePublicIdsForUpdate);
+        }
+        if ($teamPublicIdsForUpdate !== null) {
+            $this->syncUserTeams($publicId, $teamPublicIdsForUpdate, $orgId);
+        } else {
+            $this->assignToTeam($publicId, $input['team_public_id'] ?? null, $orgId);
+        }
+
+        if ($revokeExternalProjectGrants) {
+            $pdo = $this->users->getPdo();
+            $pdo->prepare('DELETE FROM external_user_project_access WHERE user_id = :uid')
+                ->execute([':uid' => (int)$target['id']]);
+            $this->logger->audit([
+                'action' => 'executor_demoted_to_observer',
+                'actor_public_id' => $actor['public_id'] ?? null,
+                'entity_type' => 'user',
+                'entity_public_id' => $publicId,
+                'detail' => 'project_grants_revoked',
+            ]);
+        }
 
         if ((array_key_exists('password', $input) && trim((string)$input['password']) !== '')
             || (array_key_exists('is_active', $set) && (int)$set['is_active'] === 0)) {

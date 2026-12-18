@@ -5,6 +5,22 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'optimistic-locking-users',
+            'since' => '2026-12-18',
+            'title' => 'Strict optimistic locking for users',
+            'summary' => 'users now carry row_version. REST user updates accept row_version/expected_row_version/If-Match and API-key callers require it by default; stale writes return 409 ROW_VERSION_CONFLICT with meta.current_row_version before any role, team or session side effects. MCP tools crm_update_user and crm_people action update_user enforce strict optimistic concurrency and resolve current_row_version on conflict. User list/detail responses include row_version; profile, avatar and token updates increment the version atomically.',
+            'for_agents' => 'Before updating a user, read row_version from crm_get_user / crm_list_users and pass row_version or expected_row_version/If-Match to crm_update_user or crm_people update_user. On ROW_VERSION_CONFLICT reload with current_row_version, reconcile the fields and retry instead of overwriting.',
+            'permission' => 'user.view',
+            'write_permission' => 'user.manage',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_update_user',
+                'crm_people',
+                'crm_get_user',
+                'crm_list_users',
+            ],
+        ],
+        [
             'id' => 'optimistic-locking-organizations-recurring',
             'since' => '2026-12-18',
             'title' => 'Strict optimistic locking for organizations and recurring rules; workspace-scoped recurring tools',

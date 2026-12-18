@@ -178,7 +178,7 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, teams/departments (`teams`/`departments`), task comments (`comments`), organizations (`organizations`) and recurring rules (`recurring_rules`)) support optimistic concurrency control via the integer field `row_version`:
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, users (`users`), teams/departments (`teams`/`departments`), task comments (`comments`), organizations (`organizations`) and recurring rules (`recurring_rules`)) support optimistic concurrency control via the integer field `row_version`:
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
@@ -289,7 +289,7 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 | GET | `/api/v1/users` 🔄 | List users | Yes | `user.view` | Cursor-based pagination |
 | POST | `/api/v1/users` 🔄 | Create user | Yes | `user.manage` | — |
 | GET | `/api/v1/users/{public_id}` 🔄 | user details | Yes | `user.view` | — |
-| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | Update user | Yes | `user.manage` | Optimistic locking (`row_version`) |
+| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | Update user | Yes | `user.manage` | Optimistic locking (`row_version`); API-key callers require a precondition |
 | DELETE | `/api/v1/users/{public_id}` 🔄 | Deactivate user | Yes | `user.manage` | Soft-delete |
 | GET | `/api/v1/users/{public_id}/tokens` 🔄 | User tokens | Yes | `user.view` | — |
 | GET | `/api/v1/users/{public_id}/avatar` | User avatar image | Yes | — | Binary; any authenticated user may read it |

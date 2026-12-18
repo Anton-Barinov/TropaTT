@@ -176,7 +176,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、团队/部门（`teams`/`departments`）、任务评论（`comments`）、组织（`organizations`）和重复规则（`recurring_rules`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、用户（`users`）、团队/部门（`teams`/`departments`）、任务评论（`comments`）、组织（`organizations`）和重复规则（`recurring_rules`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。
@@ -284,7 +284,7 @@ Authorization: Bearer <token>
 | GET | `/api/v1/users` 🔄 | 用户列表 | 是 | `user.view` | 基于游标的分页 |
 | POST | `/api/v1/users` 🔄 | 创建用户 | 是 | `user.manage` | — |
 | GET | `/api/v1/users/{public_id}` 🔄 | 用户详情 | 是 | `user.view` | — |
-| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | 更新用户 | 是 | `user.manage` | 乐观锁（`row_version`） |
+| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | 更新用户 | 是 | `user.manage` | 乐观锁（`row_version`）；API 密钥请求必须提供版本前置条件 |
 | DELETE | `/api/v1/users/{public_id}` 🔄 | 停用用户 | 是 | `user.manage` | 软删除 |
 | GET | `/api/v1/users/{public_id}/tokens` 🔄 | 用户令牌 | 是 | `user.view` | — |
 | GET | `/api/v1/users/{public_id}/avatar` | 用户头像图片 | 是 | — | 二进制；任何已认证用户均可读取 |

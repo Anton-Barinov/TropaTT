@@ -176,7 +176,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 ### Оптимистичная блокировка (STORM)
 
-Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, команды/отделы (`teams`/`departments`), комментарии задач (`comments`), организации (`organizations`) и правила повторения (`recurring_rules`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
+Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, пользователи (`users`), команды/отделы (`teams`/`departments`), комментарии задач (`comments`), организации (`organizations`) и правила повторения (`recurring_rules`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
 - При получении сущности клиент фиксирует её `row_version` (также возвращается в `meta.row_version` ответа).
 - При отправке изменений (`PATCH` / `PUT`) передаётся `row_version`, его алиас `expected_row_version` или HTTP-заголовок `If-Match: "3"` (weak `W/"3"` допускается).
 - Некорректное/противоречивое предусловие возвращает `400 INVALID_ROW_VERSION`. Если сущность успела измениться другим пользователем, сервер возвращает `409 ROW_VERSION_CONFLICT` (для спецификаций — `409 SPEC_VERSION_CONFLICT`) с `meta.current_row_version`.
@@ -287,7 +287,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/users` 🔄 | Список пользователей | Да | `user.view` | Cursor-based пагинация |
 | POST | `/api/v1/users` 🔄 | Создание пользователя | Да | `user.manage` | — |
 | GET | `/api/v1/users/{public_id}` 🔄 | Детали пользователя | Да | `user.view` | — |
-| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | Обновление пользователя | Да | `user.manage` | Optimistic locking (`row_version`) |
+| PATCH, PUT | `/api/v1/users/{public_id}` 🔄 | Обновление пользователя | Да | `user.manage` | Optimistic locking (`row_version`); API-key требует предусловие |
 | DELETE | `/api/v1/users/{public_id}` 🔄 | Деактивация пользователя | Да | `user.manage` | Soft-delete |
 | GET | `/api/v1/users/{public_id}/tokens` 🔄 | Токены пользователя | Да | `user.view` | — |
 | GET | `/api/v1/users/{public_id}/avatar` | Изображение аватара пользователя | Да | — | Бинарный; доступно любому авторизованному пользователю |
