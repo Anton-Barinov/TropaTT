@@ -90,6 +90,30 @@
           </tr></thead><tbody id="obsAsyncBody"></tbody></table></div>
         </details>
       </div>
+      <details class="crm-card crm-section-card crm-observability-panel mt-3" open>
+        <summary data-i18n="agent_observability.durable_runs_title"><?= htmlspecialchars($t('agent_observability.durable_runs_title', 'Длительные запуски агентов'), ENT_QUOTES, 'UTF-8') ?></summary>
+        <div class="d-flex flex-wrap align-items-center gap-2 p-2 border-bottom">
+          <select id="obsRunsStatusFilter" class="form-select form-select-sm w-auto" aria-label="<?= htmlspecialchars($t('agent_observability.th_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?>">
+            <option value="" data-i18n="agent_observability.runs_filter_all"><?= htmlspecialchars($t('agent_observability.runs_filter_all', 'Все статусы'), ENT_QUOTES, 'UTF-8') ?></option>
+            <option value="pending">pending</option>
+            <option value="running">running</option>
+            <option value="waiting_approval">waiting_approval</option>
+            <option value="completed">completed</option>
+            <option value="failed">failed</option>
+            <option value="cancelled">cancelled</option>
+          </select>
+          <button id="obsRunsRefreshBtn" class="btn btn-sm crm-btn-secondary" type="button" data-i18n="agent_observability.runs_refresh"><?= htmlspecialchars($t('agent_observability.runs_refresh', 'Обновить'), ENT_QUOTES, 'UTF-8') ?></button>
+          <span id="obsRunsNotice" class="small text-muted"></span>
+        </div>
+        <div class="table-responsive"><table class="table crm-table mb-0"><thead><tr>
+          <th data-i18n="agent_observability.th_run"><?= htmlspecialchars($t('agent_observability.th_run', 'Запуск'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_status"><?= htmlspecialchars($t('agent_observability.th_status', 'Статус'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_steps"><?= htmlspecialchars($t('agent_observability.th_steps', 'Шаг'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_error_code"><?= htmlspecialchars($t('agent_observability.th_error_code', 'Ошибка'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_updated"><?= htmlspecialchars($t('agent_observability.th_updated', 'Обновлён'), ENT_QUOTES, 'UTF-8') ?></th>
+          <th data-i18n="agent_observability.th_actions"><?= htmlspecialchars($t('agent_observability.th_actions', 'Действия'), ENT_QUOTES, 'UTF-8') ?></th>
+        </tr></thead><tbody id="obsRunsBody"></tbody></table></div>
+      </details>
     </main>
   </div>
 </div>

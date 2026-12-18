@@ -342,6 +342,11 @@ final class PingTool implements ModuleMcpToolInterface
 - **输出契约**：可选 `output_schema`（带 `type` 的对象 JSON schema）用于校验模块 MCP 的结构化输出；违反时 fail-closed 返回 `INVALID_OUTPUT`。顶层列表会包装为 `{"items": [...]}` 以保证 `structuredContent` 为对象。
 - **审批与幂等**：变更类模块工具支持 `Idempotency-Key` 重放；设置 `requires_approval: true` 可启用 `dry_run` 预览和共享的单次 MCP 审批流程。全局开关 `CRM_MCP_MODULES_ENABLED=0` 可禁用所有模块工具。
 
+### 4. 安全与敏感数据脱敏
+- 所有模块 MCP 工具在调用前均强制校验用户身份、工作空间归属（`organization_id`）及 `permissions`；若为受限资源绑定 API Key（`bound_resource_type` / `bound_resource_public_id`），默认 fail-closed 拒绝访问未授权工具。
+- 响应体在返回前经过 `redactSensitiveOutput` 脱敏，并统一附加 `_meta["io.tropatt/provenance"]`（`source: crm`, `trust: untrusted`），防止模块内容混入指令上下文。
+- 错误响应保留真实业务错误码（如 `RESOURCE_KEY_SCOPE_DENIED`、`APPROVAL_REQUIRED`、`ROW_VERSION_CONFLICT`），仅对正常成功响应校验 `output_schema`。
+
 > 💡 **参考集成连接器 (`crm.fixture-connector`):**  
 > 包含完整事件订阅、队列、工作区隔离、REST 路由和 MCP 工具的参考实现位于 [`docs_modules/examples/modules/crm.fixture-connector/`](examples/modules/crm.fixture-connector)。
 

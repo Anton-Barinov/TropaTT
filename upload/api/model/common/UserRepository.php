@@ -124,6 +124,26 @@ final class UserRepository
         return $row ?: null;
     }
 
+    public function findByIdInOrganization(int $id, ?int $organizationId): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        $query = (new QueryBuilder($this->pdo))
+            ->from('users u')
+            ->select(['u.id', 'u.public_id', 'u.login', 'u.full_name', 'u.is_active', 'u.is_external', 'u.external_role', 'u.deleted_at'])
+            ->where('u.id', '=', $id)
+            ->whereNull('u.deleted_at');
+
+        if ($organizationId !== null && $organizationId > 0) {
+            $query->join('organization_memberships om', 'om.user_id', '=', 'u.id')
+                ->where('om.organization_id', '=', $organizationId);
+        }
+
+        $row = $query->first();
+        return $row ?: null;
+    }
+
     /**
      * Find administrator users: root flag OR an admin-family role code
      * (admin/administrator/super_admin/super_administrator/root).
