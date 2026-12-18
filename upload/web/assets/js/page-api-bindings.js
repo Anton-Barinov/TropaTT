@@ -23296,6 +23296,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     // Guard against out-of-order responses when the user changes filters
     // quickly: only the newest request may apply its result.
     var seq = (window.CRM.kanbanReloadSeq = (window.CRM.kanbanReloadSeq || 0) + 1);
+    window.CRM.kanbanAutoFillCount = 0;
     window.CRM.kanbanLoadingMore = true;
     updateKanbanColumns();
     try {
@@ -23330,6 +23331,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     window.CRM.kanbanStatusCounts = null;
     window.CRM.kanbanFinalOrder = null;
     window.CRM.kanbanStatusesProjectKey = null;
+    window.CRM.kanbanAutoFillCount = 0;
     await kanbanLoadCycleOptions();
     await kanbanLoadFilterOptions();
     // Try to load configured statuses (order) from API; fall back to sensible defaults
@@ -23397,6 +23399,46 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     return Math.max(200, Math.round((cardHeight || 100) * 5));
   }
 
+  function kanbanColumnHasUnloadedTasks(statusCode, loadedCount) {
+    var serverCount = window.CRM.kanbanStatusCounts && window.CRM.kanbanStatusCounts[statusCode] != null
+      ? Number(window.CRM.kanbanStatusCounts[statusCode])
+      : 0;
+    var loadedTotal = (window.CRM.kanbanTasks || []).length;
+    var boardTotal = window.CRM.kanbanTotal != null ? Number(window.CRM.kanbanTotal) : loadedTotal;
+    return serverCount > loadedCount && loadedTotal < boardTotal;
+  }
+
+  function kanbanColumnEmptyHtml(statusCode, loadedCount) {
+    if (kanbanColumnHasUnloadedTasks(statusCode, loadedCount)) {
+      return '<div class="crm-kanban-col-empty crm-kanban-col-empty--unloaded">'
+        + '<div>' + safeText(kanbanT('kanban.unloaded_column', 'Задачи на следующих страницах')) + '</div>'
+        + '<button type="button" class="btn btn-sm crm-btn-secondary mt-2" data-kanban-load-more="1">'
+        + safeText(kanbanT('kanban.load_more_column', 'Загрузить ещё')) + '</button></div>';
+    }
+    return '<div class="crm-kanban-col-empty">' + safeText(kanbanT('kanban.empty_column', 'Нет задач')) + '</div>';
+  }
+
+  function kanbanRefreshUnloadedPlaceholders() {
+    var container = document.querySelector('.crm-kanban');
+    if (!container) return;
+    var allTasks = window.CRM.kanbanTasks || [];
+    var cols = container.querySelectorAll('.crm-kanban-col');
+    Array.prototype.forEach.call(cols, function (col) {
+      var placeholder = col.querySelector('.crm-kanban-col-empty--unloaded');
+      if (!placeholder) return;
+      var statusCode = col.getAttribute('data-status-code') || '';
+      var loadedCount = allTasks.filter(function (t) {
+        return kanbanNormalizeTaskStatusCode(t.status_code) === statusCode;
+      }).length;
+      if (loadedCount === 0 && !kanbanColumnHasUnloadedTasks(statusCode, 0)) {
+        placeholder.outerHTML = kanbanColumnEmptyHtml(statusCode, 0);
+      } else {
+        var btn = placeholder.querySelector('[data-kanban-load-more]');
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
   // While more tasks remain than are currently loaded, load the next chunk as
   // soon as the user scrolls close to the bottom of any column. A capture-phase
   // scroll listener on the board survives column re-renders (columns are
@@ -23415,33 +23457,46 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         kanbanLoadMore();
       }
     }, true);
+    board.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-kanban-load-more]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      btn.disabled = true;
+      kanbanLoadMore();
+    });
   }
 
-  // If no column can be scrolled yet (the whole board fits on screen), keep
-  // pulling chunks automatically until at least one column overflows and the
-  // user can scroll — then the scroll trigger takes over. Skipped while a
-  // client-side filter is active so a tiny filtered view doesn't drain every
-  // page just to filter a few cards.
+  // If no column can be scrolled yet (the whole board fits on screen) OR a
+  // column reports tasks in meta.status_counts that are not yet in the loaded
+  // chunks, keep pulling a bounded number of chunks automatically so columns
+  // do not appear falsely empty while their tasks sit on page 2+.
   function kanbanMaybeAutoFill() {
     var loaded = (window.CRM.kanbanTasks || []).length;
     var total = window.CRM.kanbanTotal != null ? Number(window.CRM.kanbanTotal) : loaded;
     if (loaded >= total || window.CRM.kanbanLoadingMore) return;
-    if (kanbanFilterActive(window.CRM.kanbanFilters || kanbanReadFiltersFromQuery())) return;
     if (document.body.classList.contains('sortable-drag') || document.querySelector('.sortable-drag')) return;
 
     var cols = document.querySelectorAll('.crm-kanban-col');
     var anyScrollable = false;
+    var hasEmptyPendingColumn = false;
     Array.prototype.forEach.call(cols, function (col) {
       if (col.scrollHeight > col.clientHeight + 10) anyScrollable = true;
+      if (col.querySelector('.crm-kanban-col-empty--unloaded')) hasEmptyPendingColumn = true;
     });
-    if (anyScrollable) return;
+    if (anyScrollable && !hasEmptyPendingColumn) return;
+    if (!hasEmptyPendingColumn && kanbanFilterActive(window.CRM.kanbanFilters || kanbanReadFiltersFromQuery())) return;
+    if ((window.CRM.kanbanAutoFillCount || 0) >= 5) return;
 
     window.setTimeout(function () {
       if (window.CRM.kanbanLoadingMore) return;
+      if ((window.CRM.kanbanAutoFillCount || 0) >= 5) return;
       var nowLoaded = (window.CRM.kanbanTasks || []).length;
       var nowTotal = window.CRM.kanbanTotal != null ? Number(window.CRM.kanbanTotal) : nowLoaded;
-      if (nowLoaded < nowTotal) kanbanLoadMore();
-    }, 250);
+      if (nowLoaded < nowTotal) {
+        window.CRM.kanbanAutoFillCount = (window.CRM.kanbanAutoFillCount || 0) + 1;
+        kanbanLoadMore();
+      }
+    }, 150);
   }
 
   async function kanbanLoadMore() {
@@ -23495,6 +23550,8 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       // transient error — the scroll trigger will retry on the next scroll
     }
     window.CRM.kanbanLoadingMore = false;
+    kanbanRefreshUnloadedPlaceholders();
+    kanbanMaybeAutoFill();
     initKanbanSortable();
   }
 
@@ -23860,7 +23917,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
             return renderKanbanCard(task);
           }).join('');
         } else {
-          article.innerHTML = '<div class="crm-kanban-col-empty">' + safeText(kanbanT('kanban.empty_column', 'Нет задач')) + '</div>';
+          article.innerHTML = kanbanColumnEmptyHtml(statusCode, statusTasks.length);
         }
       }
     });
