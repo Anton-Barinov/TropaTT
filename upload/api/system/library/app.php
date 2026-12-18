@@ -395,12 +395,14 @@ final class App
             if (is_array($authForResourceGate)
                 && is_array($authForResourceGate['user'] ?? null)
                 && \Api\System\Library\Service\ResourceKeyBindingPolicy::isBoundActor($authForResourceGate['user'])
-                && ($matched['pattern'] ?? '') !== '/api/v1/mcp') {
+                && $routePath !== '/api/v1/mcp') {
+                $routePattern = (string)($matched['route_name'] ?? $routePath);
+                $routeParams = is_array($matched['params'] ?? null) ? $matched['params'] : [];
                 if (!\Api\System\Library\Service\ResourceKeyBindingPolicy::allowsRestRoute(
                     $authForResourceGate['user'],
                     $request->method,
-                    (string)($matched['pattern'] ?? ''),
-                    $params,
+                    $routePattern,
+                    $routeParams,
                     $request->allInput()
                 )) {
                     $response = JsonResponse::error(
