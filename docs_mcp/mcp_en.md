@@ -16,7 +16,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 | Protocol versions | `2026-07-28` (stateless) and legacy `2025-11-25`, `2025-06-18` |
 | Batch requests | Legacy only (`2025-11-25`, `2025-06-18`) |
 | Notifications | Legacy only |
-| MCP tools | 746 core tools (62 in the default `core` profile); permission-filtered and module-dependent — see `tools/listToolsets` for live counts |
+| MCP tools | 747 core tools (63 in the default `core` profile); permission-filtered and module-dependent — see `tools/listToolsets` for live counts |
 | MCP resources | 9 (permission-filtered) + 4 entity URI templates (`resources/templates/list`) |
 | MCP prompts | 5 built-in + workspace custom playbooks (`prompts/list`, `prompts/get`) |
 
@@ -38,6 +38,7 @@ The `core` profile uses **mega-tools and AgentOS orchestration hubs** — consol
 | `crm_admin` | Settings, cache, modules, marketplace, diagnostics, cron/ops, languages, project statuses, core updates, API clients, webhooks, logs | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 sub-actions |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Single-request task initialization | Sequential creation of task, DoD checklists, subtasks, knowledge links and optional QA relation; partial receipts; compact density |
 | `crm_agent_memory` | **AgentOS 2026 Core**: Workspace- and owner-isolated persistent memory store | `get`, `set`, `list`, `delete`, `search` (caller's own keys/values/entity links), `export_graph` with entity graph linking (`task`, `project`, `client`); values up to 1 MiB; optional `ttl_seconds` (max 30 days) |
+| `crm_agent_run` | **AgentOS 2026 Core**: Durable multi-step agent runs | `create`, `get`, `list`, `cancel`, `retry`; ordered steps (1–20) executed by bounded cron workers as the submitting actor with encrypted arguments/results, retries/backoff, cancellation (`row_version` required), and human approval gates with workspace reviewers |
 | `crm_agent_experience` | **AgentOS 2026 Core**: Structured transferable agent experience | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`, `duplicates`, `merge`, `metrics`; episodes capture `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, optional project/task links and applicability counters; record returns `possible_duplicates`, `merge` supersedes duplicates (row_version), and metrics/overview include decay/quality statistics; search spans the owner's tasks and projects inside the workspace |
 | `crm_project_lesson` | **AgentOS 2026 Core**: Moderated team project lessons | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`; project-scoped lessons start `pending`, may link the author's own experience episode (`source_experience_public_id`) and an accessible same-project task (`task_public_id`); propose returns `possible_duplicates`, moderators can merge duplicates (duplicate `row_version`) and read quality/freshness metrics; only project moderators approve/reject, approved lessons are visible to the project team while pending/rejected stay visible to author and moderators; `update`/`approve`/`reject` require `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: Unified agent communication hub | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, participants, attachments, edit/delete/history, chat settings, archive/restore, AI run status/step, project client chat management with structured JSON (`message_type: json/datapart`) and compact density |
@@ -257,7 +258,7 @@ The catalog size affects every request: agent clients that register MCP tools in
 | `people` | 83 | ~7.2K tokens |
 | `time` | 53 | ~4.1K tokens |
 | `admin` | 195 | ~16.0K tokens |
-| `all` | 746 core tools + module tools (permission-filtered) | ~62K tokens |
+| `all` | 747 core tools + module tools (permission-filtered) | ~63K tokens |
 
 The full catalog is ~8× more expensive than the default `core` profile, so prefer a narrow toolset whenever the session is domain-focused.
 

@@ -6,7 +6,7 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1063 条路由定义（按方法计 1218 个 method×route 操作；生成 1202 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 个命名路由和一个空的默认键。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1068 条路由定义（按方法计 1223 个 method×route 操作；生成 1207 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 个命名路由和一个空的默认键。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -673,6 +673,18 @@ Authorization: Bearer <token>
 | GET | `/api/v1/pages/my-day` | "我的一天"数据 | 是 | `task.manage` | SPA 页面数据 |
 | GET | `/api/v1/pages/kanban` | 看板数据 | 是 | `task.manage` | SPA 页面数据 |
 | GET | `/api/v1/pages/my-week` | "我的一周"数据 | 是 | `task.manage` | SPA 页面数据 |
+
+### 持久化代理运行
+
+由有界 cron 工作器执行的自作用域持久化多步骤运行。步骤参数和结果静态加密；步骤工具以提交者身份执行并重新校验账号/角色/工作空间。`cancel` 与 `retry` 需要 `row_version` / `If-Match`（422 校验，409 冲突并带 `meta.current_row_version`）。
+
+| 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
+|------|------|------|:---:|------|------|
+| GET | `/api/v1/agent-runs` | 列出自己的运行 | 是 | self | 过滤 `status`，分页 `limit`/`page`；root 可见所有工作空间 |
+| POST | `/api/v1/agent-runs` | 排队运行 | 是 | self | `title`、`steps`（1–20：`title`、`tool`、`arguments`、`max_attempts` 1–10、`retry_delay_seconds` 0–3600、`requires_approval`）、`approval_reviewers`（工作空间内其他用户）；破坏性/出站步骤需要审批 |
+| GET | `/api/v1/agent-runs/{public_id}` | 运行详情 | 是 | self | 所有者可看运行/步骤元数据及解密结果（不含原始参数） |
+| POST | `/api/v1/agent-runs/{public_id}/cancel` | 取消运行 | 是 | self | `row_version` / `If-Match`；立即取消未完成步骤 |
+| POST | `/api/v1/agent-runs/{public_id}/retry` | 重试失败/已取消运行 | 是 | self | `row_version` / `If-Match`；保留已完成步骤并重排其余步骤 |
 
 ### 代理经验
 

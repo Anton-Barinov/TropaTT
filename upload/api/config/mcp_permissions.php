@@ -15,6 +15,7 @@ return [
     'crm_agent_lease' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_memory' => ['mode' => 'self', 'permissions' => []],
     'crm_agent_experience' => ['mode' => 'self', 'permissions' => []],
+    'crm_agent_run' => ['mode' => 'self', 'permissions' => []],
     'crm_accept_intake_item' => ['mode' => 'any', 'permissions' => ['intake.accept', 'intake.manage']],
     'crm_accept_invitation' => ['mode' => 'self', 'permissions' => []],
     'crm_activate_module' => ['mode' => 'all', 'permissions' => ['settings.manage'], 'root_only' => true],

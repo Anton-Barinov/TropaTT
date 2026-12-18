@@ -292,6 +292,25 @@ switch ($command) {
             AppLog::error('[scheduler] MCP task runner failed: ' . $e->getMessage());
         }
 
+        // Durable multi-step agent runs (bounded cron orchestration).
+        try {
+            if (isset($container) && $container instanceof \Api\System\Library\Container
+                && $container->has('service.agent_run') && $container->has('service.agent_run_runner')) {
+                $runRunner = $container->get('service.agent_run_runner');
+                if ($runRunner instanceof \Api\System\Library\Service\AgentRunRunner) {
+                    $runResult = $runRunner->runBatch($container, 2, 15.0);
+                    out('Agent runs: processed=' . (int)($runResult['processed'] ?? 0)
+                        . ' completed=' . (int)($runResult['completed'] ?? 0)
+                        . ' failed=' . (int)($runResult['failed'] ?? 0)
+                        . ' waiting_approval=' . (int)($runResult['waiting_approval'] ?? 0)
+                        . ' cancelled=' . (int)($runResult['cancelled'] ?? 0)
+                        . ' retried=' . (int)($runResult['retried'] ?? 0));
+                }
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[scheduler] Agent run runner failed: ' . $e->getMessage());
+        }
+
         // Cleanup old update backups, staging extractions, and abandoned updater jobs
         $runUpdaterRetention($projectRoot);
         break;

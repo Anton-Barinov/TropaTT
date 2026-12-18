@@ -16,7 +16,7 @@ TropaTT CRM включает встроенный MCP-сервер — инте�
 | Версии протокола | `2026-07-28` (stateless) и legacy `2025-11-25`, `2025-06-18` |
 | Batch-запросы | Только legacy (`2025-11-25`, `2025-06-18`) |
 | Notifications | Только legacy |
-| MCP tools | 746 базовых инструментов (62 в профиле `core` по умолчанию); зависят от прав и установленных модулей — актуальные счётчики доступны в `tools/listToolsets` |
+| MCP tools | 747 базовых инструментов (63 в профиле `core` по умолчанию); зависят от прав и установленных модулей — актуальные счётчики доступны в `tools/listToolsets` |
 | MCP resources | 9 (с учётом прав доступа) + 4 URI-шаблона сущностей (`resources/templates/list`) |
 | MCP prompts | 5 встроенных + пользовательские playbook-промпты рабочего пространства (`prompts/list`, `prompts/get`) |
 
@@ -38,6 +38,7 @@ Core-профиль использует **mega-tools и оркестратор�
 | `crm_admin` | Настройки, кеш, модули, маркетплейс, диагностика, cron/ops, языки, статусы проектов, обновления ядра, API-клиенты, вебхуки, логи | list_settings, clear_cache, list_modules, get_module_diagnostics, get_marketplace_catalog, install_marketplace_module, list_cron_tasks, list_languages, toggle_language, get_webhook, + 37 поддействий |
 | `crm_agent_bundle` | **AgentOS 2026 Core**: Инициализация задач одним запросом | Последовательная настройка задачи, DoD, подзадач, БЗ и QA; при частичном сбое возвращает ID выполненных шагов с поддержкой `density: "compact"` |
 | `crm_agent_memory` | **AgentOS 2026 Core**: Персистентная память агента, изолированная рабочим пространством и владельцем | `get`, `set`, `list`, `delete`, `search` (только свои ключи/значения/связи), `export_graph` со связыванием графа сущностей (`task`, `project`, `client`); значения до 1 МиБ; необязательный `ttl_seconds` (до 30 дней) |
+| `crm_agent_run` | **AgentOS 2026 Core**: Длительные многошаговые запуски агента | `create`, `get`, `list`, `cancel`, `retry`; упорядоченные шаги (1–20) исполняются ограниченными cron-воркерами от имени создателя с шифрованием аргументов/результатов, ретраями/backoff, отменой (требуется `row_version`) и approval-гейтами с ревьюерами workspace |
 | `crm_agent_experience` | **AgentOS 2026 Core**: Структурированный переносимый опыт агента | `record`, `get`, `search`, `list`, `update`, `feedback`, `delete`, `duplicates`, `merge`, `metrics`; эпизод с `context_type`, `transfer_key`, `outcome`, `confidence`, `situation`, `action_taken`, `expected_result`, `actual_result`, `lesson`, `tags`, связями `project_public_id`/`task_public_id` и счётчиками применимости; запись возвращает `possible_duplicates`, `merge` заменяет дубликаты (по `row_version`), а metrics/overview содержат decay/quality-метрики; поиск по всем задачам и проектам владельца в пределах workspace |
 | `crm_project_lesson` | **AgentOS 2026 Core**: Командные уроки проекта с approval-модерацией | `propose`, `list`, `get`, `update`, `approve`, `reject`, `delete`, `duplicates`, `merge`, `metrics`; уроки привязаны к проекту, создаются в `pending`, опционально связываются с личным эпизодом опыта автора (`source_experience_public_id`) и доступной задачей того же проекта (`task_public_id`); propose возвращает `possible_duplicates`, модераторы могут объединять дубликаты (по `row_version`) и читать метрики качества/свежести; одобрять/отклонять может только модератор проекта; одобренные видны команде проекта, `pending`/`rejected` — только автору и модераторам; `update`/`approve`/`reject` требуют `row_version` |
 | `crm_chat` | **AgentOS 2026 Core**: Хаб агентских коммуникаций | `list_chats`, `get_chat`, `create_chat`, `send_message`, `list_messages`, `mark_read`, участники, вложения, редактирование/удаление/история, настройки чата, архив/восстановление, статус/шаг AI-run, управление клиентским чатом проекта, структурированный JSON (`message_type: json/datapart`) и компактный режим |
@@ -232,7 +233,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `module:<vendor.name>` | Инструменты конкретного активного модуля (например, `module:crm.fixture-connector`) |
 | `all` | Полный каталог по правам пользователя, включая инструменты активных модулей (opt-in) |
 
-Запросить профиль можно, добавив `?toolset=tasks` к URL MCP-эндпоинта или передав `"params": {"toolset": "tasks"}` в `tools/list`; значения через запятую объединяются (`?toolset=tasks,projects` или `?toolset=core,modules`). Вызовите `tools/listToolsets` (или прочитайте `tropatt://server/toolsets`) для машиночитаемого каталога с количеством по профилям, включая динамические профили активных модулей (`module:<name>`). Инструменты, не отнесённые ни к одному профилю, остаются вызываемыми по имени и перечислены в `all`. `tools/list` поддерживает стандартную cursor-пагинацию MCP: страница по умолчанию содержит до 100 инструментов (переопределяется `limit` 1–200 в `params` или query), при наличии продолжения возвращается `nextCursor` (привязан к toolset; невалидный cursor → JSON-RPC `-32602`), а `_meta` содержит `io.tropatt/toolCount`, `io.tropatt/offset` и `io.tropatt/limit`. Профиль `core` (62 инструмента) обычно приходит одной страницей.
+Запросить профиль можно, добавив `?toolset=tasks` к URL MCP-эндпоинта или передав `"params": {"toolset": "tasks"}` в `tools/list`; значения через запятую объединяются (`?toolset=tasks,projects` или `?toolset=core,modules`). Вызовите `tools/listToolsets` (или прочитайте `tropatt://server/toolsets`) для машиночитаемого каталога с количеством по профилям, включая динамические профили активных модулей (`module:<name>`). Инструменты, не отнесённые ни к одному профилю, остаются вызываемыми по имени и перечислены в `all`. `tools/list` поддерживает стандартную cursor-пагинацию MCP: страница по умолчанию содержит до 100 инструментов (переопределяется `limit` 1–200 в `params` или query), при наличии продолжения возвращается `nextCursor` (привязан к toolset; невалидный cursor → JSON-RPC `-32602`), а `_meta` содержит `io.tropatt/toolCount`, `io.tropatt/offset` и `io.tropatt/limit`. Профиль `core` (63 инструмента) обычно приходит одной страницей.
 
 ### Инструменты модулей расширения (Module MCP Tools)
 
@@ -259,7 +260,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `people` | 83 | ~7,2K токенов |
 | `time` | 53 | ~4,1K токенов |
 | `admin` | 195 | ~16,0K токенов |
-| `all` | 746 базовых инструментов + инструменты модулей (по правам) | ~62K токенов |
+| `all` | 747 базовых инструментов + инструменты модулей (по правам) | ~63K токенов |
 
 Полный каталог примерно в 8 раз дороже профиля `core` по умолчанию, поэтому для сессий, сфокусированных на одном домене, лучше узкий профиль.
 

@@ -295,6 +295,20 @@ if (isset($container) && $container instanceof \Api\System\Library\Container
     }
 }
 
+// Durable multi-step agent runs (bounded cron orchestration).
+$agentRunsSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'waiting_approval' => 0, 'cancelled' => 0, 'retried' => 0, 'pruned' => 0];
+if (isset($container) && $container instanceof \Api\System\Library\Container
+    && $container->has('service.agent_run') && $container->has('service.agent_run_runner')) {
+    try {
+        $runRunner = $container->get('service.agent_run_runner');
+        if ($runRunner instanceof \Api\System\Library\Service\AgentRunRunner) {
+            $agentRunsSummary = $runRunner->runBatch($container, 1, 8.0);
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] Agent run runner failed: ' . $e->getMessage());
+    }
+}
+
 // Opt-in HTTP triggers for idea analysis and AI provider health workers.
 $webWorkersSummary = ['ideas' => null, 'ai_health' => null];
 if (isset($container) && $container instanceof \Api\System\Library\Container && $container->has('service.web_workers')) {
@@ -421,6 +435,7 @@ $response = [
     'jobs' => $jobQueuesSummary,
     'mcp_anomaly' => $mcpAnomalySummary,
     'mcp_tasks' => $mcpTasksSummary,
+    'agent_runs' => $agentRunsSummary,
     'web_workers' => $webWorkersSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'generated_at' => gmdate('c'),
