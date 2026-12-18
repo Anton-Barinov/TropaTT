@@ -30,6 +30,7 @@ final class McpSafetyPolicyService
             'update' => 'crm_update_task',
             'move' => 'crm_move_task',
             'update_comment' => 'crm_update_comment',
+            'update_recurring_rule' => 'crm_update_recurring_rule',
         ],
         'crm_people' => [
             'update_team' => 'crm_update_team',
@@ -49,6 +50,7 @@ final class McpSafetyPolicyService
             'update_counterparty' => 'crm_update_counterparty',
             'update_company' => 'crm_update_company',
             'update_contact' => 'crm_update_contact',
+            'update_organization' => 'crm_update_organization',
         ],
     ];
 

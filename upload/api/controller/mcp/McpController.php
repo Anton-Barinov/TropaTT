@@ -1675,12 +1675,13 @@ MD;
                 'description' => ['type' => 'string'],
                 'status' => ['type' => 'string'],
             ], ['title']);
-            $tools[] = $this->tool('crm_update_organization', 'Update an organization.', [
+            $tools[] = $this->tool('crm_update_organization', 'Update an organization. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
+                'slug' => ['type' => 'string'],
                 'description' => ['type' => 'string'],
                 'status' => ['type' => 'string'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_organization', 'Delete an organization.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -2871,13 +2872,13 @@ MD;
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_recurring_rule', 'Create a recurring rule using an RRULE string.', $this->recurringSchema(), ['entity_type', 'entity_public_id', 'rrule']);
-            $tools[] = $this->tool('crm_update_recurring_rule', 'Update a recurring rule by public id.', ['public_id' => ['type' => 'string']] + $this->recurringSchema(), ['public_id']);
-            $tools[] = $this->tool('crm_pause_recurring_rule', 'Pause a recurring rule.', [
+            $tools[] = $this->tool('crm_update_recurring_rule', 'Update a recurring rule by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->recurringSchema() + $this->rowVersionSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_pause_recurring_rule', 'Pause a recurring rule. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
-            ], ['public_id']);
-            $tools[] = $this->tool('crm_resume_recurring_rule', 'Resume a recurring rule.', [
+            ] + $this->rowVersionSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_resume_recurring_rule', 'Resume a recurring rule. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
         }
 
         {
@@ -4334,6 +4335,7 @@ $tools[] = $this->tool(
                 'public_id' => ['type' => 'string', 'description' => 'Record public_id (cli_/cpg_/cpy_/cnt_/org_...).'],
                 'title' => ['type' => 'string', 'description' => 'Record title/name. Required for create.'],
                 'name' => ['type' => 'string', 'description' => 'Alias for title/full_name.'],
+                'slug' => ['type' => 'string', 'description' => 'URL slug for organizations.'],
                 'description' => ['type' => 'string'],
                 'status' => ['type' => 'string'],
                 'user_public_id' => ['type' => 'string', 'description' => 'For organization member operations.'],
@@ -11480,13 +11482,13 @@ $tools[] = $this->tool(
             return ['error' => 'public_id is required.'];
         }
         $input = ['public_id' => $publicId];
-        foreach (['title', 'description', 'status'] as $field) {
+        foreach (['title', 'slug', 'row_version', 'expected_row_version'] as $field) {
             if (array_key_exists($field, $arguments) && $arguments[$field] !== null) {
                 $input[$field] = $arguments[$field];
             }
         }
-        if (count($input) === 1) {
-            return ['error' => 'At least one field to update is required.'];
+        if (!array_key_exists('title', $input) && !array_key_exists('slug', $input)) {
+            return ['error' => 'title or slug is required.'];
         }
 
         return $this->invokeControllerTool(OrganizationController::class, 'update', $input, 'PATCH', ['public_id']);
@@ -12126,10 +12128,32 @@ $tools[] = $this->tool(
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
-        $ok = $service->delete($publicId);
+        $ok = $service->delete($publicId, (int)$scope['actor_id'], (int)$scope['organization_id']);
         return $ok ? ['deleted' => true] : ['error' => 'Rule not found.'];
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    private function recurringScope(array $arguments): array
+    {
+        $contextError = $this->organizationContextError($arguments);
+        if ($contextError !== null) {
+            return ['error' => $contextError];
+        }
+        $auth = $this->user();
+        $actor = $auth && is_array($auth['user'] ?? null) ? $auth['user'] : [];
+        $actor = $this->organizationScopedActorForArguments($actor, $arguments);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => ['error' => 'Access denied.', 'code' => 'ACCESS_DENIED', 'status' => 403]];
+        }
+        return ['actor' => $actor, 'actor_id' => $actorId, 'organization_id' => $organizationId];
     }
 
     private function crmDeleteSlaPolicy(array $arguments): array
@@ -13558,9 +13582,17 @@ $tools[] = $this->tool(
 
     private function crmListRecurringRules(array $arguments): array
     {
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
-        return $this->publicData($service->list($this->recurringFilters($arguments)));
+        return $this->publicData($service->list(
+            $this->recurringFilters($arguments),
+            (int)$scope['actor_id'],
+            (int)$scope['organization_id']
+        ));
     }
 
     private function crmGetRecurringRule(array $arguments): array
@@ -13569,10 +13601,14 @@ $tools[] = $this->tool(
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
 
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
-        $rule = $service->get($publicId);
+        $rule = $service->get($publicId, (int)$scope['actor_id'], (int)$scope['organization_id']);
         return $rule ? ['rule' => $this->publicData($rule)] : ['error' => 'Recurring rule not found.'];
     }
 
@@ -13583,6 +13619,10 @@ $tools[] = $this->tool(
                 return ['error' => $field . ' is required.'];
             }
         }
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
 
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
@@ -13590,7 +13630,11 @@ $tools[] = $this->tool(
             return ['error' => 'Invalid RRULE.'];
         }
 
-        return ['rule' => $this->publicData($service->create($this->recurringInput($arguments)))];
+        return ['rule' => $this->publicData($service->create(
+            $this->recurringInput($arguments),
+            (int)$scope['actor_id'],
+            (int)$scope['organization_id']
+        ))];
     }
 
     private function crmUpdateRecurringRule(array $arguments): array
@@ -13599,6 +13643,10 @@ $tools[] = $this->tool(
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
 
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
@@ -13606,8 +13654,15 @@ $tools[] = $this->tool(
             return ['error' => 'Invalid RRULE.'];
         }
 
-        $rule = $service->update($publicId, $this->recurringInput($arguments));
-        return $rule ? ['rule' => $this->publicData($rule)] : ['error' => 'Recurring rule not found.'];
+        $rule = $service->update($publicId, $this->recurringInput($arguments), (int)$scope['actor_id'], (int)$scope['organization_id']);
+        if ($rule === 'ROW_VERSION_CONFLICT') {
+            return [
+                'error' => 'Conflict: The recurring rule has been modified by another request (row_version mismatch).',
+                'code' => 'ROW_VERSION_CONFLICT',
+                'status' => 409,
+            ];
+        }
+        return is_array($rule) ? ['rule' => $this->publicData($rule)] : ['error' => 'Recurring rule not found.'];
     }
 
     private function crmSetRecurringRuleState(array $arguments, bool $active): array
@@ -13616,11 +13671,27 @@ $tools[] = $this->tool(
         if ($publicId === '') {
             return ['error' => 'public_id is required.'];
         }
+        $scope = $this->recurringScope($arguments);
+        if (isset($scope['error'])) {
+            return $scope['error'];
+        }
 
+        $expectedVersion = isset($arguments['row_version']) && (int)$arguments['row_version'] > 0
+            ? (int)$arguments['row_version']
+            : null;
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
-        $rule = $active ? $service->resume($publicId) : $service->pause($publicId);
-        return $rule ? ['rule' => $this->publicData($rule)] : ['error' => 'Recurring rule not found.'];
+        $rule = $active
+            ? $service->resume($publicId, (int)$scope['actor_id'], (int)$scope['organization_id'], $expectedVersion)
+            : $service->pause($publicId, (int)$scope['actor_id'], (int)$scope['organization_id'], $expectedVersion);
+        if ($rule === 'ROW_VERSION_CONFLICT') {
+            return [
+                'error' => 'Conflict: The recurring rule has been modified by another request (row_version mismatch).',
+                'code' => 'ROW_VERSION_CONFLICT',
+                'status' => 409,
+            ];
+        }
+        return is_array($rule) ? ['rule' => $this->publicData($rule)] : ['error' => 'Recurring rule not found.'];
     }
 
     private function crmListWorkflowRules(array $arguments): array
@@ -19796,6 +19867,7 @@ $tools[] = $this->tool(
     {
         return $this->pick($arguments, [
             'title', 'entity_type', 'entity_public_id', 'rrule', 'is_active',
+            'row_version', 'expected_row_version',
         ]);
     }
 
@@ -21652,6 +21724,12 @@ $tools[] = $this->tool(
                 'team' => $this->container->get('service.team')->get($publicId, $actor),
                 'department' => $this->container->get('service.department')->get($publicId, $actor),
                 'comment' => $this->container->get('service.comment')->get($publicId, $actor),
+                'organization' => $this->container->get('service.organization')->get($publicId, $actor),
+                'recurring_rule' => $this->container->get('service.recurring')->get(
+                    $publicId,
+                    (int)($actor['id'] ?? 0),
+                    ((int)($actor['organization_id'] ?? 0)) > 0 ? (int)$actor['organization_id'] : null
+                ),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;

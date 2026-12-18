@@ -49,6 +49,10 @@ return [
             'crm_update_comment' => ['entity' => 'comment', 'id_keys' => ['public_id']],
             'crm_update_team' => ['entity' => 'team', 'id_keys' => ['public_id', 'team_public_id']],
             'crm_update_department' => ['entity' => 'department', 'id_keys' => ['public_id', 'department_public_id']],
+            'crm_update_organization' => ['entity' => 'organization', 'id_keys' => ['public_id', 'organization_public_id']],
+            'crm_update_recurring_rule' => ['entity' => 'recurring_rule', 'id_keys' => ['public_id']],
+            'crm_pause_recurring_rule' => ['entity' => 'recurring_rule', 'id_keys' => ['public_id']],
+            'crm_resume_recurring_rule' => ['entity' => 'recurring_rule', 'id_keys' => ['public_id']],
         ],
     ],
 

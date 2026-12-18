@@ -176,7 +176,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、团队/部门（`teams`/`departments`）和任务评论（`comments`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、团队/部门（`teams`/`departments`）、任务评论（`comments`）、组织（`organizations`）和重复规则（`recurring_rules`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。
@@ -960,10 +960,10 @@ TropaTT 为 CRM 出站事件与外部电商 CMS 连接器（OpenCart 1.5–4.x, 
 | GET | `/api/v1/recurring` 🔄 | 重复规则列表 | 是 | `task.manage` | 过滤器：`project_public_id`、`is_active` |
 | POST | `/api/v1/recurring` 🔄 | 创建规则 | 是 | `task.manage` | — |
 | GET | `/api/v1/recurring/{public_id}` 🔄 | 规则详情 | 是 | `task.manage` | — |
-| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | 更新规则 | 是 | `task.manage` | — |
+| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | 更新规则 | 是 | `task.manage` | 乐观锁（`row_version`）；API 密钥请求必须提供版本前置条件 |
 | DELETE | `/api/v1/recurring/{public_id}` 🔄 | 删除规则 | 是 | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | 暂停规则 | 是 | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | 恢复规则 | 是 | `task.manage` | — |
+| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | 暂停规则 | 是 | `task.manage` | 乐观锁（`row_version`/`If-Match`） |
+| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | 恢复规则 | 是 | `task.manage` | 乐观锁（`row_version`/`If-Match`） |
 
 ### 评估集
 

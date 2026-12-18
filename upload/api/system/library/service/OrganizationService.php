@@ -115,11 +115,20 @@ final class OrganizationService
         return $this->organizations->findByPublicId($publicId) ?: ['public_id' => $publicId];
     }
 
-    public function update(string $publicId, array $input, array $actor): ?array
+    /** @return array<string,mixed>|string|null */
+    public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $organization = $this->organizations->findByPublicId($publicId);
         if (!$organization || !$this->canManage($publicId, $actor)) {
             return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($organization['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $set = [];
@@ -135,7 +144,10 @@ final class OrganizationService
         }
 
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
-        $this->organizations->updateByPublicId($publicId, $set);
+        $updated = $this->organizations->updateByPublicId($publicId, $set, $expectedRowVersion);
+        if (!$updated && $expectedRowVersion !== null) {
+            return 'ROW_VERSION_CONFLICT';
+        }
 
         $this->logger->audit([
             'action' => 'organization_updated',

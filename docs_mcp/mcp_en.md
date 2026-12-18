@@ -162,7 +162,7 @@ Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `
 
 ### Strict optimistic concurrency
 
-Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`), `crm_people` (`update_team`, `update_department`) and `crm_task` (`update_comment`). A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_team`, `update_department`) and `crm_task` (`update_comment`, `update_recurring_rule`). Recurring-rule MCP tools are strictly scoped to the actor's active workspace: listing, reading, updating and deleting rules of another workspace returns not found. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Destructive action approvals
 
@@ -518,7 +518,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_organizations` | List organizations | organization.manage | none |
 | `crm_get_organization` | Get organization | organization.manage | none |
 | `crm_create_organization` | Create organization | organization.manage | create |
-| `crm_update_organization` | Update organization | organization.manage | update |
+| `crm_update_organization` | Update organization (requires `row_version` / `If-Match`) | organization.manage | update |
 | `crm_delete_organization` | Delete organization | organization.manage | delete |
 | `crm_list_organization_members` | List organization members | organization.manage | none |
 | `crm_add_organization_member` | Add organization member | organization.manage | create |
@@ -724,9 +724,9 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_recurring_rules` | List recurring rules | task.manage | none |
 | `crm_get_recurring_rule` | Get recurring rule | task.manage | none |
 | `crm_create_recurring_rule` | Create recurring rule | task.manage | create |
-| `crm_update_recurring_rule` | Update recurring rule | task.manage | update |
-| `crm_pause_recurring_rule` | Pause recurring rule | task.manage | update |
-| `crm_resume_recurring_rule` | Resume recurring rule | task.manage | update |
+| `crm_update_recurring_rule` | Update recurring rule (requires `row_version` / `If-Match`) | task.manage | update |
+| `crm_pause_recurring_rule` | Pause recurring rule (requires `row_version` / `If-Match`) | task.manage | update |
+| `crm_resume_recurring_rule` | Resume recurring rule (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_delete_recurring_rule` | Delete recurring rule | task.manage | delete |
 
 ### Saved Views & Sticky Notes

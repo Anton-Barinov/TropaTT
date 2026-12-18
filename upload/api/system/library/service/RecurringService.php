@@ -67,11 +67,20 @@ final class RecurringService
         return $this->normalizeRule($item, $actorId);
     }
 
-    public function update(string $publicId, array $input, int $actorId = 0, ?int $organizationId = null): ?array
+    /** @return array<string,mixed>|string|null */
+    public function update(string $publicId, array $input, int $actorId = 0, ?int $organizationId = null): array|string|null
     {
         $existing = $this->recurring->findByPublicId($publicId, $actorId, $organizationId);
         if (!$existing) {
             return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $set = ['updated_at' => gmdate('Y-m-d H:i:s')];
@@ -101,33 +110,41 @@ final class RecurringService
             $set['is_active'] = ((int)$input['is_active'] === 0) ? 0 : 1;
         }
 
-        $this->recurring->updateByPublicId($publicId, $set, $actorId, $organizationId);
+        $updated = $this->recurring->updateByPublicId($publicId, $set, $actorId, $organizationId, $expectedRowVersion);
+        if (!$updated && $expectedRowVersion !== null) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         return $this->get($publicId, $actorId, $organizationId);
     }
 
-    public function pause(string $publicId, int $actorId = 0, ?int $organizationId = null): ?array
+    /** @return array<string,mixed>|string|null */
+    public function pause(string $publicId, int $actorId = 0, ?int $organizationId = null, ?int $expectedRowVersion = null): array|string|null
     {
-        if ($this->get($publicId, $actorId, $organizationId) === null) return null;
-        $ok = $this->recurring->updateByPublicId($publicId, [
-            'is_active' => 0,
-            'updated_at' => gmdate('Y-m-d H:i:s'),
-        ], $actorId, $organizationId);
-        if (!$ok) {
+        return $this->setActive($publicId, false, $actorId, $organizationId, $expectedRowVersion);
+    }
+
+    /** @return array<string,mixed>|string|null */
+    public function resume(string $publicId, int $actorId = 0, ?int $organizationId = null, ?int $expectedRowVersion = null): array|string|null
+    {
+        return $this->setActive($publicId, true, $actorId, $organizationId, $expectedRowVersion);
+    }
+
+    /** @return array<string,mixed>|string|null */
+    private function setActive(string $publicId, bool $active, int $actorId, ?int $organizationId, ?int $expectedRowVersion): array|string|null
+    {
+        $existing = $this->recurring->findByPublicId($publicId, $actorId, $organizationId);
+        if (!$existing) {
             return null;
         }
-
-        return $this->get($publicId, $actorId, $organizationId);
-    }
-
-    public function resume(string $publicId, int $actorId = 0, ?int $organizationId = null): ?array
-    {
-        if ($this->get($publicId, $actorId, $organizationId) === null) return null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($existing['row_version'] ?? 0)) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         $ok = $this->recurring->updateByPublicId($publicId, [
-            'is_active' => 1,
+            'is_active' => $active ? 1 : 0,
             'updated_at' => gmdate('Y-m-d H:i:s'),
-        ], $actorId, $organizationId);
+        ], $actorId, $organizationId, $expectedRowVersion);
         if (!$ok) {
-            return null;
+            return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
         }
 
         return $this->get($publicId, $actorId, $organizationId);

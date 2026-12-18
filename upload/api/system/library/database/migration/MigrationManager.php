@@ -160,6 +160,7 @@ final class MigrationManager
             new AgentPlaybookMigration(),
             new TeamCommentRowVersionMigration(),
             new ProjectLessonMigration(),
+            new RecurringOrganizationRowVersionMigration(),
         ];
     }
 
