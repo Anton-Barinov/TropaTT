@@ -159,6 +159,7 @@ final class MigrationManager
             new CoreEntityRowVersionMigration(),
             new AgentPlaybookMigration(),
             new TeamCommentRowVersionMigration(),
+            new ProjectLessonMigration(),
         ];
     }
 

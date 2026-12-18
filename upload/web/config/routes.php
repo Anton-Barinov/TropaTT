@@ -53,6 +53,7 @@ return [
     'knowledge-page' => [Web\Controller\Page\KnowledgePageController::class, 'index'],
     'specs' => [Web\Controller\Page\SpecsController::class, 'index'],
     'agent-experience' => [Web\Controller\Page\AgentExperienceController::class, 'index'],
+    'project-lessons' => [Web\Controller\Page\ProjectLessonsController::class, 'index'],
 
     'admin' => [Web\Controller\Page\AdminController::class, 'index'],
     'admin-users' => [Web\Controller\Page\AdminUsersController::class, 'index'],

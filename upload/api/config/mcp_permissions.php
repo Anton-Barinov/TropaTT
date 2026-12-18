@@ -689,6 +689,7 @@ return [
     // Mega-tools: consolidated intent-based tools for the core profile
     'crm_task' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_project' => ['mode' => 'any', 'permissions' => ['project.manage', 'project.view']],
+    'crm_project_lesson' => ['mode' => 'any', 'permissions' => ['project.manage', 'project.view']],
     'crm_people' => ['mode' => 'any', 'permissions' => ['user.view', 'user.manage', 'team.manage', 'department.manage', 'role.manage', 'admin.impersonate']],
     'crm_crm' => ['mode' => 'any', 'permissions' => ['client.manage', 'client.view', 'counterparty.manage', 'counterparty.view', 'company.manage', 'company.view', 'contact.manage', 'contact.view', 'organization.manage']],
     'crm_time' => ['mode' => 'all', 'permissions' => ['task.manage']],

@@ -703,7 +703,22 @@ Self-scoped structured experience episodes, isolated to the active workspace and
 | POST | `/api/v1/agent-experience/{public_id}/feedback` | Applicability feedback | Yes | self | `row_version`, `applied` (`true`/`false`), optional `note`; updates `applicability` counters |
 | DELETE | `/api/v1/agent-experience/{public_id}` | Delete episode | Yes | self | Irreversible |
 
+### Project team lessons
+
+Project lessons are stored in `project_lessons` and isolated by workspace and project (object access is checked through `ProjectService::get`; external client-portal users are rejected). A project member with project access may propose a lesson (`pending`); a project moderator (project creator, manager, team manager or an actor with workspace-wide `project.manage`) approves or rejects it. Approved lessons are visible to everyone who can read the project; `pending`/`rejected` proposals are visible only to their author and moderators. Editing a rejected lesson as the author resubmits it for moderation; approved lessons can be changed only by a moderator. `PATCH`/`PUT`, `approve` and `reject` require `row_version` (stale versions return `409 LESSON_VERSION_CONFLICT` with `meta.current_row_version`), and `reject` requires a `note`.
+
+| Method | Endpoint | Purpose | Auth | Permissions | Description |
+|--------|----------|---------|:---:|-------------|-------------|
+| GET | `/api/v1/projects/{project_public_id}/lessons` | List project lessons | Yes | `project.manage` / `project.view` | Filters: `status` (`approved` by default, `pending`, `rejected`, `all`), `query`, `tag`, `transfer_key`, `limit`, `page`; non-moderators see approved lessons plus their own proposals |
+| POST | `/api/v1/projects/{project_public_id}/lessons` | Propose a lesson | Yes | `project.manage` / `project.view` | Fields: `title` (≤200), `situation` (≤4000), `lesson` (≤4000), `tags` (≤20), `transfer_key` (≤160); created as `pending` |
+| GET | `/api/v1/project-lessons/{public_id}` | Lesson details | Yes | `project.manage` / `project.view` | Accessible project only; `pending`/`rejected` only for author and moderators |
+| PATCH, PUT | `/api/v1/project-lessons/{public_id}` | Update lesson | Yes | `project.manage` / `project.view` | Author: only `pending`/`rejected` (editing `rejected` resubmits to `pending`); moderator: any status; required `row_version` / `If-Match` |
+| POST | `/api/v1/project-lessons/{public_id}/approve` | Approve lesson | Yes | `project.manage` | Project moderator only; `row_version`, optional `note`; transition `pending` → `approved` |
+| POST | `/api/v1/project-lessons/{public_id}/reject` | Reject lesson | Yes | `project.manage` | Project moderator only; `row_version` and required `note`; transition `pending` → `rejected` |
+| DELETE | `/api/v1/project-lessons/{public_id}` | Delete lesson | Yes | `project.manage` / `project.view` | Authors may withdraw only their own `pending`/`rejected` lessons; approved lessons can be deleted only by a moderator (soft delete) |
+
 ### Custom MCP playbooks
+
 
 Workspace custom playbook prompt management (permission `settings.manage`). Built-in names (`experience_transfer`, `bug_fix`, `spec_change`, `swarm_plan`, `review_gate`) are reserved; `name` is immutable after creation; `PATCH`/`PUT` requires `row_version` / `expected_row_version` / `If-Match` (required for API-key callers; stale versions return `409 PLAYBOOK_VERSION_CONFLICT` with `meta.current_row_version`).
 

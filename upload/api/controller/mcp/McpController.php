@@ -4984,6 +4984,30 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_project_lesson',
+            'Moderated team project lessons. Propose a reusable lesson for a project (starts pending moderation), list approved lessons plus the caller\'s own proposals, get details, update own pending/rejected proposals (editing a rejected proposal resubmits it), approve or reject as a project moderator, and delete/withdraw. Only approved lessons are visible to the project team; pending/rejected proposals are visible only to their author and project moderators. Approve/reject require a project moderator (project creator, manager or team manager). update/approve/reject require row_version. Never store secrets, credentials or personal data.',
+            [
+                'organization_public_id' => ['type' => 'string', 'description' => 'Optional active workspace context. It must belong to the current user.'],
+                'action' => ['type' => 'string', 'enum' => ['propose', 'list', 'get', 'update', 'approve', 'reject', 'delete']],
+                'project_public_id' => ['type' => 'string', 'pattern' => '^prj_[A-Za-z0-9]{1,60}$', 'description' => 'Project public id (prj_...). Required for propose and list.'],
+                'lesson_public_id' => ['type' => 'string', 'pattern' => '^pls_[A-Za-z0-9]{1,60}$', 'description' => 'Lesson public id (pls_...) for get/update/approve/reject/delete.'],
+                'title' => ['type' => 'string', 'maxLength' => 200, 'description' => 'Short lesson title (required for propose).'],
+                'situation' => ['type' => ['string', 'null'], 'maxLength' => 4000, 'description' => 'Optional context: when and where this lesson applies.'],
+                'lesson' => ['type' => 'string', 'maxLength' => 4000, 'description' => 'Reusable lesson text (required for propose).'],
+                'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48], 'description' => 'Normalized lowercase tags for filtering.'],
+                'transfer_key' => ['type' => ['string', 'null'], 'maxLength' => 160, 'description' => 'Cross-task pattern key, e.g. "mysql:transaction:retry".'],
+                'status' => ['type' => 'string', 'enum' => ['approved', 'pending', 'rejected', 'all'], 'description' => 'List filter (default approved; non-moderators always see only approved lessons and their own proposals).'],
+                'query' => ['type' => 'string', 'maxLength' => 500, 'description' => 'Substring search across title, situation, lesson, transfer_key and tags.'],
+                'tag' => ['type' => 'string', 'maxLength' => 48, 'description' => 'Exact tag filter for list.'],
+                'note' => ['type' => 'string', 'maxLength' => 1000, 'description' => 'Moderation note for approve (optional) or reject (required).'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update, approve and reject.'],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20, 'description' => 'Page size for list.'],
+                'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1, 'description' => '1-based page for list.'],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
             'crm_chat',
             'Unified communication hub for autonomous agents and teams. Use this tool for ALL chat operations: list channels, get channel details, create direct/project/team/group chats, send structured messages, list messages, and mark read. Supports compact density mode.',
             [
@@ -6731,6 +6755,7 @@ $tools[] = $this->tool(
             'crm_agent_journal' => $this->toolResult($this->crmAgentJournal($arguments)),
             'crm_agent_memory' => $this->toolResult($this->crmAgentMemory($arguments)),
             'crm_agent_experience' => $this->toolResult($this->crmAgentExperience($arguments)),
+            'crm_project_lesson' => $this->withPermissionAny(['project.manage', 'project.view'], fn() => $this->toolResult($this->crmProjectLesson($arguments))),
             'crm_chat' => $this->withPermissionAny(['chat.use', 'task.manage', 'project.manage'], fn() => $this->handleMegaTool('crm_chat', $arguments)),
             'crm_get_spec_overview' => $this->withPermission('spec.view', fn() => $this->toolResult($this->crmGetSpecOverview($arguments))),
             'crm_list_specs' => $this->withPermission('spec.view', fn() => $this->toolResult($this->crmListSpecs($arguments))),
@@ -10000,6 +10025,109 @@ $tools[] = $this->tool(
         }
         return new \Api\System\Library\Service\AgentExperienceService(
             new \Api\Model\Agent\AgentExperienceRepository($this->pdo()),
+            new \Api\System\Library\Logger\JsonLogger([]),
+            'mcp'
+        );
+    }
+
+    private function crmProjectLesson(array $arguments): array
+    {
+        $contextError = $this->organizationContextError($arguments);
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $auth = $this->user();
+        $actor = $auth && is_array($auth['user'] ?? null) ? $auth['user'] : [];
+        $actor = $this->organizationScopedActorForArguments($actor, $arguments);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'LESSON_ACCESS_DENIED'];
+        }
+
+        $action = trim((string)($arguments['action'] ?? ''));
+        $projectPublicId = trim((string)($arguments['project_public_id'] ?? ''));
+        $lessonId = trim((string)($arguments['lesson_public_id'] ?? ''));
+        $limit = isset($arguments['limit']) ? max(1, min(100, (int)$arguments['limit'])) : 20;
+        $page = isset($arguments['page']) && is_numeric($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
+        $offset = ($page - 1) * $limit;
+        $service = $this->projectLessonService();
+
+        switch ($action) {
+            case 'propose':
+                $input = [];
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key'] as $field) {
+                    if (array_key_exists($field, $arguments)) {
+                        $input[$field] = $arguments[$field];
+                    }
+                }
+                return $service->propose($organizationId, $actor, $projectPublicId, $input);
+            case 'list':
+                $filters = [];
+                foreach (['status', 'query', 'tag', 'transfer_key'] as $field) {
+                    if (isset($arguments[$field]) && is_string($arguments[$field]) && trim($arguments[$field]) !== '') {
+                        $filters[$field] = $arguments[$field];
+                    }
+                }
+                return $service->list($organizationId, $actor, $projectPublicId, $filters, $limit, $offset);
+            case 'get':
+                if ($lessonId === '') {
+                    return ['error' => 'lesson_public_id is required.'];
+                }
+                return $service->get($organizationId, $actor, $lessonId);
+            case 'update':
+                if ($lessonId === '') {
+                    return ['error' => 'lesson_public_id is required.'];
+                }
+                if (!array_key_exists('row_version', $arguments) || (int)$arguments['row_version'] < 1) {
+                    return ['error' => 'row_version is required for update action.'];
+                }
+                $input = [];
+                foreach (['title', 'situation', 'lesson', 'tags', 'transfer_key'] as $field) {
+                    if (array_key_exists($field, $arguments)) {
+                        $input[$field] = $arguments[$field];
+                    }
+                }
+                return $service->update($organizationId, $actor, $lessonId, (int)$arguments['row_version'], $input);
+            case 'approve':
+            case 'reject':
+                if ($lessonId === '') {
+                    return ['error' => 'lesson_public_id is required.'];
+                }
+                if (!array_key_exists('row_version', $arguments) || (int)$arguments['row_version'] < 1) {
+                    return ['error' => 'row_version is required for ' . $action . ' action.'];
+                }
+                $note = null;
+                if (array_key_exists('note', $arguments) && $arguments['note'] !== null) {
+                    if (!is_string($arguments['note'])) {
+                        return ['error' => 'note must be a string.'];
+                    }
+                    $note = $arguments['note'];
+                }
+                return $action === 'approve'
+                    ? $service->approve($organizationId, $actor, $lessonId, (int)$arguments['row_version'], $note)
+                    : $service->reject($organizationId, $actor, $lessonId, (int)$arguments['row_version'], $note);
+            case 'delete':
+                if ($lessonId === '') {
+                    return ['error' => 'lesson_public_id is required.'];
+                }
+                return $service->delete($organizationId, $actor, $lessonId);
+            default:
+                return ['error' => 'Unknown action: ' . $action . '. Supported: propose, list, get, update, approve, reject, delete.'];
+        }
+    }
+
+    private function projectLessonService(): \Api\System\Library\Service\ProjectLessonService
+    {
+        if ($this->container->has('service.project_lesson')) {
+            $service = $this->container->get('service.project_lesson');
+            if ($service instanceof \Api\System\Library\Service\ProjectLessonService) {
+                return $service;
+            }
+        }
+        return new \Api\System\Library\Service\ProjectLessonService(
+            new \Api\Model\Agent\ProjectLessonRepository($this->pdo()),
+            $this->container->get('service.project'),
             new \Api\System\Library\Logger\JsonLogger([]),
             'mcp'
         );
