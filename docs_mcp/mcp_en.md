@@ -1082,7 +1082,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_get_ops_system` | System snapshot | settings.manage | none |
 | `crm_get_ops_metrics` | Get ops metrics | settings.manage | none |
 | `crm_admin/get_agent_observability` | MCP observability dashboard (runs, conflicts, AI cost, async tasks; windowed, workspace-scoped for non-root) | logs.view / settings.manage | none |
-| `crm_admin/export_agent_telemetry` | Bounded JSON/CSV/Prometheus/OTLP/OTLP-traces telemetry export attachment (`hours`, `format`, `section`, `limit`) | logs.view / settings.manage | none |
+| `crm_admin/export_agent_telemetry` | Bounded telemetry export attachment (`hours`, `format`: `json`, `csv`, `prometheus`, `otlp`, `otlp_traces`, `section`, `limit`) | logs.view / settings.manage | none |
 | `crm_run_ops_jobs` | Run queues | settings.manage | execute |
 | `crm_get_core_version` | Get core version | settings.manage | none |
 | `crm_get_core_update_status` | Get core update status | settings.manage | none |

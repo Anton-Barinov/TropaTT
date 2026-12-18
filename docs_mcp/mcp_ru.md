@@ -1086,7 +1086,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_get_ops_system` | Системный снимок | settings.manage | нет |
 | `crm_get_ops_metrics` | Метрики | settings.manage | нет |
 | `crm_admin/get_agent_observability` | Дашборд наблюдаемости MCP (запуски, конфликты, стоимость AI, асинхронные задачи; окно, для non-root — workspace) | logs.view / settings.manage | нет |
-| `crm_admin/export_agent_telemetry` | Ограниченный экспорт телеметрии JSON/CSV/Prometheus/OTLP/OTLP-traces вложением (`hours`, `format`, `section`, `limit`) | logs.view / settings.manage | нет |
+| `crm_admin/export_agent_telemetry` | Ограниченный экспорт телеметрии вложением (`hours`, `format`: `json`, `csv`, `prometheus`, `otlp`, `otlp_traces`, `section`, `limit`) | logs.view / settings.manage | нет |
 | `crm_run_ops_jobs` | Запустить очереди | settings.manage | выполнение |
 | `crm_get_core_version` | Версия ядра | settings.manage | нет |
 | `crm_get_core_update_status` | Статус обновления | settings.manage | нет |
