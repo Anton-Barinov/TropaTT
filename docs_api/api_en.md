@@ -178,7 +178,7 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`) support optimistic concurrency control via the integer field `row_version`:
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, teams/departments (`teams`/`departments`) and task comments (`comments`)) support optimistic concurrency control via the integer field `row_version`:
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
@@ -341,12 +341,12 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 | GET | `/api/v1/teams` 🔄 | List teams | Yes | `team.manage` | — |
 | POST | `/api/v1/teams` 🔄 | Create team | Yes | `team.manage` | — |
 | GET | `/api/v1/teams/{public_id}` 🔄 | team details | Yes | `team.manage` | — |
-| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | Update team | Yes | `team.manage` | — |
+| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | Update team | Yes | `team.manage` | Optimistic locking (`row_version`); API-key callers require a precondition |
 | DELETE | `/api/v1/teams/{public_id}` 🔄 | Delete team | Yes | `team.manage` | — |
 | GET | `/api/v1/departments` 🔄 | List departments | Yes | `department.manage` | — |
 | POST | `/api/v1/departments` 🔄 | Create department | Yes | `department.manage` | — |
 | GET | `/api/v1/departments/{public_id}` 🔄 | department details | Yes | `department.manage` | — |
-| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | Update department | Yes | `department.manage` | — |
+| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | Update department | Yes | `department.manage` | Optimistic locking (`row_version`) |
 | DELETE | `/api/v1/departments/{public_id}` 🔄 | Delete department | Yes | `department.manage` | — |
 
 ### Companies, Clients, Contacts, Counterparties
@@ -502,8 +502,8 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 
 | Method | Endpoint | Description | Auth | Permissions | Notes |
 |-------|----------|------------|:---:|-------------|----------|
-| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | Update comment | Yes | — | — |
-| DELETE | `/api/v1/comments/{public_id}` 🔄 | Delete comment | Yes | — | — |
+| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | Update comment | Yes | — | Optimistic locking (`row_version`); comment author or task participant |
+| DELETE | `/api/v1/comments/{public_id}` 🔄 | Delete comment | Yes | — | Soft delete; increments `row_version` |
 
 ### Comment Drafts
 

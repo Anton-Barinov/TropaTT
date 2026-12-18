@@ -161,7 +161,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Строгая оптимистическая блокировка
 
-Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact` и соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`). Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`), `crm_people` (`update_team`, `update_department`) и `crm_task` (`update_comment`). Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Подтверждение деструктивных действий
 
@@ -430,7 +430,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_task_activity` | История изменений задачи | task.manage | нет |
 | `crm_list_task_comments` | Комментарии к задаче | task.manage | нет |
 | `crm_add_task_comment` | Добавить комментарий | task.manage | создание |
-| `crm_update_comment` | Обновить комментарий | task.manage | изменение |
+| `crm_update_comment` | Обновить комментарий (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_delete_comment` | Удалить комментарий | task.manage | удаление |
 | `crm_get_comment_draft` | Черновик комментария задачи | task.manage | нет |
 | `crm_save_comment_draft` | Сохранить черновик комментария | task.manage | изменение данных |
@@ -557,12 +557,12 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_teams` | Список команд | auth | нет |
 | `crm_get_team` | Получить команду | auth | нет |
 | `crm_create_team` | Создать команду | team.manage | создание |
-| `crm_update_team` | Обновить команду | team.manage | изменение |
+| `crm_update_team` | Обновить команду (требует `row_version` / `If-Match`) | team.manage | изменение |
 | `crm_delete_team` | Удалить команду | team.manage | удаление |
 | `crm_list_departments` | Список департаментов | department.manage | нет |
 | `crm_get_department` | Получить департамент | department.manage | нет |
 | `crm_create_department` | Создать департамент | department.manage | создание |
-| `crm_update_department` | Обновить департамент | department.manage | изменение |
+| `crm_update_department` | Обновить департамент (требует `row_version` / `If-Match`) | department.manage | изменение |
 | `crm_delete_department` | Удалить департамент | department.manage | удаление |
 
 ### Роли и разрешения

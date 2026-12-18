@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Team;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 use Api\System\Library\Support\LikeEscaper;
@@ -34,6 +35,7 @@ final class TeamRepository
                 't.member_user_ids',
                 't.created_at',
                 't.updated_at',
+                't.row_version',
                 'u.public_id AS manager_user_public_id',
                 'u.full_name AS manager_name',
                 'u.login AS manager_login',
@@ -154,17 +156,21 @@ final class TeamRepository
         if ($organizationId !== null && $organizationId > 0) {
             $payload['organization_id'] = $organizationId;
         }
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         (new QueryBuilder($this->pdo))
             ->from('teams')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, bool $allowGlobal = false, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('teams')
             ->where('public_id', '=', $publicId);
@@ -174,6 +180,9 @@ final class TeamRepository
             } else {
                 $query->where('organization_id', '=', $organizationId);
             }
+        }
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
         }
         return $query->update($set) > 0;
     }

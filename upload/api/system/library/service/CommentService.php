@@ -173,8 +173,12 @@ final class CommentService
         return $comment ? $this->sanitizeComment($comment) : null;
     }
 
-    /** @return array<string,mixed>|null */
-    public function update(string $commentPublicId, array $input, array $actor): ?array
+    /**
+     * Comment as seen by an actor who may manage it (author or task moderator).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function get(string $commentPublicId, array $actor): ?array
     {
         $comment = $this->comments->findByPublicId($commentPublicId);
         if (!$comment || (string)($comment['deleted_at'] ?? '') !== '') {
@@ -182,6 +186,28 @@ final class CommentService
         }
         if (!$this->canManageComment($comment, $actor)) {
             return null;
+        }
+
+        return $this->sanitizeComment($comment);
+    }
+
+    /** @return array<string,mixed>|string|null */
+    public function update(string $commentPublicId, array $input, array $actor): array|string|null
+    {
+        $comment = $this->comments->findByPublicId($commentPublicId);
+        if (!$comment || (string)($comment['deleted_at'] ?? '') !== '') {
+            return null;
+        }
+        if (!$this->canManageComment($comment, $actor)) {
+            return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && (int)$input['row_version'] > 0) {
+            $expectedRowVersion = (int)$input['row_version'];
+            if ($expectedRowVersion !== (int)($comment['row_version'] ?? 0)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $set = [];
@@ -197,7 +223,10 @@ final class CommentService
         }
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
-        $this->comments->updateByPublicId($commentPublicId, $set);
+        $updatedRow = $this->comments->updateByPublicId($commentPublicId, $set, $expectedRowVersion);
+        if (!$updatedRow && $expectedRowVersion !== null) {
+            return 'ROW_VERSION_CONFLICT';
+        }
         $this->semanticIndex?->removeEntityDocument('comment', $commentPublicId);
 
         $updatedComment = $this->comments->findByPublicId($commentPublicId);

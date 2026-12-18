@@ -844,6 +844,7 @@ CREATE TABLE IF NOT EXISTS `comments` (
   `updated_at` datetime DEFAULT NULL,
   `deleted_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_comments_task` (`task_id`),
@@ -3623,6 +3624,7 @@ CREATE TABLE IF NOT EXISTS `teams` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_teams_created_by` (`created_by_user_id`),
@@ -4168,7 +4170,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000001_default_role_permissions', 'Seed baseline permissions for built-in manager and user roles when they are empty', NOW()),
 ('20261218_000002_agent_experience', 'Create agent_experience table for structured transferable agent experience episodes', NOW()),
 ('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW()),
-('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW());
+('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW()),
+('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW());
 
 
 -- Baseline core permissions

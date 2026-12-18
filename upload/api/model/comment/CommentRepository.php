@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Comment;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -36,6 +37,7 @@ final class CommentRepository
                 'c.visibility',
                 'c.created_at',
                 'c.updated_at',
+                'c.row_version',
                 'u.public_id AS author_public_id',
                 'u.full_name AS author_name',
             ])
@@ -83,6 +85,9 @@ final class CommentRepository
 
         $payload['task_id'] = (int)$row['id'];
         $payload['project_id'] = $row['project_id'] !== null ? (int)$row['project_id'] : null;
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
 
         (new QueryBuilder($this->pdo))
             ->from('comments')
@@ -125,6 +130,7 @@ final class CommentRepository
                 'c.created_at',
                 'c.updated_at',
                 'c.deleted_at',
+                'c.row_version',
                 't.public_id AS task_public_id',
                 'p.public_id AS project_public_id',
                 'u.public_id AS author_public_id',
@@ -134,28 +140,36 @@ final class CommentRepository
             ->first();
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
-        return (new QueryBuilder($this->pdo))
+        $set['row_version'] = new Expression('row_version + 1');
+        $query = (new QueryBuilder($this->pdo))
             ->from('comments')
             ->where('public_id', '=', $publicId)
-            ->whereNull('deleted_at')
-            ->update($set) > 0;
+            ->whereNull('deleted_at');
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
-    public function softDelete(string $publicId, string $deletedAt): bool
+    public function softDelete(string $publicId, string $deletedAt, ?int $expectedRowVersion = null): bool
     {
-        return (new QueryBuilder($this->pdo))
+        $query = (new QueryBuilder($this->pdo))
             ->from('comments')
             ->where('public_id', '=', $publicId)
-            ->whereNull('deleted_at')
-            ->update([
-                'deleted_at' => $deletedAt,
-                'updated_at' => $deletedAt,
-            ]) > 0;
+            ->whereNull('deleted_at');
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update([
+            'deleted_at' => $deletedAt,
+            'updated_at' => $deletedAt,
+            'row_version' => new Expression('row_version + 1'),
+        ]) > 0;
     }
 }

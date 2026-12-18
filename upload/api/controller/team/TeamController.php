@@ -144,6 +144,10 @@ final class TeamController extends BaseController
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'team');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $orgId = isset($auth['user']['organization_id']) ? (int)$auth['user']['organization_id'] : null;
         if ($orgId !== null && $orgId <= 0) {
             $orgId = null;
@@ -200,6 +204,10 @@ final class TeamController extends BaseController
         $service = $this->container->get('service.team');
         $team = $service->update((string)$params['public_id'], $input, $auth['user']);
 
+        if ($team === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $auth['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$team) {
             return $this->error('TEAM_NOT_FOUND', $this->t('team/messages.not_found'), 404, [
                 'team' => [$this->t('team/messages.not_found')],

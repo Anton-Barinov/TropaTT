@@ -23,6 +23,10 @@ final class CommentController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'comment');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'body', 8000, $this->t('comment/messages.max_8000'));
         $v->enum($input, 'visibility', ['internal', 'client'], $this->t('comment/messages.invalid_visibility'));
@@ -42,6 +46,10 @@ final class CommentController extends BaseController
         /** @var CommentService $service */
         $service = $this->container->get('service.comment');
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$item) {
             return $this->error('COMMENT_NOT_FOUND', $this->t('comment/messages.not_found'), 404, [
                 'comment' => [$this->t('comment/messages.not_found')],

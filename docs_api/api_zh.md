@@ -176,7 +176,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`）的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案，以及 `clients`、`counterparties`、`companies`、`contacts`、团队/部门（`teams`/`departments`）和任务评论（`comments`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。
@@ -333,12 +333,12 @@ Authorization: Bearer <token>
 | GET | `/api/v1/teams` 🔄 | 团队列表 | 是 | `team.manage` | — |
 | POST | `/api/v1/teams` 🔄 | 创建团队 | 是 | `team.manage` | — |
 | GET | `/api/v1/teams/{public_id}` 🔄 | 团队详情 | 是 | `team.manage` | — |
-| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | 更新团队 | 是 | `team.manage` | — |
+| PATCH, PUT | `/api/v1/teams/{public_id}` 🔄 | 更新团队 | 是 | `team.manage` | 乐观锁（`row_version`）；API 密钥请求必须提供版本前置条件 |
 | DELETE | `/api/v1/teams/{public_id}` 🔄 | 删除团队 | 是 | `team.manage` | — |
 | GET | `/api/v1/departments` 🔄 | 部门列表 | 是 | `department.manage` | — |
 | POST | `/api/v1/departments` 🔄 | 创建部门 | 是 | `department.manage` | — |
 | GET | `/api/v1/departments/{public_id}` 🔄 | 部门详情 | 是 | `department.manage` | — |
-| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | 更新部门 | 是 | `department.manage` | — |
+| PATCH, PUT | `/api/v1/departments/{public_id}` 🔄 | 更新部门 | 是 | `department.manage` | 乐观锁（`row_version`） |
 | DELETE | `/api/v1/departments/{public_id}` 🔄 | 删除部门 | 是 | `department.manage` | — |
 
 ### 公司、客户、联系人、交易方
@@ -489,8 +489,8 @@ Authorization: Bearer <token>
 
 | 方法 | 端点 | 说明 | 认证 | 权限 | 备注 |
 |-------|----------|------------|:---:|-------------|----------|
-| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | 更新评论 | 是 | — | — |
-| DELETE | `/api/v1/comments/{public_id}` 🔄 | 删除评论 | 是 | — | — |
+| PATCH, PUT | `/api/v1/comments/{public_id}` 🔄 | 更新评论 | 是 | — | 乐观锁（`row_version`）；评论作者或任务参与者 |
+| DELETE | `/api/v1/comments/{public_id}` 🔄 | 删除评论 | 是 | — | 软删除；递增 `row_version` |
 
 ### 评论草稿
 

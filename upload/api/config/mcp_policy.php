@@ -46,6 +46,9 @@ return [
             'crm_update_counterparty' => ['entity' => 'counterparty', 'id_keys' => ['public_id', 'counterparty_public_id']],
             'crm_update_company' => ['entity' => 'company', 'id_keys' => ['public_id', 'company_public_id']],
             'crm_update_contact' => ['entity' => 'contact', 'id_keys' => ['public_id', 'contact_public_id']],
+            'crm_update_comment' => ['entity' => 'comment', 'id_keys' => ['public_id']],
+            'crm_update_team' => ['entity' => 'team', 'id_keys' => ['public_id', 'team_public_id']],
+            'crm_update_department' => ['entity' => 'department', 'id_keys' => ['public_id', 'department_public_id']],
         ],
     ],
 
