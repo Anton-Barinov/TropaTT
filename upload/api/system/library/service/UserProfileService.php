@@ -212,12 +212,15 @@ final class UserProfileService
                 $set[$field] = trim((string)$input[$field]);
             }
         }
-        if ($set !== []) {
-            $set['updated_at'] = gmdate('Y-m-d H:i:s');
-            $this->users->updateByPublicId((string)$user['public_id'], $set);
-        }
-
         $timezone = trim((string)($input['timezone'] ?? ''));
+        if ($set !== [] || $timezone !== '' || isset($input['row_version'])) {
+            $set['updated_at'] = gmdate('Y-m-d H:i:s');
+            $expected = (int)($input['row_version'] ?? $user['row_version']);
+            if (!$this->users->updateByPublicId((string)$user['public_id'], $set, $expected)) {
+                $latest = $this->users->findById((int)$user['id']);
+                return ['ok' => false, 'code' => 'ROW_VERSION_CONFLICT', 'current_row_version' => $latest['row_version'] ?? null];
+            }
+        }
         if ($timezone !== '') {
             $this->settings->set('user:' . (string)$user['public_id'], 'timezone', $timezone);
         }

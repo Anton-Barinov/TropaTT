@@ -43,6 +43,9 @@ final class ProfileController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        if ($error = $this->enforceRowVersionPrecondition($input, $auth['user'], 'user')) {
+            return $error;
+        }
         $v = new Validator();
         $v->maxLen($input, 'full_name', 255, $this->t('security/messages.max_255'))
             ->maxLen($input, 'email', 190, $this->t('security/messages.max_190'))
@@ -57,6 +60,9 @@ final class ProfileController extends BaseController
         $result = $service->updateMe($auth['user'], $input);
         if (!(bool)($result['ok'] ?? false)) {
             $code = (string)($result['code'] ?? 'PROFILE_UPDATE_FAILED');
+            if ($code === 'ROW_VERSION_CONFLICT') {
+                return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => $result['current_row_version']]);
+            }
             $status = match ($code) {
                 'USER_NOT_FOUND' => 404,
                 'EMAIL_CHANGE_REQUIRES_VERIFICATION' => 409,

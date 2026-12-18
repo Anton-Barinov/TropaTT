@@ -258,7 +258,7 @@ final class OpenApiSpec
                     'operationId' => $operationId,
                     'tags' => [$tag],
                     'summary' => $controllerShort . '::' . $action,
-                    'description' => 'Generated route contract entry.',
+                    'description' => (string)($route['description'] ?? $route['authz_note'] ?? ($methodUpper . ' ' . $path . ' — ' . $controllerShort . '::' . $action)),
                     'parameters' => [
                         ['name' => 'X-Request-Id', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'maxLength' => 64]],
                         ['name' => 'X-Correlation-Id', 'in' => 'header', 'required' => false, 'schema' => ['type' => 'string', 'maxLength' => 64]],
@@ -297,6 +297,23 @@ final class OpenApiSpec
                             ],
                         ],
                     ];
+                }
+
+                if (isset($route['version_precondition'])) {
+                    $op['x-version-precondition'] = $route['version_precondition'];
+                    $op['parameters'][] = [
+                        'name' => 'If-Match', 'in' => 'header', 'required' => false,
+                        'schema' => ['type' => 'string'],
+                        'description' => ($route['version_precondition'] === 'all' ? 'All clients' : 'API keys') . ' require a positive version via this header, row_version or expected_row_version.',
+                    ];
+                    $op['responses']['428'] = ['description' => 'Missing row version'];
+                    $op['responses']['409'] = ['description' => 'Version conflict. Re-read before retrying.'];
+                    if (isset($op['requestBody'])) {
+                        $op['requestBody']['content']['application/json']['schema']['properties'] = [
+                            'row_version' => ['type' => 'integer', 'minimum' => 1],
+                            'expected_row_version' => ['type' => 'integer', 'minimum' => 1],
+                        ];
+                    }
                 }
 
                 if ($methodUpper === 'POST') {

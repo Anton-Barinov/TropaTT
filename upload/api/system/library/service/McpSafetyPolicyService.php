@@ -29,6 +29,8 @@ final class McpSafetyPolicyService
         'crm_task' => [
             'update' => 'crm_update_task',
             'move' => 'crm_move_task',
+            'update_subtask' => 'crm_update_subtask',
+            'delete_subtask' => 'crm_delete_subtask',
             'update_comment' => 'crm_update_comment',
             'update_recurring_rule' => 'crm_update_recurring_rule',
             'update_saved_view' => 'crm_update_saved_view',
@@ -53,6 +55,10 @@ final class McpSafetyPolicyService
             'update_webhook' => 'crm_update_webhook',
         ],
         'crm_time' => [
+            'update_rate_card' => 'crm_update_rate_card',
+            'archive_rate_card' => 'crm_archive_rate_card',
+            'update_rate_card_line' => 'crm_update_rate_card_line',
+            'delete_rate_card_line' => 'crm_delete_rate_card_line',
             'update_calendar_event' => 'crm_update_calendar_event',
             'update_worklog' => 'crm_update_worklog',
         ],
@@ -134,7 +140,7 @@ final class McpSafetyPolicyService
 
     public function needsControlArgs(string $toolName): bool
     {
-        if ($this->isMegaTool($toolName)) {
+        if ($this->isMegaTool($toolName) || isset($this->config['approvals']['approval_actions'][$toolName])) {
             return true;
         }
         if ($this->isExemptTool($toolName)) {
@@ -176,6 +182,10 @@ final class McpSafetyPolicyService
     {
         if (!$this->approvalEnabled() || $this->isExemptTool($toolName)) {
             return false;
+        }
+        $actions = $this->config['approvals']['approval_actions'][$toolName] ?? [];
+        if (is_string($arguments['action'] ?? null) && in_array(trim($arguments['action']), $actions, true)) {
+            return true;
         }
         if ($this->isDestructiveToolName($toolName) || $this->isOutboundToolName($toolName)) {
             return true;
@@ -403,6 +413,13 @@ final class McpSafetyPolicyService
     public function actionArgumentsHash(string $toolName, array $arguments): string
     {
         $clean = $this->stripControlArgs($arguments);
+        if ($this->concurrencyPolicy($toolName, $clean) !== null) {
+            $prepared = $this->prepareConcurrency($toolName, $clean);
+            if (!empty($prepared['ok'])) {
+                $clean = $prepared['arguments'];
+                unset($clean['expected_row_version']);
+            }
+        }
         return hash('sha256', $this->canonicalJson(['tool' => $toolName, 'arguments' => $clean]));
     }
 

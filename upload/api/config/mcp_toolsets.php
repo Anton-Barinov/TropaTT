@@ -29,6 +29,14 @@ declare(strict_types=1);
  * unit test `mcp_toolsets_unit.php` enforces this fail-closed.
  */
 return [
+    'focus' => [
+        'title' => 'Task focus',
+        'description' => 'Small task session with direct tools. Request another toolset when the scope changes.',
+        'tools' => [
+            'crm_get_current_user', 'crm_get_agent_updates', 'crm_list_tasks', 'crm_get_task',
+            'crm_get_task_by_key', 'crm_list_subtasks', 'crm_add_task_comment', 'crm_update_task',
+        ],
+    ],
     'core' => [
         'title' => 'Core',
         'description' => 'Default profile: mega-tools (consolidated intent-based) for tasks, projects, people, CRM records, time, knowledge, AI, admin, plus profile, search, dashboard, notifications and the full spec-driven development workflow (specifications, change proposals, requirement deltas and tasks).',

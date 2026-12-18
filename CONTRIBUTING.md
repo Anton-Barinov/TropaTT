@@ -181,3 +181,7 @@ Use the bug report template and include:
 - steps to reproduce;
 - expected and actual behavior;
 - sanitized logs and screenshots if relevant.
+
+## Reviewing integration changes
+
+Follow the [compatibility policy](docs_api/compatibility.md). Review changes to both generated registries, including aliases and action permissions. Run `php upload/api/scripts/scoped_write_check.php` and `php upload/api/scripts/interface_contract_check.php` on a clean checkout with PDO SQLite.

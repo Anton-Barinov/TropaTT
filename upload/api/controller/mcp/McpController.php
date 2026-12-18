@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Api\Controller\Mcp;
 
 use Api\System\Library\Support\AppLog;
+use Api\System\Library\Service\AgentProfile;
 use Api\System\Library\Support\Documentation;
 use Api\System\Library\Security\PasswordPolicy;
 use Api\Controller\Common\BaseController;
@@ -175,12 +176,16 @@ final class McpController extends BaseController
     /** Workspace context carried inside the current JSON-RPC tool call. */
     private array $activeMcpArguments = [];
     private ?array $toolInputSchemas = null;
+    private ?array $catalog = null;
     private ?McpSafetyPolicyService $mcpPolicyService = null;
 
     private ?\Api\System\Library\Module\Mcp\ModuleMcpRegistry $moduleMcpRegistry = null;
 
     public function handle(): RawJsonResponse
     {
+        if (AgentProfile::hardened() && $this->isRootActor()) {
+            return $this->response($this->errorPayload(null, -32003, 'Use scoped credentials for MCP.'), 403);
+        }
         if ($this->request()->bodyTooLarge || strlen($this->request()->rawBody) > Request::MCP_MAX_RAW_BODY_BYTES) {
             return $this->response($this->errorPayload(null, -32000, 'MCP request body exceeds the allowed size.'), 413);
         }
@@ -1374,6 +1379,9 @@ MD;
 
     private function toolDefinitions(): array
     {
+        if ($this->catalog !== null) {
+            return $this->catalog;
+        }
         $tools = [
             $this->tool('crm_get_current_user', 'Get the authenticated CRM user profile, permission codes and spec-driven development workflow hint when available.', []),
             $this->tool('crm_get_agent_updates', 'Get recent CRM updates and agent-facing capability announcements (what is new, required workflows, availability and related tools/resources). Call this at the start of a session and after CRM updates; the default core profile includes it.', []),
@@ -1743,7 +1751,7 @@ MD;
             $tools[] = $this->tool('crm_delete_saved_view', 'Delete a saved view.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_delete_sticky_note', 'Hard-delete a sticky note.', [
+            $tools[] = $this->tool('crm_delete_sticky_note', 'Soft-delete a sticky note.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_list_task_relations', 'List formal task-to-task relations (FS, SS, FF, SF, BLOCKS).', [
@@ -4786,7 +4794,7 @@ $tools[] = $this->tool(
                 'updated_since' => ['type' => 'string', 'description' => 'Only records updated since this timestamp.'],
                 'created_since' => ['type' => 'string', 'description' => 'Only records created since this timestamp.'],
                 'hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 168, 'default' => 24, 'description' => 'Observability window in hours for get_agent_observability/export_agent_telemetry.'],
-                'format' => ['type' => 'string', 'enum' => ['json', 'csv'], 'default' => 'json', 'description' => 'Telemetry export format for export_agent_telemetry.'],
+                'format' => ['type' => 'string', 'enum' => ['json', 'csv', 'prometheus', 'otlp'], 'default' => 'json', 'description' => 'Telemetry export format for export_agent_telemetry.'],
                 'section' => ['type' => 'string', 'enum' => ['all', 'mcp_ledger', 'ai_usage', 'runs', 'conflicts'], 'default' => 'all', 'description' => 'Telemetry export section for export_agent_telemetry (CSV supports mcp_ledger, ai_usage, runs or conflicts).'],
             ],
             ['action']
@@ -5124,7 +5132,7 @@ $tools[] = $this->tool(
             ['action']
         );
 
-        return array_merge($tools, $this->extendedToolDefinitions());
+        return $this->catalog = array_merge($tools, $this->extendedToolDefinitions());
     }
 
     /**
@@ -5838,6 +5846,10 @@ $tools[] = $this->tool(
     private function maybeCreateMcpTask(string $name, array $arguments, array $params): ?array
     {
         if (!in_array($name, \Api\System\Library\Service\McpTaskService::SUPPORTED_TOOLS, true)) {
+            return null;
+        }
+        $policy = $this->mcpPolicy();
+        if ($policy->requiresApproval($name, $arguments) || $policy->concurrencyPolicy($name, $arguments) !== null) {
             return null;
         }
         if (!$this->mcpTasksCapabilityDeclared($params)) {
@@ -8127,7 +8139,10 @@ $tools[] = $this->tool(
     {
         /** @var UserProfileService $service */
         $service = $this->container->get('service.user_profile');
-        $result = $service->updateMe($this->actor(), $this->pick($arguments, ['full_name', 'email', 'locale', 'timezone']));
+        $result = $service->updateMe($this->actor(), $this->pick($arguments, ['full_name', 'email', 'locale', 'timezone', 'row_version']));
+        if (($result['code'] ?? '') === 'ROW_VERSION_CONFLICT') {
+            return $result + ['error' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
         return $this->publicData($result);
     }
 
@@ -11195,7 +11210,11 @@ $tools[] = $this->tool(
 
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
+        $input['row_version'] = (int)($arguments['row_version'] ?? 0);
         $item = $service->update($publicId, $input, $this->actor());
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
         if ($item === 'DESCRIPTION_TOO_LONG') {
             return ['error' => 'Description is too long.'];
         }
@@ -11215,7 +11234,10 @@ $tools[] = $this->tool(
 
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
-        $ok = $service->delete($publicId, $this->actor());
+        $ok = $service->delete($publicId, $this->actor(), (int)($arguments['row_version'] ?? 0));
+        if ($ok === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
 
         return $ok ? ['deleted' => true] : ['error' => 'Subtask not found.'];
     }
@@ -11989,7 +12011,10 @@ $tools[] = $this->tool(
         }
         /** @var StickyNoteService $service */
         $service = $this->container->get('service.sticky_note');
-        $result = $service->delete($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor());
+        $result = $service->delete($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor(), (int)($arguments['row_version'] ?? 0));
+        if (($result['error'] ?? null) === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
         return isset($result['error']) ? $result : ['deleted' => true];
     }
 
@@ -16036,7 +16061,7 @@ $tools[] = $this->tool(
     {
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
         if ($publicId === '') return ['error' => 'public_id is required.'];
-        return $this->invokeControllerTool(RateCardController::class, 'update', $this->pick($arguments, [
+        return $this->invokeControllerTool(RateCardController::class, 'update', $this->pick($arguments, ['row_version',
             'title', 'description', 'currency_code', 'is_default',
         ]), 'PATCH', ['public_id' => $publicId]);
     }
@@ -16045,7 +16070,7 @@ $tools[] = $this->tool(
     {
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
         if ($publicId === '') return ['error' => 'public_id is required.'];
-        return $this->invokeControllerTool(RateCardController::class, 'archive', [], 'DELETE', ['public_id' => $publicId]);
+        return $this->invokeControllerTool(RateCardController::class, 'archive', $this->pick($arguments, ['row_version']), 'DELETE', ['public_id' => $publicId]);
     }
 
     private function crmListRateCardLines(array $arguments): array
@@ -16069,7 +16094,7 @@ $tools[] = $this->tool(
     {
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
         if ($publicId === '') return ['error' => 'public_id is required.'];
-        return $this->invokeControllerTool(RateCardController::class, 'updateLine', $this->pick($arguments, [
+        return $this->invokeControllerTool(RateCardController::class, 'updateLine', $this->pick($arguments, ['row_version',
             'user_public_id', 'user_id', 'role_code', 'activity_code', 'cost_rate', 'bill_rate', 'payout_rate',
             'currency_code', 'effective_from', 'effective_to', 'note',
         ]), 'PATCH', ['public_id' => $publicId]);
@@ -16079,7 +16104,7 @@ $tools[] = $this->tool(
     {
         $publicId = $this->argumentPublicId($arguments, ['public_id']);
         if ($publicId === '') return ['error' => 'public_id is required.'];
-        return $this->invokeControllerTool(RateCardController::class, 'deleteLine', [], 'DELETE', ['public_id' => $publicId]);
+        return $this->invokeControllerTool(RateCardController::class, 'deleteLine', $this->pick($arguments, ['row_version']), 'DELETE', ['public_id' => $publicId]);
     }
 
     private function crmListRateCardAssignments(): array
@@ -16689,7 +16714,10 @@ $tools[] = $this->tool(
 
         /** @var StickyNoteService $service */
         $service = $this->container->get('service.sticky_note');
-        $item = $service->update($publicId, $this->stickyNoteInput($arguments), (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor());
+        $item = $service->update($publicId, $this->stickyNoteInput($arguments) + ['row_version' => (int)($arguments['row_version'] ?? 0)], (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor());
+        if (($item['error'] ?? null) === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
         return isset($item['error']) ? ['error' => (string)$item['error'], 'details' => $item['errors'] ?? null] : ['sticky_note' => $this->publicData($item)];
     }
 
@@ -16703,8 +16731,11 @@ $tools[] = $this->tool(
         /** @var StickyNoteService $service */
         $service = $this->container->get('service.sticky_note');
         $result = $archived
-            ? $service->archive($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor())
-            : $service->unarchive($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor());
+            ? $service->archive($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor(), (int)($arguments['row_version'] ?? 0))
+            : $service->unarchive($publicId, (int)($this->actor()['id'] ?? 0), (bool)($this->actor()['is_root'] ?? false), $this->actor(), (int)($arguments['row_version'] ?? 0));
+        if (($result['error'] ?? null) === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
 
         return isset($result['error']) ? ['error' => (string)$result['error']] : $this->publicData($result);
     }
@@ -18788,6 +18819,9 @@ $tools[] = $this->tool(
 
     private function tool(string $name, string $description, array $properties, array $required = [], array $requiredAlternatives = []): array
     {
+        if ($this->mcpPolicy()->concurrencyPolicy($name) !== null) {
+            $properties += $this->rowVersionSchema();
+        }
         if ($this->mcpPolicy()->needsControlArgs($name)) {
             foreach ($this->mcpPolicy()->controlArgumentSchema() as $controlKey => $controlSchema) {
                 if (!isset($properties[$controlKey])) {
@@ -21774,6 +21808,9 @@ $tools[] = $this->tool(
         // Agent-hardened default: root/platform credentials are denied on MCP.
         // Operators may explicitly opt out for legacy integrations with
         // CRM_MCP_DENY_ROOT=0; an empty/unset variable keeps the safe default.
+        if (AgentProfile::hardened()) {
+            return $this->isRootActor();
+        }
         $raw = getenv('CRM_MCP_DENY_ROOT');
         if ($raw !== false && trim((string)$raw) !== ''
             && in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true)) {
@@ -21784,6 +21821,9 @@ $tools[] = $this->tool(
 
     private function moduleMcpEnabled(): bool
     {
+        if (AgentProfile::hardened()) {
+            return false;
+        }
         $raw = getenv('CRM_MCP_MODULES_ENABLED');
         if ($raw === false || trim((string)$raw) === '') {
             return true;
@@ -22054,7 +22094,9 @@ $tools[] = $this->tool(
         }
         $entity = (string)($policy['entity'] ?? '');
         $idKeys = array_values(array_map('strval', (array)($policy['id_keys'] ?? ['public_id'])));
-        $publicId = $this->argumentPublicId($arguments, $idKeys);
+        $publicId = ($policy['target'] ?? '') === 'self'
+            ? (string)($this->actor()['public_id'] ?? '')
+            : $this->argumentPublicId($arguments, $idKeys);
         $current = $publicId !== '' ? $this->currentRowVersion($entity, $publicId, $this->actor()) : null;
         if ($current !== null) {
             $structured['current_row_version'] = $current;
@@ -22074,6 +22116,8 @@ $tools[] = $this->tool(
     {
         try {
             $row = match ($entity) {
+                'subtask' => $this->container->get('service.subtask')->get($publicId, $actor),
+                'sticky_note' => $this->container->get('service.sticky_note')->get($publicId, (int)($actor['id'] ?? 0), !empty($actor['is_root']), $actor),
                 'task' => $this->container->get('service.task')->get($publicId, $actor),
                 'project' => $this->container->get('service.project')->get($publicId, $actor),
                 'intake_item' => $this->container->get('service.intake_item')->get($publicId, $actor),

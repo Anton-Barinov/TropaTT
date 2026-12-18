@@ -1,5 +1,9 @@
 # TropaTT CRM — API Documentation
 
+[Compatibility and upgrade guide](../docs_api/compatibility.md) · [HTTP operations](../docs_api/contracts.md) · [MCP actions](../docs_mcp/contracts.md)
+
+Use `focus` for eight task tools before permission filtering. New web installations enable `agent-hardened`. Check versions and approvals per operation, including profile updates, subtasks, sticky notes and rates. A second administrator enables edited playbooks. Metrics support `format=prometheus` and `format=otlp`. The client plans and reviews the steps executed by cron.
+
 Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentication, RBAC permissions, common conventions, and the full endpoint registry.
 
 **Language:** [Русский](api_ru.md) · **English** · [中文](api_zh.md)

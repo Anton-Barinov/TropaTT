@@ -1087,12 +1087,12 @@ function getPreflightChecks(): array
         [
             'label' => t('preflight_api_writable'),
             'ok' => is_dir($apiDir) ? is_writable($apiDir) : is_writable(dirname($apiDir)),
-            'detail' => $apiDir,
+            'detail' => 'api/',
         ],
         [
             'label' => t('preflight_storage_writable'),
             'ok' => is_dir($storageBase) ? is_writable($storageBase) : is_writable($storageParent),
-            'detail' => $storageBase,
+            'detail' => 'CRM_STORAGE_BASE',
         ],
         [
             'label' => t('preflight_session'),
@@ -1416,6 +1416,7 @@ function writeEnvFile(array $data): bool
     $envContent .= "APP_DEBUG=0\n";
     $envContent .= "APP_TIMEZONE=" . quoteEnvValue((string)($data['timezone'] ?? 'Europe/Moscow')) . "\n\n";
 
+    $envContent .= "CRM_AGENT_PROFILE=agent-hardened\nCRM_MCP_DENY_ROOT=1\n\n";
     $envContent .= "# Storage\n";
     $envContent .= "CRM_STORAGE_BASE=" . STORAGE_BASE_DEFAULT . "\n\n";
 
@@ -4836,7 +4837,7 @@ echo $css;
             <div id="db-fields-sqlite" class="db-fields" style="display:<?php echo ($formData['db_driver'] ?? 'mysql') === 'sqlite' ? 'block' : 'none'; ?>">
                 <div class="form-group">
                     <label><?php echo t('sqlite_path'); ?></label>
-                    <input type="text" class="form-control" value="<?php echo e(sqliteDatabasePath()); ?>" readonly>
+                    <input type="text" class="form-control" value="<?php echo e(basename(sqliteDatabasePath())); ?>" readonly>
                     <div style="font-size:0.8rem; color: var(--text-muted); margin-top:4px;"><?php echo t('connection_ok'); ?> &#10003;</div>
                 </div>
             </div>

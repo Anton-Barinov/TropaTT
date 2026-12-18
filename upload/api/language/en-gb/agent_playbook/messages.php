@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 return [
+    'secret' => 'Remove the suspected credential from the text or change note.',
+    'review' => 'A different administrator must review and enable this draft.',
     'list' => 'Custom MCP playbooks loaded',
     'detail' => 'Custom MCP playbook loaded',
     'created' => 'Custom MCP playbook created',

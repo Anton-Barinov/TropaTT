@@ -1,5 +1,9 @@
 # TropaTT CRM — API 文档
 
+[兼容性与升级](../docs_api/compatibility.md) · [HTTP 操作](../docs_api/contracts.md) · [MCP 操作](../docs_mcp/contracts.md)
+
+`focus` 提供八个任务工具，实际可见范围取决于权限。新安装默认启用 `agent-hardened`。更新个人资料、子任务、便签或费率时请核对各操作的版本及审批要求。编辑后的工作手册由另一位管理员审核启用。指标支持 `format=prometheus` 和 `format=otlp`。客户端负责规划和评估，cron 执行指定步骤。
+
 TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权限、通用约定以及完整端点清单。
 
 **语言：** [Русский](api_ru.md) · [English](api_en.md) · **中文**

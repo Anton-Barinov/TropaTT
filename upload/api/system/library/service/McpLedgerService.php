@@ -251,7 +251,7 @@ final class McpLedgerService
      *
      * @return array<string,mixed>
      */
-    public function metricsWindow(int $seconds, ?string $organizationPublicId = null): array
+    public function metricsWindow(int $seconds, ?string $organizationPublicId = null, bool $summaryOnly = false): array
     {
         $seconds = max(60, min(604800, $seconds));
         $since = gmdate('Y-m-d H:i:s', time() - $seconds);
@@ -285,10 +285,13 @@ final class McpLedgerService
                         SUM(CASE WHEN result_code = :rate_code THEN 1 ELSE 0 END) AS rate_limited,
                         SUM(CASE WHEN result_code = :concurrency_code THEN 1 ELSE 0 END) AS concurrency_limited,
                         SUM(CASE WHEN approval_public_id IS NOT NULL THEN 1 ELSE 0 END) AS approvals,
+                        SUM(CASE WHEN result_code = :conflict OR error_code = :error_conflict THEN 1 ELSE 0 END) AS row_conflicts,
                         SUM(CASE WHEN dry_run = 1 THEN 1 ELSE 0 END) AS dry_runs
                  FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql
             );
             $stmt->execute(array_merge([
+                ':conflict' => 'ROW_VERSION_CONFLICT',
+                ':error_conflict' => 'ROW_VERSION_CONFLICT',
                 ':rate_code' => 'RATE_LIMITED',
                 ':concurrency_code' => 'CONCURRENCY_LIMITED',
                 ':since' => $since,
@@ -296,6 +299,10 @@ final class McpLedgerService
             $agg = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
             $calls = (int)($agg['calls'] ?? 0);
             $errors = (int)($agg['errors'] ?? 0);
+
+            if ($summaryOnly) {
+                return ['table_exists' => true] + array_map('intval', $agg);
+            }
 
             $durStmt = $this->pdo->prepare('SELECT duration_ms FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql . ' ORDER BY id DESC LIMIT ' . self::MAX_METRICS_ROWS);
             $durStmt->execute(array_merge([':since' => $since], $scopeParams));

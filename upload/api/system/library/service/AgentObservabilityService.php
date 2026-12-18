@@ -69,6 +69,12 @@ final class AgentObservabilityService
     {
         $hours = max(1, min(168, (int)($filters['hours'] ?? 24)));
         $format = strtolower(trim((string)($filters['format'] ?? 'json')));
+        if (in_array($format, ['prometheus', 'otlp'], true)) {
+            if (($filters['section'] ?? 'all') !== 'all') {
+                return ['error' => 'INVALID_TELEMETRY_SECTION'];
+            }
+            return $this->metricExport($this->scope($actor), $format, $hours);
+        }
         if (!in_array($format, ['json', 'csv'], true)) {
             return ['error' => 'INVALID_TELEMETRY_FORMAT'];
         }
@@ -132,9 +138,53 @@ final class AgentObservabilityService
     }
 
     /**
-     * @param array<string,mixed> $actor
+     * @param array<string,mixed> $scope
      * @return array<string,mixed>
      */
+    private function metricExport(array $scope, string $format, int $hours): array
+    {
+        $now = time();
+        $mcp = $this->ledger->metricsWindow($hours * 3600, $scope['ledger_org'], true);
+        $ai = $this->cost(gmdate('Y-m-d H:i:s', $now - $hours * 3600), $scope, true);
+        $values = [
+            'window_seconds' => $hours * 3600,
+            'mcp_available' => (int)$mcp['table_exists'],
+            'ai_available' => (int)$ai['table_exists'],
+        ];
+        foreach (['mcp' => [$mcp, ['calls', 'errors', 'row_conflicts', 'approvals', 'dry_runs', 'rate_limited', 'concurrency_limited']],
+                  'ai' => [$ai, ['requests', 'errors', 'total_tokens', 'estimated_cost_usd']]] as $domain => [$data, $keys]) {
+            if ($data['table_exists']) {
+                foreach ($keys as $key) {
+                    $values[$domain . '_' . $key] = $data[$key];
+                }
+            }
+        }
+        $content = '';
+        $metrics = [];
+        foreach ($values as $suffix => $value) {
+            $name = 'tropatt_' . $suffix;
+            if ($format === 'prometheus') {
+                $content .= "# TYPE {$name} gauge\n{$name} {$value}\n";
+            } else {
+                $metrics[] = ['name' => $name, 'gauge' => ['dataPoints' => [[
+                    'timeUnixNano' => $now . '000000000', 'asDouble' => (float)$value,
+                ]]]];
+            }
+        }
+        if ($format === 'otlp') {
+            $content = json_encode(['resourceMetrics' => [['scopeMetrics' => [[
+                'scope' => ['name' => 'tropatt.crm'], 'metrics' => $metrics,
+            ]]]]], JSON_THROW_ON_ERROR);
+        }
+        return [
+            'format' => $format,
+            'filename' => $format === 'otlp' ? 'metrics.otlp.json' : 'metrics.prom',
+            'content_type' => $format === 'otlp' ? 'application/json' : 'text/plain; version=0.0.4; charset=utf-8',
+            'content' => $content,
+            'size_bytes' => strlen($content),
+        ];
+    }
+
     private function scope(array $actor): array
     {
         $isRoot = (bool)($actor['is_root'] ?? false);
@@ -374,7 +424,7 @@ final class AgentObservabilityService
      * @param array<string,mixed> $scope
      * @return array<string,mixed>
      */
-    private function cost(string $since, array $scope): array
+    private function cost(string $since, array $scope, bool $summaryOnly = false): array
     {
         $price = $this->pricePer1kTokens();
         $empty = [
@@ -421,6 +471,12 @@ final class AgentObservabilityService
         $errors = (int)($agg['errors'] ?? 0);
         $totalTokens = (int)($agg['total_tokens'] ?? 0);
 
+        if ($summaryOnly) {
+            return [
+                'table_exists' => true, 'requests' => $requests, 'errors' => $errors,
+                'total_tokens' => $totalTokens, 'estimated_cost_usd' => $this->estimateCost($totalTokens, $price),
+            ];
+        }
         $latencyRows = $this->fetchRows(
             'SELECT latency_ms FROM ai_usage_logs WHERE created_at >= :since' . $scopeSql
             . ' ORDER BY id DESC LIMIT ' . self::MAX_ROWS,

@@ -175,73 +175,54 @@ final class StickyNoteRepository
         return $this->findByPublicId($publicId) ?? [];
     }
 
-    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $organizationId = null, ?int $expected = null): bool
     {
-        // Always bump updated_at, but never duplicate the named parameter: a
-        // caller may already have put 'updated_at' into $set (e.g. markConverted),
-        // and a repeated :updated_at placeholder fails native prepared statements
-        // with HY093 (Invalid parameter number) on MySQL/mysqlnd.
+        $allowed = [
+            'title', 'body', 'color', 'background_color', 'visibility', 'is_pinned', 'sort_order', 'meta_json',
+            'converted_to_entity_type', 'converted_to_entity_public_id', 'converted_at', 'converted_by_user_id',
+            'archived_at', 'deleted_at', 'updated_at',
+        ];
+        if (!$set || array_diff(array_keys($set), $allowed)) {
+            return false;
+        }
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
-
-        $setParts = [];
-        $params = ['public_id' => $publicId];
-        foreach ($set as $column => $value) {
-            $setParts[] = "{$column} = :{$column}";
-            $params[$column] = $value;
+        $parts = ['row_version = row_version + 1'];
+        foreach (array_keys($set) as $column) {
+            $parts[] = "{$column} = :{$column}";
         }
-
-        $sql = 'UPDATE sticky_notes SET ' . implode(', ', $setParts) . ' WHERE public_id = :public_id';
-        if ($organizationId !== null) {
-            $sql .= ' AND organization_id = :where_organization_id';
-            $params['where_organization_id'] = $organizationId;
-        }
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->rowCount() > 0;
-    }
-
-    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null): bool
-    {
-        $sql = 'UPDATE sticky_notes SET archived_at = :archived_at, updated_at = :updated_at WHERE public_id = :public_id';
-        $params = ['archived_at' => $archivedAt, 'updated_at' => gmdate('Y-m-d H:i:s'), 'public_id' => $publicId];
+        $sql = 'UPDATE sticky_notes SET ' . implode(', ', $parts) . ' WHERE public_id = :public_id AND deleted_at IS NULL';
+        $set['public_id'] = $publicId;
         if ($organizationId !== null) {
             $sql .= ' AND organization_id = :organization_id';
-            $params['organization_id'] = $organizationId;
+            $set['organization_id'] = $organizationId;
+        }
+        if ($expected !== null) {
+            $sql .= ' AND row_version = :expected';
+            $set['expected'] = $expected;
         }
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->rowCount() > 0;
+        $stmt->execute($set);
+        return $stmt->rowCount() === 1;
     }
 
-    public function unarchiveByPublicId(string $publicId, ?int $organizationId = null): bool
+    public function archiveByPublicId(string $publicId, string $archivedAt, ?int $organizationId = null, ?int $expected = null): bool
     {
-        $sql = 'UPDATE sticky_notes SET archived_at = NULL, updated_at = :updated_at WHERE public_id = :public_id';
-        $params = ['updated_at' => gmdate('Y-m-d H:i:s'), 'public_id' => $publicId];
-        if ($organizationId !== null) {
-            $sql .= ' AND organization_id = :organization_id';
-            $params['organization_id'] = $organizationId;
-        }
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->rowCount() > 0;
+        return $this->updateByPublicId($publicId, ['archived_at' => $archivedAt], $organizationId, $expected);
     }
 
-    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null): bool
+    public function unarchiveByPublicId(string $publicId, ?int $organizationId = null, ?int $expected = null): bool
     {
-        $sql = 'UPDATE sticky_notes SET deleted_at = :deleted_at, updated_at = :updated_at WHERE public_id = :public_id';
-        $params = ['deleted_at' => $deletedAt, 'updated_at' => gmdate('Y-m-d H:i:s'), 'public_id' => $publicId];
-        if ($organizationId !== null) {
-            $sql .= ' AND organization_id = :organization_id';
-            $params['organization_id'] = $organizationId;
-        }
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->rowCount() > 0;
+        return $this->updateByPublicId($publicId, ['archived_at' => null], $organizationId, $expected);
+    }
+
+    public function softDeleteByPublicId(string $publicId, string $deletedAt, ?int $organizationId = null, ?int $expected = null): bool
+    {
+        return $this->updateByPublicId($publicId, ['deleted_at' => $deletedAt], $organizationId, $expected);
     }
 
     public function reorder(array $items, int $actorUserId, ?int $organizationId = null): void
     {
-        $sql = 'UPDATE sticky_notes SET sort_order = :sort_order, updated_at = :updated_at WHERE public_id = :public_id AND owner_user_id = :owner_user_id';
+        $sql = 'UPDATE sticky_notes SET sort_order = :sort_order, updated_at = :updated_at, row_version = row_version + 1 WHERE deleted_at IS NULL AND public_id = :public_id AND owner_user_id = :owner_user_id';
         if ($organizationId !== null) {
             $sql .= ' AND organization_id = :organization_id';
         }
