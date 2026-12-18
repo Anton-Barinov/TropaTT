@@ -11,10 +11,15 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 - Added a small `focus` toolset, Prometheus and OTLP JSON metric downloads, draft review, and generated HTTP/MCP contract checks.
 
 ### Added
+- **Step-by-step MCP key setup UX, observability risk panel, eval CI gate & `ModuleEvents` parity**:
+  - Redesigned `route=admin-api-clients` (`admin_api_clients.php` / `admin-api-clients.js` / `pages.css`): upgraded `#apcRevealModal` (`modal-lg`) with a 3-step guide (raw `apk_...` key, pre-filled `.mcp.json`, `claude mcp add` CLI command, and `CRM_MCP_DENY_ROOT` note), moved `#apcMcpGuideCard` to the wide right column, simplified the keys table to 5 non-overflowing columns, excluded `*.own_only` from group select-all, and refreshed the sidebar key counter on create/revoke.
+  - Enhanced `route=admin-agent-observability` (`admin_agent_observability.php` / `agent-observability.js`): added expandable safe step metadata rows (`.obs-steps-row`, with link to `approvals` when `approval_public_id` is present), `expired` badge on past-TTL runs, and the **Config & API-key risks** panel (`#obsConfigHealthBody` + `#obsConfigWarningsWrap`) reading `checks.scoped_api_keys` (`keys_without_resource_binding`, `expired_keys` added in `AgentConfigHealthService`).
+  - Added decision evaluation CI gate (`.github/workflows/agent-eval-ci.yml` + `.github/fixtures/agent_eval_{scenarios_v1,baseline}.json`) running `agent_decision_eval.php` `self-test` and `compare` on pushes/PRs to `develop` and `main`.
+  - Aligned the complete `ModuleEvents` catalog (68 constants) across `docs_modules/modules_ru.md`, `docs_modules/modules_en.md`, and `docs_modules/modules_zh.md`.
 - **Durable runs admin panel, anonymized eval exporter, dev-only PHPStan CI & strict bulk assignee validation**:
   - Added a CSP-safe **Durable agent runs** panel (`#obsDurableRunsBody`, status filter, `Tick`/`Cancel`/`Retry` actions with `row_version`, localized EN/RU/ZH) to `route=admin-agent-observability`.
   - Added read-only CLI helper `upload/api/scripts/agent_eval_export.php` to export anonymized `mcp_action_ledger` traces (without raw prompts, secrets, or PII) into `agent_decision_eval.php` JSON format.
-  - Added dev-only static analysis CI (`.github/phpstan.neon`, level 5 over 8 critical services/policies, and `.github/workflows/phpstan-ci.yml`) with zero runtime/Composer dependencies on shared hosting.
+  - Added dev-only static analysis CI (`.github/phpstan.neon`, level 5 over 13 critical files including `TaskService`, `ProjectService`, `app.php`, `AgentRunRepository`, and `ApiClientRepository`, and `.github/workflows/phpstan-ci.yml`) with zero runtime/Composer dependencies on shared hosting.
   - Expanded `docs_modules/modules_en.md` and `docs_modules/modules_zh.md` with section 14.4 security/redaction notes and reference connector links.
 - **Bounded immediate `tick` for durable runs, resource-binding admin UI & eval compare mode**:
   - Added `POST /api/v1/agent-runs/{public_id}/tick` and MCP `crm_agent_run` `action: "tick"` (`max_seconds` 1–10, default 5) via `AgentRunRepository::claimRunByPublicId`, `AgentRunService::claimRunByPublicId`, and `AgentRunRunner::runOne`, enabling low-latency execution on shared hosting without waiting for cron. Core route inventory is now 1069 route entries / 1224 method-level operations (148 baseline migrations).
@@ -23,6 +28,11 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
   - Added `--mode=compare` to `upload/api/scripts/agent_decision_eval.php` to compare baseline and candidate evaluation runs safely.
 
 ### Fixed
+- **API clients UX/copy fallback, observability toolbar alignment, numeric ID validation & replay `TypeError`**:
+  - `upload/web/view/template/page/admin_api_clients.php`, `upload/web/assets/js/admin-api-clients.js`, and `upload/web/assets/css/pages.css`: restored `textarea` + `execCommand('copy')` fallback with toast/button feedback in `bindCopy`/`wireTextCopy` (and `data-orig-label` preservation), removed the duplicate `Полный доступ — как у меня` line for full-access clients, wrapped long `.crm-mcp-cli` commands cleanly, and added `data-i18n="admin_api_clients.reveal_root_note"` to `#apcRevealKeyHint`.
+  - `upload/web/assets/css/agent-observability.css` and `upload/web/view/template/page/admin_agent_observability.php`: vertically centered `.crm-observability-toolbar` label and selects with consistent `34px` sizing.
+  - `upload/api/system/library/app.php`: fixed `JsonResponse` named arguments on module idempotent replay (preventing a `TypeError` caught by PHPStan).
+  - `upload/api/system/library/service/TaskService.php` and `ProjectService.php`: hardened strict numeric ID validation (`is_int` / `ctype_digit`) for `assignee_user_id` and `manager_user_id`.
 - **Bulk assignee validation, expired run tick status & observability DOM id**:
   - `upload/api/model/common/UserRepository.php` and `upload/api/system/library/service/TaskBulkService.php`: added `findByIdInOrganization()`, enforced strict non-negative integer parsing (`is_int` / `ctype_digit`, rejecting floats/scientific notation/booleans), active membership checks, and fail-closed rejection for non-root actors without `organization_id` across both numeric and `public_id` assignee fields.
   - `upload/api/system/library/service/AgentRunRunner.php`: report `tick_status: "expired"` (instead of `"busy"`) when a run's `expires_at` has passed.
