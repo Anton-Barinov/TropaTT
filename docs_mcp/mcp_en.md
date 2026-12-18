@@ -14,7 +14,7 @@ TropaTT CRM ships an embedded MCP server — a JSON-RPC 2.0 interface that gives
 | Protocol versions | `2026-07-28` (stateless) and legacy `2025-11-25`, `2025-06-18` |
 | Batch requests | Legacy only (`2025-11-25`, `2025-06-18`) |
 | Notifications | Legacy only |
-| MCP tools | Permission-filtered and module-dependent; see `tools/listToolsets` for live counts |
+| MCP tools | 746 core tools (62 in the default `core` profile); permission-filtered and module-dependent — see `tools/listToolsets` for live counts |
 | MCP resources | 9 (permission-filtered) + 4 entity URI templates (`resources/templates/list`) |
 | MCP prompts | 5 built-in + workspace custom playbooks (`prompts/list`, `prompts/get`) |
 
@@ -248,9 +248,9 @@ The catalog size affects every request: agent clients that register MCP tools in
 
 | Toolset | Tools | Schema size |
 |---------|------:|------------:|
-| `core` (default) | 59 | ~7.6K tokens |
+| `core` (default) | 62 | ~8.0K tokens |
 | `tasks` | 110 | ~11.0K tokens |
-| `projects` | 66 | ~6.0K tokens |
+| `projects` | 67 | ~6.1K tokens |
 | `kb` | 85 | ~6.8K tokens |
 | `people` | 83 | ~7.2K tokens |
 | `time` | 53 | ~4.1K tokens |

@@ -20,12 +20,15 @@ Use only repository documentation that is available to contributors. Never inclu
 
 ## Project Layout
 
-- `api/` — API core, controllers, services, repositories, config, migrations, scripts.
-- `web/` — web UI, installer, page controllers, templates, CSS, JavaScript modules.
-- `modules/` — optional business modules.
-- `.github/` — public issue and pull request templates.
+- `upload/` — the application package copied to the web root:
+  - `upload/api/` — API core, controllers, services, repositories, config, migrations, scripts.
+  - `upload/web/` — web UI, installer, page controllers, templates, CSS, JavaScript modules.
+  - `upload/modules/` — optional business modules (empty in the stock install apart from `.htaccess`).
+- `docs_api/`, `docs_mcp/`, `docs_modules/` — public REST API, MCP and module references (EN/RU/ZH).
+- `README.md`, `SECURITY.md`, `CHANGELOG.md`, `ROADMAP.md` and the other root guides — public project documentation.
+- `.github/` — public issue and pull request templates and CI workflows.
 
-The install package contains the application files needed to run TropaTT. Runtime data and local configuration are managed separately by each installation.
+The install package contains the application files needed to run TropaTT. Runtime data and local configuration are managed separately by each installation. Do not commit `.env`, `*.local.php`, cookies, keys, dumps, runtime storage or private maintainer instructions.
 
 ## Local Setup Overview
 
@@ -58,7 +61,9 @@ Every contribution should consider:
 - sensitive data in logs and error messages;
 - AI provider keys and server-side AI request handling;
 - webhooks and external HTTP calls;
-- installer behavior and environment configuration.
+- installer behavior and environment configuration;
+- MCP tools, OAuth 2.1 scopes/redirect URIs, A2A Agent Card metadata, workspace/owner isolation for memory and experience, moderation of project lessons, custom MCP playbooks and untrusted CRM content;
+- optimistic concurrency: versioned updates must keep `row_version` / `If-Match` enforcement and return structured conflicts instead of silently overwriting changes.
 
 ## Running Checks
 
@@ -77,7 +82,7 @@ The public CI workflows are the source of truth for automated checks available t
 
 ## Documentation
 
-Update public documentation when behavior changes. For API route changes, also check OpenAPI compatibility and generated documentation expectations.
+Update public documentation when behavior changes — including the trilingual `README.md` when product capabilities, metrics or setup steps change, plus `docs_api/api_{en,ru,zh}.md` for REST changes and `docs_mcp/mcp_{en,ru,zh}.md` for MCP tools, prompts, resources or concurrency contracts. Keep `CHANGELOG.md` up to date. For API route changes, also check OpenAPI compatibility and generated documentation expectations.
 
 ### Public CI checks
 

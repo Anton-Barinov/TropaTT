@@ -200,7 +200,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 ## 工具集（配置文件）
 
-完整的 MCP 目录很大（746 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、3 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
+完整的 MCP 目录很大（746 个工具）。为避免在每个代理会话中都加载全部工具，`tools/list` 默认返回精选的 **`core`** 配置文件（62 个工具：个人资料、搜索、仪表盘、通知、活动、8 个 mega-tools、5 个 AgentOS 核心编排工具，以及完整的规范驱动开发工作流：规范、变更、目标、增量和任务）。按领域提供配置文件：
 
 | 配置文件 | 范围 |
 |---------|-------|
@@ -213,7 +213,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `admin` | 设置、缓存、模块、核心更新、运维、API 客户端、Webhook、日志、自定义字段、Intake、导入/导出、回收站、AI 配置与任务 |
 | `modules` | 所有当前已启用的扩展模块所提供的工具 |
 | `module:<vendor.name>` | 指定已启用模块的工具（例如 `module:crm.fixture-connector`） |
-| `all` | 完整的权限可见目录：744 个核心工具 + 所有已启用模块工具（可选） |
+| `all` | 完整的权限可见目录：746 个核心工具 + 所有已启用模块工具（可选） |
 
 通过向 MCP 端点 URL 追加 `?toolset=tasks` 或向 `tools/list` 传递 `"params": {"toolset": "tasks"}` 来请求配置文件；逗号分隔的值构成并集（`?toolset=tasks,projects` 或 `?toolset=core,modules`）。调用 `tools/listToolsets`（或读取 `tropatt://server/toolsets`）可获取机器可读的目录及各配置文件计数，包括动态模块工具集（`module:<name>`）。未分配到任何配置文件的工具仍可按名称调用，并在 `all` 下列出。 `tools/list` 支持标准 MCP cursor 分页：默认每页最多 100 个工具（可通过 `params` 或 query 的 `limit` 1–200 调整），还有更多工具时返回 `nextCursor`（绑定 toolset；无效 cursor 返回 JSON-RPC `-32602`），`_meta` 包含 `io.tropatt/toolCount`、`io.tropatt/offset` 与 `io.tropatt/limit`。`core` 配置文件（62 个工具）通常在一页内返回。
 
@@ -235,9 +235,9 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 
 | 配置文件 | 工具数 | 模式大小 |
 |---------|-------:|----------:|
-| `core`（默认） | 59 | 约 7.6K tokens |
+| `core`（默认） | 62 | 约 8.0K tokens |
 | `tasks` | 110 | 约 11.0K tokens |
-| `projects` | 66 | 约 6.0K tokens |
+| `projects` | 67 | 约 6.1K tokens |
 | `kb` | 85 | 约 6.8K tokens |
 | `people` | 83 | 约 7.2K tokens |
 | `time` | 53 | 约 4.1K tokens |

@@ -4,7 +4,9 @@
 
 **Язык:** **Русский** · [English](api_en.md) · [中文](api_zh.md)
 
-> Последнее обновление: 2026-08-15. Источник данных: `upload/api/config/routes.php` и файлы маршрутов модулей.
+> Последнее обновление: 2026-12-18. Источник данных: `upload/api/config/routes.php` и файлы маршрутов модулей.
+>
+> **Инвентарь маршрутов (2026-12-18):** ядро API: 1051 запись маршрутов (1206 операций method×route; 1190 операций OpenAPI и 16 явных внутренних исключений). Веб: 80 маршрутов. Legacy CRUD-алиасы помечены 🔄 и описаны там, где актуальны.
 
 ## Обзор
 
@@ -176,7 +178,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 ### Оптимистичная блокировка (STORM)
 
-Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, пользователи (`users`), команды/отделы (`teams`/`departments`), комментарии задач (`comments`), организации (`organizations`) и правила повторения (`recurring_rules`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
+Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, `clients`, `counterparties`, `companies`, `contacts`, `users`, команды/отделы (`teams`/`departments`), комментарии задач (`comments`), `organizations`, `recurring_rules`, сохранённые представления (`views`), уроки проектов (`project_lessons`), эпизоды опыта агентов (`agent_experience`) и пользовательские MCP-плейбуки (`agent_playbooks`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version` (для отдельных сущностей используются свои коды конфликта: `SPEC_VERSION_CONFLICT`, `EXPERIENCE_VERSION_CONFLICT`, `LESSON_VERSION_CONFLICT`, `PLAYBOOK_VERSION_CONFLICT`):
 - При получении сущности клиент фиксирует её `row_version` (также возвращается в `meta.row_version` ответа).
 - При отправке изменений (`PATCH` / `PUT`) передаётся `row_version`, его алиас `expected_row_version` или HTTP-заголовок `If-Match: "3"` (weak `W/"3"` допускается).
 - Некорректное/противоречивое предусловие возвращает `400 INVALID_ROW_VERSION`. Если сущность успела измениться другим пользователем, сервер возвращает `409 ROW_VERSION_CONFLICT` (для спецификаций — `409 SPEC_VERSION_CONFLICT`) с `meta.current_row_version`.
