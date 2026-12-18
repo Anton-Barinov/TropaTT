@@ -1433,6 +1433,8 @@ return array (
     'scroll_right' => 'Прокрутить вправо',
     'loading_tasks' => 'Загрузка задач...',
     'empty_column' => 'Нет задач',
+    'unloaded_column' => 'Задачи на следующих страницах',
+    'load_more_column' => 'Загрузить ещё',
     'manager' => 'Менеджер',
     'no_title' => 'Без названия',
     'filters' => 

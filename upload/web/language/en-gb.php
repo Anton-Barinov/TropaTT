@@ -1433,6 +1433,8 @@ return array (
     'scroll_right' => 'Scroll right',
     'loading_tasks' => 'Loading tasks...',
     'empty_column' => 'No tasks',
+    'unloaded_column' => 'More tasks on next pages',
+    'load_more_column' => 'Load more',
     'manager' => 'Manager',
     'no_title' => 'Untitled',
     'filters' => 

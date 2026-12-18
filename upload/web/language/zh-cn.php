@@ -1424,6 +1424,8 @@ return array (
     'scroll_right' => '向右滚动',
     'loading_tasks' => '加载任务中...',
     'empty_column' => '暂无任务',
+    'unloaded_column' => '更多任务在后续页',
+    'load_more_column' => '加载更多',
     'manager' => '负责人',
     'no_title' => '无标题',
     'filters' => 
