@@ -155,7 +155,7 @@ final class ProjectService
         ];
     }
 
-    /** @return array<string,mixed>|'PROJECT_TASK_PREFIX_ALREADY_EXISTS' */
+    /** @return array<string,mixed>|'PROJECT_TASK_PREFIX_ALREADY_EXISTS'|'INVALID_PLANNED_DATES' */
     public function create(array $input, array $actor): array|string
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
@@ -217,7 +217,6 @@ final class ProjectService
             }
         }
         if (isset($plannedDates['planned_start_date'], $plannedDates['planned_end_date'])
-            && $plannedDates['planned_start_date'] !== null && $plannedDates['planned_end_date'] !== null
             && $plannedDates['planned_start_date'] > $plannedDates['planned_end_date']) {
             return 'INVALID_PLANNED_DATES';
         }
@@ -258,14 +257,14 @@ final class ProjectService
                         return 'PROJECT_TASK_PREFIX_ALREADY_EXISTS';
                     }
 
-                    $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix ?? 'PRJ', null) ?? 'PRJ';
+                    $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix, null) ?? 'PRJ';
                 }
             }
 
             $project = $this->projects->findByPublicId($publicId, $organizationId);
             if (is_array($project)) {
                 // Initialize task key counter for this project
-                if ($taskKeyPrefix !== null && $this->keyCounters !== null) {
+                if ($taskKeyPrefix !== '' && $this->keyCounters !== null) {
                     $this->keyCounters->ensureProjectCounter((int)$project['id'], $taskKeyPrefix);
                 }
                 if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
@@ -358,7 +357,7 @@ final class ProjectService
         return isset($project['id']) ? (int)$project['id'] : null;
     }
 
-    /** @return array<string,mixed>|null|'ROW_VERSION_CONFLICT' */
+    /** @return array<string,mixed>|null|'ROW_VERSION_CONFLICT'|'INVALID_PLANNED_DATES' */
     public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
