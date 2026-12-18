@@ -11,6 +11,20 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 - Added a small `focus` toolset, Prometheus and OTLP JSON metric downloads, draft review, and generated HTTP/MCP contract checks.
 
 ### Added
+- **Bounded immediate `tick` for durable runs, resource-binding admin UI & eval compare mode**:
+  - Added `POST /api/v1/agent-runs/{public_id}/tick` and MCP `crm_agent_run` `action: "tick"` (`max_seconds` 1–10, default 5) via `AgentRunRepository::claimRunByPublicId`, `AgentRunService::claimRunByPublicId`, and `AgentRunRunner::runOne`, enabling low-latency execution on shared hosting without waiting for cron. Core route inventory is now 1069 route entries / 1224 method-level operations (148 baseline migrations).
+  - Added resource-binding controls (`bound_resource_type`: None/Project/Task, `bound_resource_public_id`, and binding badge) in `admin_api_clients.php` / `admin-api-clients.js` with EN/RU/ZH localization.
+  - Upgraded `AgentExperienceService::rankSemanticCandidates` to IDF-weighted token matching, character 3-gram cosine similarity, expanded RU/EN dictionary, and a 500-candidate pool (`candidate_count`, `candidates_truncated`).
+  - Added `--mode=compare` to `upload/api/scripts/agent_decision_eval.php` to compare baseline and candidate evaluation runs safely.
+
+### Fixed
+- **Live E2E & adversarial security/reliability hardening**:
+  - `upload/api/system/library/app.php`: pass `$matched['route_name']` and `$matched['params']` (instead of `$matched['pattern']` and `null`) to `ResourceKeyBindingPolicy::allowsRestRoute`.
+  - `upload/api/controller/mcp/McpController.php`: skip `validateToolOutputContract()` only for genuine error responses (`isError` or non-empty `structuredContent.error`), preserving real error codes (e.g. `RESOURCE_KEY_SCOPE_DENIED`, `ROOT_MCP_ACCESS_DENIED`) instead of masking them as `INVALID_OUTPUT` while keeping falsy `error` values validated.
+  - `upload/api/system/library/service/ResourceKeyBindingPolicy.php`: block task-bound keys from passing cross-project `project_public_id`, numeric `project_id` / `task_id` / `workspace_id`, and non-empty array overrides in `hasTamperedTargeting()`.
+  - `upload/api/system/library/service/AgentExperienceService.php`: guard `$exactBonus` with `$queryLower !== ''` so empty queries do not receive a false substring bonus.
+  - `upload/api/system/library/service/AgentRunRunner.php`: treat pre-write rejection codes (`ROW_VERSION_CONFLICT`, `RESOURCE_KEY_SCOPE_DENIED`, `ROOT_MCP_ACCESS_DENIED`) as deterministic failures instead of `unknown_outcome`.
+
 - **Resource-bound API keys, versioned deletes/bulk, local semantic experience search, OTLP trace export & decision evaluator**:
   - Migration `20261218_000014_api_key_resource_binding` adds immutable `bound_resource_type` (`project` | `task`) and `bound_resource_public_id` to `api_keys` (snapshot baseline 148). `ResourceKeyBindingPolicy` enforces strict per-resource allowlists across REST (`app.php`), MCP (`McpController::callToolInner`), and deferred runs (`AgentRunRunner`), preserving bindings across key rotation and failing closed on corrupted binding metadata.
   - Versioned `DELETE` (`TaskService::delete`, `ProjectService::delete`) and strict per-item `row_versions` validation in `TaskBulkService::apply` (pre-validation 400 `INVALID_ROW_VERSION`, 428 `ROW_VERSION_REQUIRED` for API keys, partial-success `ROW_VERSION_CONFLICT` in `skipped`, backward-compatible cookie flows, and localized `PURGE_NOT_SUPPORTED` 403).

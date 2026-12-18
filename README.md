@@ -425,7 +425,7 @@ TropaTT's automation and API are production-grade. Built for teams that need the
 - **API clients and keys** — programmatic access with scoped permissions.
 - **Background jobs** — scheduled and queued for imports, exports, AI workflows.
 - **Module system** — extend business logic without touching core. 19 CLI commands.
-- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1068 core route records / 1223 method-level operations; modules add their own).
+- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1069 core route records / 1224 method-level operations; modules add their own).
 - **Zero Documentation Drift** — release gate strictly enforces 100% parity between routes.php and API documentation.
 - **OpenAPI 3.1 spec** — generated from route config, never out of sync with reality.
 - **Agent-native REST APIs** — structured experience (`/api/v1/agent-experience`), durable multi-step agent runs (`/api/v1/agent-runs`), project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and the A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -580,7 +580,7 @@ No. TropaTT removes vendor-side limits, not physics. Performance depends on PHP 
 Yes. TropaTT is released under the AGPL-3.0 license. You are free to use it commercially for your business, agency, and clients with zero fees.
 
 **API access?**
-Generated REST API endpoints (1068 core route records / 1223 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
+Generated REST API endpoints (1069 core route records / 1224 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
 
 **Can I customize it?**
 Yes. PHP/MySQL stack, modules, REST API, webhooks, workflow rules, custom fields, roles, permissions.
@@ -597,13 +597,13 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 
 | Metric | Value |
 |---|---|
-| API endpoints | 1068 core route records (1223 method-level operations; installed modules add their own routes) |
+| API endpoints | 1069 core route records (1224 method-level operations; installed modules add their own routes) |
 | MCP tools | 747 tools + 9 resources + 5 built-in prompts/workspace custom playbooks — Model Context Protocol server for AI agents (63-tool default `core` profile, including SDD workflow and `crm_get_agent_updates`) |
 | Spec-driven development | Living specifications + change proposals with ADDED/MODIFIED/REMOVED deltas, conflict-safe atomic archive, task checklists, Markdown import/export, web UI, REST API and MCP |
 | Web routes | 80 named routes plus the empty default key |
 | Backend services | `upload/api/system/library/service/` |
 | Repositories | 93 (`upload/api/model/**/*Repository.php`) |
-| Database migrations | 147 baseline migrations in the installer snapshot |
+| Database migrations | 148 baseline migrations in the installer snapshot |
 | Domain modules | 35+ |
 | Optional modules | 33 example modules in `docs_modules/examples/modules/` plus marketplace connectors — incl. 14 migrations from Jira, Trello, Asana, Bitrix24, ClickUp, Todoist, Shtab, Worksection, Confluence, Kaiten, Toggl, ActiveCollab, Notion, Linear; GitHub, GitLab, Slack; Google & Yandex Calendar; WIP limits; draw.io; Raycast; E-Commerce Gateway; corporate mail, public forms, client portal, automation hub, storage and chat integrations. The stock install ships no modules. |
 | E-Commerce Connectors | 11 storefront platforms (optional module) (OpenCart 1.5–4.x, WooCommerce HPOS, Shopify, 1C-Bitrix, InSales, CS-Cart, PrestaShop, Shop-Script, Moguta, Tilda, Magento 2) |
@@ -1067,7 +1067,7 @@ AI-анализ идей · Декомпозиция задач · План на
 - **API-клиенты и ключи** — программный доступ с точечными правами (scopes).
 - **Фоновые задачи** — очереди импорта, экспорта, уведомлений и ИИ-обработки.
 - **Модульная система** — расширение логики без вмешательства в ядро, 19 консольных команд.
-- **Сгенерированные эндпоинты REST API** — 1068 запись маршрутов ядра (1223 операций на уровне методов; модули добавляют свои).
+- **Сгенерированные эндпоинты REST API** — 1069 записей маршрутов ядра (1224 операции на уровне методов; модули добавляют свои).
 - **Контроль документации (Zero Drift)** — строгий гейт CI, гарантирующий 100% соответствие кода и документации.
 - **Спецификация OpenAPI 3.1** — актуальная автогенерируемая схема API.
 - **Агентные REST API** — структурированный опыт (`/api/v1/agent-experience`), длительные многошаговые запуски агентов (`/api/v1/agent-runs`), уроки проектов (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), пользовательские плейбуки (`/api/v1/admin/agent-playbooks`), метаданные OAuth 2.1 и A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -1225,7 +1225,7 @@ TropaTT полностью открыта. Разворачивайте сист
 
 | Метрика | Значение |
 |---|---|
-| API эндпоинты | 1068 запись маршрутов ядра (1223 операций на уровне методов; установленные модули добавляют свои) |
+| API эндпоинты | 1069 записей маршрутов ядра (1224 операции на уровне методов; установленные модули добавляют свои) |
 | MCP инструменты | 747 инструментов + 9 ресурсов + 5 встроенных промптов/пользовательские playbook-промпты — сервер Model Context Protocol для ИИ-агентов (63-инструментальный профиль `core` по умолчанию, включая SDD workflow и `crm_get_agent_updates`) |
 | Spec-driven development | Живые спецификации и предложения изменений с дельтами ADDED/MODIFIED/REMOVED, конфликтобезопасный атомарный архив, задачи, импорт/экспорт Markdown, веб-UI, REST API и MCP |
 | Веб-маршруты | 80 именованных маршрутов и пустой ключ по умолчанию |
@@ -1692,7 +1692,7 @@ TropaTT 具备企业级的自动化与系统集成能力，专为融入复杂的
 - **API 客户端与令牌** — 支持基于 Scope 细粒度权限的第三方系统接入凭证管理。
 - **后台异步调度中心** — 稳定处理大批量数据导入导出、消息队列与 AI 耗时计算。
 - **模块化插件架构** — 保持核心微内核纯净，通过 19 个命令行指令快捷扩展业务逻辑。
-- **标准化 REST API 矩阵** — 核心共 1068 条路由定义（按方法计 1223 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
+- **标准化 REST API 矩阵** — 核心共 1069 条路由定义（按方法计 1224 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
 - **文档零漂移保障机制（Zero Documentation Drift）** — CI 发布门禁严格校验路由代码与技术文档的 100% 同步。
 - **OpenAPI 3.1 规范** — 根据实际路由配置全自动生成机器可读的 OpenAPI 规范定义。
 - **面向智能体的 REST API** — 结构化经验（`/api/v1/agent-experience`）、持久化多步骤代理运行（`/api/v1/agent-runs`）、项目课程（`/api/v1/projects/{project_public_id}/lessons`、`/api/v1/project-lessons/{public_id}`）、自定义 playbook（`/api/v1/admin/agent-playbooks`）、OAuth 2.1 元数据及 A2A Agent Card（`/.well-known/agent-card.json`、`/api/v1/agent-card`）。
@@ -1850,13 +1850,13 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 
 | 核心指标 | 数据详情 |
 |---|---|
-| API 接口规模 | 核心 1068 条路由定义（按方法计 1223 个操作；已安装模块可追加路由） |
+| API 接口规模 | 核心 1069 条路由定义（按方法计 1224 个操作；已安装模块可追加路由） |
 | MCP 智能体工具 | 747 个原生工具 + 9 个数据资源 + 5 个内置提示词/工作空间自定义 playbook —— 面向自主 AI 代理的标准通信底座（默认 `core` 配置文件 63 个工具，含 SDD 工作流与 `crm_get_agent_updates`） |
 | 规范驱动开发 | 活跃规范与变更提案、ADDED/MODIFIED/REMOVED 需求增量、冲突安全原子归档、任务清单、Markdown 导入导出、Web UI、REST API 与 MCP |
 | Web 前端路由 | 80 个命名路由及一个空的默认键 |
 | 后端业务服务 | `upload/api/system/library/service/` |
 | 数据仓储类 | `upload/api/model/` 下有 93 个 `*Repository.php` 文件 |
-| 数据库迁移 | 安装器快照中的 147 个基础迁移 |
+| 数据库迁移 | 安装器快照中的 148 个基础迁移 |
 | 业务领域模块 | 35+ 个领域划分 |
 | 可选模块 | `docs_modules/examples/modules/` 中的 33 个示例模块及市场连接器 —— 含 14 个迁移模块（Jira、Trello、Asana、Bitrix24、ClickUp、Todoist、Shtab、Worksection、Confluence、Kaiten、Toggl、ActiveCollab、Notion、Linear）；GitHub、GitLab、Slack；Google 与 Yandex 日历；WIP 看板流控；draw.io；Raycast；电商网关；企业邮箱、公开表单、客户门户、自动化中枢、存储与聊天集成。标准安装不附带任何模块。 |
 | 电商 CMS 连接器 | 11 大主流独立站（可选模块）（OpenCart 1.5–4.x、1C-Bitrix、WooCommerce HPOS、InSales、CS-Cart、PrestaShop、Shop-Script、Moguta、Tilda、Shopify、Magento 2） |

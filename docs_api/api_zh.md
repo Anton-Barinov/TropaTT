@@ -10,7 +10,7 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1068 条路由定义（按方法计 1223 个 method×route 操作；生成 1207 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 个命名路由和一个空的默认键。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1069 条路由定义（按方法计 1224 个 method×route 操作；生成 1208 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 个命名路由和一个空的默认键。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -689,6 +689,7 @@ Authorization: Bearer <token>
 | GET | `/api/v1/agent-runs/{public_id}` | 运行详情 | 是 | self | 所有者可看运行/步骤元数据及解密结果（不含原始参数） |
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | 取消运行 | 是 | self | `row_version` / `If-Match`；立即取消未完成步骤 |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | 重试失败/已取消运行 | 是 | self | `row_version` / `If-Match`；保留已完成步骤并重排其余步骤 |
+| POST | `/api/v1/agent-runs/{public_id}/tick` | 有界即时运行步进 | 是 | self | 在 `max_seconds`（1–10，默认 5）内同步推进待执行步骤，降低共享主机延迟 |
 
 ### 代理经验
 
