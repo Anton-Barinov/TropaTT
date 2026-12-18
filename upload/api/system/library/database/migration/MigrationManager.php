@@ -162,6 +162,7 @@ final class MigrationManager
             new ProjectLessonMigration(),
             new RecurringOrganizationRowVersionMigration(),
             new UserRowVersionMigration(),
+            new ProjectLessonSourceExperienceMigration(),
         ];
     }
 

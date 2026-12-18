@@ -16,6 +16,8 @@ return [
     'not_found' => '项目课程未找到。',
     'access_denied' => '访问被拒绝。',
     'moderator_required' => '只有项目审核人可以审核课程。',
+    'source_experience_not_found' => '未找到关联的经验条目，或该条目不属于当前用户。',
+    'source_experience_forbidden' => '只有课程作者可以更改关联的经验条目。',
     'invalid_state' => '该课程当前不在审核中。',
     'operation_failed' => '项目课程操作失败。',
 ];

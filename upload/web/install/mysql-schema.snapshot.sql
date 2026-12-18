@@ -3971,6 +3971,7 @@ CREATE TABLE IF NOT EXISTS `project_lessons` (
   `lesson` text NOT NULL,
   `tags_json` mediumtext DEFAULT NULL,
   `transfer_key` varchar(160) NOT NULL DEFAULT '',
+  `source_experience_public_id` varchar(64) DEFAULT NULL,
   `status` varchar(16) NOT NULL DEFAULT 'pending',
   `proposed_by_user_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `reviewed_by_user_id` bigint(20) unsigned DEFAULT NULL,
@@ -4206,7 +4207,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW()),
 ('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW()),
 ('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW()),
-('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW());
+('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW()),
+('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW());
 
 
 -- Baseline core permissions

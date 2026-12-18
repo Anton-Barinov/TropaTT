@@ -5,6 +5,20 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'project-lesson-source-experience',
+            'since' => '2026-12-18',
+            'title' => 'Link project lessons to personal experience episodes',
+            'summary' => 'project_lessons now has an optional source_experience_public_id linking a lesson to its author personal experience episode in the same workspace. crm_project_lesson propose/update and the REST project-lesson endpoints accept the field; ownership is verified server-side, only the lesson author can change or clear it (moderators cannot), and invalid or foreign ids return 422 LESSON_SOURCE_EXPERIENCE_NOT_FOUND. The Agent experience detail links to a prefilled project-lesson proposal and the lesson editor can unlink the source.',
+            'for_agents' => 'When proposing a project lesson from a personal experience episode, pass source_experience_public_id (exp_...) from crm_agent_experience/crm_agent_memory. Only use an episode owned by the same actor in the active workspace; never set another user id. On LESSON_SOURCE_EXPERIENCE_NOT_FOUND or LESSON_SOURCE_FORBIDDEN drop the link or ask the lesson author, then pass row_version when updating.',
+            'permission' => 'project.view',
+            'write_permission' => 'project.manage',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_project_lesson',
+                'crm_agent_experience',
+            ],
+        ],
+        [
             'id' => 'optimistic-locking-users',
             'since' => '2026-12-18',
             'title' => 'Strict optimistic locking for users',

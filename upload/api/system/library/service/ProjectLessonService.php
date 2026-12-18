@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\System\Library\Service;
 
+use Api\Model\Agent\AgentExperienceRepository;
 use Api\Model\Agent\ProjectLessonRepository;
 use Api\System\Library\Logger\JsonLogger;
 use InvalidArgumentException;
@@ -34,6 +35,7 @@ final class ProjectLessonService
         private readonly ProjectService $projects,
         private readonly JsonLogger $logger,
         private readonly string $requestId,
+        private readonly ?AgentExperienceRepository $experience = null,
     ) {
     }
 
@@ -127,6 +129,10 @@ final class ProjectLessonService
 
         try {
             $fields = $this->normalizeCreateFields($input);
+            $sourceExperienceId = $this->normalizeSourceExperienceId($input['source_experience_public_id'] ?? null);
+            if ($sourceExperienceId !== null) {
+                $this->assertSourceExperienceOwned($sourceExperienceId, $organizationId, $actorId);
+            }
             $now = gmdate('Y-m-d H:i:s');
             $publicId = 'pls_' . bin2hex(random_bytes(8));
             $this->repo->insert([
@@ -138,6 +144,7 @@ final class ProjectLessonService
                 'lesson' => $fields['lesson'],
                 'tags_json' => $fields['tags_json'],
                 'transfer_key' => $fields['transfer_key'],
+                'source_experience_public_id' => $sourceExperienceId,
                 'status' => 'pending',
                 'proposed_by_user_id' => $actorId,
                 'created_at' => $now,
@@ -194,6 +201,22 @@ final class ProjectLessonService
 
         try {
             $fields = $this->normalizeUpdateFields($input);
+            if (array_key_exists('source_experience_public_id', $fields)) {
+                $existingSource = ($row['source_experience_public_id'] ?? null) !== null && $row['source_experience_public_id'] !== ''
+                    ? (string)$row['source_experience_public_id']
+                    : null;
+                $newSource = $fields['source_experience_public_id'];
+                if (!$isAuthor) {
+                    if ($newSource !== $existingSource) {
+                        return ['error' => 'LESSON_SOURCE_FORBIDDEN'];
+                    }
+                    unset($fields['source_experience_public_id']);
+                } elseif ($newSource === $existingSource) {
+                    unset($fields['source_experience_public_id']);
+                } elseif ($newSource !== null) {
+                    $this->assertSourceExperienceOwned($newSource, $organizationId, $actorId);
+                }
+            }
             if ($fields === []) {
                 return ['error' => 'INVALID_LESSON_UPDATE'];
             }
@@ -468,6 +491,9 @@ final class ProjectLessonService
         if (array_key_exists('transfer_key', $input)) {
             $fields['transfer_key'] = $this->normalizeTransferKey($input['transfer_key']);
         }
+        if (array_key_exists('source_experience_public_id', $input)) {
+            $fields['source_experience_public_id'] = $this->normalizeSourceExperienceId($input['source_experience_public_id']);
+        }
         return $fields;
     }
 
@@ -631,6 +657,32 @@ final class ProjectLessonService
         return $note;
     }
 
+    private function normalizeSourceExperienceId(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('INVALID_LESSON_SOURCE_EXPERIENCE');
+        }
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/\Aexp_[A-Za-z0-9]{1,60}\z/', $value) !== 1) {
+            throw new InvalidArgumentException('INVALID_LESSON_SOURCE_EXPERIENCE');
+        }
+        return $value;
+    }
+
+    private function assertSourceExperienceOwned(string $sourceId, int $organizationId, int $actorId): void
+    {
+        if ($this->experience === null
+            || $this->experience->findByPublicId($organizationId, $actorId, $sourceId) === null) {
+            throw new InvalidArgumentException('LESSON_SOURCE_EXPERIENCE_NOT_FOUND');
+        }
+    }
+
     private function validPublicId(string $publicId): bool
     {
         return preg_match('/\Apls_[A-Za-z0-9]{1,60}\z/', $publicId) === 1;
@@ -669,6 +721,9 @@ final class ProjectLessonService
             'lesson' => (string)($row['lesson'] ?? ''),
             'tags' => $tags,
             'transfer_key' => $transferKey !== '' ? $transferKey : null,
+            'source_experience_public_id' => ($row['source_experience_public_id'] ?? null) !== null && $row['source_experience_public_id'] !== ''
+                ? (string)$row['source_experience_public_id']
+                : null,
             'status' => $status,
             'proposed_by_user_public_id' => (string)($row['proposed_by_user_public_id'] ?? ''),
             'proposed_by_name' => (string)($row['proposed_by_name'] ?? ''),
