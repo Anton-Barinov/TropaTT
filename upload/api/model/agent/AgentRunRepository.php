@@ -246,6 +246,62 @@ final class AgentRunRepository
         return null;
     }
 
+    /**
+     * Atomically claim one specific run owned by the caller (or any run for root)
+     * for an immediate bounded tick without waiting for cron.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function claimRunByPublicId(
+        string $publicId,
+        int $organizationId,
+        int $ownerUserId,
+        bool $isRoot,
+        string $now,
+        string $leaseUntil
+    ): ?array {
+        if ($publicId === '') {
+            return null;
+        }
+        if (!$isRoot && ($organizationId <= 0 || $ownerUserId <= 0)) {
+            return null;
+        }
+        try {
+            $claimToken = bin2hex(random_bytes(16));
+            $sql = "UPDATE agent_runs
+                    SET status = 'running', claim_token = :claim_token, lease_expires_at = :lease_until,
+                        started_at = COALESCE(started_at, :started_at), updated_at = :updated_at,
+                        attempts = attempts + 1, row_version = row_version + 1
+                    WHERE public_id = :public_id
+                      AND expires_at > :now_update
+                      AND (status IN ('pending', 'waiting_approval')
+                           OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at < :stale)))";
+            $params = [
+                ':claim_token' => $claimToken,
+                ':lease_until' => $leaseUntil,
+                ':started_at' => $now,
+                ':updated_at' => $now,
+                ':public_id' => $publicId,
+                ':now_update' => $now,
+                ':stale' => $now,
+            ];
+            if (!$isRoot) {
+                $sql .= ' AND organization_id = :organization_id AND actor_user_id = :actor_user_id';
+                $params[':organization_id'] = $organizationId;
+                $params[':actor_user_id'] = $ownerUserId;
+            }
+            $update = $this->pdo->prepare($sql);
+            $update->execute($params);
+            if ($update->rowCount() !== 1) {
+                return null;
+            }
+            $row = $this->findRunByPublicId($publicId, $isRoot ? null : $organizationId);
+            return ($row !== null && ($row['claim_token'] ?? '') === $claimToken) ? $row : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** @param array<string,mixed> $fields */
     public function updateRunWithClaim(int $id, string $claimToken, array $fields): bool
     {

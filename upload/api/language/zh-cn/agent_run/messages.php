@@ -15,4 +15,5 @@ return [
     'finalized' => '该运行已结束。',
     'not_retryable' => '只能重试失败或已取消的运行。',
     'operation_failed' => '代理运行操作失败。',
+    'ticked' => '代理运行步进已处理。',
 ];

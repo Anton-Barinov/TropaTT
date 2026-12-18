@@ -5105,10 +5105,11 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_run',
-            'Durable multi-step agent runs executed by bounded cron workers on shared hosting. Create a run with an ordered list of tool steps (1-20); each step executes as the submitting actor with fresh RBAC/workspace checks, encrypted arguments/results, per-step attempts/retry backoff, cancellation and human approval gates for destructive/outbound or explicitly gated steps. Actions: create, get, list, cancel (requires row_version), retry (requires row_version). Approval reviewers must be other active users in the workspace; never include secrets in step arguments or titles.',
+            'Durable multi-step agent runs executed by bounded cron workers (or immediately via tick) on shared hosting. Create a run with an ordered list of tool steps (1-20); each step executes as the submitting actor with fresh RBAC/workspace checks, encrypted arguments/results, per-step attempts/retry backoff, cancellation and human approval gates for destructive/outbound or explicitly gated steps. Actions: create, get, list, tick (bounded immediate execution, max 10s), cancel (requires row_version), retry (requires row_version). Approval reviewers must be other active users in the workspace; never include secrets in step arguments or titles.',
             [
-                'action' => ['type' => 'string', 'enum' => ['create', 'get', 'list', 'cancel', 'retry']],
-                'public_id' => ['type' => 'string', 'pattern' => '^agr_[A-Za-z0-9]{1,60}$', 'description' => 'Run public id (agr_...) for get/cancel/retry.'],
+                'action' => ['type' => 'string', 'enum' => ['create', 'get', 'list', 'tick', 'cancel', 'retry']],
+                'public_id' => ['type' => 'string', 'pattern' => '^agr_[A-Za-z0-9]{1,60}$', 'description' => 'Run public id (agr_...) for get/tick/cancel/retry.'],
+                'max_seconds' => ['type' => 'number', 'minimum' => 1, 'maximum' => 10, 'default' => 5, 'description' => 'Optional execution time budget (1-10s) for tick action.'],
                 'title' => ['type' => 'string', 'maxLength' => 200, 'description' => 'Run title (required for create).'],
                 'steps' => [
                     'type' => 'array', 'minItems' => 1, 'maxItems' => 20,
@@ -10235,6 +10236,18 @@ $tools[] = $this->tool(
             $limit = isset($arguments['limit']) ? max(1, min(100, (int)$arguments['limit'])) : 20;
             $page = isset($arguments['page']) ? max(1, (int)$arguments['page']) : 1;
             return $service->list($actor, $filters, $limit, ($page - 1) * $limit);
+        }
+        if ($action === 'tick') {
+            $publicId = trim((string)($arguments['public_id'] ?? ''));
+            if ($publicId === '') {
+                return ['error' => 'public_id is required.'];
+            }
+            $maxSeconds = isset($arguments['max_seconds']) && is_numeric($arguments['max_seconds'])
+                ? max(1.0, min(10.0, (float)$arguments['max_seconds']))
+                : 5.0;
+            /** @var \Api\System\Library\Service\AgentRunRunner $runner */
+            $runner = $this->container->get('service.agent_run_runner');
+            return $runner->runOne($this->container, $publicId, $actor, $maxSeconds);
         }
         if ($action === 'cancel' || $action === 'retry') {
             $publicId = trim((string)($arguments['public_id'] ?? ''));

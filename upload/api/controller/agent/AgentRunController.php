@@ -112,6 +112,36 @@ final class AgentRunController extends BaseController
         return $this->mutateRun($params, 'retry');
     }
 
+    public function tick(array $params): JsonResponse
+    {
+        $actor = $this->authenticatedActor();
+        if ($actor instanceof JsonResponse) {
+            return $actor;
+        }
+        $input = $this->request()->allInput();
+        $maxSeconds = isset($input['max_seconds']) && is_numeric($input['max_seconds'])
+            ? max(1.0, min(10.0, (float)$input['max_seconds']))
+            : 5.0;
+        $publicId = (string)($params['public_id'] ?? '');
+        /** @var \Api\System\Library\Service\AgentRunRunner $runner */
+        $runner = $this->container->get('service.agent_run_runner');
+        $result = $runner->runOne($this->container, $publicId, $actor, $maxSeconds);
+        if (isset($result['error'])) {
+            return $this->serviceError($result);
+        }
+        $run = $result['run'] ?? null;
+        return $this->success(
+            'AGENT_RUN_TICKED',
+            $this->t('agent_run/messages.ticked', 'Agent run tick processed.'),
+            [
+                'tick_status' => (string)($result['tick_status'] ?? 'processed'),
+                'run' => $run,
+            ],
+            200,
+            ['row_version' => (int)($run['row_version'] ?? 1)]
+        );
+    }
+
     private function mutateRun(array $params, string $action): JsonResponse
     {
         $actor = $this->authenticatedActor();

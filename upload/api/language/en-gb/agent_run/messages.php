@@ -15,4 +15,5 @@ return [
     'finalized' => 'The run is already finalized.',
     'not_retryable' => 'Only failed or cancelled runs can be retried.',
     'operation_failed' => 'Agent run operation failed.',
+    'ticked' => 'Agent run tick processed.',
 ];
