@@ -55,6 +55,47 @@ try {
 
     $safety = new McpSafetyPolicyService($policyConfig);
 
+    // 0. Agent-hardened defaults: mandatory preconditions and approvals cannot
+    //    be disabled via config/env, root MCP is denied by default, and
+    //    outbound/export actions require human approval.
+    $check(($policyConfig['concurrency']['enabled'] ?? false) === true, 'strict MCP concurrency must be enabled unconditionally');
+    $check(($policyConfig['approvals']['enabled'] ?? false) === true, 'MCP approvals must be enabled unconditionally');
+    $approvalsConfig = (array)($policyConfig['approvals'] ?? []);
+    $outboundTools = array_values(array_map('strval', (array)($approvalsConfig['outbound_tools'] ?? [])));
+    $outboundMega = array_values(array_map('strval', (array)($approvalsConfig['outbound_mega_actions'] ?? [])));
+    $check($outboundTools !== [] && $outboundMega !== [], 'outbound/export approval lists must not be empty');
+    foreach ([
+        ['crm_create_webhook', []],
+        ['crm_update_webhook', []],
+        ['crm_test_webhook', []],
+        ['crm_create_export_job', []],
+        ['crm_download_export_job', []],
+        ['crm_export_knowledge_all', []],
+        ['crm_export_spec', []],
+        ['crm_invite_external_user', []],
+        ['crm_admin', ['action' => 'create_webhook']],
+        ['crm_admin', ['action' => 'create_export_job']],
+        ['crm_knowledge', ['action' => 'export_all']],
+        ['crm_crm', ['action' => 'invite_external_user']],
+    ] as [$tool, $args]) {
+        $label = $tool . (($args['action'] ?? '') !== '' ? '/' . $args['action'] : '');
+        $check($safety->requiresApproval($tool, $args) === true, 'outbound/export action must require approval: ' . $label);
+        $properties = (array)($schemas[$tool]['properties'] ?? []);
+        $check(isset($properties['dry_run'], $properties['approval_public_id']), 'outbound/export action schema must expose dry_run and approval_public_id: ' . $label);
+    }
+    $rootContainer = new Container();
+    $rootContainer->set('auth_user', ['user' => ['id' => 1, 'public_id' => 'usr_contract_root', 'is_root' => true]]);
+    $rootContainer->set('request', new \Api\System\Library\Http\Request('POST', '/api/index.php', '/api/index.php', ['route' => 'api/v1/mcp'], [], [], [], ['HTTP_HOST' => 'localhost'], [], '{}', 'contract-root', 'contract-root', 'en-gb'));
+    putenv('CRM_MCP_DENY_ROOT');
+    $rootController = new McpController($rootContainer);
+    $rootDenied = (new ReflectionMethod($rootController, 'mcpRootAccessDenied'))->invoke($rootController);
+    $check($rootDenied === true, 'root/platform credentials must be denied on MCP by default');
+    $healthService = new \Api\System\Library\Service\AgentConfigHealthService(null, $policyConfig, $contract);
+    $health = $healthService->report();
+    $check(($health['checks']['root_mcp_denied_by_default']['ok'] ?? false) === true, 'config health must confirm root MCP deny default');
+    $check(($health['checks']['strict_mcp_preconditions']['ok'] ?? false) === true, 'config health must confirm strict MCP preconditions');
+    $check(($health['checks']['outbound_export_approvals']['ok'] ?? false) === true, 'config health must confirm outbound/export approvals');
+
     // 1. Every concurrency policy entry must be a real tool with both
     //    row_version schema fields and an active 428 precondition gate.
     foreach ($policyTools as $tool => $entry) {

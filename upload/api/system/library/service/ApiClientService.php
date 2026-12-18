@@ -13,6 +13,32 @@ use Api\System\Library\Support\Ulid;
 
 final class ApiClientService
 {
+    /** Safe default permission preset for new API clients/keys. */
+    public const DEFAULT_SCOPE_PRESET = 'read_only';
+
+    /**
+     * Named scope presets exposed to the admin UI and API documentation.
+     * `full` is never applied implicitly: callers must send `full_access=true`
+     * (or request scopes explicitly) to create an unrestricted credential.
+     *
+     * @var array<string, list<string>>
+     */
+    public const SCOPE_PRESETS = [
+        'read_only' => [
+            'client.view', 'company.view', 'contact.view', 'counterparty.view',
+            'idea.view', 'intake.view', 'knowledge.view', 'project.view',
+            'spec.view', 'task.view',
+        ],
+        'agent_core' => [
+            'chat.use', 'client.view', 'company.view', 'contact.view',
+            'counterparty.view', 'idea.manage', 'idea.view', 'intake.create',
+            'intake.view', 'knowledge.create', 'knowledge.edit', 'knowledge.view',
+            'project.manage', 'project.view', 'spec.manage', 'spec.view',
+            'task.manage', 'task.view',
+        ],
+        'full' => ['*'],
+    ];
+
     public function __construct(
         private readonly ApiClientRepository $repository,
         private readonly TokenManager $tokens,
@@ -174,7 +200,7 @@ final class ApiClientService
         if (array_key_exists('is_active', $input)) {
             $set['is_active'] = (int)(((string)$input['is_active'] === '1' || (string)$input['is_active'] === 'true') ? 1 : 0);
         }
-        if (array_key_exists('scopes', $input)) {
+        if (array_key_exists('scopes', $input) || array_key_exists('full_access', $input)) {
             $scopeResult = $this->resolveStoredScopes($input, $actor, []);
             if (!$scopeResult['ok']) {
                 return $scopeResult;
@@ -352,9 +378,13 @@ final class ApiClientService
         $this->repository->revokeKey($keyPublicId, $now);
 
         $currentScopes = is_array($current['scopes'] ?? null) ? $current['scopes'] : [];
-        $scopes = array_key_exists('scopes', $input)
-            ? $this->normalizeScopes($input['scopes'])
-            : $currentScopes;
+        if ($this->truthy($input['full_access'] ?? false)) {
+            $scopes = [];
+        } elseif (array_key_exists('scopes', $input)) {
+            $scopes = array_values(array_filter($this->normalizeScopes($input['scopes']), static fn(string $c): bool => $c !== '*'));
+        } else {
+            $scopes = $currentScopes;
+        }
 
         $plain = 'apk_' . $this->tokens->generate(32);
         $newPublicId = Ulid::generate('apk');
@@ -582,6 +612,8 @@ final class ApiClientService
             'ok' => true,
             'catalog' => $catalog,
             'grantable_codes' => array_values(array_unique($grantable)),
+            'presets' => self::SCOPE_PRESETS,
+            'default_preset' => self::DEFAULT_SCOPE_PRESET,
         ];
     }
 
@@ -603,14 +635,24 @@ final class ApiClientService
      */
     private function resolveStoredScopes(array $input, array $actor, array $clientScopes): array
     {
+        $expiresAt = $this->normalizeExpiresAt($input['expires_at'] ?? ($input['key_expires_at'] ?? null));
         $requested = $this->normalizeScopes($input['scopes'] ?? []);
+        $fullAccess = $this->truthy($input['full_access'] ?? false)
+            || in_array('*', $requested, true);
 
+        if ($fullAccess) {
+            return ['ok' => true, 'scopes' => [], 'expires_at' => $expiresAt];
+        }
+
+        // Agent-hardened default: a newly created client/key without explicit
+        // scopes gets the read-only preset scoped to the creator's own rights
+        // (and to the owning client's allowed scopes). Unrestricted access now
+        // requires full_access=true or explicit ['*'].
         if ($requested === []) {
-            return [
-                'ok' => true,
-                'scopes' => [],
-                'expires_at' => $this->normalizeExpiresAt($input['expires_at'] ?? ($input['key_expires_at'] ?? null)),
-            ];
+            $requested = $this->defaultScopes($actor, $clientScopes);
+            if ($requested === []) {
+                return ['ok' => false, 'code' => 'SCOPES_REQUIRED'];
+            }
         }
 
         // The actor's own ceiling: never store a scope the creator cannot use.
@@ -636,8 +678,39 @@ final class ApiClientService
         return [
             'ok' => true,
             'scopes' => $requested,
-            'expires_at' => $this->normalizeExpiresAt($input['expires_at'] ?? ($input['key_expires_at'] ?? null)),
+            'expires_at' => $expiresAt,
         ];
+    }
+
+    /** @param array<int,string> $clientScopes @return list<string> */
+    private function defaultScopes(array $actor, array $clientScopes): array
+    {
+        $preset = self::SCOPE_PRESETS[self::DEFAULT_SCOPE_PRESET];
+        $allowed = $this->actorPermissionCodes($actor);
+        $candidates = $preset;
+        if ($clientScopes !== []) {
+            $candidates = array_values(array_intersect($candidates, $clientScopes));
+            if ($candidates === []) {
+                $candidates = $clientScopes;
+            }
+        }
+        if ($allowed !== ['*']) {
+            $candidates = array_values(array_intersect($candidates, $allowed));
+            if ($candidates === []) {
+                $candidates = $allowed;
+            }
+        }
+        $candidates = array_values(array_unique(array_filter($candidates, static fn(string $c): bool => $c !== '*')));
+        sort($candidates);
+        return $candidates;
+    }
+
+    private function truthy(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        return in_array(strtolower(trim((string)$value)), ['1', 'true', 'yes', 'on'], true);
     }
 
     /**

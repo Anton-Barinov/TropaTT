@@ -3,9 +3,10 @@
  * Auto-initializes on pages with data-page="admin-api-clients".
  *
  * Model: a client (integration application) holds several API keys. Keys carry
- * a name, an optional expiry and a scope allow-list. When scopes are empty the
- * key inherits the rights of the account it is bound to; explicit scopes can
- * only narrow the creator's own permissions (enforced server-side).
+ * a name, an optional expiry and a scope allow-list. New clients/keys default
+ * to the read-only scope preset; explicit scopes can only narrow the creator's
+ * own permissions, while full access must be selected explicitly. All rules
+ * are enforced server-side.
  */
 window.CRM = window.CRM || {};
 window.CRM.adminApiClients = (function () {
@@ -18,6 +19,8 @@ window.CRM.adminApiClients = (function () {
     keys: [],
     catalog: [],
     grantableCodes: [],
+    presets: {},
+    defaultPreset: 'read_only',
     loaded: false,
     initialized: false
   };
@@ -151,10 +154,14 @@ window.CRM.adminApiClients = (function () {
         var data = envelope && envelope.data ? envelope.data : {};
         state.catalog = Array.isArray(data.catalog) ? data.catalog : [];
         state.grantableCodes = Array.isArray(data.grantable_codes) ? data.grantable_codes : [];
+        state.presets = data.presets && typeof data.presets === 'object' ? data.presets : {};
+        state.defaultPreset = String(data.default_preset || 'read_only');
       })
       .catch(function () {
         state.catalog = [];
         state.grantableCodes = [];
+        state.presets = {};
+        state.defaultPreset = 'read_only';
       });
   }
 
@@ -416,6 +423,17 @@ window.CRM.adminApiClients = (function () {
     });
   }
 
+  function defaultPresetCodes() {
+    var preset = Array.isArray(state.presets[state.defaultPreset])
+      ? state.presets[state.defaultPreset]
+      : ['task.view', 'project.view', 'knowledge.view', 'client.view', 'company.view', 'contact.view', 'counterparty.view', 'idea.view', 'spec.view'];
+    if (!state.grantableCodes.length) return preset.slice();
+    var grantableSet = {};
+    state.grantableCodes.forEach(function (c) { grantableSet[String(c)] = true; });
+    var result = preset.filter(function (c) { return grantableSet[String(c)] === true; });
+    return result.length ? result : state.grantableCodes.slice();
+  }
+
   function renderScopePicker(containerId, checkedCodes, options) {
     var container = document.getElementById(containerId);
     if (!container) return;
@@ -521,9 +539,9 @@ window.CRM.adminApiClients = (function () {
     if (form) form.querySelector('[name="is_active"]').value = '1';
     if (modalTitle) modalTitle.textContent = t('admin_api_clients.modal_client_create', 'Новый клиент');
     var fullBox = document.getElementById('apcClientFullAccess');
-    if (fullBox) fullBox.checked = true;
+    if (fullBox) fullBox.checked = false;
     toggleClientScopeBlock();
-    renderScopePicker('apcClientScopesBlock', state.grantableCodes, {});
+    renderScopePicker('apcClientScopesBlock', defaultPresetCodes(), {});
     var modalEl = document.getElementById('apcClientModal');
     if (modalEl) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
@@ -572,12 +590,14 @@ window.CRM.adminApiClients = (function () {
     var publicId = String((form.querySelector('[name="public_id"]') || {}).value || '').trim();
     var isActive = String((form.querySelector('[name="is_active"]') || {}).value || '1');
     var fullBox = document.getElementById('apcClientFullAccess');
-    var scopes = (fullBox && fullBox.checked === true) ? [] : readScopePicker('apcClientScopesBlock');
+    var fullAccess = Boolean(fullBox && fullBox.checked === true);
+    var scopes = fullAccess ? [] : readScopePicker('apcClientScopesBlock');
     return {
       public_id: publicId,
       title: title,
       is_active: isActive === '1' ? 1 : 0,
-      scopes: scopes
+      scopes: scopes,
+      full_access: fullAccess
     };
   }
 
@@ -635,10 +655,10 @@ window.CRM.adminApiClients = (function () {
     if (ttlSelect) ttlSelect.value = '90';
     toggleKeyExpiry();
     var fullBox = document.getElementById('apcKeyFullAccess');
-    if (fullBox) fullBox.checked = true;
+    if (fullBox) fullBox.checked = false;
     toggleKeyScopeBlock();
     var ceiling = Array.isArray(client.scopes) && client.scopes.length ? client.scopes : [];
-    renderScopePicker('apcKeyScopesBlock', ceiling.length ? ceiling : state.grantableCodes, { ceiling: ceiling });
+    renderScopePicker('apcKeyScopesBlock', defaultPresetCodes(), { ceiling: ceiling });
     var modalEl = document.getElementById('apcKeyModal');
     if (modalEl) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
@@ -658,7 +678,7 @@ window.CRM.adminApiClients = (function () {
     if (fullBox.checked !== true) {
       var client = state.selectedClient || {};
       var ceiling = Array.isArray(client.scopes) && client.scopes.length ? client.scopes : [];
-      renderScopePicker('apcKeyScopesBlock', ceiling.length ? ceiling : state.grantableCodes, { ceiling: ceiling });
+      renderScopePicker('apcKeyScopesBlock', defaultPresetCodes(), { ceiling: ceiling });
     }
   }
 
@@ -698,11 +718,11 @@ window.CRM.adminApiClients = (function () {
     var clientId = String(client.public_id || '').trim();
     var name = String((form.querySelector('[name="name"]') || {}).value || '').trim();
     var fullBox = document.getElementById('apcKeyFullAccess');
-    var ceiling = Array.isArray(client.scopes) && client.scopes.length ? client.scopes : [];
-    var scopes = (fullBox && fullBox.checked === true) ? [] : readScopePicker('apcKeyScopesBlock');
+    var fullAccess = Boolean(fullBox && fullBox.checked === true);
+    var scopes = fullAccess ? [] : readScopePicker('apcKeyScopesBlock');
     var expiresAt = computeExpiresAt();
     if (expiresAt === null) return;
-    var body = { name: name, scopes: scopes };
+    var body = { name: name, scopes: scopes, full_access: fullAccess };
     if (expiresAt) body.expires_at = expiresAt;
     var submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;

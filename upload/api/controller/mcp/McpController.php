@@ -1926,11 +1926,12 @@ MD;
             $tools[] = $this->tool('crm_delete_working_hours', 'Delete working hours rule.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_create_api_client', 'Create an API client application. Permission codes (scopes) default to the creator\'s own permissions and are never granted beyond them.', [
+            $tools[] = $this->tool('crm_create_api_client', 'Create an API client application. New clients and keys default to the read-only scope preset scoped to the creator\'s own rights; unrestricted access requires full_access=true. Scopes can never be granted beyond the creator.', [
                 'name' => ['type' => 'string'],
                 'description' => ['type' => 'string'],
                 'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
-                'scopes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional permission-code allow-list. Leave empty to inherit the creator\'s own permissions.'],
+                'scopes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional permission-code allow-list. When omitted, the read-only preset scoped to the creator\'s rights is used (never unrestricted).'],
+                'full_access' => ['type' => 'boolean', 'description' => 'Explicitly request an unrestricted client/key (legacy full-access behaviour). Default false.'],
                 'key_name' => ['type' => 'string', 'description' => 'Name for the auto-issued first key.'],
                 'key_expires_at' => ['type' => 'string', 'description' => 'Expiry for the auto-issued first key (SQL or ISO datetime).'],
             ], ['name']);
@@ -1940,16 +1941,18 @@ MD;
                 'description' => ['type' => 'string'],
                 'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
                 'scopes' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'full_access' => ['type' => 'boolean', 'description' => 'Set true to explicitly remove scope restrictions (requires api_client.manage).'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_delete_api_client', 'Delete an API client.', [
                 'public_id' => ['type' => 'string'],
                 'revoke_keys' => ['type' => 'boolean'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_issue_api_client_key', 'Issue a new API key for a client. The plain key is returned exactly once. Scopes default to the client\'s allow-list (or the creator\'s permissions) and never exceed the creator.', [
+            $tools[] = $this->tool('crm_issue_api_client_key', 'Issue a new API key for a client. The plain key is returned exactly once. Scopes default to the read-only preset narrowed by the client allow-list and the creator\'s rights; unrestricted access requires full_access=true.', [
                 'client_public_id' => ['type' => 'string'],
                 'name' => ['type' => 'string'],
                 'label' => ['type' => 'string', 'description' => 'Deprecated alias for name.'],
                 'scopes' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'full_access' => ['type' => 'boolean', 'description' => 'Explicitly request an unrestricted key (legacy full-access behaviour). Default false.'],
                 'expires_at' => ['type' => 'string'],
             ], ['client_public_id']);
             $tools[] = $this->tool('crm_rotate_api_key', 'Rotate an API key.', [
@@ -4660,7 +4663,7 @@ $tools[] = $this->tool(
                     'get_module_migrations', 'get_module_errors', 'clear_module_errors', 'get_module_diagnostics', 'tick_module_queue', 'purge_module',
                     'get_marketplace_catalog', 'get_marketplace_categories', 'get_marketplace_module', 'install_marketplace_module',
                     'get_core_version', 'get_core_update_status', 'check_core_update',
-                    'get_ops_system', 'get_ops_metrics', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
+                    'get_ops_system', 'get_ops_metrics', 'get_agent_config_health', 'list_cron_tasks', 'list_cron_executions', 'run_due_cron',
                     'list_server_errors', 'list_module_error_logs', 'list_all_error_logs',
                     'list_languages', 'list_admin_languages', 'toggle_language', 'set_default_language', 'delete_language',
                     'list_project_statuses', 'create_project_status', 'save_project_statuses', 'remap_delete_status',
@@ -4737,6 +4740,7 @@ $tools[] = $this->tool(
                 'rows' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of values.'],
                 'scope' => ['type' => 'string', 'description' => 'Value.'],
                 'scopes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Requested permission scope codes; a key can never exceed the creator\'s own permissions.'],
+                'full_access' => ['type' => 'boolean', 'description' => 'Explicitly request an unrestricted API client/key; default false (new credentials use the read-only scope preset).'],
                 'secret' => ['type' => 'string', 'description' => 'Shared secret used to sign webhook deliveries.'],
                 'source_email' => ['type' => 'string', 'description' => 'Value.'],
                 'source_ref' => ['type' => 'string', 'description' => 'Value.'],
@@ -7752,6 +7756,7 @@ $tools[] = $this->tool(
             'check_core_update' => $this->withPermission('settings.manage', fn() => $this->crmCheckCoreUpdate()),
             'get_ops_system' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsSystem()),
             'get_ops_metrics' => $this->withPermission('settings.manage', fn() => $this->crmGetOpsMetrics()),
+            'get_agent_config_health' => $this->withPermission('settings.manage', fn() => $this->toolResult($this->crmGetAgentConfigHealth())),
             'list_cron_tasks' => $this->crmListCronTasks(),
             'list_cron_executions' => $this->crmListCronExecutions($args),
             'run_due_cron' => $this->crmRunDueCron(),
@@ -7907,7 +7912,27 @@ $tools[] = $this->tool(
 
     private function crmGetHealthStatus(): array
     {
-        return ['status' => 'ok', 'version' => 'v1'];
+        $report = $this->crmGetAgentConfigHealth();
+        return [
+            'status' => 'ok',
+            'version' => 'v1',
+            'agent_config' => [
+                'status' => $report['status'] ?? 'unknown',
+                'ok' => (bool)($report['ok'] ?? false),
+                'warnings' => $report['warnings'] ?? [],
+            ],
+        ];
+    }
+
+    private function crmGetAgentConfigHealth(): array
+    {
+        $pdo = null;
+        try {
+            $pdo = $this->pdo();
+        } catch (\Throwable) {
+            $pdo = null;
+        }
+        return (new \Api\System\Library\Service\AgentConfigHealthService($pdo))->report();
     }
 
     private function crmGetDashboardWidgets(): array
@@ -12477,6 +12502,9 @@ $tools[] = $this->tool(
 
     private function validateApiClientScopesArgument(array $arguments): ?string
     {
+        if (array_key_exists('full_access', $arguments) && $arguments['full_access'] !== null && !is_bool($arguments['full_access'])) {
+            return 'full_access must be a boolean.';
+        }
         if (!array_key_exists('scopes', $arguments) || $arguments['scopes'] === null) {
             return null;
         }
@@ -12510,6 +12538,9 @@ $tools[] = $this->tool(
         }
         if (isset($arguments['scopes']) && is_array($arguments['scopes'])) {
             $input['scopes'] = $arguments['scopes'];
+        }
+        if (array_key_exists('full_access', $arguments) && $arguments['full_access'] !== null) {
+            $input['full_access'] = (bool)$arguments['full_access'];
         }
         if (isset($arguments['key_name'])) {
             $input['key_name'] = $arguments['key_name'];
@@ -12545,6 +12576,9 @@ $tools[] = $this->tool(
         }
         if (isset($arguments['scopes']) && is_array($arguments['scopes'])) {
             $input['scopes'] = $arguments['scopes'];
+        }
+        if (array_key_exists('full_access', $arguments) && $arguments['full_access'] !== null) {
+            $input['full_access'] = (bool)$arguments['full_access'];
         }
         if ($input === []) {
             return ['error' => 'At least one field to update is required.'];
@@ -12587,6 +12621,9 @@ $tools[] = $this->tool(
         }
         if (isset($arguments['scopes']) && is_array($arguments['scopes'])) {
             $input['scopes'] = $arguments['scopes'];
+        }
+        if (array_key_exists('full_access', $arguments) && $arguments['full_access'] !== null) {
+            $input['full_access'] = (bool)$arguments['full_access'];
         }
         if (!empty($arguments['expires_at'])) {
             $input['expires_at'] = $arguments['expires_at'];
@@ -21529,11 +21566,12 @@ $tools[] = $this->tool(
 
     private function mcpRootAccessDenied(): bool
     {
+        // Agent-hardened default: root/platform credentials are denied on MCP.
+        // Operators may explicitly opt out for legacy integrations with
+        // CRM_MCP_DENY_ROOT=0; an empty/unset variable keeps the safe default.
         $raw = getenv('CRM_MCP_DENY_ROOT');
-        if ($raw === false || trim((string)$raw) === '') {
-            return false;
-        }
-        if (in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true)) {
+        if ($raw !== false && trim((string)$raw) !== ''
+            && in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true)) {
             return false;
         }
         return $this->isRootActor();
@@ -21740,7 +21778,7 @@ $tools[] = $this->tool(
     {
         $policy = $this->mcpPolicy();
         return [
-            'error' => 'Human approval is required before executing this destructive MCP action.',
+            'error' => 'Human approval is required before executing this destructive or outbound/export MCP action.',
             'code' => 'APPROVAL_REQUIRED',
             'status' => 428,
             'tool' => $toolName,

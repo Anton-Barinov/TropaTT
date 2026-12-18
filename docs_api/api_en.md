@@ -6,7 +6,7 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1051 route entries (1206 method×route operations; 1190 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1051 route entries (1207 method×route operations; 1191 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -182,7 +182,7 @@ Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `know
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
-- **API-key authenticated mutations require a row-version precondition by default**; omitting it returns `428 ROW_VERSION_REQUIRED` with `meta.required`. Cookie-authenticated web UI requests keep the precondition optional. Set `CRM_REST_REQUIRE_ROW_VERSION=0` to disable the strict API-key requirement.
+- **API-key authenticated mutations require a row-version precondition by default**; omitting it returns `428 ROW_VERSION_REQUIRED` with `meta.required`. Cookie-authenticated web UI requests keep the precondition optional. The strict API-key requirement is mandatory and cannot be disabled by environment variables (legacy `CRM_REST_REQUIRE_ROW_VERSION` values are ignored).
 
 ### Task Status Aliasing and Fast Filters
 
@@ -231,7 +231,8 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 | Method | Endpoint | Description | Auth | Permissions | Notes |
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/health/status` | Basic health check | Yes | — | Service status |
-| GET | `/api/v1/health/deep` | Deep health check | Yes (root-only) | — | Check DB, cache, AI |
+| GET | `/api/v1/health/deep` | Deep health check | Yes (root-only) | — | Check DB, cache, AI, agent config health |
+| GET | `/api/v1/health/agent-config` | Agent configuration health check | Yes | `settings.manage` | Safe report: root MCP policy, strict preconditions, outbound/export approvals, mutation contract, active API-key scoping; no secrets |
 | GET | `/api/v1/version` | CRM version (public) | No | — | Current version without auth; includes a `documentation` object with links to the API/MCP/Modules docs |
 | GET | `/api/v1/languages` | Public languages list | No | — | List of enabled locales with display names |
 | GET | `/api/v1/agent-card` | A2A Agent Card manifest | No | — | RFC 8615 A2A protocol discovery card |
@@ -322,12 +323,12 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/api-clients` 🔄 | List API clients | Yes | `api_client.view` | Each item: `keys_count`, `active_keys_count` |
 | GET | `/api/v1/api-clients/options` | Permission catalog + grantable codes for the admin UI | Yes | `api_client.view` | `catalog` (all permission codes), `grantable_codes` (what the actor may grant) |
-| POST | `/api/v1/api-clients` 🔄 | Create API client | Yes | `api_client.manage` | Auto-issues the first key (`api_key` + `plain_key`, shown once). Body: `title`, `is_active`, optional `scopes` (array of permission codes), `key_name`, `key_expires_at` |
+| POST | `/api/v1/api-clients` 🔄 | Create API client | Yes | `api_client.manage` | Auto-issues the first key (`api_key` + `plain_key`, shown once). Body: `title`, `is_active`, optional `scopes` (array of permission codes), `full_access` (explicit unrestricted opt-in; default false), `key_name`, `key_expires_at`. Without `scopes` the read-only preset scoped to the creator is stored |
 | GET | `/api/v1/api-clients/{public_id}` 🔄 | API client details | Yes | `api_client.view` | — |
-| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Update API client | Yes | `api_client.manage` | `title`, `is_active`, `scopes` |
+| PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | Update API client | Yes | `api_client.manage` | `title`, `is_active`, `scopes`, `full_access` (explicit unrestricted opt-in) |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | Delete API client | Yes | `api_client.manage` | Body `revoke_keys: true` revokes all issued keys first |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | List client keys | Yes | `api_client.view` | Keys carry `name`, `scopes`, `expires_at`, `revoked_at` |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Issue key | Yes | `api_client.manage` | Body: `name`, optional `scopes` (array), `expires_at`. Returns `plain_key` exactly once |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | Issue key | Yes | `api_client.manage` | Body: `name`, optional `scopes` (array), `full_access` (explicit unrestricted opt-in; default false), `expires_at`. Returns `plain_key` exactly once |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | Rotate key | Yes | `api_client.manage` | Revokes the old key and returns a new `plain_key` |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | Revoke key | Yes | `api_client.manage` | One-way: revoked keys cannot be re-enabled |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | Key usage | Yes | `api_client.view` | — |

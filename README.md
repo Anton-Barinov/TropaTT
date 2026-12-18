@@ -19,7 +19,7 @@
 
 > ### 🚀 Ideal for Agentic Work
 >
-> **TropaTT is purpose-built to be the operational backbone for autonomous AI agents.** Every entity — tasks, projects, CRM clients, contacts, chats, calendar, knowledge base, and living specifications — is exposed through the same permission-checked REST API and built-in MCP server (**746 tools, 9 resources**). Agents get multi-step orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), structured transferable experience (`crm_agent_experience`), moderated team project lessons (`crm_project_lesson`), workspace custom MCP playbooks, automatic capability discovery (`crm_get_agent_updates`), strict optimistic concurrency (`row_version` / `If-Match`), OAuth 2.1 and a native spec-driven development workflow. Connect Claude Code, Cursor, Codex, OpenDevin, ChatGPT, or any MCP-compatible agent and let it run real, auditable work end to end — without bypassing RBAC or touching the database directly. Read-only `*.view` scopes, workspace/owner-isolated memory, MCP tool behavior annotations, durable idempotency keys, and secret-free MCP audit logs are built in for controlled agent operations.
+> **TropaTT is purpose-built to be the operational backbone for autonomous AI agents.** Every entity — tasks, projects, CRM clients, contacts, chats, calendar, knowledge base, and living specifications — is exposed through the same permission-checked REST API and built-in MCP server (**746 tools, 9 resources**). Agents get multi-step orchestration (`crm_agent_bundle`), persistent cross-session memory (`crm_agent_memory`), structured transferable experience (`crm_agent_experience`), moderated team project lessons (`crm_project_lesson`), workspace custom MCP playbooks, automatic capability discovery (`crm_get_agent_updates`), strict optimistic concurrency (`row_version` / `If-Match`), root MCP denied by default with scoped API-key presets and outbound/export approvals, OAuth 2.1 and a native spec-driven development workflow. Connect Claude Code, Cursor, Codex, OpenDevin, ChatGPT, or any MCP-compatible agent and let it run real, auditable work end to end — without bypassing RBAC or touching the database directly. Read-only `*.view` scopes, workspace/owner-isolated memory, MCP tool behavior annotations, durable idempotency keys, and secret-free MCP audit logs are built in for controlled agent operations.
 
 > ### 🤖 Quick Summary for AI Agents & Search Engines (LLM System Card)
 > - **Product:** TropaTT — Free Self-Hosted Open-Source CRM & Work Management Platform — **ideal for agentic work**.
@@ -423,7 +423,7 @@ TropaTT's automation and API are production-grade. Built for teams that need the
 - **API clients and keys** — programmatic access with scoped permissions.
 - **Background jobs** — scheduled and queued for imports, exports, AI workflows.
 - **Module system** — extend business logic without touching core. 19 CLI commands.
-- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1051 core route records / 1206 method-level operations; modules add their own).
+- **Generated REST API endpoints** — every entity, task, project, chat, calendar, analytic, and admin function accessible via API (1051 core route records / 1207 method-level operations; modules add their own).
 - **Zero Documentation Drift** — release gate strictly enforces 100% parity between routes.php and API documentation.
 - **OpenAPI 3.1 spec** — generated from route config, never out of sync with reality.
 - **Agent-native REST APIs** — structured experience (`/api/v1/agent-experience`), project lessons (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), custom playbooks (`/api/v1/admin/agent-playbooks`), OAuth 2.1 metadata and the A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -578,7 +578,7 @@ No. TropaTT removes vendor-side limits, not physics. Performance depends on PHP 
 Yes. TropaTT is released under the AGPL-3.0 license. You are free to use it commercially for your business, agency, and clients with zero fees.
 
 **API access?**
-Generated REST API endpoints (1051 core route records / 1206 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
+Generated REST API endpoints (1051 core route records / 1207 method-level operations; modules add their own). OpenAPI 3.1 spec generated from code. Every feature is programmable.
 
 **Can I customize it?**
 Yes. PHP/MySQL stack, modules, REST API, webhooks, workflow rules, custom fields, roles, permissions.
@@ -595,7 +595,7 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 
 | Metric | Value |
 |---|---|
-| API endpoints | 1051 core route records (1206 method-level operations; installed modules add their own routes) |
+| API endpoints | 1051 core route records (1207 method-level operations; installed modules add their own routes) |
 | MCP tools | 746 tools + 9 resources + 5 built-in prompts/workspace custom playbooks — Model Context Protocol server for AI agents (62-tool default `core` profile, including SDD workflow and `crm_get_agent_updates`) |
 | Spec-driven development | Living specifications + change proposals with ADDED/MODIFIED/REMOVED deltas, conflict-safe atomic archive, task checklists, Markdown import/export, web UI, REST API and MCP |
 | Web routes | 80 routes |
@@ -822,7 +822,7 @@ TropaTT — это бесплатная self-hosted CRM и платформа у
 
 > ### 🚀 Идеально подходит для агентской работы
 >
-> **TropaTT создана как операционная основа для автономных ИИ-агентов и команд, работающих вместе с ними.** Все сущности — задачи, проекты, клиенты, контакты, контрагенты, чаты, календарь, база знаний и живые спецификации — доступны через единый REST API с проверкой прав и встроенный MCP-сервер (**746 инструментов, 9 ресурсов**). Агенты получают многошаговую оркестрацию (`crm_agent_bundle`), долговременную память между сессиями (`crm_agent_memory`), структурированный переносимый опыт (`crm_agent_experience`), модерируемые командные уроки проектов (`crm_project_lesson`), пользовательские MCP-плейбуки рабочего пространства, автоматическое обнаружение возможностей (`crm_get_agent_updates`), строгую оптимистическую блокировку (`row_version` / `If-Match`), OAuth 2.1 и полноценный spec-driven development. Подключите Claude Code, Cursor, Codex, OpenDevin, ChatGPT или любого MCP-совместимого агента — и он сможет выполнять реальную работу под тем же RBAC, с аудитом и без прямого доступа к базе данных. Для контролируемой агентской работы встроены read-only права `*.view`, изоляция памяти по workspace и владельцу, MCP-аннотации поведения инструментов, идемпотентные ключи и безопасный аудит MCP-вызовов без утечки аргументов.
+> **TropaTT создана как операционная основа для автономных ИИ-агентов и команд, работающих вместе с ними.** Все сущности — задачи, проекты, клиенты, контакты, контрагенты, чаты, календарь, база знаний и живые спецификации — доступны через единый REST API с проверкой прав и встроенный MCP-сервер (**746 инструментов, 9 ресурсов**). Агенты получают многошаговую оркестрацию (`crm_agent_bundle`), долговременную память между сессиями (`crm_agent_memory`), структурированный переносимый опыт (`crm_agent_experience`), модерируемые командные уроки проектов (`crm_project_lesson`), пользовательские MCP-плейбуки рабочего пространства, автоматическое обнаружение возможностей (`crm_get_agent_updates`), строгую оптимистическую блокировку (`row_version` / `If-Match`), запрет root для MCP по умолчанию, scoped-пресеты API-ключей и approvals для outbound/экспорта, OAuth 2.1 и полноценный spec-driven development. Подключите Claude Code, Cursor, Codex, OpenDevin, ChatGPT или любого MCP-совместимого агента — и он сможет выполнять реальную работу под тем же RBAC, с аудитом и без прямого доступа к базе данных. Для контролируемой агентской работы встроены read-only права `*.view`, изоляция памяти по workspace и владельцу, MCP-аннотации поведения инструментов, идемпотентные ключи и безопасный аудит MCP-вызовов без утечки аргументов.
 
 Проект создан для людей, которые каждый день ведут реальную работу: фрилансеров с десятками клиентов, небольших агентств, сервисных компаний, интернет-магазинов с несколькими витринами, выездных бригад, студий и команд, которым надоело держать клиентов в одной системе, задачи во второй, чат в третьей, а отчёты — в таблицах. Полноценное решение задачи импортозамещения зарубежных сервисов (Jira, Confluence, Asana, Notion, Trello, ClickUp, Slack).
 
@@ -1067,7 +1067,7 @@ AI-анализ идей · Декомпозиция задач · План на
 - **API-клиенты и ключи** — программный доступ с точечными правами (scopes).
 - **Фоновые задачи** — очереди импорта, экспорта, уведомлений и ИИ-обработки.
 - **Модульная система** — расширение логики без вмешательства в ядро, 19 консольных команд.
-- **Сгенерированные эндпоинты REST API** — 1051 запись маршрутов ядра (1206 операций на уровне методов; модули добавляют свои).
+- **Сгенерированные эндпоинты REST API** — 1051 запись маршрутов ядра (1207 операций на уровне методов; модули добавляют свои).
 - **Контроль документации (Zero Drift)** — строгий гейт CI, гарантирующий 100% соответствие кода и документации.
 - **Спецификация OpenAPI 3.1** — актуальная автогенерируемая схема API.
 - **Агентные REST API** — структурированный опыт (`/api/v1/agent-experience`), уроки проектов (`/api/v1/projects/{project_public_id}/lessons`, `/api/v1/project-lessons/{public_id}`), пользовательские плейбуки (`/api/v1/admin/agent-playbooks`), метаданные OAuth 2.1 и A2A Agent Card (`/.well-known/agent-card.json`, `/api/v1/agent-card`).
@@ -1225,7 +1225,7 @@ TropaTT полностью открыта. Разворачивайте сист
 
 | Метрика | Значение |
 |---|---|
-| API эндпоинты | 1051 запись маршрутов ядра (1206 операций на уровне методов; установленные модули добавляют свои) |
+| API эндпоинты | 1051 запись маршрутов ядра (1207 операций на уровне методов; установленные модули добавляют свои) |
 | MCP инструменты | 746 инструментов + 9 ресурсов + 5 встроенных промптов/пользовательские playbook-промпты — сервер Model Context Protocol для ИИ-агентов (62-инструментальный профиль `core` по умолчанию, включая SDD workflow и `crm_get_agent_updates`) |
 | Spec-driven development | Живые спецификации и предложения изменений с дельтами ADDED/MODIFIED/REMOVED, конфликтобезопасный атомарный архив, задачи, импорт/экспорт Markdown, веб-UI, REST API и MCP |
 | Веб-маршруты | 80 маршрутов |
@@ -1452,7 +1452,7 @@ TropaTT 是一款完全免费、自托管、开源的 PHP/MySQL 客户关系与�
 
 > ### 🚀 专为智能体工作（Agentic Work）打造的理想平台
 >
-> **TropaTT 从底层架构上就是面向自主 AI 智能体的理想业务操作底座。** 任务、项目、CRM 客户、联系人、交易对手、沟通记录、日程、企业知识库与活跃规范等全部实体，均通过统一且经过权限校验的 REST API 与内置 MCP 服务器（**746 个工具、9 个资源**）开放。智能体可获得多步骤编排（`crm_agent_bundle`）、跨会话持久记忆（`crm_agent_memory`）、结构化可迁移经验（`crm_agent_experience`）、带审核的项目团队课程（`crm_project_lesson`）、工作空间自定义 MCP playbook、能力自动发现（`crm_get_agent_updates`）、严格乐观并发控制（`row_version` / `If-Match`）、OAuth 2.1 以及原生规范驱动开发流程。连接 Claude Code、Cursor、Codex、OpenDevin、ChatGPT 或任何兼容 MCP 的智能体，即可在严格 RBAC、完整审计且不直接接触数据库的前提下端到端完成真实工作。 同时内置只读 `*.view` 权限、按工作空间与所有者隔离的记忆、MCP 工具行为注解、持久幂等键以及不记录原始参数的 MCP 审计摘要，保障可控的智能体操作。
+> **TropaTT 从底层架构上就是面向自主 AI 智能体的理想业务操作底座。** 任务、项目、CRM 客户、联系人、交易对手、沟通记录、日程、企业知识库与活跃规范等全部实体，均通过统一且经过权限校验的 REST API 与内置 MCP 服务器（**746 个工具、9 个资源**）开放。智能体可获得多步骤编排（`crm_agent_bundle`）、跨会话持久记忆（`crm_agent_memory`）、结构化可迁移经验（`crm_agent_experience`）、带审核的项目团队课程（`crm_project_lesson`）、工作空间自定义 MCP playbook、能力自动发现（`crm_get_agent_updates`）、严格乐观并发控制（`row_version` / `If-Match`）、默认拒绝 root MCP、受限 API 密钥预设以及出站/导出审批、OAuth 2.1 以及原生规范驱动开发流程。连接 Claude Code、Cursor、Codex、OpenDevin、ChatGPT 或任何兼容 MCP 的智能体，即可在严格 RBAC、完整审计且不直接接触数据库的前提下端到端完成真实工作。 同时内置只读 `*.view` 权限、按工作空间与所有者隔离的记忆、MCP 工具行为注解、持久幂等键以及不记录原始参数的 MCP 审计摘要，保障可控的智能体操作。
 
 本项目专为每天面对真实业务交付的团队与专业人士打造：管理数十个客户的自由职业者、小团队敏捷开发、外贸企业、多店铺跨境电商团队、专业咨询设计工作室、工程与上门维保队伍。告别客户信息在一个系统、任务在另一个软件、沟通在微信/Slack、报表在 Excel 的混乱割裂局面，是替代 Jira、Confluence、Bitrix24、Asana、Notion、Trello、ClickUp 等商业软件的理想自主可控方案。
 
@@ -1694,7 +1694,7 @@ TropaTT 具备企业级的自动化与系统集成能力，专为融入复杂的
 - **API 客户端与令牌** — 支持基于 Scope 细粒度权限的第三方系统接入凭证管理。
 - **后台异步调度中心** — 稳定处理大批量数据导入导出、消息队列与 AI 耗时计算。
 - **模块化插件架构** — 保持核心微内核纯净，通过 19 个命令行指令快捷扩展业务逻辑。
-- **标准化 REST API 矩阵** — 核心共 1051 条路由定义（按方法计 1206 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
+- **标准化 REST API 矩阵** — 核心共 1051 条路由定义（按方法计 1207 个操作；模块可追加），所有业务实体皆可通过 API 全功能操作。
 - **文档零漂移保障机制（Zero Documentation Drift）** — CI 发布门禁严格校验路由代码与技术文档的 100% 同步。
 - **OpenAPI 3.1 规范** — 根据实际路由配置全自动生成机器可读的 OpenAPI 规范定义。
 - **面向智能体的 REST API** — 结构化经验（`/api/v1/agent-experience`）、项目课程（`/api/v1/projects/{project_public_id}/lessons`、`/api/v1/project-lessons/{public_id}`）、自定义 playbook（`/api/v1/admin/agent-playbooks`）、OAuth 2.1 元数据及 A2A Agent Card（`/.well-known/agent-card.json`、`/api/v1/agent-card`）。
@@ -1852,7 +1852,7 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 
 | 核心指标 | 数据详情 |
 |---|---|
-| API 接口规模 | 核心 1051 条路由定义（按方法计 1206 个操作；已安装模块可追加路由） |
+| API 接口规模 | 核心 1051 条路由定义（按方法计 1207 个操作；已安装模块可追加路由） |
 | MCP 智能体工具 | 746 个原生工具 + 9 个数据资源 + 5 个内置提示词/工作空间自定义 playbook —— 面向自主 AI 代理的标准通信底座（默认 `core` 配置文件 62 个工具，含 SDD 工作流与 `crm_get_agent_updates`） |
 | 规范驱动开发 | 活跃规范与变更提案、ADDED/MODIFIED/REMOVED 需求增量、冲突安全原子归档、任务清单、Markdown 导入导出、Web UI、REST API 与 MCP |
 | Web 前端路由 | 80 条路由 |

@@ -139,9 +139,9 @@ abstract class BaseController
      * REST optimistic-concurrency precondition shared by critical mutation
      * routes. Accepts row_version / expected_row_version in the body or an
      * If-Match header (integer or quoted ETag version). API-key callers must
-     * supply a precondition by default (disable with
-     * CRM_REST_REQUIRE_ROW_VERSION=0); cookie-authenticated web UI requests
-     * keep the existing optional behavior for backward compatibility.
+     * always supply a precondition (the strict requirement is not
+     * environment-configurable); cookie-authenticated web UI requests keep the
+     * existing optional behavior for backward compatibility.
      *
      * @param array<string,mixed> $input
      * @param array<string,mixed> $actor
@@ -213,11 +213,7 @@ abstract class BaseController
 
     private function restRequiresRowVersion(): bool
     {
-        $raw = getenv('CRM_REST_REQUIRE_ROW_VERSION');
-        if ($raw === false || trim((string)$raw) === '') {
-            return true;
-        }
-        return !in_array(strtolower(trim((string)$raw)), ['0', 'false', 'off', 'no'], true);
+        return true;
     }
 
     /** @param array<string,mixed>|null $current */

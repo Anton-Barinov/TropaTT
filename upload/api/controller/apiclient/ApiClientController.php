@@ -54,6 +54,8 @@ final class ApiClientController extends BaseController
         return $this->success('API_CLIENT_OPTIONS', $this->t('api_client/messages.list'), [
             'catalog' => $result['catalog'],
             'grantable_codes' => $result['grantable_codes'],
+            'presets' => $result['presets'] ?? [],
+            'default_preset' => $result['default_preset'] ?? 'read_only',
         ]);
     }
 
