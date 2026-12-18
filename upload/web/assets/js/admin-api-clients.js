@@ -327,7 +327,7 @@ window.CRM.adminApiClients = (function () {
     }
     var clientScopesLabel = (Array.isArray(client.scopes) && client.scopes.length)
       ? client.scopes.map(scopeTitle).join(', ')
-      : t('admin_api_clients.full_access_like_me', 'Полный доступ — как у меня');
+      : '';
 
     wrap.innerHTML =
       '<div class="crm-card crm-section-card mb-3">'
@@ -351,7 +351,7 @@ window.CRM.adminApiClients = (function () {
       + '<div class="col-md-6">'
       + '<div class="small text-muted mb-1">' + esc(t('admin_api_clients.client_rights_label', 'Права клиента')) + '</div>'
       + scopeChipsHtml(client.scopes, t('admin_api_clients.full_access_like_me', 'Полный доступ — как у меня'))
-      + '<div class="small text-muted mt-1">' + esc(clientScopesLabel) + '</div>'
+      + (clientScopesLabel ? '<div class="small text-muted mt-1">' + esc(clientScopesLabel) + '</div>' : '')
       + '</div>'
       + '<div class="col-md-6">'
       + '<div class="small text-muted mb-1">' + esc(t('admin_api_clients.client_keys_label', 'Ключи')) + '</div>'
@@ -829,9 +829,10 @@ window.CRM.adminApiClients = (function () {
     function wireTextCopy(btnId, getText) {
       var b = document.getElementById(btnId);
       if (!b) return;
+      var orig = b.getAttribute('data-orig-label') || b.textContent;
       var clone = b.cloneNode(true);
+      clone.setAttribute('data-orig-label', orig);
       b.parentNode.replaceChild(clone, b);
-      var orig = clone.textContent;
       clone.addEventListener('click', function () {
         var txt = getText();
         if (!txt) return;
@@ -840,8 +841,32 @@ window.CRM.adminApiClients = (function () {
           setTimeout(function () { clone.textContent = orig; }, 1500);
           notify(t('page.copied', 'Скопировано'));
         }
+        function fallback() {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = txt;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            var ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) {
+              done();
+            } else {
+              notify(t('admin_api_clients.copy_fail', 'Не удалось скопировать'), 'error');
+            }
+          } catch (e) {
+            notify(t('admin_api_clients.copy_fail', 'Не удалось скопировать'), 'error');
+          }
+        }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(done, function () {});
+          navigator.clipboard.writeText(txt).then(done, fallback);
+        } else {
+          fallback();
         }
       });
     }
