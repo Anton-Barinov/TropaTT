@@ -16281,7 +16281,22 @@ $tools[] = $this->tool(
         if ($item === null) {
             return ['error' => 'Saved view not found.'];
         }
-        return is_array($item) ? ['saved_view' => $this->publicData($item)] : ['error' => (string)$item];
+        if (is_string($item)) {
+            return match ($item) {
+                'ROW_VERSION_CONFLICT' => [
+                    'error' => 'Conflict: The saved view has been modified by another request (row_version mismatch).',
+                    'code' => 'ROW_VERSION_CONFLICT',
+                    'status' => 409,
+                ],
+                'INVALID_ROW_VERSION' => [
+                    'error' => 'Invalid row_version.',
+                    'code' => 'INVALID_ROW_VERSION',
+                    'status' => 400,
+                ],
+                default => ['error' => $item],
+            };
+        }
+        return ['saved_view' => $this->publicData($item)];
     }
 
     private function crmArchiveSavedView(array $arguments): array
