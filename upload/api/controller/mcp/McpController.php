@@ -6015,7 +6015,10 @@ $tools[] = $this->tool(
             return $result;
         }
         if (is_array($result['structuredContent']) && array_key_exists('error', $result['structuredContent'])) {
-            return $result;
+            $errVal = $result['structuredContent']['error'];
+            if ($errVal !== null && $errVal !== '' && $errVal !== false) {
+                return $result;
+            }
         }
         $error = \Api\System\Library\Service\McpOutputSchemaService::validateInvocation(
             $toolName,

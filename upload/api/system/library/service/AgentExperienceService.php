@@ -944,7 +944,7 @@ final class AgentExperienceService
                 }
             }
 
-            $exactBonus = str_contains($haystack, $queryLower) ? 0.25 : 0.0;
+            $exactBonus = ($queryLower !== '' && str_contains($haystack, $queryLower)) ? 0.25 : 0.0;
             $match = min(1.0, 0.58 * $tokenScore + 0.42 * $cosineScore + $exactBonus);
             if ($match < 0.08) {
                 continue;
