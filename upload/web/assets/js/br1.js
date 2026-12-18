@@ -8409,10 +8409,54 @@ window.CRM.br1 = (function () {
     if (minutesInput) minutesInput.value = String(total % 60);
   }
 
+  function isDurationNumberInput(el) {
+    return Boolean(
+      el &&
+      el.tagName === 'INPUT' &&
+      (el.name === 'hours_spent' || el.name === 'minutes_spent') &&
+      el.closest &&
+      el.closest('.crm-duration-group')
+    );
+  }
+
+  function bindDurationZeroInputs() {
+    if (document.documentElement.dataset.crmDurationZeroBound === '1') return;
+    document.documentElement.dataset.crmDurationZeroBound = '1';
+
+    document.addEventListener('focusin', function (e) {
+      var target = e.target;
+      if (!isDurationNumberInput(target)) return;
+      if (String(target.value || '').trim() === '0') {
+        try { target.select(); } catch (err) {}
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var target = e.target;
+      if (!isDurationNumberInput(target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!/^[0-9]$/.test(String(e.key || ''))) return;
+      if (String(target.value || '').trim() === '0') {
+        target.value = '';
+      }
+    });
+
+    document.addEventListener('focusout', function (e) {
+      var target = e.target;
+      if (!isDurationNumberInput(target)) return;
+      if (String(target.value || '').trim() === '') {
+        target.value = '0';
+        try {
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (err) {}
+      }
+    });
+  }
+
   function getDefaultWorklogDraft() {
     var now = new Date();
     return {
-      hours_spent: '1',
+      hours_spent: '0',
       minutes_spent: '0',
       logged_at: new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16),
       note: '',
@@ -8620,6 +8664,8 @@ window.CRM.br1 = (function () {
     var addToggleBtn = document.getElementById('worklogAddToggleBtn');
     var createCancelBtn = document.getElementById('worklogCreateCancelBtn');
     if (!createForm || !list || !addToggleBtn) return;
+
+    bindDurationZeroInputs();
 
     if (!worklogCreateDraft) worklogCreateDraft = getDefaultWorklogDraft();
     if (Array.isArray(currentTaskWorklogs) && currentTaskWorklogs.length > 0) {
