@@ -1629,6 +1629,7 @@ MD;
             $tools[] = $this->tool('crm_reopen_intake_item', 'Reopen an intake item.', [
                 'public_id' => ['type' => 'string'],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_webhook', 'Create a webhook subscription. Only HTTPS URLs are allowed. Private IP addresses and localhost are blocked.', [
                 'url' => ['type' => 'string'],
@@ -1637,12 +1638,12 @@ MD;
                 'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
                 'title' => ['type' => 'string'],
             ], ['url', 'events']);
-            $tools[] = $this->tool('crm_update_webhook', 'Update a webhook subscription. Only HTTPS URLs are allowed. Private IP addresses and localhost are blocked.', [
+            $tools[] = $this->tool('crm_update_webhook', 'Update a webhook subscription. Only HTTPS URLs are allowed. Private IP addresses and localhost are blocked. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'url' => ['type' => 'string'],
                 'events' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'is_active' => ['type' => 'integer', 'enum' => [0, 1]],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_webhook', 'Delete a webhook subscription.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -2556,6 +2557,7 @@ MD;
         ], ['title']);
         $tools[] = $this->tool('crm_update_intake_item', 'Update an intake item.', array_merge(['public_id' => ['type' => 'string']] + $this->intakeSchema(), [
                 'row_version' => ['type' => 'integer', 'minimum' => 1],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1],
             ]), ['public_id']);
         $tools[] = $this->tool('crm_delete_intake_item', 'Soft-delete an intake item.', [
             'public_id' => ['type' => 'string'],
@@ -2570,16 +2572,19 @@ MD;
             'assignee_user_id' => ['type' => 'integer'],
             'status' => ['type' => 'string'],
             'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
         ], ['public_id']);
         $tools[] = $this->tool('crm_reject_intake_item', 'Reject an intake item with a reason.', [
             'public_id' => ['type' => 'string'],
             'reason' => ['type' => 'string'],
             'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
         ], ['public_id', 'reason']);
         $tools[] = $this->tool('crm_snooze_intake_item', 'Snooze an intake item until a later time.', [
             'public_id' => ['type' => 'string'],
             'snoozed_until' => ['type' => 'string'],
             'row_version' => ['type' => 'integer'],
+            'expected_row_version' => ['type' => 'integer'],
         ], ['public_id', 'snoozed_until']);
 
         $tools[] = $this->tool('crm_list_project_modules', 'List project modules.', [
@@ -2893,7 +2898,7 @@ MD;
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_workflow_rule', 'Create an automation workflow rule.', $this->workflowSchema(), ['title', 'trigger_code', 'action_code']);
-            $tools[] = $this->tool('crm_update_workflow_rule', 'Update an automation workflow rule by public id.', ['public_id' => ['type' => 'string']] + $this->workflowSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_workflow_rule', 'Update an automation workflow rule by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->workflowSchema() + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_list_workflow_runs', 'List workflow execution logs visible to the current CRM user.', [
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
                 'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
@@ -3100,6 +3105,7 @@ MD;
                 'default_access_level' => ['type' => 'string', 'enum' => ['view', 'comment', 'edit']],
                 'sort_order' => ['type' => 'integer'],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_archive_knowledge_space', 'Archive a knowledge space.', [
                 'public_id' => ['type' => 'string'],
@@ -3191,6 +3197,7 @@ MD;
                 'review_due_at' => ['type' => 'string'],
                 'sort_order' => ['type' => 'integer'],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
                 'body' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_list_knowledge_files', 'List files attached to a knowledge page.', [
@@ -3349,7 +3356,7 @@ MD;
             $tools[] = $this->tool('crm_get_calendar_event', 'Get one calendar event by public id.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_update_calendar_event', 'Update one calendar event by public id.', [
+            $tools[] = $this->tool('crm_update_calendar_event', 'Update one calendar event by public id. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
                 'description' => ['type' => 'string'],
@@ -3357,8 +3364,7 @@ MD;
                 'ends_at' => ['type' => 'string'],
                 'project_public_id' => ['type' => 'string'],
                 'task_public_id' => ['type' => 'string'],
-                'row_version' => ['type' => 'integer'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_calendar_event', 'Delete one calendar event by public id.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -3370,7 +3376,7 @@ MD;
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_milestone', 'Create a milestone in an accessible project.', $this->milestoneSchema(), ['project_public_id', 'title']);
-            $tools[] = $this->tool('crm_update_milestone', 'Update a milestone.', ['public_id' => ['type' => 'string']] + $this->milestoneSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_milestone', 'Update a milestone. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->milestoneSchema() + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_list_reminders', 'List current-user reminders.', [
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20],
                 'page' => ['type' => 'integer', 'minimum' => 1, 'default' => 1],
@@ -3446,6 +3452,7 @@ MD;
                 'status' => ['type' => 'string', 'enum' => ['active', 'deprecated']],
                 'project_public_id' => ['type' => 'string'],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_import_spec', 'Create a living specification from portable Markdown (# Title, ## Purpose, ### Requirement, #### Scenario).', $specOrg + [
                 'markdown' => ['type' => 'string'],
@@ -3494,6 +3501,7 @@ MD;
                 'project_public_id' => ['type' => 'string'],
                 'status' => ['type' => 'string', 'enum' => ['draft', 'review', 'approved', 'in_progress', 'done', 'cancelled']],
                 'row_version' => ['type' => 'integer'],
+                'expected_row_version' => ['type' => 'integer'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_archive_spec_change', 'Archive a change atomically: validate conflicts, apply ADDED/MODIFIED/REMOVED deltas to living specifications and store archive markdown.', $specOrg + [
                 'public_id' => ['type' => 'string'],
@@ -3603,7 +3611,7 @@ MD;
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_custom_field', 'Create a custom field definition.', $this->customFieldSchema(), ['scope', 'code', 'title', 'type']);
-            $tools[] = $this->tool('crm_update_custom_field', 'Update a custom field definition.', ['public_id' => ['type' => 'string']] + $this->customFieldSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_custom_field', 'Update a custom field definition. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->customFieldSchema() + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_custom_field', 'Delete a custom field definition by public id.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -3756,7 +3764,7 @@ MD;
                 'description' => ['type' => 'string'],
                 'hours' => ['type' => 'number', 'exclusiveMinimum' => 0],
             ], ['minutes_spent'], [[['minutes_spent'], ['hours']]]);
-            $tools[] = $this->tool('crm_update_worklog', 'Update a worklog entry.', [
+            $tools[] = $this->tool('crm_update_worklog', 'Update a worklog entry. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'minutes_spent' => ['type' => 'integer', 'minimum' => 1],
                 'task_public_id' => ['type' => 'string'],
@@ -3767,7 +3775,7 @@ MD;
                 'description' => ['type' => 'string'],
                 'hours' => ['type' => 'number', 'exclusiveMinimum' => 0],
                 'user_public_id' => ['type' => 'string'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_get_worklog_summary', 'Get worklog summary grouped by day.', [
                 'date_from' => ['type' => 'string'],
                 'date_to' => ['type' => 'string'],
@@ -3797,7 +3805,7 @@ MD;
                 'visibility' => ['type' => 'string', 'enum' => ['public', 'private'], 'default' => 'public'],
                 'target_date' => ['type' => 'string'],
             ], ['title']);
-            $tools[] = $this->tool('crm_update_idea', 'Update an existing CRM idea owned by the current user.', [
+            $tools[] = $this->tool('crm_update_idea', 'Update an existing CRM idea owned by the current user. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'title' => ['type' => 'string'],
                 'description' => ['type' => 'string'],
@@ -3805,17 +3813,17 @@ MD;
                 'region' => ['type' => 'string'],
                 'visibility' => ['type' => 'string', 'enum' => ['public', 'private']],
                 'target_date' => ['type' => 'string'],
-            ], ['public_id']);
+            ] + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_delete_idea', 'Delete an idea owned by the current user.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_vote_idea', 'Toggle a vote on a visible idea.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
-            $tools[] = $this->tool('crm_update_idea_status', 'Update the status of a visible idea.', [
+            $tools[] = $this->tool('crm_update_idea_status', 'Update the status of a visible idea. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
                 'public_id' => ['type' => 'string'],
                 'status' => ['type' => 'string', 'enum' => ['new', 'under_review', 'approved', 'rejected', 'in_progress', 'completed']],
-            ], ['public_id', 'status']);
+            ] + $this->rowVersionSchema(), ['public_id', 'status']);
             $tools[] = $this->tool('crm_list_idea_comments', 'List comments for a visible CRM idea.', [
                 'public_id' => ['type' => 'string'],
                 'idea_public_id' => ['type' => 'string', 'description' => 'Alias of public_id, matching crm_add_idea_comment.'],
@@ -3886,7 +3894,7 @@ MD;
                 'message_type' => ['type' => 'string'],
                 'public_id' => ['type' => 'string'],
             ], ['chat_public_id', 'text'], [[['chat_public_id'], ['public_id'], ['channel_public_id'], ['chat_id'], ['channel_id']], [['text'], ['message'], ['body'], ['content'], ['data']]]);
-        $tools[] = $this->tool('crm_edit_chat_message', 'Edit one of your chat messages within the allowed time window.', [
+        $tools[] = $this->tool('crm_edit_chat_message', 'Edit one of your chat messages within the allowed time window. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
             'chat_public_id' => ['type' => 'string'],
             'message_public_id' => ['type' => 'string'],
             'text' => ['type' => 'string'],
@@ -3894,12 +3902,12 @@ MD;
                 'content' => ['type' => 'string'],
                 'message' => ['type' => 'string'],
                 'public_id' => ['type' => 'string'],
-            ], ['chat_public_id', 'message_public_id', 'text'], [[['message_public_id'], ['public_id']], [['text'], ['message'], ['body'], ['content']]]);
-        $tools[] = $this->tool('crm_delete_chat_message', 'Soft-delete one of your chat messages within the allowed time window.', [
+            ] + $this->rowVersionSchema(), ['chat_public_id', 'message_public_id', 'text'], [[['message_public_id'], ['public_id']], [['text'], ['message'], ['body'], ['content']]]);
+        $tools[] = $this->tool('crm_delete_chat_message', 'Soft-delete one of your chat messages within the allowed time window. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', [
             'chat_public_id' => ['type' => 'string'],
             'message_public_id' => ['type' => 'string'],
                 'public_id' => ['type' => 'string'],
-            ], ['chat_public_id', 'message_public_id'], [[['message_public_id'], ['public_id']]]);
+            ] + $this->rowVersionSchema(), ['chat_public_id', 'message_public_id'], [[['message_public_id'], ['public_id']]]);
         $tools[] = $this->tool('crm_upload_chat_attachment', 'Upload a chat attachment as base64-encoded content (maximum decoded size: 20 MiB).', [
             'chat_public_id' => ['type' => 'string'],
             'name' => ['type' => 'string'],
@@ -4456,6 +4464,8 @@ $tools[] = $this->tool(
                 'team_public_id' => ['type' => 'string', 'description' => 'Team public_id filter for worklog summary.'],
                 'starts_from' => ['type' => 'string', 'description' => 'Calendar events range start (ISO 8601 or YYYY-MM-DD).'],
                 'starts_to' => ['type' => 'string', 'description' => 'Calendar events range end (ISO 8601 or YYYY-MM-DD).'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for update_worklog/update_calendar_event.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on worklog/calendar updates.'],
             ],
             ['action']
         );
@@ -4526,6 +4536,7 @@ $tools[] = $this->tool(
                 'relation_type' => ['type' => 'string', 'description' => 'Relation type code.'],
                 'review_due_at' => ['type' => 'string', 'description' => 'Review due date (ISO 8601).'],
                 'row_version' => ['type' => 'integer', 'description' => 'Numeric value (integer).'],
+                'expected_row_version' => ['type' => 'integer', 'description' => 'Expected optimistic lock version number (alias for row_version). Returns 409 Conflict if changed.'],
                 'slug' => ['type' => 'string', 'description' => 'URL slug.'],
                 'sort_order' => ['type' => 'integer', 'description' => 'Numeric value (integer).'],
                 'status' => ['type' => 'string', 'description' => 'Status code.'],
@@ -4721,7 +4732,8 @@ $tools[] = $this->tool(
                 'project_public_id' => ['type' => 'string', 'description' => 'Project public_id.'],
                 'reason' => ['type' => 'string', 'description' => 'Reason text.'],
                 'remap_to_public_id' => ['type' => 'string', 'description' => 'Status the affected records are remapped to.'],
-                'row_version' => ['type' => 'integer', 'description' => 'Numeric value (integer).'],
+                'row_version' => ['type' => 'integer', 'description' => 'Expected row_version for update_webhook/update_custom_field.'],
+                'expected_row_version' => ['type' => 'integer', 'description' => 'Alias for row_version on webhook/custom field updates.'],
                 'rows' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of values.'],
                 'scope' => ['type' => 'string', 'description' => 'Value.'],
                 'scopes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Requested permission scope codes; a key can never exceed the creator\'s own permissions.'],
@@ -5044,6 +5056,8 @@ $tools[] = $this->tool(
                 'after_id' => ['type' => 'integer', 'description' => 'Pagination message sequence ID cursor (after).'],
                 'limit' => ['type' => 'integer', 'default' => 30],
                 'message_public_id' => ['type' => 'string', 'description' => 'Message public ID for edit/delete/history actions.'],
+                'row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Expected row_version for edit_message/delete_message.'],
+                'expected_row_version' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Alias for row_version on chat message edits/deletes.'],
                 'file_public_id' => ['type' => 'string', 'description' => 'Chat attachment file public_id.'],
                 'name' => ['type' => 'string', 'description' => 'Attachment file name.'],
                 'mime_type' => ['type' => 'string', 'description' => 'Attachment MIME type.'],
@@ -11309,10 +11323,13 @@ $tools[] = $this->tool(
         }
 
         $input = [];
-        foreach (['endpoint', 'title', 'events', 'is_active'] as $field) {
+        foreach (['endpoint', 'title', 'events', 'is_active', 'row_version', 'expected_row_version'] as $field) {
             if (array_key_exists($field, $arguments) && $arguments[$field] !== null) {
                 $input[$field] = $arguments[$field];
             }
+        }
+        if (isset($arguments['url']) && !isset($input['endpoint'])) {
+            $input['endpoint'] = (string)$arguments['url'];
         }
         if ($input === []) {
             return ['error' => 'At least one field to update is required.'];
@@ -11323,6 +11340,13 @@ $tools[] = $this->tool(
         $item = $service->updateSubscription($publicId, $input, $this->actor());
 
         if (!is_array($item) || ($item['ok'] ?? false) !== true) {
+            $code = $this->webhookErrorCode($item);
+            if ($code === 'ROW_VERSION_CONFLICT') {
+                return ['error' => 'Conflict: The webhook has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+            }
+            if ($code === 'INVALID_ROW_VERSION') {
+                return ['error' => 'Invalid row_version.', 'code' => 'INVALID_ROW_VERSION', 'status' => 400];
+            }
             return ['error' => $this->webhookErrorCode($item)];
         }
 
@@ -13738,6 +13762,12 @@ $tools[] = $this->tool(
         /** @var WorkflowService $service */
         $service = $this->container->get('service.workflow');
         $rule = $service->updateRule($publicId, $this->workflowInput($arguments), $this->actor());
+        if ($rule === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Conflict: The workflow rule has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        if ($rule === 'INVALID_ROW_VERSION') {
+            return ['error' => 'Invalid row_version.', 'code' => 'INVALID_ROW_VERSION', 'status' => 400];
+        }
         return $rule ? ['rule' => $this->publicData($rule)] : ['error' => 'Workflow rule not found.'];
     }
 
@@ -16093,7 +16123,14 @@ $tools[] = $this->tool(
         $service = $this->container->get('service.calendar');
         $event = $service->updateEvent($publicId, $this->pick($arguments, [
             'title', 'description', 'starts_at', 'ends_at', 'project_public_id', 'task_public_id',
+            'row_version', 'expected_row_version',
         ]), $this->actor());
+        if ($event === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Conflict: The calendar event has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        if ($event === 'INVALID_ROW_VERSION') {
+            return ['error' => 'Invalid row_version.', 'code' => 'INVALID_ROW_VERSION', 'status' => 400];
+        }
 
         return is_array($event) ? ['event' => $this->publicData($event)] : ['error' => (string)($event ?: 'Event not found.')];
     }
@@ -16160,6 +16197,12 @@ $tools[] = $this->tool(
         $item = $service->update($publicId, $this->milestoneInput($arguments), $this->actor());
         if ($item === null) {
             return ['error' => 'Milestone not found.'];
+        }
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Conflict: The milestone has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return ['error' => 'Invalid row_version.', 'code' => 'INVALID_ROW_VERSION', 'status' => 400];
         }
         return is_array($item) ? ['milestone' => $this->publicData($item)] : ['error' => (string)$item];
     }
@@ -17291,6 +17334,12 @@ $tools[] = $this->tool(
         /** @var WorklogService $service */
         $service = $this->container->get('service.worklog');
         $worklog = $service->update($publicId, $this->worklogInput($arguments), $this->actor());
+        if ($worklog === 'ROW_VERSION_CONFLICT') {
+            return ['error' => 'Conflict: The worklog has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        if ($worklog === 'INVALID_ROW_VERSION') {
+            return ['error' => 'Invalid row_version.', 'code' => 'INVALID_ROW_VERSION', 'status' => 400];
+        }
         if (!is_array($worklog)) {
             return ['error' => (string)($worklog ?: 'Worklog not found.')];
         }
@@ -17370,6 +17419,11 @@ $tools[] = $this->tool(
             return ['error' => 'Forbidden'];
         }
 
+        $expectedRowVersion = isset($arguments['row_version']) ? (int)$arguments['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($idea['row_version'] ?? 1)) {
+            return ['error' => 'Conflict: The idea has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+
         $title = trim((string)($arguments['title'] ?? $idea['title']));
         $description = (new HtmlSanitizer())->sanitize(trim((string)($arguments['description'] ?? $idea['description'])));
         $category = trim((string)($arguments['category'] ?? $idea['category']));
@@ -17379,11 +17433,13 @@ $tools[] = $this->tool(
             : (string)($idea['visibility'] ?? 'public');
         $targetDate = array_key_exists('target_date', $arguments) ? (trim((string)$arguments['target_date']) ?: null) : ($idea['target_date'] ?? null);
 
-        $pdo->prepare("
+        $sql = "
             UPDATE ideas
-            SET title = :title, description = :description, category = :category, region = :region, visibility = :visibility, target_date = :target_date
+            SET title = :title, description = :description, category = :category, region = :region, visibility = :visibility, target_date = :target_date,
+                row_version = row_version + 1
             WHERE id = :id
-        ")->execute([
+        ";
+        $params = [
             'title' => $title,
             'description' => $description,
             'category' => $category,
@@ -17391,7 +17447,16 @@ $tools[] = $this->tool(
             'visibility' => $visibility,
             'target_date' => $targetDate,
             'id' => (int)$idea['id'],
-        ]);
+        ];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return ['error' => 'Conflict: The idea has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
 
         $this->invalidateCache('idea');
         /** @var IdeaService $service */
@@ -17448,11 +17513,11 @@ $tools[] = $this->tool(
 
         if ($existing->fetchColumn()) {
             $pdo->prepare("DELETE FROM idea_votes WHERE idea_id = :iid AND user_id = :uid")->execute(['iid' => (int)$idea['id'], 'uid' => $userId]);
-            $pdo->prepare("UPDATE ideas SET vote_count = GREATEST(vote_count - 1, 0) WHERE id = :iid")->execute(['iid' => (int)$idea['id']]);
+            $pdo->prepare("UPDATE ideas SET vote_count = GREATEST(vote_count - 1, 0), row_version = row_version + 1 WHERE id = :iid")->execute(['iid' => (int)$idea['id']]);
             $action = 'unvoted';
         } else {
             $pdo->prepare("INSERT INTO idea_votes (idea_id, user_id) VALUES (:iid, :uid)")->execute(['iid' => (int)$idea['id'], 'uid' => $userId]);
-            $pdo->prepare("UPDATE ideas SET vote_count = vote_count + 1 WHERE id = :iid")->execute(['iid' => (int)$idea['id']]);
+            $pdo->prepare("UPDATE ideas SET vote_count = vote_count + 1, row_version = row_version + 1 WHERE id = :iid")->execute(['iid' => (int)$idea['id']]);
             $action = 'voted';
         }
 
@@ -17479,7 +17544,21 @@ $tools[] = $this->tool(
         if (!$idea) {
             return ['error' => 'Idea not found.'];
         }
-        $pdo->prepare("UPDATE ideas SET status = :status WHERE id = :id")->execute(['status' => $status, 'id' => (int)$idea['id']]);
+        $expectedRowVersion = isset($arguments['row_version']) ? (int)$arguments['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($idea['row_version'] ?? 1)) {
+            return ['error' => 'Conflict: The idea has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        $sql = "UPDATE ideas SET status = :status, row_version = row_version + 1 WHERE id = :id";
+        $params = ['status' => $status, 'id' => (int)$idea['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return ['error' => 'Conflict: The idea has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
         $this->invalidateCache('idea');
 
         return ['idea' => $this->publicData($this->mcpAccessibleIdea($publicId) ?? ['public_id' => $publicId]), 'status' => $status];
@@ -17546,7 +17625,7 @@ $tools[] = $this->tool(
             'author_user_id' => (int)($this->actor()['id'] ?? 0),
             'body' => $body,
         ]);
-        $this->pdo()->prepare("UPDATE ideas SET comment_count = comment_count + 1 WHERE public_id = :public_id")
+        $this->pdo()->prepare("UPDATE ideas SET comment_count = comment_count + 1, row_version = row_version + 1 WHERE public_id = :public_id")
             ->execute(['public_id' => $ideaPublicId]);
 
         return ['comment' => ['public_id' => $commentPublicId, 'idea_public_id' => $ideaPublicId]];
@@ -17769,7 +17848,7 @@ $tools[] = $this->tool(
         }
 
         $stmt = $this->pdo()->prepare("
-            SELECT cm.public_id, cm.id AS message_seq, cm.message_type, cm.text, cm.created_at, cm.edited_at AS updated_at,
+            SELECT cm.public_id, cm.row_version, cm.id AS message_seq, cm.message_type, cm.text, cm.created_at, cm.edited_at AS updated_at,
                    u.public_id AS sender_public_id, COALESCE(NULLIF(u.full_name, ''), u.login) AS sender_name,
                    rm.public_id AS reply_public_id, rm.text AS reply_text
             FROM chat_messages cm
@@ -17905,7 +17984,22 @@ $tools[] = $this->tool(
         if (!$message) {
             return ['error' => 'Message cannot be edited.'];
         }
-        $this->pdo()->prepare("UPDATE chat_messages SET text = :text, edited_at = NOW() WHERE id = :id")->execute(['text' => $text, 'id' => (int)$message['id']]);
+        $expectedRowVersion = isset($arguments['row_version']) ? (int)$arguments['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return ['error' => 'Conflict: The chat message has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        $sql = "UPDATE chat_messages SET text = :text, edited_at = NOW(), row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['text' => $text, 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $this->pdo()->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return ['error' => 'Conflict: The chat message has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        $newRowVersion = (int)($message['row_version'] ?? 1) + 1;
         $this->auditChatMessage((int)$message['id'], (int)$chat['id'], $userId, 'edit', (string)($message['text'] ?? ''), $text);
 
         $this->dispatchModuleHook(ModuleEvents::CHAT_MESSAGE_UPDATED, [
@@ -17916,7 +18010,7 @@ $tools[] = $this->tool(
             'updated_at' => gmdate('Y-m-d H:i:s'),
         ]);
 
-        return ['message' => ['public_id' => $messagePublicId, 'chat_public_id' => $chatPublicId, 'text' => $text]];
+        return ['message' => ['public_id' => $messagePublicId, 'chat_public_id' => $chatPublicId, 'text' => $text, 'row_version' => $newRowVersion]];
     }
 
     private function crmDeleteChatMessage(array $arguments): array
@@ -17936,7 +18030,22 @@ $tools[] = $this->tool(
         if (!$message) {
             return ['error' => 'Message cannot be deleted.'];
         }
-        $this->pdo()->prepare("UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid WHERE id = :id")->execute(['uid' => $userId, 'id' => (int)$message['id']]);
+        $expectedRowVersion = isset($arguments['row_version']) ? (int)$arguments['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return ['error' => 'Conflict: The chat message has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        $sql = "UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid, row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['uid' => $userId, 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $this->pdo()->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return ['error' => 'Conflict: The chat message has been modified by another request (row_version mismatch).', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
+        }
+        $newRowVersion = (int)($message['row_version'] ?? 1) + 1;
         $this->auditChatMessage((int)$message['id'], (int)$chat['id'], $userId, 'delete', (string)($message['text'] ?? ''), null);
 
         $this->dispatchModuleHook(ModuleEvents::CHAT_MESSAGE_DELETED, [
@@ -17946,7 +18055,7 @@ $tools[] = $this->tool(
             'deleted_at' => gmdate('Y-m-d H:i:s'),
         ]);
 
-        return ['deleted' => true];
+        return ['deleted' => true, 'row_version' => $newRowVersion];
     }
 
     private function crmUploadChatAttachment(array $arguments): array
@@ -19890,7 +19999,7 @@ $tools[] = $this->tool(
     private function workflowInput(array $arguments): array
     {
         return $this->pick($arguments, [
-            'title', 'trigger_code', 'action_code', 'payload', 'is_enabled',
+            'title', 'trigger_code', 'action_code', 'payload', 'is_enabled', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -19945,7 +20054,7 @@ $tools[] = $this->tool(
         }
         return $this->pick($arguments, [
             'minutes_spent', 'task_public_id', 'note', 'logged_at', 'user_public_id',
-            'activity_code',
+            'activity_code', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -19966,7 +20075,7 @@ $tools[] = $this->tool(
     private function milestoneInput(array $arguments): array
     {
         return $this->pick($arguments, [
-            'project_public_id', 'title', 'due_at', 'status',
+            'project_public_id', 'title', 'due_at', 'status', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -20071,7 +20180,7 @@ $tools[] = $this->tool(
     private function customFieldInput(array $arguments): array
     {
         return $this->pick($arguments, [
-            'scope', 'code', 'title', 'type', 'options', 'is_required',
+            'scope', 'code', 'title', 'type', 'options', 'is_required', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -21748,9 +21857,33 @@ $tools[] = $this->tool(
                 ),
                 'user' => $this->container->get('service.user')->get($publicId, $actor),
                 'saved_view' => $this->container->get('service.saved_view')->get($publicId, $actor),
+                'milestone' => $this->container->get('service.milestone')->get($publicId, $actor),
+                'custom_field' => $this->container->get('service.custom_field')->get($publicId),
+                'webhook' => $this->container->get('service.webhook')->findSubscription($publicId, $actor),
+                'workflow_rule' => $this->container->get('service.workflow')->getRule($publicId, $actor),
+                'calendar_event' => $this->container->get('service.calendar')->getEvent($publicId, $actor),
+                'worklog' => $this->container->get('service.worklog')->get($publicId, $actor),
+                'idea' => $this->mcpAccessibleIdea($publicId),
+                'chat_message' => $this->currentChatMessageRowVersion($publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @param array<string,mixed> $actor */
+    private function currentChatMessageRowVersion(string $publicId, array $actor): ?array
+    {
+        if ($publicId === '') {
+            return null;
+        }
+        try {
+            $stmt = $this->pdo()->prepare("SELECT row_version FROM chat_messages WHERE public_id = :pid AND sender_user_id = :uid AND deleted_at IS NULL LIMIT 1");
+            $stmt->execute(['pid' => $publicId, 'uid' => (int)($actor['id'] ?? 0)]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return is_array($row) ? $row : null;
         } catch (\Throwable) {
             return null;
         }

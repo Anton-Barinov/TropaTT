@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Custom_field;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 use Api\System\Library\Support\LikeEscaper;
@@ -21,7 +22,7 @@ final class CustomFieldRepository
 
         $total = $this->buildListQuery($filters)->count();
         $items = $this->buildListQuery($filters)
-            ->select(['public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at'])
+            ->select(['public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at', 'row_version'])
             ->orderBy('updated_at', 'DESC')
             ->orderBy('public_id', 'DESC')
             ->limit($limit)
@@ -56,7 +57,7 @@ final class CustomFieldRepository
     {
         $row = (new QueryBuilder($this->pdo))
             ->from('custom_fields')
-            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at', 'row_version'])
             ->where('public_id', '=', $publicId)
             ->first();
 
@@ -67,7 +68,7 @@ final class CustomFieldRepository
     {
         $row = (new QueryBuilder($this->pdo))
             ->from('custom_fields')
-            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at', 'row_version'])
             ->where('id', '=', $id)
             ->first();
 
@@ -78,7 +79,7 @@ final class CustomFieldRepository
     {
         $row = (new QueryBuilder($this->pdo))
             ->from('custom_fields')
-            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'scope', 'code', 'title', 'type', 'options', 'is_required', 'created_at', 'updated_at', 'row_version'])
             ->where('scope', '=', $scope)
             ->where('code', '=', $code)
             ->first();
@@ -88,21 +89,26 @@ final class CustomFieldRepository
 
     public function create(array $payload): void
     {
+        $payload['row_version'] = $payload['row_version'] ?? 1;
         (new QueryBuilder($this->pdo))
             ->from('custom_fields')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
-        return (new QueryBuilder($this->pdo))
+        $set['row_version'] = new Expression('row_version + 1');
+        $query = (new QueryBuilder($this->pdo))
             ->from('custom_fields')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
     public function deleteByPublicId(string $publicId): bool

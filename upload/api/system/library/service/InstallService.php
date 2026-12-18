@@ -131,7 +131,7 @@ final class InstallService
             $existingRoot = $users->findByLogin($adminLogin);
             if ($existingRoot) {
                 $rootUserId = (int)$existingRoot['id'];
-                $updateRoot = $pdo->prepare('UPDATE users SET email = :email, password_hash = :password_hash, auth_token_hash = :auth_token_hash, full_name = :full_name, locale = :locale, is_active = 1, is_root = 1, updated_at = :updated_at WHERE id = :id');
+                $updateRoot = $pdo->prepare('UPDATE users SET email = :email, password_hash = :password_hash, auth_token_hash = :auth_token_hash, full_name = :full_name, locale = :locale, is_active = 1, is_root = 1, row_version = row_version + 1, updated_at = :updated_at WHERE id = :id');
                 $updateRoot->execute([
                     'id' => $rootUserId,
                     'email' => $adminEmail,

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Milestone;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use Api\System\Library\Support\Ulid;
 use PDO;
@@ -23,6 +24,7 @@ final class MilestoneRepository
                 'm.title',
                 'm.due_at',
                 'm.status',
+                'm.row_version',
                 'm.created_at',
                 'm.updated_at',
                 'p.public_id AS project_public_id',
@@ -45,6 +47,7 @@ final class MilestoneRepository
                 'm.title',
                 'm.due_at',
                 'm.status',
+                'm.row_version',
                 'm.created_at',
                 'm.updated_at',
                 'p.public_id AS project_public_id',
@@ -89,6 +92,7 @@ final class MilestoneRepository
             'title' => $title,
             'due_at' => $dueAt,
             'status' => $status,
+            'row_version' => 1,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -96,18 +100,22 @@ final class MilestoneRepository
         return $this->findByPublicId($publicId) ?? [];
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
-        return (new QueryBuilder($this->pdo))
+        $query = (new QueryBuilder($this->pdo))
             ->from('milestones')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
     public function deleteByPublicId(string $publicId): bool

@@ -163,6 +163,10 @@ final class MilestoneController extends BaseController
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'milestone');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'title', 255, $this->t('milestone/messages.max_255'))
             ->date($input, 'due_at', $this->t('common/messages.invalid_date'));
@@ -174,6 +178,13 @@ final class MilestoneController extends BaseController
         /** @var MilestoneService $service */
         $service = $this->container->get('service.milestone');
         $item = $service->update((string)$params['public_id'], $input, $auth['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $auth['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return $this->error('INVALID_ROW_VERSION', $this->t('common/messages.invalid_row_version'), 400);
+        }
         if ($item === null) {
             return $this->error('MILESTONE_NOT_FOUND', $this->t('milestone/messages.not_found'), 404);
         }

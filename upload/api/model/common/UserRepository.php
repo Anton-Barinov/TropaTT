@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Common;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -38,7 +39,7 @@ final class UserRepository
             // for self-service profile/me (sanitizeUser keeps them); all
             // findById callers operate on the actor's own id. Never SELECT *
             // Never leak token/secret columns.
-            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'password_hash', 'auth_token_hash', 'external_invitation_expires_at', 'deleted_at', 'cost_rate', 'bill_rate', 'payout_rate'])
+            ->select(['id', 'public_id', 'login', 'email', 'full_name', 'locale', 'is_active', 'is_root', 'is_external', 'external_role', 'password_hash', 'auth_token_hash', 'external_invitation_expires_at', 'deleted_at', 'cost_rate', 'bill_rate', 'payout_rate', 'row_version'])
             ->where('id', '=', $id)
             ->first();
     }
@@ -217,6 +218,7 @@ final class UserRepository
                 'auth_token_hash' => null,
                 'external_invitation_expires_at' => null,
                 'updated_at' => $now,
+                'row_version' => new Expression('row_version + 1'),
             ]) > 0;
     }
 
@@ -225,6 +227,7 @@ final class UserRepository
         if ($set === []) {
             return false;
         }
+        $set['row_version'] = new Expression('row_version + 1');
         return (new QueryBuilder($this->pdo))
             ->from('users')
             ->where('id', '=', $id)

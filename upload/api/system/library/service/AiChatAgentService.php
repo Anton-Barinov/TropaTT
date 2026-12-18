@@ -41,7 +41,7 @@ final class AiChatAgentService
             if (stripos((string)($user['full_name'] ?? ''), 'copilot') !== false) {
                 $hasNameCol = $this->tableHasColumn('users', 'name');
                 $nameVal = $hasNameCol ? ", name = 'AI Ассистент'" : '';
-                $this->pdo->prepare("UPDATE users SET full_name = 'AI Ассистент'{$nameVal} WHERE id = :id")
+                $this->pdo->prepare("UPDATE users SET full_name = 'AI Ассистент'{$nameVal}, row_version = row_version + 1 WHERE id = :id")
                     ->execute(['id' => (int)$user['id']]);
                 $user['full_name'] = 'AI Ассистент';
                 if ($hasNameCol) {
@@ -137,7 +137,7 @@ final class AiChatAgentService
                 ->execute(['cid' => $chatId, 'uid' => (int)$user['id'], 'clear_mid' => (string)($userMessage['public_id'] ?? '')]);
             $this->pdo->prepare("
                 UPDATE chat_messages
-                SET deleted_at = NOW()
+                SET deleted_at = NOW(), row_version = row_version + 1
                 WHERE chat_id = :cid AND deleted_at IS NULL
             ")->execute(['cid' => $chatId]);
 

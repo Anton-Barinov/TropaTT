@@ -601,7 +601,7 @@ Updates are installed from the admin panel (**Admin → System Updates**, no SSH
 | Web routes | 80 routes |
 | Backend services | 174 |
 | Repositories | 94 |
-| Database migrations | 144 baseline migrations in the installer snapshot |
+| Database migrations | 145 baseline migrations in the installer snapshot |
 | Domain modules | 35+ |
 | Optional modules | 33 example modules in `docs_modules/examples/modules/` plus marketplace connectors — incl. 14 migrations from Jira, Trello, Asana, Bitrix24, ClickUp, Todoist, Shtab, Worksection, Confluence, Kaiten, Toggl, ActiveCollab, Notion, Linear; GitHub, GitLab, Slack; Google & Yandex Calendar; WIP limits; draw.io; Raycast; E-Commerce Gateway; corporate mail, public forms, client portal, automation hub, storage and chat integrations. The stock install ships no modules. |
 | E-Commerce Connectors | 11 storefront platforms (optional module) (OpenCart 1.5–4.x, WooCommerce HPOS, Shopify, 1C-Bitrix, InSales, CS-Cart, PrestaShop, Shop-Script, Moguta, Tilda, Magento 2) |
@@ -1231,7 +1231,7 @@ TropaTT полностью открыта. Разворачивайте сист
 | Веб-маршруты | 80 маршрутов |
 | Бэкенд-сервисы | 174 |
 | Репозитории | 94 |
-| Миграции БД | 144 базовые миграции в snapshot установщика |
+| Миграции БД | 145 базовые миграции в snapshot установщика |
 | Доменные модули | 35+ |
 | Модули | 33 примера модулей в `docs_modules/examples/modules/` плюс коннекторы маркетплейса — в т.ч. 14 миграций из Jira, Trello, Asana, Битрикс24, ClickUp, Todoist, Штаб, Worksection, Confluence, Kaiten, Toggl, ActiveCollab, Notion, Linear; GitHub, GitLab, Slack; календари Google и Яндекс; WIP-лимиты; draw.io; Raycast; E-Commerce шлюз; корпоративная почта, публичные формы, клиентский портал, automation hub, storage- и chat-интеграции. Стандартная установка поставляется без модулей. |
 | CMS-коннекторы | 11 платформ (модуль) (OpenCart 1.5–4.x, 1С-Битрикс, WooCommerce HPOS, InSales, CS-Cart, PrestaShop, Shop-Script, Могута, Tilda, Shopify, Magento 2) |
@@ -1858,7 +1858,7 @@ TropaTT 原生内置了遵循标准 Model Context Protocol 的 MCP 服务器，�
 | Web 前端路由 | 80 条路由 |
 | 后端业务服务 | 174 个核心业务服务类 |
 | 数据仓储类 | 94 个 Repository 类 |
-| 数据库迁移 | 安装器快照中的 144 个基础迁移 |
+| 数据库迁移 | 安装器快照中的 145 个基础迁移 |
 | 业务领域模块 | 35+ 个领域划分 |
 | 可选模块 | `docs_modules/examples/modules/` 中的 33 个示例模块及市场连接器 —— 含 14 个迁移模块（Jira、Trello、Asana、Bitrix24、ClickUp、Todoist、Shtab、Worksection、Confluence、Kaiten、Toggl、ActiveCollab、Notion、Linear）；GitHub、GitLab、Slack；Google 与 Yandex 日历；WIP 看板流控；draw.io；Raycast；电商网关；企业邮箱、公开表单、客户门户、自动化中枢、存储与聊天集成。标准安装不附带任何模块。 |
 | 电商 CMS 连接器 | 11 大主流独立站（可选模块）（OpenCart 1.5–4.x、1C-Bitrix、WooCommerce HPOS、InSales、CS-Cart、PrestaShop、Shop-Script、Moguta、Tilda、Shopify、Magento 2） |

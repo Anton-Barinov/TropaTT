@@ -42,10 +42,23 @@ final class McpSafetyPolicyService
             'update' => 'crm_update_project',
             'update_cycle' => 'crm_update_cycle',
             'update_module' => 'crm_update_project_module',
+            'update_milestone' => 'crm_update_milestone',
         ],
         'crm_knowledge' => [
             'update_page' => 'crm_update_knowledge_page',
             'update_space' => 'crm_update_knowledge_space',
+        ],
+        'crm_admin' => [
+            'update_custom_field' => 'crm_update_custom_field',
+            'update_webhook' => 'crm_update_webhook',
+        ],
+        'crm_time' => [
+            'update_calendar_event' => 'crm_update_calendar_event',
+            'update_worklog' => 'crm_update_worklog',
+        ],
+        'crm_chat' => [
+            'edit_message' => 'crm_edit_chat_message',
+            'delete_message' => 'crm_delete_chat_message',
         ],
         'crm_crm' => [
             'update_client' => 'crm_update_client',

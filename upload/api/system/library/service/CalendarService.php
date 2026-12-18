@@ -269,6 +269,20 @@ final class CalendarService
             return null;
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 1)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = [];
         if (array_key_exists('title', $input)) {
             $set['title'] = trim((string)$input['title']);
@@ -312,8 +326,9 @@ final class CalendarService
         $attendeeUserIds = $attendeesTouched ? $this->resolveAttendeeUserIds($input, $actor) : null;
         if ($set !== [] || $attendeesTouched) {
             $set['updated_at'] = gmdate('Y-m-d H:i:s');
-            $updateResult = $this->events->updateWithBookingGuard($publicId, (int)$actor['id'], (bool)($actor['is_root'] ?? false), $set, $this->organizationId($actor), $attendeeUserIds);
+            $updateResult = $this->events->updateWithBookingGuard($publicId, (int)$actor['id'], (bool)($actor['is_root'] ?? false), $set, $this->organizationId($actor), $attendeeUserIds, $expectedRowVersion);
             if ($updateResult === 'booking_conflict') return 'BOOKING_CONFLICT';
+            if ($updateResult === 'version_conflict') return 'ROW_VERSION_CONFLICT';
         }
         if ($attendeesTouched) {
             // Attendee synchronization is performed inside the same locked writer transaction.

@@ -105,6 +105,20 @@ final class CustomFieldService
             return null;
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 1)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = ['updated_at' => gmdate('Y-m-d H:i:s')];
         if (array_key_exists('scope', $input)) {
             $set['scope'] = trim((string)$input['scope']);
@@ -131,7 +145,10 @@ final class CustomFieldService
             $set['is_required'] = ((int)$input['is_required'] === 1) ? 1 : 0;
         }
 
-        $this->fields->updateByPublicId($publicId, $set);
+        $updated = $this->fields->updateByPublicId($publicId, $set, $expectedRowVersion);
+        if (!$updated) {
+            return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
+        }
         return $this->get($publicId);
     }
 
@@ -374,6 +391,7 @@ final class CustomFieldService
     private function normalizeField(array $item): array
     {
         $item['is_required'] = (int)($item['is_required'] ?? 0) === 1;
+        $item['row_version'] = (int)($item['row_version'] ?? 1);
         $options = [];
         if (isset($item['options']) && is_string($item['options']) && $item['options'] !== '') {
             $decoded = json_decode($item['options'], true);

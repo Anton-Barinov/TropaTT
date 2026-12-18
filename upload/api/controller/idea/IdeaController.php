@@ -350,7 +350,7 @@ final class IdeaController extends BaseController
         if ($publicId === '') return $this->error('INVALID_PARAM', $this->t('common/messages.invalid_parameter'), 400);
 
         $pdo = $this->container->get('db.pdo');
-        $stmt = $pdo->prepare("SELECT id, public_id, title, description, author_user_id, category, region, visibility, target_date, created_at, status, vote_count, coverage_json, known_facts_json, ai_analysis_at FROM ideas WHERE public_id = :pid AND (:organization_id_filter IS NULL OR organization_id = :organization_id)");
+        $stmt = $pdo->prepare("SELECT id, public_id, title, description, author_user_id, category, region, visibility, target_date, created_at, status, vote_count, coverage_json, known_facts_json, ai_analysis_at, row_version FROM ideas WHERE public_id = :pid AND (:organization_id_filter IS NULL OR organization_id = :organization_id)");
         $stmt->execute(['pid' => $publicId, 'organization_id_filter' => $this->activeOrganizationId(), 'organization_id' => $this->activeOrganizationId()]);
         $idea = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$idea) return $this->error('NOT_FOUND', $this->t('common/messages.not_found'), 404);
@@ -361,6 +361,12 @@ final class IdeaController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $user, 'idea');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($idea['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($idea['row_version'] ?? 1)]);
+        }
         $title = trim((string)($input['title'] ?? $idea['title']));
         $description = (new HtmlSanitizer())->sanitize(trim((string)($input['description'] ?? $idea['description'])));
         $category = trim((string)($input['category'] ?? $idea['category']));
@@ -368,8 +374,20 @@ final class IdeaController extends BaseController
         $visibility = in_array((string)($input['visibility'] ?? $idea['visibility']), ['public', 'private']) ? ($input['visibility'] ?? $idea['visibility'] ?? 'public') : ($idea['visibility'] ?? 'public');
         $targetDate = array_key_exists('target_date', $input) ? (trim((string)($input['target_date'])) ?: null) : ($idea['target_date'] ?? null);
 
-        $stmt = $pdo->prepare("UPDATE ideas SET title = :title, description = :desc, category = :cat, region = :region, visibility = :vis, target_date = :td WHERE public_id = :pid");
-        $stmt->execute(['title' => $title, 'desc' => $description, 'cat' => $category, 'region' => $region, 'vis' => $visibility, 'td' => $targetDate, 'pid' => $publicId]);
+        $sql = "UPDATE ideas SET title = :title, description = :desc, category = :cat, region = :region, visibility = :vis, target_date = :td, row_version = row_version + 1 WHERE public_id = :pid";
+        $params = ['title' => $title, 'desc' => $description, 'cat' => $category, 'region' => $region, 'vis' => $visibility, 'td' => $targetDate, 'pid' => $publicId];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        if ($stmt->rowCount() === 0) {
+            $current = $pdo->prepare("SELECT row_version FROM ideas WHERE public_id = :pid");
+            $current->execute(['pid' => $publicId]);
+            $currentVersion = (int)$current->fetchColumn();
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => $currentVersion]);
+        }
 
         $this->invalidateCache('idea');
 
@@ -437,11 +455,11 @@ final class IdeaController extends BaseController
 
         if ($existing->fetchColumn()) {
             $pdo->prepare("DELETE FROM idea_votes WHERE idea_id = :iid AND user_id = :uid")->execute(['iid' => $ideaId, 'uid' => $userId]);
-            $pdo->prepare("UPDATE ideas SET vote_count = vote_count - 1 WHERE id = :iid")->execute(['iid' => $ideaId]);
+            $pdo->prepare("UPDATE ideas SET vote_count = vote_count - 1, row_version = row_version + 1 WHERE id = :iid")->execute(['iid' => $ideaId]);
             $action = 'unvoted';
         } else {
             $pdo->prepare("INSERT INTO idea_votes (idea_id, user_id) VALUES (:iid, :uid)")->execute(['iid' => $ideaId, 'uid' => $userId]);
-            $pdo->prepare("UPDATE ideas SET vote_count = vote_count + 1 WHERE id = :iid")->execute(['iid' => $ideaId]);
+            $pdo->prepare("UPDATE ideas SET vote_count = vote_count + 1, row_version = row_version + 1 WHERE id = :iid")->execute(['iid' => $ideaId]);
             $action = 'voted';
             try {
                 $stmt = $pdo->prepare("SELECT author_user_id, title FROM ideas WHERE public_id = :pid");
@@ -488,7 +506,7 @@ final class IdeaController extends BaseController
         if (!$fetchedIdea) return $this->error('NOT_FOUND', $this->t('common/messages.not_found'), 404);
 
         $pdo = $this->container->get('db.pdo');
-        $stmt = $pdo->prepare("SELECT author_user_id FROM ideas WHERE id = :id");
+        $stmt = $pdo->prepare("SELECT author_user_id, row_version FROM ideas WHERE id = :id");
         $stmt->execute(['id' => (int)$fetchedIdea['id']]);
         $idea = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$idea) return $this->error('NOT_FOUND', $this->t('common/messages.not_found'), 404);
@@ -498,7 +516,28 @@ final class IdeaController extends BaseController
             return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
         }
 
-        $pdo->prepare("UPDATE ideas SET status = :status WHERE public_id = :pid")->execute(['status' => $newStatus, 'pid' => $publicId]);
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $user, 'idea');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($idea['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($idea['row_version'] ?? 1)]);
+        }
+
+        $sql = "UPDATE ideas SET status = :status, row_version = row_version + 1 WHERE public_id = :pid";
+        $params = ['status' => $newStatus, 'pid' => $publicId];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        if ($stmt->rowCount() === 0) {
+            $current = $pdo->prepare("SELECT row_version FROM ideas WHERE public_id = :pid");
+            $current->execute(['pid' => $publicId]);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)$current->fetchColumn()]);
+        }
+        $newVersion = (int)$idea['row_version'] + 1;
 
         try {
             $stmt = $pdo->prepare("SELECT author_user_id, title FROM ideas WHERE public_id = :pid");
@@ -521,7 +560,7 @@ final class IdeaController extends BaseController
 
         $this->invalidateCache('idea');
 
-        return $this->success('IDEA_STATUS_UPDATED', $this->t('idea/messages.status_updated'), ['status' => $newStatus]);
+        return $this->success('IDEA_STATUS_UPDATED', $this->t('idea/messages.status_updated'), ['status' => $newStatus, 'row_version' => $newVersion]);
     }
 
     public function aiAnalyze(array $params = []): JsonResponse
@@ -566,7 +605,7 @@ final class IdeaController extends BaseController
                 ]);
             }
             // Status says questioning/ready but no questions — reset to draft
-            $pdo->prepare("UPDATE ideas SET status = 'draft' WHERE id = :id")->execute(['id' => $ideaId]);
+            $pdo->prepare("UPDATE ideas SET status = 'draft', row_version = row_version + 1 WHERE id = :id")->execute(['id' => $ideaId]);
             $status = 'draft';
         }
 
@@ -574,7 +613,7 @@ final class IdeaController extends BaseController
         if ($this->isSafeModeEnabled()) {
             $questions = $this->buildSafeModeQuestions($ideaId);
             $service->saveQuestions($ideaId, 1, $questions);
-            $pdo->prepare("UPDATE ideas SET status = 'questioning', ai_analysis_at = NOW() WHERE id = :id")
+            $pdo->prepare("UPDATE ideas SET status = 'questioning', ai_analysis_at = NOW(), row_version = row_version + 1 WHERE id = :id")
                 ->execute(['id' => $ideaId]);
 
             $savedQuestions = $service->getQuestions($ideaId, 1);
@@ -655,7 +694,7 @@ final class IdeaController extends BaseController
             $nextAction = $data['recommended_next_action'] ?? 'ask_questions';
             $newStatus = ($nextAction === 'ready_for_analysis') ? 'ready_for_analysis' : 'questioning';
 
-            $pdo->prepare("UPDATE ideas SET status = :s, ai_analysis_at = NOW() WHERE id = :id")
+            $pdo->prepare("UPDATE ideas SET status = :s, ai_analysis_at = NOW(), row_version = row_version + 1 WHERE id = :id")
                 ->execute(['s' => $newStatus, 'id' => $ideaId]);
 
             $iterId = 'iai_' . bin2hex(random_bytes(8));
@@ -1054,7 +1093,7 @@ final class IdeaController extends BaseController
 
             // AI decided: data is sufficient
             if ($readyForAnalysis) {
-                $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis' WHERE id = :id")
+                $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis', row_version = row_version + 1 WHERE id = :id")
                     ->execute(['id' => $idea['id']]);
                         return $this->success('IDEA_AI_REFINED', $this->t('idea/messages.enough_data'), [
                     'result' => [
@@ -1110,7 +1149,7 @@ final class IdeaController extends BaseController
                     }
 
                     if ($uniqueNextQuestions === []) {
-                        $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis' WHERE id = :id")
+                        $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis', row_version = row_version + 1 WHERE id = :id")
                             ->execute(['id' => $idea['id']]);
                 return $this->success('IDEA_AI_REFINED', $this->t('idea/messages.enough_data'), [
 
@@ -1125,7 +1164,7 @@ final class IdeaController extends BaseController
                     }
 
                     $answerSvc->saveQuestions((int)$idea['id'], $nextCycle, $uniqueNextQuestions);
-                    $pdo->prepare("UPDATE ideas SET status = 'questioning' WHERE id = :id")
+                    $pdo->prepare("UPDATE ideas SET status = 'questioning', row_version = row_version + 1 WHERE id = :id")
                         ->execute(['id' => $idea['id']]);
                     return $this->success('IDEA_AI_REFINED', $this->t('idea/messages.need_clarification'), [
                         'result' => [
@@ -1145,7 +1184,7 @@ final class IdeaController extends BaseController
             }
 
             // Neither ready nor need_more: fallback
-            $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis' WHERE id = :id")
+            $pdo->prepare("UPDATE ideas SET status = 'ready_for_analysis', row_version = row_version + 1 WHERE id = :id")
                 ->execute(['id' => $idea['id']]);
             return $this->success('IDEA_AI_REFINED', $this->t('idea/messages.answers_saved_label'), [
                 'result' => ['ready_for_analysis' => true, 'summary_for_user' => $this->t('idea/messages.answers_saved_label')],
@@ -1480,7 +1519,7 @@ final class IdeaController extends BaseController
         if (($this->request()->method ?? '') === 'DELETE') {
             $existingCoverage = json_decode($idea['coverage_json'] ?? '{}', true) ?: [];
             unset($existingCoverage['additional_clarifications']);
-            $pdo->prepare("UPDATE ideas SET coverage_json = :cov WHERE id = :iid")
+            $pdo->prepare("UPDATE ideas SET coverage_json = :cov, row_version = row_version + 1 WHERE id = :iid")
                 ->execute(['cov' => json_encode($existingCoverage, JSON_UNESCAPED_UNICODE), 'iid' => $ideaId]);
             return $this->success('CLARIFICATIONS_CLEARED', 'OK');
         }
@@ -1634,7 +1673,7 @@ PROMPT;
             // Store in coverage_json (merge with existing)
             $existingCoverage = json_decode($idea['coverage_json'] ?? '{}', true) ?: [];
             $existingCoverage['additional_clarifications'] = $clarifications;
-            $pdo->prepare("UPDATE ideas SET coverage_json = :cov WHERE id = :iid")
+            $pdo->prepare("UPDATE ideas SET coverage_json = :cov, row_version = row_version + 1 WHERE id = :iid")
                 ->execute(['cov' => json_encode($existingCoverage, JSON_UNESCAPED_UNICODE), 'iid' => $ideaId]);
 
             return $this->success('CLARIFICATIONS_GENERATED', 'OK', $clarifications);
@@ -1868,7 +1907,7 @@ PROMPT;
         if (($this->request()->method ?? '') === 'DELETE') {
             $existingCoverage = json_decode($idea['coverage_json'] ?? '{}', true) ?: [];
             unset($existingCoverage['gap_clarifications']);
-            $pdo->prepare("UPDATE ideas SET coverage_json = :cov WHERE id = :iid")
+            $pdo->prepare("UPDATE ideas SET coverage_json = :cov, row_version = row_version + 1 WHERE id = :iid")
                 ->execute(['cov' => json_encode($existingCoverage, JSON_UNESCAPED_UNICODE), 'iid' => $ideaId]);
             return $this->success('GAP_QUESTIONS_CLEARED', 'OK');
         }
@@ -2025,7 +2064,7 @@ PROMPT;
 
             $existingCoverage = json_decode($idea['coverage_json'] ?? '{}', true) ?: [];
             $existingCoverage['gap_clarifications'] = $gapData;
-            $pdo->prepare("UPDATE ideas SET coverage_json = :cov WHERE id = :iid")
+            $pdo->prepare("UPDATE ideas SET coverage_json = :cov, row_version = row_version + 1 WHERE id = :iid")
                 ->execute(['cov' => json_encode($existingCoverage, JSON_UNESCAPED_UNICODE), 'iid' => $ideaId]);
 
             return $this->success('GAP_QUESTIONS_GENERATED', 'OK', $gapData);
@@ -3313,7 +3352,7 @@ PROMPT;
             $pdo->prepare("DELETE FROM idea_answers WHERE idea_id = :iid")->execute(['iid' => $ideaId]);
             $pdo->prepare("DELETE FROM idea_questions WHERE idea_id = :iid")->execute(['iid' => $ideaId]);
             $pdo->prepare("DELETE FROM idea_ai_iterations WHERE idea_id = :iid")->execute(['iid' => $ideaId]);
-            $pdo->prepare("UPDATE ideas SET coverage_json = NULL WHERE id = :iid")->execute(['iid' => $ideaId]);
+            $pdo->prepare("UPDATE ideas SET coverage_json = NULL, row_version = row_version + 1 WHERE id = :iid")->execute(['iid' => $ideaId]);
             return $this->success('INTERVIEW_CLEARED', $this->t('idea/messages.interview_cleared'));
         }
 
@@ -3624,7 +3663,7 @@ PROMPT;
 
         // Persist coverage state (already_covered_topics, do_not_ask_again_topics) for next cycle
         $coverageJson = json_encode($coverage, JSON_UNESCAPED_UNICODE);
-        $pdo->prepare("UPDATE ideas SET coverage_json = :cov WHERE id = :iid")
+        $pdo->prepare("UPDATE ideas SET coverage_json = :cov, row_version = row_version + 1 WHERE id = :iid")
             ->execute(['cov' => $coverageJson, 'iid' => $ideaId]);
 
         $savedQuestions = $service->getQuestions($ideaId);
@@ -4070,7 +4109,7 @@ PROMPT;
             }
 
             // Clear stale AI data on the idea itself without changing the user-facing workflow status.
-            $pdo->prepare("UPDATE ideas SET coverage_json = NULL, assumptions_json = NULL, known_facts_json = NULL, unknowns_json = NULL, ai_analysis = NULL, ai_analysis_at = NULL WHERE id = :id")
+            $pdo->prepare("UPDATE ideas SET coverage_json = NULL, assumptions_json = NULL, known_facts_json = NULL, unknowns_json = NULL, ai_analysis = NULL, ai_analysis_at = NULL, row_version = row_version + 1 WHERE id = :id")
                 ->execute(['id' => $ideaId]);
 
             $pdo->commit();
@@ -6255,7 +6294,7 @@ PROMPT;
         $commentId = 'cmt_' . bin2hex(random_bytes(8));
         $pdo->prepare("INSERT INTO comments (public_id, entity_type, entity_public_id, author_user_id, body, created_at) VALUES (:pid, 'idea', :epid, :uid, :body, NOW())")
             ->execute(['pid' => $commentId, 'epid' => $publicId, 'uid' => $userId, 'body' => $body]);
-        $pdo->prepare("UPDATE ideas SET comment_count = comment_count + 1 WHERE public_id = :pid")->execute(['pid' => $publicId]);
+        $pdo->prepare("UPDATE ideas SET comment_count = comment_count + 1, row_version = row_version + 1 WHERE public_id = :pid")->execute(['pid' => $publicId]);
 
         return $this->success('COMMENT_ADDED', $this->t('common/messages.saved'), ['public_id' => $commentId], status: 201);
     }

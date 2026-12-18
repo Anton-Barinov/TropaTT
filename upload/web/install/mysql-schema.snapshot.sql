@@ -576,6 +576,7 @@ CREATE TABLE IF NOT EXISTS `automation_rules` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_automation_rules_created_by` (`created_by_user_id`),
@@ -641,6 +642,7 @@ CREATE TABLE IF NOT EXISTS `calendar_events` (
   `source_owner_user_id` int(11) DEFAULT NULL,
   `source_external_id` varchar(255) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_calendar_events_source_owner` (`source_type`,`source_owner_user_id`),
@@ -680,6 +682,7 @@ CREATE TABLE IF NOT EXISTS `chat_messages` (
   `deleted_at` datetime DEFAULT NULL,
   `deleted_by_user_id` int(11) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_chat_messages_organization` (`organization_id`)
@@ -1035,6 +1038,7 @@ CREATE TABLE IF NOT EXISTS `custom_fields` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_custom_fields_organization` (`organization_id`)
@@ -1740,6 +1744,7 @@ CREATE TABLE IF NOT EXISTS `ideas` (
   `schema_version` text DEFAULT NULL,
   `source_context_json` text DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_ideas_organization` (`organization_id`)
@@ -2278,6 +2283,7 @@ CREATE TABLE IF NOT EXISTS `milestones` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_milestones_project` (`project_id`),
@@ -3758,6 +3764,7 @@ CREATE TABLE IF NOT EXISTS `webhook_subscriptions` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_webhook_subscriptions_organization` (`organization_id`)
@@ -3831,6 +3838,7 @@ CREATE TABLE IF NOT EXISTS `work_logs` (
   `client_public_id` varchar(64) DEFAULT NULL,
   `project_public_id` varchar(64) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_work_logs_interval` (`user_id`,`started_at`,`ended_at`),
@@ -4210,7 +4218,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW()),
 ('20261218_000008_user_row_version', 'Add row_version optimistic locking column to users', NOW()),
 ('20261218_000009_project_lesson_source_experience', 'Add source_experience_public_id provenance column to project_lessons', NOW()),
-('20261218_000010_saved_view_row_version', 'Add row_version optimistic locking column to saved_views', NOW());
+('20261218_000010_saved_view_row_version', 'Add row_version optimistic locking column to saved_views', NOW()),
+('20261218_000011_extended_entity_row_version', 'Add row_version optimistic locking columns to extended core entities', NOW());
 
 
 -- Baseline core permissions

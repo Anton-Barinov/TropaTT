@@ -113,6 +113,20 @@ final class WebhookService
             return ['ok' => false, 'code' => 'WEBHOOK_NOT_FOUND'];
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return ['ok' => false, 'code' => 'INVALID_ROW_VERSION'];
+            }
+            if ($expectedRowVersion !== (int)($current['row_version'] ?? 1)) {
+                return ['ok' => false, 'code' => 'ROW_VERSION_CONFLICT', 'current_row_version' => (int)($current['row_version'] ?? 1)];
+            }
+        }
+
         $set = [];
         if (array_key_exists('title', $input)) {
             $set['title'] = trim((string)$input['title']);
@@ -137,7 +151,11 @@ final class WebhookService
         }
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
-        $this->repository->updateSubscriptionByPublicId($publicId, $set, $organizationId);
+        $updated = $this->repository->updateSubscriptionByPublicId($publicId, $set, $organizationId, $expectedRowVersion);
+        if (!$updated) {
+            $currentVersion = (int)($this->repository->findSubscriptionByPublicId($publicId, $organizationId)['row_version'] ?? 0);
+            return ['ok' => false, 'code' => 'ROW_VERSION_CONFLICT', 'current_row_version' => $currentVersion];
+        }
 
         $this->logger->audit([
             'action' => 'webhook_subscription_update',
@@ -755,6 +773,7 @@ final class WebhookService
             'events' => array_values((array)($row['events'] ?? [])),
             'is_active' => (int)($row['is_active'] ?? 0),
             'has_secret' => trim((string)($row['secret_hash'] ?? '')) !== '',
+            'row_version' => (int)($row['row_version'] ?? 1),
             'created_at' => (string)($row['created_at'] ?? ''),
             'updated_at' => (string)($row['updated_at'] ?? ''),
         ];

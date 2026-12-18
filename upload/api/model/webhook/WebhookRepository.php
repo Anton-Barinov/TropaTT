@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Webhook;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 use Api\System\Library\Support\LikeEscaper;
@@ -21,7 +22,7 @@ final class WebhookRepository
 
         $total = $this->buildSubscriptionsListQuery($filters)->count();
         $rows = $this->buildSubscriptionsListQuery($filters)
-            ->select(['public_id', 'title', 'endpoint', 'events', 'is_active', 'created_at', 'updated_at'])
+            ->select(['public_id', 'title', 'endpoint', 'events', 'is_active', 'created_at', 'updated_at', 'row_version'])
             ->orderBy('created_at', 'DESC')
             ->limit($limit)
             ->offset($offset)
@@ -61,6 +62,7 @@ final class WebhookRepository
         if ($organizationId !== null && $organizationId > 0) {
             $payload['organization_id'] = $organizationId;
         }
+        $payload['row_version'] = $payload['row_version'] ?? 1;
 
         (new QueryBuilder($this->pdo))
             ->from('webhook_subscriptions')
@@ -107,18 +109,22 @@ final class WebhookRepository
         return $rows;
     }
 
-    public function updateSubscriptionByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateSubscriptionByPublicId(string $publicId, array $set, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('webhook_subscriptions')
             ->where('public_id', '=', $publicId);
 
         if ($organizationId !== null) {
             $query->where('organization_id', '=', $organizationId);
+        }
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
         }
 
         return $query->update($set) > 0;
