@@ -709,7 +709,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/agent-runs/{public_id}` | Детали запуска | Да | self | Метаданные запуска/шагов и расшифрованный результат владельцу (без сырых аргументов) |
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | Отменить запуск | Да | self | `row_version` / `If-Match`; отменяет открытые шаги немедленно |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | Повторить failed/cancelled | Да | self | `row_version` / `If-Match`; завершённые шаги сохраняются, остальные перезапускаются |
-| POST | `/api/v1/agent-runs/{public_id}/tick` | Ограниченный немедленный тик запуска | Да | self | Синхронно выполняет готовые шаги в пределах `max_seconds` (1–10, по умолчанию 5) для низкой задержки на shared-хостинге |
+| POST | `/api/v1/agent-runs/{public_id}/tick` | Ограниченный немедленный тик запуска | Да | self | Синхронно выполняет готовые шаги в пределах `max_seconds` (1–10, по умолчанию 5); возвращает `tick_status` (`completed`/`failed`/`cancelled`/`waiting_approval`/`already_terminal`/`expired`/`busy`) |
 
 Если у запуска или шага появился код `AGENT_RUN_OUTCOME_UNKNOWN`, повтор заблокирован. Сначала проверьте результат в целевой системе. Создайте новый запуск только для невыполненных действий. Отмена не отзывает уже отправленный запрос.
 
