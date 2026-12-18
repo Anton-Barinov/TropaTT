@@ -78,7 +78,10 @@ try {
         ['crm_knowledge', ['action' => 'export_all']],
         ['crm_crm', ['action' => 'invite_external_user']],
     ] as [$tool, $args]) {
-        $check($safety->requiresApproval($tool, $args) === true, 'outbound/export action must require approval: ' . $tool . (($args['action'] ?? '') !== '' ? '/' . $args['action'] : ''));
+        $label = $tool . (($args['action'] ?? '') !== '' ? '/' . $args['action'] : '');
+        $check($safety->requiresApproval($tool, $args) === true, 'outbound/export action must require approval: ' . $label);
+        $properties = (array)($schemas[$tool]['properties'] ?? []);
+        $check(isset($properties['dry_run'], $properties['approval_public_id']), 'outbound/export action schema must expose dry_run and approval_public_id: ' . $label);
     }
     $rootContainer = new Container();
     $rootContainer->set('auth_user', ['user' => ['id' => 1, 'public_id' => 'usr_contract_root', 'is_root' => true]]);

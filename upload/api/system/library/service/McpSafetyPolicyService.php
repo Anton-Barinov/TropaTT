@@ -140,7 +140,7 @@ final class McpSafetyPolicyService
         if ($this->isExemptTool($toolName)) {
             return false;
         }
-        return $this->isDestructiveToolName($toolName);
+        return $this->isDestructiveToolName($toolName) || $this->isOutboundToolName($toolName);
     }
 
     public function isMegaTool(string $toolName): bool
