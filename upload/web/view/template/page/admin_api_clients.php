@@ -61,7 +61,7 @@
                 data-i18n="admin_api_clients.mcp_copy"
                 data-copied="<?= htmlspecialchars($t('admin_api_clients.mcp_copied', 'Скопировано'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($t('admin_api_clients.mcp_copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
       </div>
-      <pre class="small mb-2 p-2 border rounded crm-mcp-config" id="apcMcpCliCmd"></pre>
+      <pre class="small mb-2 p-2 border rounded crm-mcp-config crm-mcp-cli" id="apcMcpCliCmd"></pre>
       <div class="small text-muted" data-i18n="admin_api_clients.mcp_key_once"><?= htmlspecialchars($t('admin_api_clients.mcp_key_once', 'Ключ показывается один раз при создании — сохраните его.'), ENT_QUOTES, 'UTF-8') ?></div>
     </div>
   </div>
@@ -109,8 +109,8 @@
     <label class="form-label small mb-0" for="apcRevealCliCmd" data-i18n="admin_api_clients.reveal_step_cli"><?= htmlspecialchars($t('admin_api_clients.reveal_step_cli', '3. Команда для Claude Code (CLI)'), ENT_QUOTES, 'UTF-8') ?></label>
     <button class="btn btn-sm crm-btn-secondary text-nowrap" id="apcRevealCliCopyBtn" type="button" data-i18n="page.copy"><?= htmlspecialchars($t('page.copy', 'Копировать'), ENT_QUOTES, 'UTF-8') ?></button>
   </div>
-  <pre class="small mb-2 p-2 border rounded crm-mcp-config" id="apcRevealCliCmd"></pre>
-  <div class="small text-muted mt-2" id="apcRevealKeyHint"><em><?= htmlspecialchars($t('admin_api_clients.reveal_root_note', 'Примечание: при включённой политике CRM_MCP_DENY_ROOT ключи root-пользователя отклоняются при вызове MCP (ROOT_MCP_ACCESS_DENIED). Используйте ключ обычного (non-root) участника организации.'), ENT_QUOTES, 'UTF-8') ?></em></div>
+  <pre class="small mb-2 p-2 border rounded crm-mcp-config crm-mcp-cli" id="apcRevealCliCmd"></pre>
+  <div class="small text-muted mt-2" id="apcRevealKeyHint"><em data-i18n="admin_api_clients.reveal_root_note"><?= htmlspecialchars($t('admin_api_clients.reveal_root_note', 'Примечание: при включённой политике CRM_MCP_DENY_ROOT ключи root-пользователя отклоняются при вызове MCP (ROOT_MCP_ACCESS_DENIED). Используйте ключ обычного (non-root) участника организации.'), ENT_QUOTES, 'UTF-8') ?></em></div>
 </div><div class="modal-footer"><button class="btn crm-btn-primary" type="button" data-bs-dismiss="modal" data-i18n="page.done"><?= htmlspecialchars($t('page.done', 'Готово'), ENT_QUOTES, 'UTF-8') ?></button></div></div></div></div>
 
 </main></div></div>
@@ -143,16 +143,36 @@
     var btn = document.getElementById(btnId);
     if (!btn) { return; }
     var copiedLabel = btn.getAttribute('data-copied') || 'Copied';
-    var restoreLabel = btn.textContent;
+    var restoreLabel = btn.getAttribute('data-orig-label') || btn.textContent;
+    btn.setAttribute('data-orig-label', restoreLabel);
     var flash = function () {
       btn.textContent = copiedLabel;
+      if (window.CRM && window.CRM.toast) { window.CRM.toast(copiedLabel); }
       setTimeout(function () { btn.textContent = restoreLabel; }, 1500);
+    };
+    var fallback = function (text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) { flash(); }
+      } catch (e) { /* user can select text manually */ }
     };
     btn.addEventListener('click', function () {
       var text = getText() || '';
       if (!text) { return; }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(flash, function () {});
+        navigator.clipboard.writeText(text).then(flash, function () { fallback(text); });
+      } else {
+        fallback(text);
       }
     });
   }

@@ -8771,6 +8771,12 @@ body[data-page="admin-templates"] .crm-table td {
   line-height: 1.45;
 }
 
+.crm-admin-api-page .crm-mcp-cli,
+#apcRevealModal .crm-mcp-cli {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
 .crm-admin-api-page .crm-scope-list {
   display: flex;
   flex-wrap: wrap;
