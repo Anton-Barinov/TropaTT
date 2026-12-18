@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Recurring;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use Api\System\Library\Language\LanguageManager;
 use PDO;
@@ -37,7 +38,7 @@ final class RecurringRepository
 
         $total = $this->buildListQuery($filters, $actorId, $organizationId)->count();
         $items = $this->buildListQuery($filters, $actorId, $organizationId)
-            ->select(['public_id', 'title', 'entity_type', 'entity_public_id', 'rrule', 'is_active', 'last_processed_at', 'generated_count', 'created_at', 'updated_at'])
+            ->select(['public_id', 'title', 'entity_type', 'entity_public_id', 'rrule', 'is_active', 'last_processed_at', 'generated_count', 'created_at', 'updated_at', 'row_version'])
             ->orderBy('updated_at', 'DESC')
             ->orderBy('public_id', 'DESC')
             ->limit($limit)
@@ -88,7 +89,7 @@ final class RecurringRepository
     {
         $query = (new QueryBuilder($this->pdo))
             ->from('recurring_rules')
-            ->select(['public_id', 'title', 'entity_type', 'entity_public_id', 'rrule', 'is_active', 'last_processed_at', 'generated_count', 'created_at', 'updated_at'])
+            ->select(['public_id', 'title', 'entity_type', 'entity_public_id', 'rrule', 'is_active', 'last_processed_at', 'generated_count', 'created_at', 'updated_at', 'row_version'])
             ->where('public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) {
             $query->where('organization_id', '=', $organizationId);
@@ -108,22 +109,29 @@ final class RecurringRepository
         if ($organizationId !== null && $organizationId > 0) {
             $payload['organization_id'] = $organizationId;
         }
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         (new QueryBuilder($this->pdo))
             ->from('recurring_rules')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set, int $actorId = 0, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, array $set, int $actorId = 0, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('recurring_rules')
             ->where('public_id', '=', $publicId);
         if ($organizationId !== null && $organizationId > 0) {
             $query->where('organization_id', '=', $organizationId);
+        }
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
         }
 
         return $query

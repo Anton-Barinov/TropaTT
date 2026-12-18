@@ -114,6 +114,10 @@ final class RecurringController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'recurring_rule');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'title', 255, $this->t('recurring/messages.max_255'))
             ->enum($input, 'entity_type', ['task', 'project', 'reminder', 'calendar_event'], $this->t('recurring/messages.invalid_entity_type'))
@@ -137,6 +141,10 @@ final class RecurringController extends BaseController
                 return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
             }
             throw $e;
+        }
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], (int)($authUser['user']['id'] ?? 0), $this->organizationId($authUser));
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
         }
         if (!$item) {
             return $this->error('RECURRING_NOT_FOUND', $this->t('recurring/messages.not_found'), 404);
@@ -201,11 +209,24 @@ final class RecurringController extends BaseController
         }
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'recurring_rule');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+        $expectedRowVersion = isset($input['row_version']) && (int)$input['row_version'] > 0 ? (int)$input['row_version'] : null;
+
         /** @var RecurringService $service */
         $service = $this->container->get('service.recurring');
+        $actorId = (int)($authUser['user']['id'] ?? 0);
+        $organizationId = $this->organizationId($authUser);
         $item = $active
-            ? $service->resume($publicId, (int)($authUser['user']['id'] ?? 0), $this->organizationId($authUser))
-            : $service->pause($publicId, (int)($authUser['user']['id'] ?? 0), $this->organizationId($authUser));
+            ? $service->resume($publicId, $actorId, $organizationId, $expectedRowVersion)
+            : $service->pause($publicId, $actorId, $organizationId, $expectedRowVersion);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get($publicId, $actorId, $organizationId);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$item) {
             return $this->error('RECURRING_NOT_FOUND', $this->t('recurring/messages.not_found'), 404);
         }

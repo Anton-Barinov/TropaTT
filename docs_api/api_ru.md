@@ -176,7 +176,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 
 ### Оптимистичная блокировка (STORM)
 
-Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, команды/отделы (`teams`/`departments`) и комментарии задач (`comments`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
+Мутации версионируемых ключевых сущностей (`tasks`, `projects`, `intake items`, `пространства/страницы базы знаний`, `спецификации/предложения изменений`, а также `clients`, `counterparties`, `companies`, `contacts`, команды/отделы (`teams`/`departments`), комментарии задач (`comments`), организации (`organizations`) и правила повторения (`recurring_rules`)) поддерживают оптимистичную блокировку через целочисленное поле `row_version`:
 - При получении сущности клиент фиксирует её `row_version` (также возвращается в `meta.row_version` ответа).
 - При отправке изменений (`PATCH` / `PUT`) передаётся `row_version`, его алиас `expected_row_version` или HTTP-заголовок `If-Match: "3"` (weak `W/"3"` допускается).
 - Некорректное/противоречивое предусловие возвращает `400 INVALID_ROW_VERSION`. Если сущность успела измениться другим пользователем, сервер возвращает `409 ROW_VERSION_CONFLICT` (для спецификаций — `409 SPEC_VERSION_CONFLICT`) с `meta.current_row_version`.
@@ -405,7 +405,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/organizations` 🔄 | Список организаций | Да | `organization.manage` | Фильтр: `q`, `type` |
 | POST | `/api/v1/organizations` 🔄 | Создание организации | Да | `organization.manage` | — |
 | GET | `/api/v1/organizations/{public_id}` 🔄 | Детали организации | Да | `organization.manage` | — |
-| PATCH, PUT | `/api/v1/organizations/{public_id}` 🔄 | Обновление организации | Да | `organization.manage` | Optimistic locking |
+| PATCH, PUT | `/api/v1/organizations/{public_id}` 🔄 | Обновление организации | Да | `organization.manage` | Optimistic locking (`row_version`); API-key требует предусловие |
 | DELETE | `/api/v1/organizations/{public_id}` 🔄 | Удаление организации | Да | `organization.manage` | — |
 | GET | `/api/v1/organizations/{public_id}/members` 🔄 | Участники организации | Да | `organization.manage` | — |
 | POST | `/api/v1/organizations/{public_id}/members` 🔄 | Добавление участника | Да | `organization.manage` | Тело: `user_public_id`, `role_code` |
@@ -988,10 +988,10 @@ TropaTT реализует унифицированный протокол ве�
 | GET | `/api/v1/recurring` 🔄 | Список правил повторения | Да | `task.manage` | Фильтры: `project_public_id`, `is_active` |
 | POST | `/api/v1/recurring` 🔄 | Создание правила | Да | `task.manage` | — |
 | GET | `/api/v1/recurring/{public_id}` 🔄 | Детали правила | Да | `task.manage` | — |
-| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | Обновление правила | Да | `task.manage` | — |
+| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | Обновление правила | Да | `task.manage` | Optimistic locking (`row_version`); API-key требует предусловие |
 | DELETE | `/api/v1/recurring/{public_id}` 🔄 | Удаление правила | Да | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | Приостановка правила | Да | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | Возобновление правила | Да | `task.manage` | — |
+| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | Приостановка правила | Да | `task.manage` | Optimistic locking (`row_version`/`If-Match`) |
+| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | Возобновление правила | Да | `task.manage` | Optimistic locking (`row_version`/`If-Match`) |
 
 ### Estimate Sets
 

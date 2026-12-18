@@ -89,6 +89,10 @@ final class OrganizationController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'organization');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'title', 255, $this->t('organization/messages.max_255'));
         $v->maxLen($input, 'slug', 120, $this->t('organization/messages.max_120'));
@@ -99,6 +103,10 @@ final class OrganizationController extends BaseController
         /** @var OrganizationService $service */
         $service = $this->container->get('service.organization');
         $organization = $service->update((string)$params['public_id'], $input, $auth['user']);
+        if ($organization === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $auth['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
         if (!$organization) {
             return $this->error('ORGANIZATION_NOT_FOUND', $this->t('organization/messages.not_found'), 404, ['organization' => [$this->t('organization/messages.not_found')]]);
         }

@@ -5,6 +5,24 @@ return [
     'updated_at' => '2026-12-18',
     'items' => [
         [
+            'id' => 'optimistic-locking-organizations-recurring',
+            'since' => '2026-12-18',
+            'title' => 'Strict optimistic locking for organizations and recurring rules; workspace-scoped recurring tools',
+            'summary' => 'organizations and recurring_rules now carry row_version. REST updates and recurring pause/resume accept row_version/expected_row_version/If-Match and API-key callers require it by default; stale writes return 409 ROW_VERSION_CONFLICT with meta.current_row_version. MCP tools crm_update_organization, crm_update_recurring_rule, crm_pause_recurring_rule, crm_resume_recurring_rule, crm_crm update_organization and crm_task update_recurring_rule enforce strict optimistic concurrency. Recurring-rule MCP tools are now strictly scoped to the actor active workspace for list/get/create/update/pause/resume/delete.',
+            'for_agents' => 'Before updating an organization or recurring rule (or pausing/resuming a rule), read its current row_version and pass row_version/expected_row_version or If-Match. On ROW_VERSION_CONFLICT reload with current_row_version and retry. Recurring-rule MCP calls only see and modify rules of the active workspace.',
+            'permission' => '',
+            'write_permission' => '',
+            'resource' => 'tropatt://server/about',
+            'tools' => [
+                'crm_update_organization',
+                'crm_update_recurring_rule',
+                'crm_pause_recurring_rule',
+                'crm_resume_recurring_rule',
+                'crm_crm',
+                'crm_task',
+            ],
+        ],
+        [
             'id' => 'project-team-lessons',
             'since' => '2026-12-18',
             'title' => 'Moderated team project lessons',

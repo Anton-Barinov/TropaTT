@@ -160,7 +160,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 严格乐观并发
 
-针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，`crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set`、`crm_update_estimate_option`，以及 `crm_update_client`、`crm_update_counterparty`、`crm_update_company`、`crm_update_contact`、`crm_update_team`、`crm_update_department`、`crm_update_comment`、`crm_crm` 对应动作（`update_client`、`update_counterparty`、`update_company`、`update_contact`）、`crm_people` 动作（`update_team`、`update_department`）和 `crm_task` 动作（`update_comment`）。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，`crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set`、`crm_update_estimate_option`，以及 `crm_update_client`、`crm_update_counterparty`、`crm_update_company`、`crm_update_contact`、`crm_update_team`、`crm_update_department`、`crm_update_comment`、`crm_update_organization`、`crm_update_recurring_rule`、`crm_pause_recurring_rule`、`crm_resume_recurring_rule`、`crm_crm` 对应动作（`update_client`、`update_counterparty`、`update_company`、`update_contact`、`update_organization`）、`crm_people` 动作（`update_team`、`update_department`）和 `crm_task` 动作（`update_comment`、`update_recurring_rule`）。重复规则 MCP 工具严格限定在调用者的当前工作空间：列出、读取、更新或删除其他工作空间的规则都会返回 not found。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
 
 ### 破坏性操作审批
 
@@ -505,7 +505,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_organizations` | 列出组织 | organization.manage | 无 |
 | `crm_get_organization` | 获取组织 | organization.manage | 无 |
 | `crm_create_organization` | 创建组织 | organization.manage | 创建 |
-| `crm_update_organization` | 更新组织 | organization.manage | 更新 |
+| `crm_update_organization` | 更新组织（需要 `row_version` / `If-Match`） | organization.manage | 更新 |
 | `crm_delete_organization` | 删除组织 | organization.manage | 删除 |
 | `crm_list_organization_members` | 列出组织成员 | organization.manage | 无 |
 | `crm_add_organization_member` | 添加组织成员 | organization.manage | 创建 |
@@ -711,9 +711,9 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_recurring_rules` | 列出重复规则 | task.manage | 无 |
 | `crm_get_recurring_rule` | 获取重复规则 | task.manage | 无 |
 | `crm_create_recurring_rule` | 创建重复规则 | task.manage | 创建 |
-| `crm_update_recurring_rule` | 更新重复规则 | task.manage | 更新 |
-| `crm_pause_recurring_rule` | 暂停重复规则 | task.manage | 更新 |
-| `crm_resume_recurring_rule` | 恢复重复规则 | task.manage | 更新 |
+| `crm_update_recurring_rule` | 更新重复规则（需要 `row_version` / `If-Match`） | task.manage | 更新 |
+| `crm_pause_recurring_rule` | 暂停重复规则（需要 `row_version` / `If-Match`） | task.manage | 更新 |
+| `crm_resume_recurring_rule` | 恢复重复规则（需要 `row_version` / `If-Match`） | task.manage | 更新 |
 | `crm_delete_recurring_rule` | 删除重复规则 | task.manage | 删除 |
 
 ### 已保存视图与便签

@@ -162,7 +162,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Строгая оптимистическая блокировка
 
-Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`), `crm_people` (`update_team`, `update_department`) и `crm_task` (`update_comment`). Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_team`, `update_department`) и `crm_task` (`update_comment`, `update_recurring_rule`). MCP-инструменты повторяющихся правил работают строго в активном рабочем пространстве актора: список, чтение, изменение и удаление чужих правил возвращают not found. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Подтверждение деструктивных действий
 
@@ -520,7 +520,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_organizations` | Список организаций | organization.manage | нет |
 | `crm_get_organization` | Получить организацию | organization.manage | нет |
 | `crm_create_organization` | Создать организацию | organization.manage | создание |
-| `crm_update_organization` | Обновить организацию | organization.manage | изменение |
+| `crm_update_organization` | Обновить организацию (требует `row_version` / `If-Match`) | organization.manage | изменение |
 | `crm_delete_organization` | Удалить организацию | organization.manage | удаление |
 | `crm_list_organization_members` | Участники организации | organization.manage | нет |
 | `crm_add_organization_member` | Добавить участника | organization.manage | создание |
@@ -728,9 +728,9 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_recurring_rules` | Список правил | task.manage | нет |
 | `crm_get_recurring_rule` | Получить правило | task.manage | нет |
 | `crm_create_recurring_rule` | Создать правило | task.manage | создание |
-| `crm_update_recurring_rule` | Обновить правило | task.manage | изменение |
-| `crm_pause_recurring_rule` | Пауза правила | task.manage | изменение |
-| `crm_resume_recurring_rule` | Возобновить правило | task.manage | изменение |
+| `crm_update_recurring_rule` | Обновить правило (требует `row_version` / `If-Match`) | task.manage | изменение |
+| `crm_pause_recurring_rule` | Пауза правила (требует `row_version` / `If-Match`) | task.manage | изменение |
+| `crm_resume_recurring_rule` | Возобновить правило (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_delete_recurring_rule` | Удалить правило | task.manage | удаление |
 
 ### Сохранённые представления и стикеры

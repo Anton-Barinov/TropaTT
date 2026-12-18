@@ -178,7 +178,7 @@ The `X-Idempotency-Key` header prevents duplicate operations and provides replay
 
 ### Optimistic Concurrency Control (STORM)
 
-Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, teams/departments (`teams`/`departments`) and task comments (`comments`)) support optimistic concurrency control via the integer field `row_version`:
+Mutations on versioned core entities (`tasks`, `projects`, `intake items`, `knowledge spaces/pages`, `specifications/change proposals`, and also `clients`, `counterparties`, `companies`, `contacts`, teams/departments (`teams`/`departments`), task comments (`comments`), organizations (`organizations`) and recurring rules (`recurring_rules`)) support optimistic concurrency control via the integer field `row_version`:
 - When retrieving an entity, note its current `row_version` (also returned in response `meta.row_version`).
 - When submitting `PATCH` or `PUT`, supply `row_version`, its alias `expected_row_version`, or the HTTP header `If-Match: "3"` (weak `W/"3"` is accepted).
 - Invalid/mismatched preconditions return `400 INVALID_ROW_VERSION`. If another actor modified the entity concurrently, the API returns `409 ROW_VERSION_CONFLICT` (specifications: `409 SPEC_VERSION_CONFLICT`) with `meta.current_row_version`.
@@ -409,7 +409,7 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 | GET | `/api/v1/organizations` 🔄 | List organizations | Yes | `organization.manage` | Filter: `q`, `type` |
 | POST | `/api/v1/organizations` 🔄 | Create organization | Yes | `organization.manage` | — |
 | GET | `/api/v1/organizations/{public_id}` 🔄 | Organization details | Yes | `organization.manage` | — |
-| PATCH, PUT | `/api/v1/organizations/{public_id}` 🔄 | Update organization | Yes | `organization.manage` | Optimistic locking |
+| PATCH, PUT | `/api/v1/organizations/{public_id}` 🔄 | Update organization | Yes | `organization.manage` | Optimistic locking (`row_version`); API-key callers require a precondition |
 | DELETE | `/api/v1/organizations/{public_id}` 🔄 | Delete organization | Yes | `organization.manage` | — |
 | GET | `/api/v1/organizations/{public_id}/members` 🔄 | List organization members | Yes | `organization.manage` | — |
 | POST | `/api/v1/organizations/{public_id}/members` 🔄 | Add member | Yes | `organization.manage` | Body: `user_public_id`, `role_code` |
@@ -992,10 +992,10 @@ TropaTT implements a unified webhook protocol for outbound CRM events and extern
 | GET | `/api/v1/recurring` 🔄 | List recurring rules | Yes | `task.manage` | Filters: `project_public_id`, `is_active` |
 | POST | `/api/v1/recurring` 🔄 | Create rule | Yes | `task.manage` | — |
 | GET | `/api/v1/recurring/{public_id}` 🔄 | rule details | Yes | `task.manage` | — |
-| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | Update rule | Yes | `task.manage` | — |
+| PATCH, PUT | `/api/v1/recurring/{public_id}` 🔄 | Update rule | Yes | `task.manage` | Optimistic locking (`row_version`); API-key callers require a precondition |
 | DELETE | `/api/v1/recurring/{public_id}` 🔄 | Delete rule | Yes | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | Pause rule | Yes | `task.manage` | — |
-| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | Resume rule | Yes | `task.manage` | — |
+| POST | `/api/v1/recurring/{public_id}/pause` 🔄 | Pause rule | Yes | `task.manage` | Optimistic locking (`row_version`/`If-Match`) |
+| POST | `/api/v1/recurring/{public_id}/resume` 🔄 | Resume rule | Yes | `task.manage` | Optimistic locking (`row_version`/`If-Match`) |
 
 ### Estimate Sets
 

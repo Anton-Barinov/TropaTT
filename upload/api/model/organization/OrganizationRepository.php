@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Organization;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 use Api\System\Library\Support\LikeEscaper;
@@ -28,6 +29,7 @@ final class OrganizationRepository implements OrganizationMembershipReader
                 'o.slug',
                 'o.created_at',
                 'o.updated_at',
+                'o.row_version',
                 '(SELECT COUNT(*) FROM organization_memberships om JOIN users u ON u.id = om.user_id WHERE om.organization_id = o.id) AS members_count',
             ])
             ->orderBy('o.created_at', 'DESC')
@@ -89,7 +91,7 @@ final class OrganizationRepository implements OrganizationMembershipReader
     {
         return (new QueryBuilder($this->pdo))
             ->from('organizations')
-            ->select(['id', 'public_id', 'title', 'slug', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'title', 'slug', 'row_version', 'created_at', 'updated_at'])
             ->orderBy('title', 'ASC')
             ->get();
     }
@@ -98,6 +100,7 @@ final class OrganizationRepository implements OrganizationMembershipReader
     {
         return (new QueryBuilder($this->pdo))
             ->from('organizations')
+            ->select(['id', 'public_id', 'title', 'slug', 'row_version', 'created_at', 'updated_at'])
             ->where('id', '=', $id)
             ->first();
     }
@@ -106,6 +109,7 @@ final class OrganizationRepository implements OrganizationMembershipReader
     {
         return (new QueryBuilder($this->pdo))
             ->from('organizations')
+            ->select(['id', 'public_id', 'title', 'slug', 'row_version', 'created_at', 'updated_at'])
             ->where('public_id', '=', $publicId)
             ->first();
     }
@@ -114,27 +118,35 @@ final class OrganizationRepository implements OrganizationMembershipReader
     {
         return (new QueryBuilder($this->pdo))
             ->from('organizations')
+            ->select(['id', 'public_id', 'title', 'slug', 'row_version', 'created_at', 'updated_at'])
             ->where('slug', '=', $slug)
             ->first();
     }
 
     public function create(array $payload): void
     {
+        if (!array_key_exists('row_version', $payload)) {
+            $payload['row_version'] = 1;
+        }
         (new QueryBuilder($this->pdo))
             ->from('organizations')
             ->insert($payload);
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
-        return (new QueryBuilder($this->pdo))
+        $set['row_version'] = new Expression('row_version + 1');
+        $query = (new QueryBuilder($this->pdo))
             ->from('organizations')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
     public function deleteByPublicId(string $publicId): bool

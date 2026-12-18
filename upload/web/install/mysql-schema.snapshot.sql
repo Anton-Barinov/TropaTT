@@ -2651,6 +2651,7 @@ CREATE TABLE IF NOT EXISTS `organizations` (
   `slug` varchar(120) DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2998,6 +2999,7 @@ CREATE TABLE IF NOT EXISTS `recurring_rules` (
   `title` varchar(255) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
   `generated_count` int(11) DEFAULT 0,
+  `row_version` int(10) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_recurring_rules_organization` (`organization_id`)
@@ -4201,7 +4203,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261218_000003_core_entity_row_version', 'Add row_version optimistic locking columns to counterparties and contacts', NOW()),
 ('20261218_000004_agent_playbooks', 'Create agent_playbooks table for workspace-scoped custom MCP prompts', NOW()),
 ('20261218_000005_team_comment_row_version', 'Add row_version optimistic locking columns to teams and comments', NOW()),
-('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW());
+('20261218_000006_project_lessons', 'Create project_lessons table for moderated team project lessons', NOW()),
+('20261218_000007_recurring_organization_row_version', 'Add row_version optimistic locking columns to recurring_rules and organizations', NOW());
 
 
 -- Baseline core permissions
