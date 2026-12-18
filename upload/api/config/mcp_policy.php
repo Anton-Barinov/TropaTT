@@ -54,6 +54,7 @@ return [
             'crm_pause_recurring_rule' => ['entity' => 'recurring_rule', 'id_keys' => ['public_id']],
             'crm_resume_recurring_rule' => ['entity' => 'recurring_rule', 'id_keys' => ['public_id']],
             'crm_update_user' => ['entity' => 'user', 'id_keys' => ['public_id', 'user_public_id']],
+            'crm_update_saved_view' => ['entity' => 'saved_view', 'id_keys' => ['public_id']],
         ],
     ],
 

@@ -3390,7 +3390,7 @@ MD;
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
             $tools[] = $this->tool('crm_create_saved_view', 'Create a saved view.', $this->savedViewSchema(), ['title']);
-            $tools[] = $this->tool('crm_update_saved_view', 'Update a saved view.', ['public_id' => ['type' => 'string']] + $this->savedViewSchema(), ['public_id']);
+            $tools[] = $this->tool('crm_update_saved_view', 'Update a saved view. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency.', ['public_id' => ['type' => 'string']] + $this->savedViewSchema() + $this->rowVersionSchema(), ['public_id']);
             $tools[] = $this->tool('crm_archive_saved_view', 'Archive a saved view.', [
                 'public_id' => ['type' => 'string'],
             ], ['public_id']);
@@ -19987,7 +19987,7 @@ $tools[] = $this->tool(
         return $this->pick($arguments, [
             'title', 'description', 'entity_type', 'filters', 'access_level', 'display_filters',
             'display_properties', 'rich_filters', 'layout', 'group_by', 'order_by', 'order_dir',
-            'sort_order', 'is_system', 'is_locked',
+            'sort_order', 'is_system', 'is_locked', 'row_version', 'expected_row_version',
         ]);
     }
 
@@ -21732,6 +21732,7 @@ $tools[] = $this->tool(
                     ((int)($actor['organization_id'] ?? 0)) > 0 ? (int)$actor['organization_id'] : null
                 ),
                 'user' => $this->container->get('service.user')->get($publicId, $actor),
+                'saved_view' => $this->container->get('service.saved_view')->get($publicId, $actor),
                 default => null,
             };
             return is_array($row) && isset($row['row_version']) ? (int)$row['row_version'] : null;

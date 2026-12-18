@@ -98,9 +98,23 @@ final class ViewController extends BaseController
         }
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'saved_view');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+
         /** @var SavedViewService $service */
         $service = $this->container->get('service.saved_view');
-        $item = $service->update((string)$params['public_id'], $this->request()->allInput(), $auth['user']);
+        $item = $service->update((string)$params['public_id'], $input, $auth['user']);
+
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $auth['user']);
+            return $this->rowVersionConflict(
+                $this->t('common/messages.row_version_conflict'),
+                is_array($current) ? $current : null
+            );
+        }
 
         return $this->mapServiceResponse($item, 'SAVED_VIEW_UPDATED', 'view/messages.updated');
     }
@@ -286,6 +300,7 @@ final class ViewController extends BaseController
             'SAVED_VIEW_INVALID_DESCRIPTION' => $this->error($code, $this->t('common/messages.validation_error'), 422),
             'SAVED_VIEW_SYSTEM_ONLY_ROOT' => $this->error($code, $this->t('view/messages.system_only_root', 'Only root can create system views'), 403),
             'ROW_VERSION_CONFLICT' => $this->error($code, $this->t('common/messages.row_version_conflict', 'Row version conflict'), 409),
+            'INVALID_ROW_VERSION' => $this->error($code, $this->t('common/messages.invalid_row_version'), 400),
             default => $this->error($code, $this->t('common/messages.validation_error'), 422),
         };
     }
