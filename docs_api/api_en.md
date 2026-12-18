@@ -10,7 +10,7 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1068 route entries (1223 method×route operations; 1207 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 named routes plus the empty default key. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1069 route entries (1224 method×route operations; 1208 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 named routes plus the empty default key. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -711,6 +711,7 @@ Self-scoped durable multi-step runs executed by bounded cron workers. Step argum
 | GET | `/api/v1/agent-runs/{public_id}` | Run details | Yes | self | Run + steps metadata and decrypted result for the owner (no raw arguments) |
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | Cancel run | Yes | self | `row_version` / `If-Match`; cancels open steps immediately |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | Retry failed/cancelled run | Yes | self | `row_version` / `If-Match`; keeps completed steps and reschedules the rest |
+| POST | `/api/v1/agent-runs/{public_id}/tick` | Bounded immediate run tick | Yes | self | Executes pending steps synchronously within `max_seconds` (1–10, default 5) for low-latency shared-hosting runs |
 
 If a run or step reports `AGENT_RUN_OUTCOME_UNKNOWN`, retries are blocked. Check the target system for the original effect before creating a new run for any outstanding work. Cancellation cannot recall a request already sent.
 
