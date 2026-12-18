@@ -6,7 +6,7 @@ TropaTT 自托管 CRM 的完整 REST API 参考：基础 URL、认证、RBAC 权
 
 > 最后更新：2026-12-18。权威来源：`upload/api/config/routes.php` 及模块路由文件。
 >
-> **路由清单（2026-12-18）：** 核心 API：1061 条路由定义（按方法计 1216 个 method×route 操作；生成 1200 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
+> **路由清单（2026-12-18）：** 核心 API：1063 条路由定义（按方法计 1218 个 method×route 操作；生成 1202 个 OpenAPI 操作并显式排除 16 个内部操作）。Web：80 条路由。旧版 CRUD 别名以 🔄 标记，并在适用处记录。
 
 ## 概述
 
@@ -1179,6 +1179,8 @@ TropaTT 为 CRM 出站事件与外部电商 CMS 连接器（OpenCart 1.5–4.x, 
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/ops/system` 🔄 | 系统信息 | 是 | `logs.view` | — |
 | GET | `/api/v1/ops/metrics` 🔄 | 指标 | 是 | `logs.view` | — |
+| GET | `/api/v1/ops/agent-observability` | MCP 可观测性仪表盘 | 是 | `logs.view` / `settings.manage` | 时间窗口 `hours`（1–168）：MCP 调用/错误/延迟、按请求分组的运行、异步任务、按代码/来源的锁冲突、按提供商/动作的 AI Token 费用；root 可见全部，非 root 仅见当前工作空间/自身请求 |
+| GET | `/api/v1/ops/agent-observability/export` | 遥测附件导出 | 是 | `logs.view` / `settings.manage` | 查询 `format=json\|csv`、`section=all\|mcp_ledger\|ai_usage\|runs\|conflicts`（CSV 需指定行分区）、`hours`、`limit`（≤1000）；仅安全元数据，CSV 公式单元格会中和 |
 | POST | `/api/v1/ops/jobs/run` 🔄 | 启动后台任务 | 是 | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/summary` 🔄 | 摘要小组件 | 是 | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/system` 🔄 | 系统小组件 | 是 | `logs.view` | — |

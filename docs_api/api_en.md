@@ -6,7 +6,7 @@ Complete reference for the TropaTT self-hosted CRM REST API: base URL, authentic
 
 > Last updated: 2026-12-18. Source of truth: `upload/api/config/routes.php` and module route files.
 >
-> **Route inventory (2026-12-18):** Core API: 1061 route entries (1216 method×route operations; 1200 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
+> **Route inventory (2026-12-18):** Core API: 1063 route entries (1218 method×route operations; 1202 generated OpenAPI operations plus 16 explicit internal exclusions). Web: 80 routes. Legacy CRUD aliases are marked 🔄 and documented where relevant.
 
 ## Overview
 
@@ -1215,6 +1215,8 @@ TropaTT implements a unified webhook protocol for outbound CRM events and extern
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/ops/system` 🔄 | System info | Yes | `logs.view` | — |
 | GET | `/api/v1/ops/metrics` 🔄 | Metrics | Yes | `logs.view` | — |
+| GET | `/api/v1/ops/agent-observability` | MCP observability dashboard | Yes | `logs.view` / `settings.manage` | Window `hours` (1–168): MCP calls/errors/latency, grouped runs, async tasks, lock conflicts by code/source, AI token cost by provider/action; root sees all, non-root is workspace/self scoped |
+| GET | `/api/v1/ops/agent-observability/export` | Telemetry export attachment | Yes | `logs.view` / `settings.manage` | Query `format=json\|csv`, `section=all\|mcp_ledger\|ai_usage\|runs\|conflicts` (CSV requires a row section), `hours`, `limit` (≤1000); safe metadata only, CSV formula cells neutralized |
 | POST | `/api/v1/ops/jobs/run` 🔄 | Start background jobs | Yes | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/summary` 🔄 | Summary widget | Yes | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/system` 🔄 | System widget | Yes | `logs.view` | — |

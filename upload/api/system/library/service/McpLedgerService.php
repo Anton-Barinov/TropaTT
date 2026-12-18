@@ -237,20 +237,21 @@ final class McpLedgerService
     }
 
     /** @return array<string,mixed> */
-    public function metrics(int $hours = 24): array
+    public function metrics(int $hours = 24, ?string $organizationPublicId = null): array
     {
         $hours = max(1, min(168, $hours));
-        $result = $this->metricsWindow($hours * 3600);
+        $result = $this->metricsWindow($hours * 3600, $organizationPublicId);
         $result['window_hours'] = $hours;
         return $result;
     }
 
     /**
-     * Metrics for an arbitrary short window (used by anomaly alerting).
+     * Metrics for an arbitrary short window (used by anomaly alerting and
+     * workspace-scoped observability dashboards).
      *
      * @return array<string,mixed>
      */
-    public function metricsWindow(int $seconds): array
+    public function metricsWindow(int $seconds, ?string $organizationPublicId = null): array
     {
         $seconds = max(60, min(604800, $seconds));
         $since = gmdate('Y-m-d H:i:s', time() - $seconds);
@@ -270,6 +271,13 @@ final class McpLedgerService
             'recent_errors' => [],
         ];
 
+        $scopeSql = '';
+        $scopeParams = [];
+        if ($organizationPublicId !== null) {
+            $scopeSql = ' AND organization_public_id = :scope_org';
+            $scopeParams[':scope_org'] = $organizationPublicId;
+        }
+
         try {
             $stmt = $this->pdo->prepare(
                 'SELECT COUNT(*) AS calls,
@@ -278,19 +286,19 @@ final class McpLedgerService
                         SUM(CASE WHEN result_code = :concurrency_code THEN 1 ELSE 0 END) AS concurrency_limited,
                         SUM(CASE WHEN approval_public_id IS NOT NULL THEN 1 ELSE 0 END) AS approvals,
                         SUM(CASE WHEN dry_run = 1 THEN 1 ELSE 0 END) AS dry_runs
-                 FROM mcp_action_ledger WHERE created_at >= :since'
+                 FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql
             );
-            $stmt->execute([
+            $stmt->execute(array_merge([
                 ':rate_code' => 'RATE_LIMITED',
                 ':concurrency_code' => 'CONCURRENCY_LIMITED',
                 ':since' => $since,
-            ]);
+            ], $scopeParams));
             $agg = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
             $calls = (int)($agg['calls'] ?? 0);
             $errors = (int)($agg['errors'] ?? 0);
 
-            $durStmt = $this->pdo->prepare('SELECT duration_ms FROM mcp_action_ledger WHERE created_at >= :since ORDER BY id DESC LIMIT ' . self::MAX_METRICS_ROWS);
-            $durStmt->execute([':since' => $since]);
+            $durStmt = $this->pdo->prepare('SELECT duration_ms FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql . ' ORDER BY id DESC LIMIT ' . self::MAX_METRICS_ROWS);
+            $durStmt->execute(array_merge([':since' => $since], $scopeParams));
             $durations = array_map('intval', $durStmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
             $avg = $durations !== [] ? (int)round(array_sum($durations) / count($durations)) : 0;
             sort($durations);
@@ -302,10 +310,10 @@ final class McpLedgerService
 
             $topStmt = $this->pdo->prepare(
                 'SELECT tool, COUNT(*) AS call_count, SUM(CASE WHEN is_error = 1 THEN 1 ELSE 0 END) AS error_count
-                 FROM mcp_action_ledger WHERE created_at >= :since
+                 FROM mcp_action_ledger WHERE created_at >= :since' . $scopeSql . '
                  GROUP BY tool ORDER BY call_count DESC LIMIT 10'
             );
-            $topStmt->execute([':since' => $since]);
+            $topStmt->execute(array_merge([':since' => $since], $scopeParams));
             $topTools = [];
             foreach ($topStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $topTools[] = [
@@ -317,10 +325,10 @@ final class McpLedgerService
 
             $recentStmt = $this->pdo->prepare(
                 'SELECT public_id, request_id, tool, action, result_code, error_code, duration_ms, created_at
-                 FROM mcp_action_ledger WHERE created_at >= :since AND is_error = 1
+                 FROM mcp_action_ledger WHERE created_at >= :since AND is_error = 1' . $scopeSql . '
                  ORDER BY id DESC LIMIT 10'
             );
-            $recentStmt->execute([':since' => $since]);
+            $recentStmt->execute(array_merge([':since' => $since], $scopeParams));
             $recentErrors = [];
             foreach ($recentStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $recentErrors[] = [

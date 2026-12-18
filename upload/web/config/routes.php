@@ -67,6 +67,7 @@ return [
     'admin-ai' => [Web\Controller\Page\AdminAiController::class, 'index'],
     'admin-workflow' => [Web\Controller\Page\AdminWorkflowController::class, 'index'],
     'admin-agent-playbooks' => [Web\Controller\Page\AdminAgentPlaybooksController::class, 'index'],
+    'admin-agent-observability' => [Web\Controller\Page\AdminAgentObservabilityController::class, 'index'],
     'admin-sla' => [Web\Controller\Page\AdminSlaController::class, 'index'],
     'approvals' => [Web\Controller\Page\ApprovalsController::class, 'index'],
     'recycle-bin' => [Web\Controller\Page\RecycleBinController::class, 'index'],

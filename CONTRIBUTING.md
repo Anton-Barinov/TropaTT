@@ -74,6 +74,8 @@ php -l path/to/file.php
 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=crm DB_USERNAME=root DB_PASSWORD=secret php upload/api/scripts/ci_mysql_smoke.php
 php upload/api/scripts/generate_openapi.php
 php upload/api/scripts/api_coverage_check.php
+php upload/api/scripts/benchmark_mcp_catalog.php --iterations=5 --max-avg-ms=2000
+php upload/api/scripts/benchmark_db.php --iterations=10
 ```
 
 The public CI workflows run the MySQL smoke test and OpenAPI consistency check without private secrets.
@@ -93,6 +95,7 @@ Update public documentation when behavior changes — including the trilingual `
 - `php upload/api/scripts/rbac_contract_check.php` verifies every REST route maps to an existing controller action and declares permissions or an explicit `authz_note`, and that MCP permissions, toolsets and mega-action registries are fail-closed and in sync.
 - `php upload/api/scripts/oauth_contract_check.php` exercises OAuth 2.1 discovery, public PKCE S256 registration, redirect/resource/scope validation, hashed single-use codes/tokens, never-root scope-restricted tokens, rotation and revocation on SQLite in memory.
 - `php upload/api/scripts/migration_contract_check.php` verifies migration-key uniqueness, installer-snapshot seed parity and `row_version` columns without a database.
+- `php upload/api/scripts/benchmark_mcp_catalog.php` measures the dependency-free MCP catalog build/toolset filtering/`tools/list` paging; `php upload/api/scripts/benchmark_db.php` runs read-only representative indexed queries against the configured database (missing tables are skipped) without writing data.
 - `php upload/api/scripts/ci_mysql_smoke.php` imports the installer MySQL snapshot, verifies zero pending migrations, replays an idempotent migration, checks core tables and extended `row_version` columns and exercises synthetic authenticated API/knowledge fixtures against MySQL. Set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in the environment; never commit credentials.
 
 The corresponding workflows are `.github/workflows/php-ci.yml` and `.github/workflows/openapi-ci.yml`. The generated OpenAPI JSON remains untracked by design and is regenerated in CI.
