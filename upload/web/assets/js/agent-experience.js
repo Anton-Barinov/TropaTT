@@ -389,10 +389,15 @@ window.CRM.experience = (function () {
       + '<span class="crm-experience-confidence">★ ' + esc(Number(ep.confidence) || 3) + '</span>'
       + '</div>';
     html += '<div class="crm-experience-detail-lesson"><span class="crm-experience-field-label">' + esc(expT('lesson_label', 'Вывод / урок')) + '</span><p>' + esc(ep.lesson || '') + '</p></div>';
-    if (ep.public_id && document.querySelector('.crm-nav a[href*="route=project-lessons"]')) {
-      html += '<div class="crm-experience-promote mb-3"><a class="btn crm-btn-secondary btn-sm" href="index.php?route=project-lessons&source='
-        + encodeURIComponent(ep.public_id) + '"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> '
-        + esc(expT('promote_to_project_lesson', 'Предложить как урок проекта')) + '</a></div>';
+    if (ep.public_id) {
+      var api = window.CRM && window.CRM.api;
+      var canPropose = Boolean(api && typeof api.hasAnyPermission === 'function'
+        && api.hasAnyPermission(['project.manage', 'project.view']));
+      if (canPropose) {
+        html += '<div class="crm-experience-promote mb-3"><a class="btn crm-btn-secondary btn-sm" href="index.php?route=project-lessons&source='
+          + encodeURIComponent(ep.public_id) + '"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> '
+          + esc(expT('promote_to_project_lesson', 'Предложить как урок проекта')) + '</a></div>';
+      }
     }
     html += '<dl class="crm-experience-detail-grid">';
     html += detailField(expT('situation_label', 'Ситуация / контекст'), ep.situation);
