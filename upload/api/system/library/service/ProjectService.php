@@ -155,7 +155,7 @@ final class ProjectService
         ];
     }
 
-    /** @return array<string,mixed>|'PROJECT_TASK_PREFIX_ALREADY_EXISTS' */
+    /** @return array<string,mixed>|'PROJECT_TASK_PREFIX_ALREADY_EXISTS'|'INVALID_PLANNED_DATES' */
     public function create(array $input, array $actor): array|string
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
@@ -174,7 +174,16 @@ final class ProjectService
                 }
             }
         } elseif (isset($input['manager_user_id'])) {
-            $managerUserId = (int)$input['manager_user_id'];
+            $rawMgr = $input['manager_user_id'];
+            if (is_int($rawMgr) || (is_string($rawMgr) && ctype_digit(trim($rawMgr)))) {
+                $candidateMgrId = (int)(is_string($rawMgr) ? trim($rawMgr) : $rawMgr);
+                if ($candidateMgrId > 0 && (!empty($actor['is_root']) || ($organizationId !== null && $organizationId > 0))) {
+                    $manager = $this->users->findByIdInOrganization($candidateMgrId, $organizationId);
+                    if ($manager && (int)($manager['is_active'] ?? 0) === 1) {
+                        $managerUserId = (int)$manager['id'];
+                    }
+                }
+            }
         }
 
         // Resolve task_key_prefix. The database remains the final authority: two
@@ -208,7 +217,6 @@ final class ProjectService
             }
         }
         if (isset($plannedDates['planned_start_date'], $plannedDates['planned_end_date'])
-            && $plannedDates['planned_start_date'] !== null && $plannedDates['planned_end_date'] !== null
             && $plannedDates['planned_start_date'] > $plannedDates['planned_end_date']) {
             return 'INVALID_PLANNED_DATES';
         }
@@ -249,14 +257,14 @@ final class ProjectService
                         return 'PROJECT_TASK_PREFIX_ALREADY_EXISTS';
                     }
 
-                    $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix ?? 'PRJ', null) ?? 'PRJ';
+                    $taskKeyPrefix = $this->taskKeys?->ensureUniqueProjectPrefix($taskKeyPrefix, null) ?? 'PRJ';
                 }
             }
 
             $project = $this->projects->findByPublicId($publicId, $organizationId);
             if (is_array($project)) {
                 // Initialize task key counter for this project
-                if ($taskKeyPrefix !== null && $this->keyCounters !== null) {
+                if ($taskKeyPrefix !== '' && $this->keyCounters !== null) {
                     $this->keyCounters->ensureProjectCounter((int)$project['id'], $taskKeyPrefix);
                 }
                 if (class_exists(\Api\System\Library\Module\ModuleEventJournal::class)) {
@@ -349,7 +357,7 @@ final class ProjectService
         return isset($project['id']) ? (int)$project['id'] : null;
     }
 
-    /** @return array<string,mixed>|null|'ROW_VERSION_CONFLICT' */
+    /** @return array<string,mixed>|null|'ROW_VERSION_CONFLICT'|'INVALID_PLANNED_DATES' */
     public function update(string $publicId, array $input, array $actor): array|string|null
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
@@ -420,7 +428,29 @@ final class ProjectService
             $set['client_public_id'] = (string)$input['client_public_id'];
         }
         if (array_key_exists('manager_user_id', $input)) {
-            $set['manager_user_id'] = $input['manager_user_id'] !== null ? (int)$input['manager_user_id'] : null;
+            $rawMgr = $input['manager_user_id'];
+            if ($rawMgr === null || $rawMgr === '') {
+                $set['manager_user_id'] = null;
+            } elseif (is_int($rawMgr) || (is_string($rawMgr) && ctype_digit(trim($rawMgr)))) {
+                $candidateMgrId = (int)(is_string($rawMgr) ? trim($rawMgr) : $rawMgr);
+                if ($candidateMgrId < 0) {
+                    return null;
+                }
+                if ($candidateMgrId === 0) {
+                    $set['manager_user_id'] = null;
+                } else {
+                    if (empty($actor['is_root']) && ($organizationId === null || $organizationId <= 0)) {
+                        return null;
+                    }
+                    $manager = $this->users->findByIdInOrganization($candidateMgrId, $organizationId);
+                    if (!$manager || (int)($manager['is_active'] ?? 0) !== 1) {
+                        return null;
+                    }
+                    $set['manager_user_id'] = (int)$manager['id'];
+                }
+            } else {
+                return null;
+            }
         }
         if (array_key_exists('manager_user_public_id', $input)) {
             $managerPublicId = trim((string)$input['manager_user_public_id']);
