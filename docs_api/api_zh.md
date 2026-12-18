@@ -689,7 +689,7 @@ Authorization: Bearer <token>
 | GET | `/api/v1/agent-runs/{public_id}` | 运行详情 | 是 | self | 所有者可看运行/步骤元数据及解密结果（不含原始参数） |
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | 取消运行 | 是 | self | `row_version` / `If-Match`；立即取消未完成步骤 |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | 重试失败/已取消运行 | 是 | self | `row_version` / `If-Match`；保留已完成步骤并重排其余步骤 |
-| POST | `/api/v1/agent-runs/{public_id}/tick` | 有界即时运行步进 | 是 | self | 在 `max_seconds`（1–10，默认 5）内同步推进待执行步骤，降低共享主机延迟 |
+| POST | `/api/v1/agent-runs/{public_id}/tick` | 有界即时运行步进 | 是 | self | 在 `max_seconds`（1–10，默认 5）内同步推进待执行步骤；返回 `tick_status`（`completed`/`failed`/`cancelled`/`waiting_approval`/`already_terminal`/`expired`/`busy`） |
 
 ### 代理经验
 

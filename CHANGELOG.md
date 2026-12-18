@@ -11,6 +11,11 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
 - Added a small `focus` toolset, Prometheus and OTLP JSON metric downloads, draft review, and generated HTTP/MCP contract checks.
 
 ### Added
+- **Durable runs admin panel, anonymized eval exporter, dev-only PHPStan CI & strict bulk assignee validation**:
+  - Added a CSP-safe **Durable agent runs** panel (`#obsDurableRunsBody`, status filter, `Tick`/`Cancel`/`Retry` actions with `row_version`, localized EN/RU/ZH) to `route=admin-agent-observability`.
+  - Added read-only CLI helper `upload/api/scripts/agent_eval_export.php` to export anonymized `mcp_action_ledger` traces (without raw prompts, secrets, or PII) into `agent_decision_eval.php` JSON format.
+  - Added dev-only static analysis CI (`.github/phpstan.neon`, level 5 over 8 critical services/policies, and `.github/workflows/phpstan-ci.yml`) with zero runtime/Composer dependencies on shared hosting.
+  - Expanded `docs_modules/modules_en.md` and `docs_modules/modules_zh.md` with section 14.4 security/redaction notes and reference connector links.
 - **Bounded immediate `tick` for durable runs, resource-binding admin UI & eval compare mode**:
   - Added `POST /api/v1/agent-runs/{public_id}/tick` and MCP `crm_agent_run` `action: "tick"` (`max_seconds` 1–10, default 5) via `AgentRunRepository::claimRunByPublicId`, `AgentRunService::claimRunByPublicId`, and `AgentRunRunner::runOne`, enabling low-latency execution on shared hosting without waiting for cron. Core route inventory is now 1069 route entries / 1224 method-level operations (148 baseline migrations).
   - Added resource-binding controls (`bound_resource_type`: None/Project/Task, `bound_resource_public_id`, and binding badge) in `admin_api_clients.php` / `admin-api-clients.js` with EN/RU/ZH localization.
@@ -18,6 +23,10 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
   - Added `--mode=compare` to `upload/api/scripts/agent_decision_eval.php` to compare baseline and candidate evaluation runs safely.
 
 ### Fixed
+- **Bulk assignee validation, expired run tick status & observability DOM id**:
+  - `upload/api/model/common/UserRepository.php` and `upload/api/system/library/service/TaskBulkService.php`: added `findByIdInOrganization()`, enforced strict non-negative integer parsing (`is_int` / `ctype_digit`, rejecting floats/scientific notation/booleans), active membership checks, and fail-closed rejection for non-root actors without `organization_id` across both numeric and `public_id` assignee fields.
+  - `upload/api/system/library/service/AgentRunRunner.php`: report `tick_status: "expired"` (instead of `"busy"`) when a run's `expires_at` has passed.
+  - `upload/web/view/template/page/admin_agent_observability.php` and `upload/web/assets/js/agent-observability.js`: renamed the durable runs `<tbody>` from duplicate `obsRunsBody` to `obsDurableRunsBody` so filtering/refreshing durable runs never overwrites the MCP request table.
 - **Live E2E & adversarial security/reliability hardening**:
   - `upload/api/system/library/app.php`: pass `$matched['route_name']` and `$matched['params']` (instead of `$matched['pattern']` and `null`) to `ResourceKeyBindingPolicy::allowsRestRoute`.
   - `upload/api/controller/mcp/McpController.php`: skip `validateToolOutputContract()` only for genuine error responses (`isError` or non-empty `structuredContent.error`), preserving real error codes (e.g. `RESOURCE_KEY_SCOPE_DENIED`, `ROOT_MCP_ACCESS_DENIED`) instead of masking them as `INVALID_OUTPUT` while keeping falsy `error` values validated.

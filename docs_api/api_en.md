@@ -711,7 +711,7 @@ Self-scoped durable multi-step runs executed by bounded cron workers. Step argum
 | GET | `/api/v1/agent-runs/{public_id}` | Run details | Yes | self | Run + steps metadata and decrypted result for the owner (no raw arguments) |
 | POST | `/api/v1/agent-runs/{public_id}/cancel` | Cancel run | Yes | self | `row_version` / `If-Match`; cancels open steps immediately |
 | POST | `/api/v1/agent-runs/{public_id}/retry` | Retry failed/cancelled run | Yes | self | `row_version` / `If-Match`; keeps completed steps and reschedules the rest |
-| POST | `/api/v1/agent-runs/{public_id}/tick` | Bounded immediate run tick | Yes | self | Executes pending steps synchronously within `max_seconds` (1–10, default 5) for low-latency shared-hosting runs |
+| POST | `/api/v1/agent-runs/{public_id}/tick` | Bounded immediate run tick | Yes | self | Executes pending steps synchronously within `max_seconds` (1–10, default 5); returns `tick_status` (`completed`/`failed`/`cancelled`/`waiting_approval`/`already_terminal`/`expired`/`busy`) |
 
 If a run or step reports `AGENT_RUN_OUTCOME_UNKNOWN`, retries are blocked. Check the target system for the original effect before creating a new run for any outstanding work. Cancellation cannot recall a request already sent.
 
