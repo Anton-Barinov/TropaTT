@@ -1268,7 +1268,7 @@ TropaTT реализует унифицированный протокол ве�
 | GET | `/api/v1/ops/system` 🔄 | Информация о системе | Да | `logs.view` | — |
 | GET | `/api/v1/ops/metrics` 🔄 | Метрики | Да | `logs.view` | — |
 | GET | `/api/v1/ops/agent-observability` | Дашборд наблюдаемости MCP | Да | `logs.view` / `settings.manage` | Окно `hours` (1–168): вызовы/ошибки/задержки MCP, сгруппированные запуски, асинхронные задачи, конфликты блокировки по кодам/источникам, стоимость AI-токенов по провайдерам/действиям; root видит всё, non-root — своё рабочее пространство/запросы |
-| GET | `/api/v1/ops/agent-observability/export` | Экспорт телеметрии вложением | Да | `logs.view` / `settings.manage` | Query `format=json\|csv`, `section=all\|mcp_ledger\|ai_usage\|runs\|conflicts` (для CSV нужна секция строк), `hours`, `limit` (≤1000); только безопасные метаданные, CSV-ячейки с формулами нейтрализуются |
+| GET | `/api/v1/ops/agent-observability/export` | Экспорт телеметрии вложением | Да | `logs.view` / `settings.manage` | Query `format=json\|csv\|prometheus\|otlp\|otlp_traces`, `section=all\|mcp_ledger\|ai_usage\|runs\|conflicts` (для CSV нужна секция строк), `hours`, `limit` (≤1000); только безопасные метаданные, CSV-ячейки с формулами нейтрализуются |
 | POST | `/api/v1/ops/jobs/run` 🔄 | Запуск фоновых задач | Да | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/summary` 🔄 | Виджет-сводка | Да | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/system` 🔄 | Виджет системы | Да | `logs.view` | — |

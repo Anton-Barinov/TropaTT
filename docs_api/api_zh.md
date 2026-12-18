@@ -328,7 +328,7 @@ Authorization: Bearer <token>
 | PATCH, PUT | `/api/v1/api-clients/{public_id}` 🔄 | 更新API 客户端 | 是 | `api_client.manage` | title、is_active、scopes、full_access |
 | DELETE | `/api/v1/api-clients/{public_id}` 🔄 | 删除API 客户端 | 是 | `api_client.manage` | — |
 | GET | `/api/v1/api-clients/{public_id}/keys` 🔄 | 客户端密钥列表 | 是 | `api_client.view` | — |
-| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | 签发密钥 | 是 | `api_client.manage` | name、scopes、full_access（默认 false）、expires_at；plain_key 仅返回一次 |
+| POST | `/api/v1/api-clients/{public_id}/keys` 🔄 | 签发密钥 | 是 | `api_client.manage` | name、scopes、full_access（默认 false）、expires_at，可选不可变资源绑定 `bound_resource_type`（`project` \| `task`）+ `bound_resource_public_id`；plain_key 仅返回一次 |
 | POST | `/api/v1/api-keys/{public_id}/rotate` 🔄 | 轮换密钥 | 是 | `api_client.manage` | — |
 | POST, DELETE | `/api/v1/api-keys/{public_id}/revoke` 🔄 | 撤销密钥 | 是 | `api_client.manage` | — |
 | GET | `/api/v1/api-keys/{public_id}/usage` 🔄 | 密钥使用 | 是 | `api_client.view` | — |
@@ -698,7 +698,7 @@ Authorization: Bearer <token>
 |------|------|------|:---:|------|------|
 | GET | `/api/v1/agent-experience/overview` | 经验概览 | 是 | self | 总条目数、`outcome` 分组、适用性汇总、已使用的 `context_type` 及 `quality` 生命周期指标 |
 | GET | `/api/v1/agent-experience/duplicates` | 重复候选 | 是 | self | 可选 `threshold`（0.1–0.99，默认 0.65）；仅针对所有者活跃条目的候选对 |
-| GET | `/api/v1/agent-experience` | 列表/搜索 | 是 | self | 过滤：`query`、`transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`、`limit`、`page` |
+| GET | `/api/v1/agent-experience` | 列表/搜索 | 是 | self | 过滤：`query`、`search_mode=semantic`（`semantic=true` 启用本地中英/俄英语义排序并返回 `search_signals`）、`transfer_key`、`context_type`、`outcome`、`tag`、`project_public_id`、`task_public_id`、`limit`、`page` |
 | POST | `/api/v1/agent-experience` | 记录条目 | 是 | self | 字段：`context_type`、`transfer_key`、`outcome`、`confidence`、`situation`、`action_taken`、`expected_result`、`actual_result`、`lesson`、`tags`、`project_public_id`、`task_public_id`、`metadata`；项目/任务关联需要相应权限和对象级访问 |
 | GET | `/api/v1/agent-experience/{public_id}` | 条目详情 | 是 | self | 仅当前工作空间中自己的条目 |
 | PATCH, PUT | `/api/v1/agent-experience/{public_id}` | 更新条目 | 是 | self | 使用 `row_version`（或 `If-Match`）进行乐观并发控制 |
@@ -1196,7 +1196,7 @@ TropaTT 为 CRM 出站事件与外部电商 CMS 连接器（OpenCart 1.5–4.x, 
 | GET | `/api/v1/ops/system` 🔄 | 系统信息 | 是 | `logs.view` | — |
 | GET | `/api/v1/ops/metrics` 🔄 | 指标 | 是 | `logs.view` | — |
 | GET | `/api/v1/ops/agent-observability` | MCP 可观测性仪表盘 | 是 | `logs.view` / `settings.manage` | 时间窗口 `hours`（1–168）：MCP 调用/错误/延迟、按请求分组的运行、异步任务、按代码/来源的锁冲突、按提供商/动作的 AI Token 费用；root 可见全部，非 root 仅见当前工作空间/自身请求 |
-| GET | `/api/v1/ops/agent-observability/export` | 遥测附件导出 | 是 | `logs.view` / `settings.manage` | 查询 `format=json\|csv`、`section=all\|mcp_ledger\|ai_usage\|runs\|conflicts`（CSV 需指定行分区）、`hours`、`limit`（≤1000）；仅安全元数据，CSV 公式单元格会中和 |
+| GET | `/api/v1/ops/agent-observability/export` | 遥测附件导出 | 是 | `logs.view` / `settings.manage` | 查询 `format=json\|csv\|prometheus\|otlp\|otlp_traces`、`section=all\|mcp_ledger\|ai_usage\|runs\|conflicts`（CSV 需指定行分区）、`hours`、`limit`（≤1000）；仅安全元数据，CSV 公式单元格会中和 |
 | POST | `/api/v1/ops/jobs/run` 🔄 | 启动后台任务 | 是 | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/summary` 🔄 | 摘要小组件 | 是 | `logs.view` | — |
 | GET | `/api/v1/admin/widgets/system` 🔄 | 系统小组件 | 是 | `logs.view` | — |
