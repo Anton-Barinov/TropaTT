@@ -1069,7 +1069,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_get_ops_system` | 系统快照 | settings.manage | 无 |
 | `crm_get_ops_metrics` | 获取运维指标 | settings.manage | 无 |
 | `crm_admin/get_agent_observability` | MCP 可观测性仪表盘（运行、冲突、AI 成本、异步任务；按窗口，非 root 仅当前工作空间） | logs.view / settings.manage | 无 |
-| `crm_admin/export_agent_telemetry` | 有界 JSON/CSV/Prometheus/OTLP/OTLP-traces 遥测附件导出（`hours`、`format`、`section`、`limit`） | logs.view / settings.manage | 无 |
+| `crm_admin/export_agent_telemetry` | 有界遥测附件导出（`hours`、`format`：`json`、`csv`、`prometheus`、`otlp`、`otlp_traces`、`section`、`limit`） | logs.view / settings.manage | 无 |
 | `crm_run_ops_jobs` | 运行队列 | settings.manage | 执行 |
 | `crm_get_core_version` | 获取核心版本 | settings.manage | 无 |
 | `crm_get_core_update_status` | 获取核心更新状态 | settings.manage | 无 |
