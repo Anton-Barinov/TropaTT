@@ -44,3 +44,6 @@ jobs:
 
       - name: External users (client portal) security contract
         run: php upload/api/scripts/external_users_security_check.php
+
+      - name: MCP mutation and optimistic-locking contract
+        run: php upload/api/scripts/mcp_mutation_contract_check.php

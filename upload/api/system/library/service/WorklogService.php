@@ -342,6 +342,20 @@ final class WorklogService
             return 'FORBIDDEN';
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 1)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = [];
         if (array_key_exists('minutes_spent', $input)) {
             $minutesSpent = (int)$input['minutes_spent'];
@@ -430,8 +444,11 @@ final class WorklogService
                 || array_key_exists('logged_at', $set)
                 || array_key_exists('activity_code', $set);
 
-            $this->worklogs->updateByPublicId($publicId, $set);
+            $updatedRow = $this->worklogs->updateByPublicId($publicId, $set, $expectedRowVersion);
             $this->worklogs->releaseDailyLimitLock($lockUser, $targetDate);
+            if (!$updatedRow) {
+                return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
+            }
 
             // Re-resolve rate snapshot if relevant fields changed
             if ($needsSnapshot) {
@@ -471,7 +488,7 @@ final class WorklogService
                         'client_public_id' => $resolution['client_public_id'] ?? null,
                         'project_public_id' => $resolution['project_public_id'] ?? null,
                     ];
-                    $this->worklogs->updateByPublicId($publicId, $snapshot);
+                    $this->worklogs->updateByPublicId($publicId, $snapshot, null, false);
                 } catch (\Throwable $e) {
                     AppLog::error('[WorklogService::update] Rate resolution failed: ' . $e->getMessage());
                 }

@@ -172,7 +172,7 @@ final class ChatService
             if (stripos((string)($user['full_name'] ?? ''), 'copilot') !== false) {
                 $hasNameCol = $this->tableHasColumn('users', 'name');
                 $nameVal = $hasNameCol ? ", name = 'AI Ассистент'" : '';
-                $this->pdo->prepare("UPDATE users SET full_name = 'AI Ассистент'{$nameVal} WHERE id = :id")
+                $this->pdo->prepare("UPDATE users SET full_name = 'AI Ассистент'{$nameVal}, row_version = row_version + 1 WHERE id = :id")
                     ->execute(['id' => (int)$user['id']]);
                 $user['full_name'] = 'AI Ассистент';
                 if ($hasNameCol) {
@@ -399,7 +399,7 @@ final class ChatService
 
         // Fetch messages
         $stmt = $this->pdo->prepare("
-            SELECT cm.public_id, cm.text, cm.message_type, cm.created_at, cm.edited_at,
+            SELECT cm.public_id, cm.row_version, cm.text, cm.message_type, cm.created_at, cm.edited_at,
                    cm.reply_to_message_id, cm.sender_user_id,
                    u.full_name AS sender_name, u.public_id AS sender_public_id,
                    CASE WHEN cm.sender_user_id = :uid2 THEN 1 ELSE 0 END AS is_own,

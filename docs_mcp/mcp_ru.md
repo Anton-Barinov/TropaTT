@@ -162,7 +162,7 @@ MCP-эндпоинт работает как OAuth 2.1 resource server. Неау
 
 ### Строгая оптимистическая блокировка
 
-Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, `crm_update_user`, `crm_update_saved_view`, соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_user`, `update_team`, `update_department`) и `crm_task` (`update_comment`, `update_recurring_rule`, `update_saved_view`). MCP-инструменты повторяющихся правил работают строго в активном рабочем пространстве актора: список, чтение, изменение и удаление чужих правил возвращают not found. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Мутирующие MCP-инструменты для версионируемых записей (`crm_update_task`, `crm_move_task`, `crm_update_project`, update/accept/reject/snooze/reopen для intake, обновление страниц/пространств базы знаний и спецификаций/изменений) требуют явный положительный `row_version` / `expected_row_version` или HTTP-заголовок `If-Match`. То же правило действует для действий mega-tools по умолчанию: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, а также `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, `crm_update_user`, `crm_update_saved_view`, соответствующие действия `crm_crm` (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_user`, `update_team`, `update_department`) и `crm_task` (`update_comment`, `update_recurring_rule`, `update_saved_view`). Также покрыты `crm_update_idea`, `crm_update_idea_status`, `crm_update_calendar_event`, `crm_update_milestone`, `crm_update_worklog`, `crm_update_webhook`, `crm_update_workflow_rule`, `crm_update_custom_field`, `crm_edit_chat_message`, `crm_delete_chat_message` и действия mega-tools `crm_project` `update_milestone`, `crm_time` `update_calendar_event`/`update_worklog`, `crm_admin` `update_custom_field`/`update_webhook`, `crm_chat` `edit_message`/`delete_message`. Публичный CI-контракт (`upload/api/scripts/mcp_mutation_contract_check.php` и `config/mcp_mutation_contract.php`) не позволяет добавить инструмент `crm_update_*`/`crm_move_*`/`crm_edit_*` без строгой блокировки или явно зафиксированного исключения для неверсионируемой мутации. MCP-инструменты повторяющихся правил работают строго в активном рабочем пространстве актора: список, чтение, изменение и удаление чужих правил возвращают not found. Без предусловия возвращается `ROW_VERSION_REQUIRED` (428); некорректное значение — `INVALID_ROW_VERSION` (400). Устаревшая версия даёт `ROW_VERSION_CONFLICT` (409) с `current_row_version`, если вызывающий всё ещё может прочитать запись; для спецификаций сохраняется `SPEC_VERSION_CONFLICT` и также добавляется `current_row_version`. Строгое требование можно отключить для старых установок через `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Подтверждение деструктивных действий
 
@@ -604,13 +604,13 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_get_calendar_agenda` | Дневн./нед. план | task.manage | нет |
 | `crm_create_calendar_event` | Создать событие | task.manage | создание |
 | `crm_get_calendar_event` | Получить событие | task.manage | нет |
-| `crm_update_calendar_event` | Обновить событие | task.manage | изменение |
+| `crm_update_calendar_event` | Обновить событие (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_delete_calendar_event` | Удалить событие | task.manage | удаление |
 | `crm_get_calendar_my_month` | Месячный вид | task.manage | нет |
 | `crm_list_milestones` | Список вех | task.manage | нет |
 | `crm_get_milestone` | Получить веху | task.manage | нет |
 | `crm_create_milestone` | Создать веху | task.manage | создание |
-| `crm_update_milestone` | Обновить веху | task.manage | изменение |
+| `crm_update_milestone` | Обновить веху (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_delete_milestone` | Удалить веху | project.manage | удаление |
 | `crm_list_reminders` | Список напоминаний | task.manage | нет |
 | `crm_get_reminder` | Получить напоминание | task.manage | нет |
@@ -625,7 +625,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_worklogs` | Список трудозатрат | task.manage | нет |
 | `crm_get_worklog` | Получить запись | task.manage | нет |
 | `crm_create_worklog` | Создать запись | task.manage | создание |
-| `crm_update_worklog` | Обновить запись | task.manage | изменение |
+| `crm_update_worklog` | Обновить запись (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_delete_worklog` | Удалить запись | task.manage | удаление |
 | `crm_get_worklog_summary` | Сводка по дням | task.manage | нет |
 | `crm_get_worklog_earnings` | Доходы/расходы | task.manage | нет |
@@ -664,7 +664,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_custom_fields` | Список кастомных полей | task.manage | нет |
 | `crm_get_custom_field` | Получить поле | task.manage | нет |
 | `crm_create_custom_field` | Создать поле | task.manage | создание |
-| `crm_update_custom_field` | Обновить поле | task.manage | изменение |
+| `crm_update_custom_field` | Обновить поле (требует `row_version` / `If-Match`) | task.manage | изменение |
 | `crm_get_custom_field_values` | Значения для сущности | task.manage | нет |
 | `crm_set_custom_field_values` | Установить значения | task.manage | изменение |
 | `crm_delete_custom_field` | Удалить кастомное поле | settings.manage | удаление |
@@ -861,10 +861,10 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_ideas` | Список идей | idea.manage | нет |
 | `crm_get_idea` | Получить идею | idea.manage | нет |
 | `crm_create_idea` | Создать идею | idea.manage | создание |
-| `crm_update_idea` | Обновить идею | idea.manage | изменение |
+| `crm_update_idea` | Обновить идею (требует `row_version` / `If-Match`) | idea.manage | изменение |
 | `crm_delete_idea` | Удалить идею | idea.manage | удаление |
 | `crm_vote_idea` | Голосовать | idea.manage | создание/удаление |
-| `crm_update_idea_status` | Обновить статус | idea.manage | изменение |
+| `crm_update_idea_status` | Обновить статус (требует `row_version` / `If-Match`) | idea.manage | изменение |
 | `crm_list_idea_comments` | Комментарии | idea.manage | нет |
 | `crm_add_idea_comment` | Добавить комментарий | idea.manage | создание |
 
@@ -878,8 +878,8 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_get_chat_participants` | Участники | auth | нет |
 | `crm_list_chat_messages` | Сообщения | project.manage/task.manage | нет |
 | `crm_send_chat_message` | Отправить сообщение | project.manage/task.manage | создание |
-| `crm_edit_chat_message` | Редактировать сообщение | auth | изменение |
-| `crm_delete_chat_message` | Удалить сообщение | auth | удаление |
+| `crm_edit_chat_message` | Редактировать сообщение (требует `row_version` / `If-Match`) | auth | изменение |
+| `crm_delete_chat_message` | Удалить сообщение (требует `row_version` / `If-Match`) | auth | удаление |
 | `crm_upload_chat_attachment` | Загрузить вложение | auth | создание |
 | `crm_download_chat_attachment` | Скачать вложение | auth | нет |
 | `crm_list_chat_attachments` | Список вложений | auth | нет |
@@ -964,7 +964,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_webhooks` | Список вебхуков | webhook.manage | нет |
 | `crm_list_webhook_deliveries` | Доставки | webhook.manage | нет |
 | `crm_create_webhook` | Создать вебхук | webhook.manage | создание |
-| `crm_update_webhook` | Обновить вебхук | webhook.manage | изменение |
+| `crm_update_webhook` | Обновить вебхук (требует `row_version` / `If-Match`) | webhook.manage | изменение |
 | `crm_delete_webhook` | Удалить вебхук | webhook.manage | удаление |
 | `crm_test_webhook` | Тестовый вызов | webhook.manage | отправка |
 
@@ -975,7 +975,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_list_workflow_rules` | Список правил | settings.manage | нет |
 | `crm_get_workflow_rule` | Получить правило | settings.manage | нет |
 | `crm_create_workflow_rule` | Создать правило | settings.manage | создание |
-| `crm_update_workflow_rule` | Обновить правило | settings.manage | изменение |
+| `crm_update_workflow_rule` | Обновить правило (требует `row_version` / `If-Match`) | settings.manage | изменение |
 | `crm_delete_workflow_rule` | Удалить правило | settings.manage | удаление |
 | `crm_list_workflow_runs` | Логи выполнения | settings.manage | нет |
 | `crm_run_workflow_rule_test` | Тест правила | settings.manage | выполнение |

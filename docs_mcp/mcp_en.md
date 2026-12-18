@@ -162,7 +162,7 @@ Mutating core tool calls accept an idempotency key via the `Idempotency-Key` / `
 
 ### Strict optimistic concurrency
 
-Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, `crm_update_user`, `crm_update_saved_view`, the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_user`, `update_team`, `update_department`) and `crm_task` (`update_comment`, `update_recurring_rule`, `update_saved_view`). Recurring-rule MCP tools are strictly scoped to the actor's active workspace: listing, reading, updating and deleting rules of another workspace returns not found. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
+Mutating MCP tools that operate on versioned records (`crm_update_task`, `crm_move_task`, `crm_update_project`, intake item accept/reject/snooze/reopen/update, knowledge page/space update and specification/change update) require an explicit positive `row_version` / `expected_row_version` argument or an `If-Match` HTTP header. The same contract applies to the default mega-tool actions: `crm_task` `update`/`move`, `crm_project` `update`/`update_cycle`/`update_module`, `crm_knowledge` `update_page`/`update_space`, `crm_update_cycle`, `crm_update_project_module`, `crm_update_estimate_set`, `crm_update_estimate_option`, and also `crm_update_client`, `crm_update_counterparty`, `crm_update_company`, `crm_update_contact`, `crm_update_team`, `crm_update_department`, `crm_update_comment`, `crm_update_organization`, `crm_update_recurring_rule`, `crm_pause_recurring_rule`, `crm_resume_recurring_rule`, `crm_update_user`, `crm_update_saved_view`, the corresponding `crm_crm` actions (`update_client`, `update_counterparty`, `update_company`, `update_contact`, `update_organization`), `crm_people` (`update_user`, `update_team`, `update_department`) and `crm_task` (`update_comment`, `update_recurring_rule`, `update_saved_view`). It also covers `crm_update_idea`, `crm_update_idea_status`, `crm_update_calendar_event`, `crm_update_milestone`, `crm_update_worklog`, `crm_update_webhook`, `crm_update_workflow_rule`, `crm_update_custom_field`, `crm_edit_chat_message` and `crm_delete_chat_message`, plus mega-tool actions `crm_project` `update_milestone`, `crm_time` `update_calendar_event`/`update_worklog`, `crm_admin` `update_custom_field`/`update_webhook`, and `crm_chat` `edit_message`/`delete_message`. A public CI contract (`upload/api/scripts/mcp_mutation_contract_check.php` with `config/mcp_mutation_contract.php`) rejects any new `crm_update_*`/`crm_move_*`/`crm_edit_*` tool that is neither concurrency-guarded nor explicitly documented as a non-versioned mutation. Recurring-rule MCP tools are strictly scoped to the actor's active workspace: listing, reading, updating and deleting rules of another workspace returns not found. A missing precondition returns `ROW_VERSION_REQUIRED` (428); an invalid value returns `INVALID_ROW_VERSION` (400). A stale version returns `ROW_VERSION_CONFLICT` (409) with `current_row_version` filled when the caller can still read the record; specification conflicts keep `SPEC_VERSION_CONFLICT` and also include `current_row_version`. The strict requirement can be disabled for legacy deployments with `CRM_MCP_REQUIRE_ROW_VERSION=0`.
 
 ### Destructive action approvals
 
@@ -601,13 +601,13 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_get_calendar_agenda` | Daily/weekly agenda | task.manage | none |
 | `crm_create_calendar_event` | Create calendar event | task.manage | create |
 | `crm_get_calendar_event` | Get calendar event | task.manage | none |
-| `crm_update_calendar_event` | Update calendar event | task.manage | update |
+| `crm_update_calendar_event` | Update calendar event (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_delete_calendar_event` | Delete calendar event | task.manage | delete |
 | `crm_get_calendar_my_month` | Month view | task.manage | none |
 | `crm_list_milestones` | List milestones | task.manage | none |
 | `crm_get_milestone` | Get milestone | task.manage | none |
 | `crm_create_milestone` | Create milestone | task.manage | create |
-| `crm_update_milestone` | Update milestone | task.manage | update |
+| `crm_update_milestone` | Update milestone (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_delete_milestone` | Delete milestone | project.manage | delete |
 | `crm_list_reminders` | List reminders | task.manage | none |
 | `crm_get_reminder` | Get reminder | task.manage | none |
@@ -622,7 +622,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_worklogs` | List worklogs | task.manage | none |
 | `crm_get_worklog` | Get worklog | task.manage | none |
 | `crm_create_worklog` | Create worklog | task.manage | create |
-| `crm_update_worklog` | Update worklog | task.manage | update |
+| `crm_update_worklog` | Update worklog (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_delete_worklog` | Delete worklog | task.manage | delete |
 | `crm_get_worklog_summary` | Daily summary | task.manage | none |
 | `crm_get_worklog_earnings` | Income/expenses | task.manage | none |
@@ -661,7 +661,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_custom_fields` | List custom fields | task.manage | none |
 | `crm_get_custom_field` | Get custom field | task.manage | none |
 | `crm_create_custom_field` | Create custom field | task.manage | create |
-| `crm_update_custom_field` | Update custom field | task.manage | update |
+| `crm_update_custom_field` | Update custom field (requires `row_version` / `If-Match`) | task.manage | update |
 | `crm_get_custom_field_values` | Get custom field values | task.manage | none |
 | `crm_set_custom_field_values` | Set custom field values | task.manage | update |
 
@@ -857,10 +857,10 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_ideas` | List ideas | idea.manage | none |
 | `crm_get_idea` | Get idea | idea.manage | none |
 | `crm_create_idea` | Create idea | idea.manage | create |
-| `crm_update_idea` | Update idea | idea.manage | update |
+| `crm_update_idea` | Update idea (requires `row_version` / `If-Match`) | idea.manage | update |
 | `crm_delete_idea` | Delete idea | idea.manage | delete |
 | `crm_vote_idea` | Vote idea | idea.manage | create/delete |
-| `crm_update_idea_status` | Update idea status | idea.manage | update |
+| `crm_update_idea_status` | Update idea status (requires `row_version` / `If-Match`) | idea.manage | update |
 | `crm_list_idea_comments` | List idea comments | idea.manage | none |
 | `crm_add_idea_comment` | Add idea comment | idea.manage | create |
 
@@ -874,8 +874,8 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_get_chat_participants` | Get chat participants | auth | none |
 | `crm_list_chat_messages` | List chat messages | project.manage/task.manage | none |
 | `crm_send_chat_message` | Send chat message | project.manage/task.manage | create |
-| `crm_edit_chat_message` | Edit chat message | auth | update |
-| `crm_delete_chat_message` | Delete chat message | auth | delete |
+| `crm_edit_chat_message` | Edit chat message (requires `row_version` / `If-Match`) | auth | update |
+| `crm_delete_chat_message` | Delete chat message (requires `row_version` / `If-Match`) | auth | delete |
 | `crm_upload_chat_attachment` | Upload chat attachment | auth | create |
 | `crm_download_chat_attachment` | Download chat attachment | auth | none |
 | `crm_list_chat_attachments` | List chat attachments | auth | none |
@@ -960,7 +960,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_webhooks` | List webhooks | webhook.manage | none |
 | `crm_list_webhook_deliveries` | List webhook deliveries | webhook.manage | none |
 | `crm_create_webhook` | Create webhook | webhook.manage | create |
-| `crm_update_webhook` | Update webhook | webhook.manage | update |
+| `crm_update_webhook` | Update webhook (requires `row_version` / `If-Match`) | webhook.manage | update |
 | `crm_delete_webhook` | Delete webhook | webhook.manage | delete |
 | `crm_test_webhook` | Test webhook | webhook.manage | send |
 
@@ -971,7 +971,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_list_workflow_rules` | List workflow rules | settings.manage | none |
 | `crm_get_workflow_rule` | Get workflow rule | settings.manage | none |
 | `crm_create_workflow_rule` | Create workflow rule | settings.manage | create |
-| `crm_update_workflow_rule` | Update workflow rule | settings.manage | update |
+| `crm_update_workflow_rule` | Update workflow rule (requires `row_version` / `If-Match`) | settings.manage | update |
 | `crm_delete_workflow_rule` | Delete workflow rule | settings.manage | delete |
 | `crm_list_workflow_runs` | List workflow runs | settings.manage | none |
 | `crm_run_workflow_rule_test` | Run workflow rule test | settings.manage | execute |

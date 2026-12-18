@@ -164,6 +164,7 @@ final class MigrationManager
             new UserRowVersionMigration(),
             new ProjectLessonSourceExperienceMigration(),
             new SavedViewRowVersionMigration(),
+            new ExtendedEntityRowVersionMigration(),
         ];
     }
 

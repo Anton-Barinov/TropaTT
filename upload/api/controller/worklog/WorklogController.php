@@ -264,6 +264,10 @@ final class WorklogController extends BaseController
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'worklog');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->date($input, 'logged_at', $this->t('common/messages.invalid_date'))
             ->date($input, 'started_at', $this->t('worklog/messages.invalid_interval_time'))
@@ -313,6 +317,13 @@ final class WorklogController extends BaseController
             AppLog::error('[WorklogController::update] worklog lookup failed: ' . $e->getMessage());
         }
         $item = $service->update((string)$params['public_id'], $input, $authUser['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return $this->error('INVALID_ROW_VERSION', $this->t('common/messages.invalid_row_version'), 400);
+        }
         if ($item === null) {
             return $this->error('WORKLOG_NOT_FOUND', $this->t('worklog/messages.not_found'), 404, [
                 'worklog' => [$this->t('worklog/messages.not_found')],

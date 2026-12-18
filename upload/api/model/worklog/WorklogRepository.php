@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Worklog;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -22,6 +23,7 @@ final class WorklogRepository
         $items = $this->buildListQuery($filters, $visibleUserIds, $actorIsRoot)
             ->select([
                 'w.public_id',
+                'w.row_version',
                 'w.minutes_spent',
                 'w.note',
                 'w.logged_at',
@@ -116,6 +118,7 @@ final class WorklogRepository
             ->select([
                 'w.id',
                 'w.public_id',
+                'w.row_version',
                 'w.minutes_spent',
                 'w.task_id',
                 'w.note',
@@ -218,16 +221,22 @@ final class WorklogRepository
             ->get();
     }
 
-    public function updateByPublicId(string $publicId, array $set): bool
+    public function updateByPublicId(string $publicId, array $set, ?int $expectedRowVersion = null, bool $bumpVersion = true): bool
     {
         if ($set === []) {
             return false;
         }
 
-        return (new QueryBuilder($this->pdo))
+        if ($bumpVersion) {
+            $set['row_version'] = new Expression('row_version + 1');
+        }
+        $query = (new QueryBuilder($this->pdo))
             ->from('work_logs')
-            ->where('public_id', '=', $publicId)
-            ->update($set) > 0;
+            ->where('public_id', '=', $publicId);
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
+        }
+        return $query->update($set) > 0;
     }
 
     public function deleteByPublicId(string $publicId): bool

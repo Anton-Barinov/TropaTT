@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Model\Calendar;
 
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use PDO;
 
@@ -27,6 +28,7 @@ final class CalendarEventRepository
                 'e.description',
                 'e.starts_at',
                 'e.ends_at',
+                'e.row_version',
                 'e.created_at',
                 'e.updated_at',
                 'p.public_id AS project_public_id',
@@ -213,7 +215,7 @@ final class CalendarEventRepository
      * Returns updated, unchanged, or booking_conflict.
      * @param array<string,mixed> $set
      */
-    public function updateWithBookingGuard(string $publicId, int $userId, bool $isRoot, array $set, ?int $organizationId = null, ?array $newAttendeeUserIds = null): string
+    public function updateWithBookingGuard(string $publicId, int $userId, bool $isRoot, array $set, ?int $organizationId = null, ?array $newAttendeeUserIds = null, ?int $expectedRowVersion = null): string
     {
         if ($set === [] && $newAttendeeUserIds === null) return 'unchanged';
         $find = $this->pdo->prepare('SELECT id, owner_user_id, starts_at, ends_at, organization_id FROM calendar_events WHERE public_id = :public_id LIMIT 1');
@@ -241,7 +243,7 @@ final class CalendarEventRepository
             // A competing update may have changed the event between the first
             // read and acquisition of user locks. Re-read under the serialization
             // locks and, on MySQL, lock the authoritative event row as well.
-            $refreshSql = 'SELECT id, owner_user_id, starts_at, ends_at, organization_id FROM calendar_events WHERE public_id = :public_id';
+            $refreshSql = 'SELECT id, owner_user_id, starts_at, ends_at, organization_id, row_version FROM calendar_events WHERE public_id = :public_id';
             $params = [':public_id' => $publicId];
             if ($organizationId !== null && $organizationId > 0) {
                 $refreshSql .= ' AND organization_id = :organization_id';
@@ -262,6 +264,10 @@ final class CalendarEventRepository
                 || (int)$freshEvent['organization_id'] !== $orgId) {
                 if ($ownsTransaction && $this->pdo->inTransaction()) $this->pdo->rollBack();
                 return 'booking_conflict';
+            }
+            if ($expectedRowVersion !== null && (int)($freshEvent['row_version'] ?? 1) !== $expectedRowVersion) {
+                if ($ownsTransaction && $this->pdo->inTransaction()) $this->pdo->rollBack();
+                return 'version_conflict';
             }
             // This must be a MySQL locking/current read, not a consistent
             // snapshot read: REPEATABLE READ may otherwise hide attendee rows
@@ -284,7 +290,7 @@ final class CalendarEventRepository
                 if ($ownsTransaction && $this->pdo->inTransaction()) $this->pdo->rollBack();
                 return 'booking_conflict';
             }
-            $ok = $this->updateByPublicId($publicId, $userId, $isRoot, $set, $organizationId);
+            $ok = $this->updateByPublicId($publicId, $userId, $isRoot, $set, $organizationId, $expectedRowVersion);
             if ($newAttendeeUserIds !== null) $this->syncAttendees($eventId, $newAttendeeUserIds);
             if ($ownsTransaction) $this->pdo->commit();
             return $ok ? 'updated' : 'unchanged';
@@ -310,6 +316,7 @@ final class CalendarEventRepository
                 'e.ends_at',
                 'e.project_id',
                 'e.task_id',
+                'e.row_version',
                 'e.created_at',
                 'e.updated_at',
                 'p.public_id AS project_public_id',
@@ -333,12 +340,13 @@ final class CalendarEventRepository
         return $row;
     }
 
-    public function updateByPublicId(string $publicId, int $userId, bool $isRoot, array $set, ?int $organizationId = null): bool
+    public function updateByPublicId(string $publicId, int $userId, bool $isRoot, array $set, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('calendar_events')
             ->where('public_id', '=', $publicId);
@@ -349,6 +357,7 @@ final class CalendarEventRepository
             $query->whereRaw("(source_type IS NULL OR source_type NOT IN ('google_calendar', 'yandex_calendar', 'outlook_calendar') OR source_owner_user_id = ?)", [$userId]);
         }
         if ($organizationId !== null && $organizationId > 0) $query->where('organization_id', '=', $organizationId);
+        if ($expectedRowVersion !== null) $query->where('row_version', '=', $expectedRowVersion);
 
         return $query->update($set) > 0;
     }
@@ -382,6 +391,7 @@ final class CalendarEventRepository
                 'e.description',
                 'e.starts_at',
                 'e.ends_at',
+                'e.row_version',
                 'p.public_id AS project_public_id',
                 'p.title AS project_title',
                 't.public_id AS task_public_id',

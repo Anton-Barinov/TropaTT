@@ -178,7 +178,7 @@ Authorization: Bearer <token>
 
 ### 乐观并发控制 (STORM)
 
-对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案、`clients`、`counterparties`、`companies`、`contacts`、`users`、团队/部门（`teams`/`departments`）、任务评论（`comments`）、`organizations`、`recurring_rules`、已保存视图（`views`）、项目课程（`project_lessons`）、代理经验条目（`agent_experience`）以及自定义 MCP playbook（`agent_playbooks`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制（部分实体使用专属冲突码：`SPEC_VERSION_CONFLICT`、`EXPERIENCE_VERSION_CONFLICT`、`LESSON_VERSION_CONFLICT`、`PLAYBOOK_VERSION_CONFLICT`）：
+对带版本的核心实体（`tasks`、`projects`、`intake items`、知识库空间/页面、规范/变更提案、`clients`、`counterparties`、`companies`、`contacts`、`users`、团队/部门（`teams`/`departments`）、任务评论（`comments`）、`organizations`、`recurring_rules`、已保存视图（`views`）、`ideas`、`calendar_events`、`milestones`、`work_logs`、`chat_messages`、`webhook_subscriptions`、`automation_rules`、`custom_fields`、项目课程（`project_lessons`）、代理经验条目（`agent_experience`）以及自定义 MCP playbook（`agent_playbooks`））的变更操作支持基于整数标记 `row_version` 的乐观并发控制（部分实体使用专属冲突码：`SPEC_VERSION_CONFLICT`、`EXPERIENCE_VERSION_CONFLICT`、`LESSON_VERSION_CONFLICT`、`PLAYBOOK_VERSION_CONFLICT`）：
 - 检索实体时记录其当前的 `row_version`（响应 `meta.row_version` 也会返回）。
 - 提交更新（`PATCH` / `PUT`）时传入 `row_version`、其别名 `expected_row_version` 或 HTTP 头 `If-Match: "3"`（支持 weak `W/"3"`）。
 - 无效或冲突的前置条件返回 `400 INVALID_ROW_VERSION`。若此期间实体已被其他用户修改，服务端返回 `409 ROW_VERSION_CONFLICT`（规范为 `409 SPEC_VERSION_CONFLICT`）并附带 `meta.current_row_version`。

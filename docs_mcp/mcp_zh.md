@@ -160,7 +160,7 @@ MCP 端点是 OAuth 2.1 资源服务器。未认证的 MCP 请求返回 `401`，
 
 ### 严格乐观并发
 
-针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，`crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set`、`crm_update_estimate_option`，以及 `crm_update_client`、`crm_update_counterparty`、`crm_update_company`、`crm_update_contact`、`crm_update_team`、`crm_update_department`、`crm_update_comment`、`crm_update_organization`、`crm_update_recurring_rule`、`crm_pause_recurring_rule`、`crm_resume_recurring_rule`、`crm_update_user`、`crm_update_saved_view`、`crm_crm` 对应动作（`update_client`、`update_counterparty`、`update_company`、`update_contact`、`update_organization`）、`crm_people` 动作（`update_user`、`update_team`、`update_department`）和 `crm_task` 动作（`update_comment`、`update_recurring_rule`、`update_saved_view`）。重复规则 MCP 工具严格限定在调用者的当前工作空间：列出、读取、更新或删除其他工作空间的规则都会返回 not found。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
+针对带版本记录的变更类 MCP 工具（`crm_update_task`、`crm_move_task`、`crm_update_project`，intake 的更新/接受/拒绝/延后/重开，知识库页面/空间更新以及规范/变更更新）要求显式正整数 `row_version` / `expected_row_version` 或 HTTP `If-Match` 头。默认 mega-tool 动作同样适用：`crm_task` 的 `update`/`move`、`crm_project` 的 `update`/`update_cycle`/`update_module`、`crm_knowledge` 的 `update_page`/`update_space`，`crm_update_cycle`、`crm_update_project_module`、`crm_update_estimate_set`、`crm_update_estimate_option`，以及 `crm_update_client`、`crm_update_counterparty`、`crm_update_company`、`crm_update_contact`、`crm_update_team`、`crm_update_department`、`crm_update_comment`、`crm_update_organization`、`crm_update_recurring_rule`、`crm_pause_recurring_rule`、`crm_resume_recurring_rule`、`crm_update_user`、`crm_update_saved_view`、`crm_crm` 对应动作（`update_client`、`update_counterparty`、`update_company`、`update_contact`、`update_organization`）、`crm_people` 动作（`update_user`、`update_team`、`update_department`）和 `crm_task` 动作（`update_comment`、`update_recurring_rule`、`update_saved_view`）。同样覆盖 `crm_update_idea`、`crm_update_idea_status`、`crm_update_calendar_event`、`crm_update_milestone`、`crm_update_worklog`、`crm_update_webhook`、`crm_update_workflow_rule`、`crm_update_custom_field`、`crm_edit_chat_message`、`crm_delete_chat_message` 以及 mega-tool 动作 `crm_project` `update_milestone`、`crm_time` `update_calendar_event`/`update_worklog`、`crm_admin` `update_custom_field`/`update_webhook`、`crm_chat` `edit_message`/`delete_message`。公共 CI 契约（`upload/api/scripts/mcp_mutation_contract_check.php` 与 `config/mcp_mutation_contract.php`）会拒绝任何既未加并发锁、也未明确记录为非版本化变更的新 `crm_update_*`/`crm_move_*`/`crm_edit_*` 工具。重复规则 MCP 工具严格限定在调用者的当前工作空间：列出、读取、更新或删除其他工作空间的规则都会返回 not found。缺少前置条件返回 `ROW_VERSION_REQUIRED`（428）；无效值返回 `INVALID_ROW_VERSION`（400）。版本过期返回 `ROW_VERSION_CONFLICT`（409），在调用者仍可读取记录时附带 `current_row_version`；规范冲突保留 `SPEC_VERSION_CONFLICT` 并同样附带 `current_row_version`。旧部署可通过 `CRM_MCP_REQUIRE_ROW_VERSION=0` 关闭强制要求。
 
 ### 破坏性操作审批
 
@@ -588,13 +588,13 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_get_calendar_agenda` | 每日/每周日程 | task.manage | 无 |
 | `crm_create_calendar_event` | 创建日历事件 | task.manage | 创建 |
 | `crm_get_calendar_event` | 获取日历事件 | task.manage | 无 |
-| `crm_update_calendar_event` | 更新日历事件 | task.manage | 更新 |
+| `crm_update_calendar_event` | 更新日历事件（需要 `row_version` / `If-Match`） | task.manage | 更新 |
 | `crm_delete_calendar_event` | 删除日历事件 | task.manage | 删除 |
 | `crm_get_calendar_my_month` | 月视图 | task.manage | 无 |
 | `crm_list_milestones` | 列出里程碑 | task.manage | 无 |
 | `crm_get_milestone` | 获取里程碑 | task.manage | 无 |
 | `crm_create_milestone` | 创建里程碑 | task.manage | 创建 |
-| `crm_update_milestone` | 更新里程碑 | task.manage | 更新 |
+| `crm_update_milestone` | 更新里程碑（需要 `row_version` / `If-Match`） | task.manage | 更新 |
 | `crm_delete_milestone` | 删除里程碑 | project.manage | 删除 |
 | `crm_list_reminders` | 列出提醒 | task.manage | 无 |
 | `crm_get_reminder` | 获取提醒 | task.manage | 无 |
@@ -609,7 +609,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_worklogs` | 列出工时 | task.manage | 无 |
 | `crm_get_worklog` | 获取工时 | task.manage | 无 |
 | `crm_create_worklog` | 创建工时 | task.manage | 创建 |
-| `crm_update_worklog` | 更新工时 | task.manage | 更新 |
+| `crm_update_worklog` | 更新工时（需要 `row_version` / `If-Match`） | task.manage | 更新 |
 | `crm_delete_worklog` | 删除工时 | task.manage | 删除 |
 | `crm_get_worklog_summary` | 按日汇总 | task.manage | 无 |
 | `crm_get_worklog_earnings` | 收入/支出 | task.manage | 无 |
@@ -648,7 +648,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_custom_fields` | 列出自定义字段 | task.manage | 无 |
 | `crm_get_custom_field` | 获取自定义字段 | task.manage | 无 |
 | `crm_create_custom_field` | 创建自定义字段 | task.manage | 创建 |
-| `crm_update_custom_field` | 更新自定义字段 | task.manage | 更新 |
+| `crm_update_custom_field` | 更新自定义字段（需要 `row_version` / `If-Match`） | task.manage | 更新 |
 | `crm_get_custom_field_values` | 获取自定义字段值 | task.manage | 无 |
 | `crm_set_custom_field_values` | 设置自定义字段值 | task.manage | 更新 |
 
@@ -844,10 +844,10 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_ideas` | 列出想法 | idea.manage | 无 |
 | `crm_get_idea` | 获取想法 | idea.manage | 无 |
 | `crm_create_idea` | 创建想法 | idea.manage | 创建 |
-| `crm_update_idea` | 更新想法 | idea.manage | 更新 |
+| `crm_update_idea` | 更新想法（需要 `row_version` / `If-Match`） | idea.manage | 更新 |
 | `crm_delete_idea` | 删除想法 | idea.manage | 删除 |
 | `crm_vote_idea` | 投票想法 | idea.manage | 创建/删除 |
-| `crm_update_idea_status` | 更新想法状态 | idea.manage | 更新 |
+| `crm_update_idea_status` | 更新想法状态（需要 `row_version` / `If-Match`） | idea.manage | 更新 |
 | `crm_list_idea_comments` | 列出想法评论 | idea.manage | 无 |
 | `crm_add_idea_comment` | 添加想法评论 | idea.manage | 创建 |
 
@@ -861,8 +861,8 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_get_chat_participants` | 获取聊天参与者 | auth | 无 |
 | `crm_list_chat_messages` | 列出聊天消息 | project.manage/task.manage | 无 |
 | `crm_send_chat_message` | 发送聊天消息 | project.manage/task.manage | 创建 |
-| `crm_edit_chat_message` | 编辑聊天消息 | auth | 更新 |
-| `crm_delete_chat_message` | 删除聊天消息 | auth | 删除 |
+| `crm_edit_chat_message` | 编辑聊天消息（需要 `row_version` / `If-Match`） | auth | 更新 |
+| `crm_delete_chat_message` | 删除聊天消息（需要 `row_version` / `If-Match`） | auth | 删除 |
 | `crm_upload_chat_attachment` | 上传聊天附件 | auth | 创建 |
 | `crm_download_chat_attachment` | 下载聊天附件 | auth | 无 |
 | `crm_list_chat_attachments` | 列出聊天附件 | auth | 无 |
@@ -947,7 +947,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_webhooks` | 列出 Webhook | webhook.manage | 无 |
 | `crm_list_webhook_deliveries` | 列出 Webhook 投递 | webhook.manage | 无 |
 | `crm_create_webhook` | 创建 Webhook | webhook.manage | 创建 |
-| `crm_update_webhook` | 更新 Webhook | webhook.manage | 更新 |
+| `crm_update_webhook` | 更新 Webhook（需要 `row_version` / `If-Match`） | webhook.manage | 更新 |
 | `crm_delete_webhook` | 删除 Webhook | webhook.manage | 删除 |
 | `crm_test_webhook` | 测试 Webhook | webhook.manage | 发送 |
 
@@ -958,7 +958,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_list_workflow_rules` | 列出工作流规则 | settings.manage | 无 |
 | `crm_get_workflow_rule` | 获取工作流规则 | settings.manage | 无 |
 | `crm_create_workflow_rule` | 创建工作流规则 | settings.manage | 创建 |
-| `crm_update_workflow_rule` | 更新工作流规则 | settings.manage | 更新 |
+| `crm_update_workflow_rule` | 更新工作流规则（需要 `row_version` / `If-Match`） | settings.manage | 更新 |
 | `crm_delete_workflow_rule` | 删除工作流规则 | settings.manage | 删除 |
 | `crm_list_workflow_runs` | 列出工作流运行记录 | settings.manage | 无 |
 | `crm_run_workflow_rule_test` | 运行工作流规则测试 | settings.manage | 执行 |

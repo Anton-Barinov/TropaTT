@@ -91,11 +91,25 @@ final class WorkflowService
         return $this->normalizeRule($item);
     }
 
-    public function updateRule(string $publicId, array $input, array $actor): ?array
+    public function updateRule(string $publicId, array $input, array $actor): array|string|null
     {
         $existing = $this->workflow->findRuleByPublicId($publicId, $this->organizationId($actor));
         if (!$existing || !$this->canAccess($existing, $actor)) {
             return null;
+        }
+
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($existing['row_version'] ?? 1)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
         }
 
         $set = ['updated_at' => gmdate('Y-m-d H:i:s')];
@@ -115,7 +129,10 @@ final class WorkflowService
             $set['is_enabled'] = ((int)$input['is_enabled'] === 0) ? 0 : 1;
         }
 
-        $this->workflow->updateRuleByPublicId($publicId, $set, $this->organizationId($actor));
+        $updated = $this->workflow->updateRuleByPublicId($publicId, $set, $this->organizationId($actor), $expectedRowVersion);
+        if (!$updated) {
+            return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
+        }
 
         return $this->getRule($publicId, $actor);
     }

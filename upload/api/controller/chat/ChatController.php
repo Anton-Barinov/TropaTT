@@ -697,8 +697,12 @@ final class ChatController extends BaseController
         }
 
         $chat = $this->chatForCurrentUser((string)($params['public_id'] ?? ''));
-        $text = trim((string)($this->request()->allInput()['text'] ?? ''));
+        $input = $this->request()->allInput();
+        $text = trim((string)($input['text'] ?? ''));
         if (!$chat || $text === '') return $this->error('INVALID_PARAM', $this->t('chat/messages.text_required'), 400);
+        $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'chat_message');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
 
         /** @var ChatService $service */
         $service = $this->container->get('service.chat');
@@ -713,7 +717,20 @@ final class ChatController extends BaseController
         if (!$message) return $this->error('EDIT_FORBIDDEN', $this->t('chat/messages.cannot_edit'), 403);
 
         $pdo = $this->container->get('db.pdo');
-        $pdo->prepare("UPDATE chat_messages SET text = :text, edited_at = NOW() WHERE id = :id")->execute(['text' => $text, 'id' => (int)$message['id']]);
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($message['row_version'] ?? 1)]);
+        }
+        $sql = "UPDATE chat_messages SET text = :text, edited_at = NOW(), row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['text' => $text, 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'));
+        }
         $this->auditMessage((int)$message['id'], (int)$chat['id'], 'edit', (string)$message['text'], $text);
 
         $this->dispatchModuleHook(ModuleEvents::CHAT_MESSAGE_UPDATED, [
@@ -747,13 +764,30 @@ final class ChatController extends BaseController
             return $this->error('FORBIDDEN', $this->t('chat/messages.not_participant'), 403);
         }
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'chat_message');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
+
         // Authors may delete their own message within the first 10 minutes of writing it.
         $message = $this->editableMessage((int)$chat['id'], (string)($params['message_public_id'] ?? ''), 10);
         if (!$message) return $this->error('DELETE_FORBIDDEN', $this->t('chat/messages.cannot_delete'), 403);
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($message['row_version'] ?? 1)]);
+        }
 
         $pdo = $this->container->get('db.pdo');
-        $pdo->prepare("UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid WHERE id = :id")
-            ->execute(['uid' => $this->currentUserId(), 'id' => (int)$message['id']]);
+        $sql = "UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid, row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['uid' => $this->currentUserId(), 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'));
+        }
         $this->auditMessage((int)$message['id'], (int)$chat['id'], 'delete', (string)$message['text'], null);
 
         $this->dispatchModuleHook(ModuleEvents::CHAT_MESSAGE_DELETED, [
@@ -779,16 +813,33 @@ final class ChatController extends BaseController
         $chat = $this->resolveExternalChat($publicId, (int)$actor['id']);
         if (!$chat) return $this->error('NOT_FOUND', $this->t('chat/messages.chat_not_found'), 404);
 
-        $text = trim((string)($this->request()->allInput()['text'] ?? ''));
+        $input = $this->request()->allInput();
+        $text = trim((string)($input['text'] ?? ''));
         if ($text === '') return $this->error('INVALID_PARAM', $this->t('chat/messages.text_required'), 400);
         if (mb_strlen($text) > 4000) return $this->error('TEXT_TOO_LONG', $this->t('chat/messages.message_too_long'), 422);
+        $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'chat_message');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
 
         // Same window as the staff chat: 60 minutes for edits.
         $message = $this->editableMessage((int)$chat['id'], (string)($params['message_public_id'] ?? ''), 60);
         if (!$message) return $this->error('EDIT_FORBIDDEN', $this->t('chat/messages.cannot_edit'), 403);
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($message['row_version'] ?? 1)]);
+        }
 
         $pdo = $this->container->get('db.pdo');
-        $pdo->prepare("UPDATE chat_messages SET text = :text, edited_at = NOW() WHERE id = :id")->execute(['text' => $text, 'id' => (int)$message['id']]);
+        $sql = "UPDATE chat_messages SET text = :text, edited_at = NOW(), row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['text' => $text, 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'));
+        }
         $this->auditMessage((int)$message['id'], (int)$chat['id'], 'edit', (string)$message['text'], $text);
 
         return $this->success('MESSAGE_EDITED', $this->t('chat/messages.message_edited'));
@@ -807,13 +858,30 @@ final class ChatController extends BaseController
         $chat = $this->resolveExternalChat($publicId, (int)$actor['id']);
         if (!$chat) return $this->error('NOT_FOUND', $this->t('chat/messages.chat_not_found'), 404);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $actor, 'chat_message');
+        if ($precondition !== null) return $precondition;
+        $expectedRowVersion = isset($input['row_version']) ? (int)$input['row_version'] : null;
+
         // Same window as the staff chat: 10 minutes for deletes.
         $message = $this->editableMessage((int)$chat['id'], (string)($params['message_public_id'] ?? ''), 10);
         if (!$message) return $this->error('DELETE_FORBIDDEN', $this->t('chat/messages.cannot_delete'), 403);
+        if ($expectedRowVersion !== null && $expectedRowVersion !== (int)($message['row_version'] ?? 1)) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), ['row_version' => (int)($message['row_version'] ?? 1)]);
+        }
 
         $pdo = $this->container->get('db.pdo');
-        $pdo->prepare("UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid WHERE id = :id")
-            ->execute(['uid' => (int)$actor['id'], 'id' => (int)$message['id']]);
+        $sql = "UPDATE chat_messages SET deleted_at = NOW(), deleted_by_user_id = :uid, row_version = row_version + 1 WHERE id = :id AND deleted_at IS NULL";
+        $params = ['uid' => (int)$actor['id'], 'id' => (int)$message['id']];
+        if ($expectedRowVersion !== null) {
+            $sql .= " AND row_version = :expected_row_version";
+            $params['expected_row_version'] = $expectedRowVersion;
+        }
+        $upd = $pdo->prepare($sql);
+        $upd->execute($params);
+        if ($upd->rowCount() === 0) {
+            return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'));
+        }
         $this->auditMessage((int)$message['id'], (int)$chat['id'], 'delete', (string)$message['text'], null);
 
         return $this->success('MESSAGE_DELETED', $this->t('chat/messages.message_deleted'));

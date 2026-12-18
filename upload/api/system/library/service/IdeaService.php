@@ -54,7 +54,7 @@ final class IdeaService
 
     public function getById(int $id): ?array
     {
-        $stmt = $this->pdo()->prepare("SELECT id, public_id, title, description, author_user_id, category, region, visibility, target_date, created_at, status, vote_count, coverage_json, known_facts_json, ai_analysis_at, product FROM ideas WHERE id = :id");
+        $stmt = $this->pdo()->prepare("SELECT id, public_id, title, description, author_user_id, category, region, visibility, target_date, created_at, status, vote_count, coverage_json, known_facts_json, ai_analysis_at, product, row_version FROM ideas WHERE id = :id");
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
@@ -131,19 +131,19 @@ final class IdeaService
     {
         $idea = $this->getByPublicId($publicId);
         if (!$idea) return null;
-        $this->pdo()->prepare("UPDATE ideas SET title = :t, description = :d WHERE public_id = :pid")
+        $this->pdo()->prepare("UPDATE ideas SET title = :t, description = :d, row_version = row_version + 1 WHERE public_id = :pid")
             ->execute(['t' => $input['title'] ?? $idea['title'], 'd' => $input['description'] ?? $idea['description'], 'pid' => $publicId]);
         return $this->getByPublicId($publicId);
     }
 
     public function updateStatus(int $ideaId, string $status): void
     {
-        $this->pdo()->prepare("UPDATE ideas SET status = :s WHERE id = :id")->execute(['s' => $status, 'id' => $ideaId]);
+        $this->pdo()->prepare("UPDATE ideas SET status = :s, row_version = row_version + 1 WHERE id = :id")->execute(['s' => $status, 'id' => $ideaId]);
     }
 
     public function saveClassification(int $ideaId, array $classifyResult): void
     {
-        $this->pdo()->prepare("UPDATE ideas SET type = :t, domain = :d, maturity = :m, known_facts_json = :kf, unknowns_json = :un, ai_analysis_at = NOW() WHERE id = :id")
+        $this->pdo()->prepare("UPDATE ideas SET type = :t, domain = :d, maturity = :m, known_facts_json = :kf, unknowns_json = :un, ai_analysis_at = NOW(), row_version = row_version + 1 WHERE id = :id")
             ->execute([
                 't' => $classifyResult['idea_type'] ?? null,
                 'd' => $classifyResult['domain'] ?? null,
@@ -169,7 +169,7 @@ final class IdeaService
                 }
             }
         }
-        $this->pdo()->prepare("UPDATE ideas SET coverage_json = :c, assumptions_json = :a WHERE id = :id")
+        $this->pdo()->prepare("UPDATE ideas SET coverage_json = :c, assumptions_json = :a, row_version = row_version + 1 WHERE id = :id")
             ->execute(['c' => json_encode($coverage, JSON_UNESCAPED_UNICODE), 'a' => json_encode($mapResult['critical_gaps'] ?? [], JSON_UNESCAPED_UNICODE), 'id' => $ideaId]);
     }
 

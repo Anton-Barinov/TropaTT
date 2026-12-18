@@ -132,6 +132,10 @@ final class CalendarController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'calendar_event');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->maxLen($input, 'title', 255, $this->t('calendar/messages.max_255'))
             ->date($input, 'starts_at', $this->t('common/messages.invalid_date'))
@@ -149,6 +153,13 @@ final class CalendarController extends BaseController
         /** @var CalendarService $service */
         $service = $this->container->get('service.calendar');
         $item = $service->updateEvent((string)$params['public_id'], $input, $authUser['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->getEvent((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common.messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return $this->error('INVALID_ROW_VERSION', $this->t('common.messages.invalid_row_version'), 400);
+        }
         if ($item === null) {
             return $this->error('CALENDAR_EVENT_NOT_FOUND', $this->t('calendar/messages.event_not_found'), 404, [
                 'event' => [$this->t('calendar/messages.event_not_found')],

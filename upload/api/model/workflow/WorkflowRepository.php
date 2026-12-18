@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Api\Model\Workflow;
 
 use Api\System\Library\Support\AppLog;
+use Api\System\Library\Database\Builder\Expression;
 use Api\System\Library\Database\Builder\QueryBuilder;
 use Api\System\Library\Security\UrlSafetyValidator;
 use PDO;
@@ -32,7 +33,7 @@ final class WorkflowRepository
             : [];
         $total = $this->buildRulesListQuery($filters, $creatorIds)->count();
         $items = $this->buildRulesListQuery($filters, $creatorIds)
-            ->select(['public_id', 'title', 'trigger_code', 'action_code', 'payload', 'is_enabled', 'created_by_user_id', 'created_at', 'updated_at'])
+            ->select(['public_id', 'title', 'trigger_code', 'action_code', 'payload', 'is_enabled', 'created_by_user_id', 'created_at', 'updated_at', 'row_version'])
             ->orderBy('updated_at', 'DESC')
             ->orderBy('public_id', 'DESC')
             ->limit($limit)
@@ -85,7 +86,7 @@ final class WorkflowRepository
     {
         $query = (new QueryBuilder($this->pdo))
             ->from('automation_rules')
-            ->select(['id', 'public_id', 'title', 'trigger_code', 'action_code', 'payload', 'is_enabled', 'created_by_user_id', 'created_at', 'updated_at'])
+            ->select(['id', 'public_id', 'title', 'trigger_code', 'action_code', 'payload', 'is_enabled', 'created_by_user_id', 'created_at', 'updated_at', 'row_version'])
             ->where('public_id', '=', $publicId);
 
         if ($organizationId !== null && $this->hasOrganizationColumn('automation_rules')) {
@@ -102,23 +103,28 @@ final class WorkflowRepository
         if (!$this->hasOrganizationColumn('automation_rules')) {
             unset($payload['organization_id']);
         }
+        $payload['row_version'] = $payload['row_version'] ?? 1;
         (new QueryBuilder($this->pdo))
             ->from('automation_rules')
             ->insert($payload);
     }
 
-    public function updateRuleByPublicId(string $publicId, array $set, ?int $organizationId = null): bool
+    public function updateRuleByPublicId(string $publicId, array $set, ?int $organizationId = null, ?int $expectedRowVersion = null): bool
     {
         if ($set === []) {
             return false;
         }
 
+        $set['row_version'] = new Expression('row_version + 1');
         $query = (new QueryBuilder($this->pdo))
             ->from('automation_rules')
             ->where('public_id', '=', $publicId);
 
         if ($organizationId !== null && $this->hasOrganizationColumn('automation_rules')) {
             $query->where('organization_id', '=', $organizationId);
+        }
+        if ($expectedRowVersion !== null) {
+            $query->where('row_version', '=', $expectedRowVersion);
         }
 
         return $query->update($set) > 0;

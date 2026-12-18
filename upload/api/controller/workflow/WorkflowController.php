@@ -132,6 +132,10 @@ final class WorkflowController extends BaseController
         $authUser['user'] = $this->organizationScopedActor((array)$authUser['user']);
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $authUser['user'], 'workflow_rule');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->enum($input, 'trigger_code', self::TRIGGERS, $this->t('workflow/messages.invalid_trigger_code'))
             ->enum($input, 'action_code', self::ACTIONS, $this->t('workflow/messages.invalid_action_code'))
@@ -149,6 +153,13 @@ final class WorkflowController extends BaseController
         /** @var WorkflowService $service */
         $service = $this->container->get('service.workflow');
         $item = $service->updateRule((string)$params['public_id'], $input, $authUser['user']);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->getRule((string)$params['public_id'], $authUser['user']);
+            return $this->rowVersionConflict($this->t('common.messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return $this->error('INVALID_ROW_VERSION', $this->t('common.messages.invalid_row_version'), 400);
+        }
         if (!$item) {
             return $this->error('WORKFLOW_RULE_NOT_FOUND', $this->t('workflow/messages.not_found'), 404);
         }

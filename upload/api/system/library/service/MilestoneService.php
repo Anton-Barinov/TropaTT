@@ -89,6 +89,20 @@ final class MilestoneService
             return 'PROJECT_NOT_FOUND';
         }
 
+        $expectedRowVersion = null;
+        if (array_key_exists('row_version', $input) && $input['row_version'] !== null && $input['row_version'] !== '') {
+            $rawVersion = $input['row_version'];
+            if (is_int($rawVersion) || (is_string($rawVersion) && ctype_digit(trim($rawVersion)))) {
+                $expectedRowVersion = (int)$rawVersion;
+            }
+            if ($expectedRowVersion === null || $expectedRowVersion < 1) {
+                return 'INVALID_ROW_VERSION';
+            }
+            if ($expectedRowVersion !== (int)($item['row_version'] ?? 1)) {
+                return 'ROW_VERSION_CONFLICT';
+            }
+        }
+
         $set = [];
         if (array_key_exists('title', $input)) {
             $set['title'] = trim((string)$input['title']);
@@ -101,7 +115,10 @@ final class MilestoneService
         }
 
         if ($set !== []) {
-            $this->milestones->updateByPublicId($publicId, $set);
+            $updated = $this->milestones->updateByPublicId($publicId, $set, $expectedRowVersion);
+            if (!$updated) {
+                return $expectedRowVersion !== null ? 'ROW_VERSION_CONFLICT' : null;
+            }
         }
 
         return $this->milestones->findByPublicId($publicId);

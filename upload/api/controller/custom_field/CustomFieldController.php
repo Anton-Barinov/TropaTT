@@ -121,11 +121,16 @@ final class CustomFieldController extends BaseController
 
     public function update(array $params): \Api\System\Library\Http\JsonResponse
     {
-        if (!$this->user()) {
+        $auth = $this->user();
+        if (!$auth) {
             return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
         }
 
         $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, (array)($auth['user'] ?? []), 'custom_field');
+        if ($precondition !== null) {
+            return $precondition;
+        }
         $v = new Validator();
         $v->enum($input, 'scope', self::SCOPES, $this->t('custom_field/messages.invalid_scope'))
             ->enum($input, 'type', self::TYPES, $this->t('custom_field/messages.invalid_type'))
@@ -143,6 +148,13 @@ final class CustomFieldController extends BaseController
         /** @var CustomFieldService $service */
         $service = $this->container->get('service.custom_field');
         $item = $service->update((string)$params['public_id'], $input);
+        if ($item === 'ROW_VERSION_CONFLICT') {
+            $current = $service->get((string)$params['public_id']);
+            return $this->rowVersionConflict($this->t('common.messages.row_version_conflict'), is_array($current) ? $current : null);
+        }
+        if ($item === 'INVALID_ROW_VERSION') {
+            return $this->error('INVALID_ROW_VERSION', $this->t('common.messages.invalid_row_version'), 400);
+        }
         if ($item === 'FIELD_CODE_EXISTS') {
             return $this->error('CUSTOM_FIELD_CODE_EXISTS', $this->t('custom_field/messages.code_exists'), 409, [
                 'code' => [$this->t('custom_field/messages.code_exists')],

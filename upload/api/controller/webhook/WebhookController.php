@@ -104,11 +104,24 @@ final class WebhookController extends BaseController
         }
         $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
 
+        $input = $this->request()->allInput();
+        $precondition = $this->enforceRowVersionPrecondition($input, $auth['user'], 'webhook');
+        if ($precondition !== null) {
+            return $precondition;
+        }
+
         /** @var WebhookService $service */
         $service = $this->container->get('service.webhook');
-        $result = $service->updateSubscription((string)$params['public_id'], $this->request()->allInput(), $auth['user']);
+        $result = $service->updateSubscription((string)$params['public_id'], $input, $auth['user']);
         if (!$result['ok']) {
             $code = (string)$result['code'];
+            if ($code === 'ROW_VERSION_CONFLICT') {
+                $currentVersion = (int)($result['current_row_version'] ?? 0);
+                return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $currentVersion > 0 ? ['row_version' => $currentVersion] : null);
+            }
+            if ($code === 'INVALID_ROW_VERSION') {
+                return $this->error('INVALID_ROW_VERSION', $this->t('common/messages.invalid_row_version'), 400);
+            }
             $status = match (true) {
                 $code === 'WEBHOOK_NOT_FOUND' => 404,
                 $this->isEndpointValidationCode($code) => 422,
