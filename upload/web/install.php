@@ -2607,7 +2607,8 @@ function registerApiAutoloader(): array
     $autoloaderPath = $apiBasePath . '/system/library/support/Autoloader.php';
 
     if (!is_file($autoloaderPath)) {
-        return ['API autoloader not found: ' . $autoloaderPath];
+        error_log('[Install::registerApiAutoloader] Missing autoloader: ' . $autoloaderPath);
+        return ['API autoloader not found. Check server logs for details.'];
     }
 
     try {
@@ -2628,7 +2629,8 @@ function executeSqlFile(PDO $pdo, string $path): array
 {
     $sql = file_get_contents($path);
     if (!is_string($sql) || trim($sql) === '') {
-        return ['Schema snapshot is empty or unreadable: ' . $path];
+        error_log('[Install::executeSqlFile] Schema snapshot is empty or unreadable: ' . $path);
+        return ['Schema snapshot is empty or unreadable. Check server logs for details.'];
     }
 
     $sql = str_replace('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_ci', $sql);
@@ -2641,8 +2643,7 @@ function executeSqlFile(PDO $pdo, string $path): array
             $pdo->exec($statement);
         } catch (Throwable $e) {
             error_log('[Install::executeSqlFile] Statement #' . ($index + 1) . ': ' . $e->getMessage());
-            $shortMsg = mb_substr($e->getMessage(), 0, 200);
-            $errors[] = 'Schema import failed: ' . $shortMsg;
+            $errors[] = 'Schema import failed at statement #' . ($index + 1) . '. Check server logs for details.';
             if (count($errors) >= 5) {
                 break;
             }
@@ -2948,14 +2949,21 @@ function seedDictionaries(PDO $pdo): void
         'user.manage' => 'Управление пользователями',
         'role.view' => 'Просмотр ролей',
         'role.manage' => 'Управление ролями',
+        'project.view' => 'Проекты: просмотр',
         'project.manage' => 'Управление проектами',
+        'task.view' => 'Задачи: просмотр',
         'task.manage' => 'Управление задачами',
         'team.manage' => 'Управление командами',
         'department.manage' => 'Управление департаментами',
+        'company.view' => 'Компании: просмотр',
         'company.manage' => 'Управление компаниями',
+        'client.view' => 'Клиенты: просмотр',
         'client.manage' => 'Управление клиентами',
+        'counterparty.view' => 'Контрагенты: просмотр',
         'counterparty.manage' => 'Управление контрагентами',
+        'contact.view' => 'Контакты: просмотр',
         'contact.manage' => 'Управление контактами',
+        'analytics.view' => 'Просмотр аналитики',
         'logs.view' => 'Просмотр логов',
         'settings.manage' => 'Управление настройками',
         'spec.view' => 'Спецификации: просмотр',
@@ -2996,6 +3004,9 @@ function seedDictionaries(PDO $pdo): void
         'knowledge.manage' => 'Knowledge: manage spaces',
         'knowledge.own_only' => 'Knowledge: scope to own and explicitly granted spaces',
         'knowledge.admin' => 'Knowledge: admin settings and tools',
+        'knowledge.template_manage' => 'Knowledge: manage page templates',
+        'knowledge.permission_manage' => 'Knowledge: manage space permissions',
+        'knowledge.analytics_view' => 'Knowledge: view analytics',
         'finance.rate.view_own_payout' => 'Finance: view own payout',
         'finance.rate.view_own_cost' => 'Finance: view own cost',
         'finance.rate.view_cost' => 'Finance: view team costs',
@@ -3049,6 +3060,7 @@ function seedDictionaries(PDO $pdo): void
             'knowledge.admin', 'knowledge.template_manage', 'knowledge.permission_manage',
             'knowledge.analytics_view', 'knowledge.export', 'knowledge.import',
             'spec.view', 'spec.manage',
+            'analytics.view', 'language_pack.install', 'module.install',
         ],
         'external_guest' => ['task.manage', 'project.manage', 'chat.use', 'finance.rate.view_own_payout'],
         'manager' => [
@@ -3469,6 +3481,15 @@ function createDemoData(PDO $pdo, array $adminUser, string $lang = 'en-gb'): voi
 
     $now = gmdate('Y-m-d H:i:s');
     $userId = $adminUser['user_id'];
+    $orgId = null;
+    try {
+        $orgRow = $pdo->query('SELECT id FROM organizations ORDER BY id ASC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        if ($orgRow && isset($orgRow['id'])) {
+            $orgId = (int)$orgRow['id'];
+        }
+    } catch (\Throwable $e) {
+        error_log('[Install::createDemoData] Organization lookup: ' . $e->getMessage());
+    }
 
     $existingDemo = $pdo->prepare('SELECT id FROM projects WHERE title = :title AND created_by_user_id = :uid LIMIT 1');
     $existingDemo->execute(['title' => $demo['project'], 'uid' => $userId]);
@@ -3479,10 +3500,11 @@ function createDemoData(PDO $pdo, array $adminUser, string $lang = 'en-gb'): voi
     // Demo team
     $teamPublicId = 'tm_' . strtoupper(bin2hex(random_bytes(8)));
     $pdo->prepare(
-        'INSERT INTO teams (public_id, title, manager_user_id, created_by_user_id, member_user_ids, created_at, updated_at)
-         VALUES (:public_id, :title, :manager, :created_by, :member_ids, :created_at, :updated_at)'
+        'INSERT INTO teams (public_id, organization_id, title, manager_user_id, created_by_user_id, member_user_ids, created_at, updated_at)
+         VALUES (:public_id, :organization_id, :title, :manager, :created_by, :member_ids, :created_at, :updated_at)'
     )->execute([
         'public_id' => $teamPublicId,
+        'organization_id' => $orgId,
         'title' => $demo['team'],
         'manager' => $userId,
         'created_by' => $userId,
@@ -3494,10 +3516,11 @@ function createDemoData(PDO $pdo, array $adminUser, string $lang = 'en-gb'): voi
     // Demo project
     $projectPublicId = 'prj_' . strtoupper(bin2hex(random_bytes(8)));
     $pdo->prepare(
-        'INSERT INTO projects (public_id, title, description, status_code, priority_code, manager_user_id, team_public_id, created_by_user_id, created_at, updated_at)
-         VALUES (:public_id, :title, :description, :status_code, :priority_code, :manager, :team, :created_by, :created_at, :updated_at)'
+        'INSERT INTO projects (public_id, organization_id, title, description, status_code, priority_code, manager_user_id, team_public_id, created_by_user_id, created_at, updated_at)
+         VALUES (:public_id, :organization_id, :title, :description, :status_code, :priority_code, :manager, :team, :created_by, :created_at, :updated_at)'
     )->execute([
         'public_id' => $projectPublicId,
+        'organization_id' => $orgId,
         'title' => $demo['project'],
         'description' => $demo['project_description'],
         'status_code' => 'active',
@@ -3532,8 +3555,8 @@ function createDemoData(PDO $pdo, array $adminUser, string $lang = 'en-gb'): voi
     ];
 
     $taskInsert = $pdo->prepare(
-        'INSERT INTO tasks (public_id, project_id, title, description, status_code, priority_code, assignee_user_id, creator_user_id, created_at, updated_at)
-         VALUES (:public_id, :project_id, :title, :description, :status_code, :priority_code, :assignee, :creator, :created_at, :updated_at)'
+        'INSERT INTO tasks (public_id, organization_id, project_id, title, description, status_code, priority_code, assignee_user_id, creator_user_id, created_at, updated_at)
+         VALUES (:public_id, :organization_id, :project_id, :title, :description, :status_code, :priority_code, :assignee, :creator, :created_at, :updated_at)'
     );
 
     $projectIdStmt = $pdo->prepare('SELECT id FROM projects WHERE public_id = :public_id');
@@ -3544,6 +3567,7 @@ function createDemoData(PDO $pdo, array $adminUser, string $lang = 'en-gb'): voi
         $publicId = 'tsk_' . strtoupper(bin2hex(random_bytes(8)));
         $taskInsert->execute([
             'public_id' => $publicId,
+            'organization_id' => $orgId,
             'project_id' => $projectId,
             'title' => $task['title'],
             'description' => $task['description'],

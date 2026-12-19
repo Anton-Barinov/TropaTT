@@ -4350,6 +4350,7 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_ai_manage_cron_jobs', 'ai.manage_cron_jobs', 'Управление AI cron jobs', NOW()),
 ('prm_ai_manage_prompts', 'ai.manage_prompts', 'Управление AI prompt templates', NOW()),
 ('prm_ai_use', 'ai.use', 'Использование AI-действий', NOW()),
+('prm_analytics_view', 'analytics.view', 'Просмотр аналитики', NOW()),
 ('prm_ai_use_sensitive_context', 'ai.use_sensitive_context', 'Использование AI с чувствительным контекстом', NOW()),
 ('prm_ai_view_audit', 'ai.view_audit', 'Просмотр AI usage/audit', NOW()),
 ('prm_ai_view_cron_results', 'ai.view_cron_results', 'Просмотр результатов AI cron jobs', NOW()),
