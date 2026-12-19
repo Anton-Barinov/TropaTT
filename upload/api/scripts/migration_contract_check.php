@@ -52,8 +52,24 @@ try {
         $failures[] = 'snapshot seeds an unknown migration key: ' . $key;
     }
 
-    foreach (['migrations', 'users', 'projects', 'tasks', 'knowledge_spaces', 'knowledge_pages', 'knowledge_entity_links', 'api_clients', 'api_keys', 'oauth_clients', 'mcp_tasks'] as $table) {
+    foreach (['migrations', 'users', 'projects', 'tasks', 'knowledge_spaces', 'knowledge_pages', 'knowledge_entity_links', 'knowledge_comment_sources', 'api_clients', 'api_keys', 'oauth_clients', 'mcp_tasks'] as $table) {
         $check(str_contains($snapshot, 'CREATE TABLE IF NOT EXISTS `' . $table . '`'), 'snapshot is missing table: ' . $table);
+    }
+
+    $check(
+        (bool)preg_match('/CREATE TABLE IF NOT EXISTS `statuses`[^;]*?`progress_percent`\s+int/i', $snapshot),
+        'snapshot statuses table is missing progress_percent column'
+    );
+    $check(
+        (bool)preg_match('/CREATE TABLE IF NOT EXISTS `webhook_deliveries`[^;]*?`source_event_id`\s+varchar\(64\)/i', $snapshot),
+        'snapshot webhook_deliveries table is missing source_event_id column'
+    );
+    $check(
+        (bool)preg_match('/CREATE TABLE IF NOT EXISTS `webhook_deliveries`[^;]*?UNIQUE KEY `uq_webhook_source_event`/i', $snapshot),
+        'snapshot webhook_deliveries table is missing uq_webhook_source_event unique key'
+    );
+    foreach (['language_pack.install', 'module.install'] as $permCode) {
+        $check(str_contains($snapshot, "'" . $permCode . "'"), 'snapshot permissions seed is missing: ' . $permCode);
     }
 
     $versionedTables = [

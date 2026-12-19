@@ -168,6 +168,7 @@ final class MigrationManager
             new KnowledgeLifecycleMigration(),
             new AgentRunsMigration(),
             new ApiKeyResourceBindingMigration(),
+            new SnapshotDriftRepairMigration(),
         ];
     }
 

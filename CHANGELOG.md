@@ -28,6 +28,10 @@ This project follows a lightweight Keep a Changelog style. Dates are added when 
   - Added `--mode=compare` to `upload/api/scripts/agent_decision_eval.php` to compare baseline and candidate evaluation runs safely.
 
 ### Fixed
+- **Clean-install MySQL snapshot schema parity & upgrade repair (`20261219_000001_snapshot_drift_repair`)**:
+  - Synchronized `upload/web/install/mysql-schema.snapshot.sql` with all 149 registered migrations by restoring `statuses.progress_percent`, `webhook_deliveries.source_event_id` + `UNIQUE KEY uq_webhook_source_event`, `knowledge_comment_sources`, and `language_pack.install` / `module.install` permission seeds.
+  - Added idempotent `SnapshotDriftRepairMigration` (`20261219_000001_snapshot_drift_repair`) so existing clean-install databases automatically repair missing objects on upgrade without manual SQL edits.
+  - Added full snapshot-vs-all-migrations schema parity verification to `upload/api/scripts/ci_mysql_smoke.php` and explicit checks to `upload/api/scripts/migration_contract_check.php` to prevent future snapshot drift.
 - **API clients UX/copy fallback, observability toolbar alignment, numeric ID validation & replay `TypeError`**:
   - `upload/web/view/template/page/admin_api_clients.php`, `upload/web/assets/js/admin-api-clients.js`, and `upload/web/assets/css/pages.css`: restored `textarea` + `execCommand('copy')` fallback with toast/button feedback in `bindCopy`/`wireTextCopy` (and `data-orig-label` preservation), removed the duplicate `Полный доступ — как у меня` line for full-access clients, wrapped long `.crm-mcp-cli` commands cleanly, and added `data-i18n="admin_api_clients.reveal_root_note"` to `#apcRevealKeyHint`.
   - `upload/web/assets/css/agent-observability.css` and `upload/web/view/template/page/admin_agent_observability.php`: vertically centered `.crm-observability-toolbar` label and selects with consistent `34px` sizing.
