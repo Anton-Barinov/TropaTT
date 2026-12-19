@@ -842,7 +842,7 @@
 .dropdown:has(.dropdown-menu.show),
 .dropdown.show {
   position: relative;
-  z-index: 1060 !important;
+  z-index: 1020 !important;
 }
 
 .dropdown-menu {
@@ -850,7 +850,7 @@
   border-radius: 0.7rem;
   box-shadow: var(--shadow-md);
   padding: 0.4rem;
-  z-index: 1060;
+  z-index: 1025;
 }
 
 .dropdown-item {

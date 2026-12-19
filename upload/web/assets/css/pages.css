@@ -6498,9 +6498,8 @@ body[data-page="admin-templates"] .crm-table td {
 
 .crm-task-detail-page .crm-task-hero:has(.dropdown-menu.show),
 .crm-task-detail-page .crm-task-hero:has([aria-expanded="true"]),
-.crm-task-detail-page .crm-task-hero.crm-card-has-dropdown-open,
-.crm-task-detail-page .crm-task-hero:focus-within {
-  z-index: 1050 !important;
+.crm-task-detail-page .crm-task-hero.crm-card-has-dropdown-open {
+  z-index: 1020 !important;
 }
 
 .crm-task-detail-page .crm-task-status-dropdown {
@@ -6510,7 +6509,7 @@ body[data-page="admin-templates"] .crm-table td {
 
 .crm-task-detail-page .crm-task-status-dropdown.show,
 .crm-task-detail-page .crm-task-status-dropdown:has(.dropdown-menu.show) {
-  z-index: 1060 !important;
+  z-index: 1022 !important;
 }
 
 .crm-task-detail-page .crm-task-hero-top {
@@ -6602,7 +6601,7 @@ body[data-page="admin-templates"] .crm-table td {
   padding: 0.35rem;
   border-color: var(--crm-border);
   box-shadow: 0 12px 28px color-mix(in srgb, var(--crm-ink) 14%, transparent);
-  z-index: 1070 !important;
+  z-index: 1025 !important;
 }
 
 .crm-task-detail-page .crm-task-status-menu .dropdown-item {
@@ -6699,10 +6698,8 @@ body[data-page="admin-templates"] .crm-table td {
 
 .crm-task-detail-page .crm-task-tabs-head:has(.dropdown-menu.show),
 .crm-task-detail-page .crm-task-tabs-head:has([data-bs-toggle="dropdown"][aria-expanded="true"]),
-.crm-task-detail-page .crm-task-tabs-head:has([aria-expanded="true"]),
-.crm-task-detail-page .crm-task-tabs-head.crm-card-has-dropdown-open,
-.crm-task-detail-page .crm-task-tabs-head:focus-within {
-  z-index: 1060 !important;
+.crm-task-detail-page .crm-task-tabs-head.crm-card-has-dropdown-open {
+  z-index: 1020 !important;
 }
 
 .crm-task-detail-page .crm-task-tabs-overflow {
@@ -6712,7 +6709,7 @@ body[data-page="admin-templates"] .crm-table td {
 .crm-task-detail-page .crm-task-tabs-overflow.show,
 .crm-task-detail-page .crm-task-tabs-overflow:has(.dropdown-menu.show),
 .crm-task-detail-page .crm-task-tabs-overflow.crm-card-has-dropdown-open {
-  z-index: 1065 !important;
+  z-index: 1022 !important;
 }
 
 .crm-task-detail-page .crm-task-tabs-nav {
@@ -6756,7 +6753,7 @@ body[data-page="admin-templates"] .crm-table td {
   border-color: var(--crm-border);
   border-radius: 12px;
   box-shadow: 0 12px 28px color-mix(in srgb, var(--crm-ink) 16%, transparent);
-  z-index: 1070 !important;
+  z-index: 1025 !important;
 }
 
 .crm-task-detail-page .crm-task-tabs-overflow .dropdown-item {
