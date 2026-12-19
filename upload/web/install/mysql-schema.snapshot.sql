@@ -1944,6 +1944,19 @@ CREATE TABLE IF NOT EXISTS `knowledge_comments` (
   KEY `idx_knowledge_comments_source` (`source_type`,`source_id`),
   KEY `idx_knowledge_comments_organization` (`organization_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `knowledge_comment_sources` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `organization_id` bigint(20) unsigned NOT NULL,
+  `page_id` bigint(20) unsigned NOT NULL,
+  `source_type` varchar(64) NOT NULL,
+  `source_id` varchar(255) NOT NULL,
+  `comment_id` bigint(20) unsigned NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_kb_comment_source` (`organization_id`,`page_id`,`source_type`,`source_id`),
+  UNIQUE KEY `uq_kb_comment_source_comment` (`comment_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -3221,6 +3234,7 @@ CREATE TABLE IF NOT EXISTS `statuses` (
   `is_closed` int(11) NOT NULL DEFAULT 0,
   `organization_id` int(11) DEFAULT NULL,
   `project_id` bigint(20) unsigned DEFAULT NULL,
+  `progress_percent` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_statuses_organization` (`organization_id`),
@@ -3749,8 +3763,10 @@ CREATE TABLE IF NOT EXISTS `webhook_deliveries` (
   `dead_letter` int(11) NOT NULL DEFAULT 0,
   `updated_at` datetime DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `source_event_id` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
+  UNIQUE KEY `uq_webhook_source_event` (`webhook_id`,`source_event_id`),
   KEY `idx_webhook_deliveries_queue_runnable` (`status`,`dead_letter`,`next_run_at`,`locked_at`,`created_at`),
   KEY `idx_webhook_deliveries_attempts` (`attempts`,`updated_at`),
   KEY `idx_webhook_deliveries_organization` (`organization_id`)
@@ -4324,7 +4340,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261027_000001_knowledge_comment_sources', 'Add workspace-scoped idempotency index for imported knowledge comments', NOW()),
 ('20261028_000001_status_progress_percent', 'Add progress_percent column to statuses table for deterministic workflow progress', NOW()),
 ('20261105_000001_counterparty_requisites_expansion', 'Widen counterparty tax_inn, tax_kpp, tax_ogrn, tax_ogrnip to VARCHAR(32)', NOW()),
-('20261125_000001_task_description_repair', 'Repair damaged task descriptions and restore rich-text formatting', NOW());
+('20261125_000001_task_description_repair', 'Repair damaged task descriptions and restore rich-text formatting', NOW()),
+('20261219_000001_snapshot_drift_repair', 'Repair clean-install snapshot drift for statuses.progress_percent, webhook_deliveries.source_event_id, knowledge_comment_sources and install permissions', NOW());
 
 
 -- Baseline core permissions
@@ -4389,6 +4406,8 @@ INSERT IGNORE INTO `permissions` (`public_id`, `code`, `title`, `created_at`) VA
 ('prm_role_manage', 'role.manage', 'Управление ролями', NOW()),
 ('prm_role_view', 'role.view', 'Просмотр ролей', NOW()),
 ('prm_settings_manage', 'settings.manage', 'Управление настройками', NOW()),
+('prm_language_pack_install', 'language_pack.install', 'Install language packs from admin', NOW()),
+('prm_module_install', 'module.install', 'Install modules (marketplace, URL, file, register)', NOW()),
 ('prm_spec_manage', 'spec.manage', 'Спецификации: управление и архивирование', NOW()),
 ('prm_spec_view', 'spec.view', 'Спецификации: просмотр', NOW()),
 ('prm_system_update', 'system.update', 'System: manage core updates', NOW()),

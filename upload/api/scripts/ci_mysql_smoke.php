@@ -64,6 +64,47 @@ if (($baselineStatus['pending'] ?? []) !== []) {
     exit(1);
 }
 
+$captureSchema = static function (PDO $db): array {
+    $tables = $db->query("SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    $cols = [];
+    foreach ($db->query("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE()")->fetchAll(PDO::FETCH_NUM) ?: [] as $row) {
+        $cols[(string)$row[0] . '.' . (string)$row[1]] = true;
+    }
+    $idxs = [];
+    foreach ($db->query("SELECT DISTINCT TABLE_NAME, INDEX_NAME FROM information_schema.statistics WHERE TABLE_SCHEMA = DATABASE()")->fetchAll(PDO::FETCH_NUM) ?: [] as $row) {
+        $idxs[(string)$row[0] . '.' . (string)$row[1]] = true;
+    }
+    return ['tables' => array_fill_keys(array_map('strval', $tables), true), 'cols' => $cols, 'idxs' => $idxs];
+};
+
+$beforeReplay = $captureSchema($pdo);
+$pdo->exec('DELETE FROM migrations');
+$migrations->migrateUp($pdo, $driver);
+$afterReplay = $captureSchema($pdo);
+
+$drift = [];
+foreach (array_keys($afterReplay['tables']) as $tbl) {
+    if (!isset($beforeReplay['tables'][$tbl])) {
+        $drift[] = 'missing table in snapshot: ' . $tbl;
+    }
+}
+foreach (array_keys($afterReplay['cols']) as $col) {
+    [$tbl] = explode('.', $col, 2);
+    if (isset($beforeReplay['tables'][$tbl]) && !isset($beforeReplay['cols'][$col])) {
+        $drift[] = 'missing column in snapshot: ' . $col;
+    }
+}
+foreach (array_keys($afterReplay['idxs']) as $idx) {
+    [$tbl] = explode('.', $idx, 2);
+    if (isset($beforeReplay['tables'][$tbl]) && !isset($beforeReplay['idxs'][$idx])) {
+        $drift[] = 'missing index in snapshot: ' . $idx;
+    }
+}
+if ($drift !== []) {
+    fwrite(STDERR, "[FAIL] MySQL snapshot DDL drifted from migrations:\n  - " . implode("\n  - ", $drift) . "\n");
+    exit(1);
+}
+
 $replayKey = '20261218_000011_extended_entity_row_version';
 $pdo->prepare('DELETE FROM migrations WHERE migration_key = :key')->execute(['key' => $replayKey]);
 $firstRun = $migrations->migrateUp($pdo, $driver);
