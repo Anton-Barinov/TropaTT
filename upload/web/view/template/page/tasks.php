@@ -87,10 +87,10 @@
     <details class="crm-task-bulk-more">
       <summary class="btn btn-sm crm-btn-secondary" data-i18n="tasks.bulk_more"><?= htmlspecialchars($t('tasks.bulk_more', 'Ещё'), ENT_QUOTES, 'UTF-8') ?></summary>
       <div class="crm-task-bulk-menu">
-        <button class="btn btn-sm crm-btn-secondary" type="button" data-bulk-archive="1" data-i18n="tasks.bulk_archive"><?= htmlspecialchars($t('tasks.bulk_archive', 'В архив'), ENT_QUOTES, 'UTF-8') ?></button>
-        <button class="btn btn-sm crm-btn-secondary" type="button" data-bulk-unarchive="1" data-i18n="tasks.bulk_unarchive"><?= htmlspecialchars($t('tasks.bulk_unarchive', 'Из архива'), ENT_QUOTES, 'UTF-8') ?></button>
-        <button class="btn btn-sm crm-btn-danger-soft" data-confirm-delete data-i18n="tasks.bulk_delete"><?= htmlspecialchars($t('tasks.bulk_delete', 'Удалить'), ENT_QUOTES, 'UTF-8') ?></button>
-        <button class="btn btn-sm crm-btn-secondary" type="button" id="tasksBulkHelpBtn" title="<?= htmlspecialchars($t('tasks.bulk_help_title', 'Шорткаты: Shift+A архив, Shift+U из архива, Shift+D удалить'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.bulk_help_title" data-i18n="tasks.bulk_shortcuts"><?= htmlspecialchars($t('tasks.bulk_shortcuts', 'Горячие клавиши'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item" type="button" data-bulk-archive="1" data-i18n="tasks.bulk_archive"><?= htmlspecialchars($t('tasks.bulk_archive', 'В архив'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item" type="button" data-bulk-unarchive="1" data-i18n="tasks.bulk_unarchive"><?= htmlspecialchars($t('tasks.bulk_unarchive', 'Из архива'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item is-danger" data-confirm-delete data-i18n="tasks.bulk_delete"><?= htmlspecialchars($t('tasks.bulk_delete', 'Удалить'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item" type="button" id="tasksBulkHelpBtn" title="<?= htmlspecialchars($t('tasks.bulk_help_title', 'Шорткаты: Shift+A архив, Shift+U из архива, Shift+D удалить'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.bulk_help_title" data-i18n="tasks.bulk_shortcuts"><?= htmlspecialchars($t('tasks.bulk_shortcuts', 'Горячие клавиши'), ENT_QUOTES, 'UTF-8') ?></button>
       </div>
     </details>
   </div>

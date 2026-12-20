@@ -22445,16 +22445,33 @@ body[data-page="admin-settings"] [data-settings-group] {
   top: calc(100% + 0.25rem);
   right: 0;
   display: grid;
-  gap: 0.25rem;
-  padding: 0.4rem;
+  padding: 0.25rem;
   min-width: max-content;
   border: 1px solid var(--crm-border);
   border-radius: var(--crm-radius-md, var(--radius-lg));
   background: var(--crm-surface);
 }
 
-.crm-task-bulk-menu .btn {
+.crm-task-bulk-menu-item {
+  display: block;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--crm-text);
+  font: inherit;
+  font-size: var(--text-sm);
   text-align: start;
+  white-space: nowrap;
+}
+
+.crm-task-bulk-menu-item:hover,
+.crm-task-bulk-menu-item:focus-visible {
+  background: var(--crm-surface-2);
+}
+
+.crm-task-bulk-menu-item.is-danger {
+  color: var(--crm-danger);
 }
 
 @media (max-width: 991.98px) {
