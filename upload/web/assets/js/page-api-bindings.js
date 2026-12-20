@@ -4829,8 +4829,9 @@ window.CRM.pageApiBindings = (function () {
     }
     var sortLevels = parseTaskSort(query.get('sort'), query.get('order'));
     var pageFilter = Math.max(1, Number.parseInt(String(query.get('page') || '1'), 10) || 1);
-    var currentView = normalizeTasksView(readCookie(VIEW_COOKIE));
-    if (window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches && currentView === 'list') {
+    var savedView = readCookie(VIEW_COOKIE);
+    var currentView = normalizeTasksView(savedView);
+    if (!savedView && window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches) {
       currentView = 'cards';
     }
     var aiPriorityState = getTasksAiPriorityState();
