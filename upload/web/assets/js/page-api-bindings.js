@@ -5593,6 +5593,20 @@ window.CRM.pageApiBindings = (function () {
 
     if (!tbody) return;
 
+    if (bulkBar) {
+      bulkBar.classList.add('d-none');
+      var selectedCount = bulkBar.querySelector('[data-selected-count]');
+      if (selectedCount) selectedCount.textContent = '0';
+      var moreMenu = bulkBar.querySelector('.crm-task-bulk-more');
+      if (moreMenu) moreMenu.open = false;
+    }
+    var selectAll = document.querySelector('[data-tasks-list-view] [data-select-all]');
+    if (selectAll) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+    }
+    tbody.innerHTML = '';
+
     if (!displayItems.length) {
       document.querySelectorAll('#tasksStates [data-state-item]').forEach(function (node) {
         node.classList.add('d-none');
@@ -5717,7 +5731,22 @@ window.CRM.pageApiBindings = (function () {
     var archiveBtn = bulkBar ? bulkBar.querySelector('[data-bulk-archive="1"]') : null;
     var unarchiveBtn = bulkBar ? bulkBar.querySelector('[data-bulk-unarchive="1"]') : null;
     var helpBtn = document.getElementById('tasksBulkHelpBtn');
-    var resultNode = document.getElementById('tasksBulkResult');
+    var moreMenu = bulkBar && bulkBar.querySelector('.crm-task-bulk-more');
+    if (moreMenu && moreMenu.dataset.boundClose !== '1') {
+      moreMenu.addEventListener('click', function (event) {
+        if (event.target.closest('button')) moreMenu.open = false;
+      });
+      moreMenu.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && moreMenu.open) {
+          moreMenu.open = false;
+          moreMenu.querySelector('summary').focus();
+        }
+      });
+      document.addEventListener('click', function (event) {
+        if (!moreMenu.contains(event.target)) moreMenu.open = false;
+      });
+      moreMenu.dataset.boundClose = '1';
+    }
     var modal = document.getElementById('deleteConfirmModal');
     var titleNode = document.getElementById('deleteConfirmTitle');
     var bodyNode = document.getElementById('deleteConfirmBody');
@@ -5767,19 +5796,11 @@ window.CRM.pageApiBindings = (function () {
         if (skipped > 0) {
           message += ', ' + window.CRM.i18n.t('js.pab.skipped', 'skipped') + ' ' + skipped;
         }
-        if (resultNode) {
-          resultNode.textContent = message;
-          resultNode.className = skipped > 0 ? 'small text-warning' : 'small text-success';
-        }
         notify(message, skipped > 0 ? 'warning' : 'success');
         await refreshCurrentPage();
         return true;
       } catch (error) {
         var bulkErr = window.CRM.api.normalizeError(error, window.CRM.i18n.t('js.pab.bulk_action_failed', 'Bulk action failed'));
-        if (resultNode) {
-          resultNode.textContent = window.CRM.api.formatErrorMessage(bulkErr, { withRequestId: true });
-          resultNode.className = 'small text-danger';
-        }
         notify(window.CRM.api.formatErrorMessage(bulkErr, { withRequestId: true }), 'error');
         return false;
       }

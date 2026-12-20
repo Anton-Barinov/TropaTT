@@ -5190,6 +5190,8 @@ return array (
     'bulk_unarchive' => 'Разархивировать',
     'bulk_assign' => 'Назначить',
     'bulk_delete' => 'Удалить',
+    'bulk_shortcuts' => 'Горячие клавиши',
+    'bulk_more' => 'Ещё',
     'bulk_help' => '?',
     'bulk_help_title' => 'Горячие клавиши: Shift+A — архив, Shift+U — из архива, Shift+D — удалить',
     'status_new' => 'Новая',
