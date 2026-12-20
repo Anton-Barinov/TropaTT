@@ -1311,7 +1311,7 @@ window.CRM.pageApiBindings = (function () {
     // parent], people [client/manager/assignee], state [due/status/
     // priority], actions).
     return '<tr>'
-      + '<td class="crm-table-check-cell"><input class="form-check-input crm-row-check" type="checkbox" data-select-row data-task-public-id="' + safeText(taskId) + '" aria-label="' + window.CRM.i18n.t('js.pab.select_task', 'Select task') + ' ' + safeText(item.title || taskId || '') + '"></td>'
+      + '<td class="crm-table-check-cell"><input class="form-check-input crm-row-check" type="checkbox" data-select-row data-task-public-id="' + safeText(taskId) + '" data-task-row-version="' + (Number(item.row_version) || 0) + '" aria-label="' + window.CRM.i18n.t('js.pab.select_task', 'Select task') + ' ' + safeText(item.title || taskId || '') + '"></td>'
       + '<td>' + (item.task_key ? '<span class="crm-task-key-badge">' + safeText(item.task_key) + '</span>' : '<span class="text-muted">—</span>') + '</td>'
       + '<td>'
       + '<div class="crm-task-row-main">' + '<a href="' + taskLink + '">' + safeText(item.title || window.CRM.i18n.t('js.pab.untitled', 'Untitled')) + '</a></div>'
@@ -5736,18 +5736,26 @@ window.CRM.pageApiBindings = (function () {
       return Boolean(node.closest('input, textarea, select, [contenteditable="true"]'));
     }
 
-    async function applyBulkChanges(changes, actionLabel, askConfirm) {
-      var taskIds = selectedTaskIds();
+    async function applyBulkChanges(changes, actionLabel, askConfirm, selection) {
+      var selected = selection || Array.from(document.querySelectorAll('[data-select-table] tbody [data-task-public-id]:checked')).map(function (node) {
+        return { id: String(node.dataset.taskPublicId || '').trim(), version: Number(node.dataset.taskRowVersion) };
+      });
+      var taskIds = selected.map(function (entry) { return entry.id; });
       if (!taskIds.length) {
         notify(window.CRM.i18n.t('js.pab.select_at_least_one_task', 'Select at least one task'), 'warning');
-        return;
+        return false;
       }
-      if (askConfirm && !window.confirm(actionLabel + ' ' + window.CRM.i18n.t('js.pab.for_count_tasks', 'for') + ' ' + taskIds.length + ' ' + window.CRM.i18n.t('js.pab.tasks', 'tasks') + '?')) return;
+      if (selected.some(function (entry) { return !entry.id || !Number.isInteger(entry.version) || entry.version < 1; })) {
+        notify(window.CRM.i18n.t('js.pab.bulk_action_failed', 'Bulk action failed'), 'error');
+        return false;
+      }
+      if (askConfirm && !window.confirm(actionLabel + ' ' + window.CRM.i18n.t('js.pab.for_count_tasks', 'for') + ' ' + taskIds.length + ' ' + window.CRM.i18n.t('js.pab.tasks', 'tasks') + '?')) return false;
       try {
         var envelope = await request('api/v1/tasks/bulk', {
           method: 'POST',
           body: {
             task_public_ids: taskIds,
+            row_versions: selected.map(function (entry) { return entry.version; }),
             changes: changes
           }
         });
@@ -5765,6 +5773,7 @@ window.CRM.pageApiBindings = (function () {
         }
         notify(message, skipped > 0 ? 'warning' : 'success');
         await refreshCurrentPage();
+        return true;
       } catch (error) {
         var bulkErr = window.CRM.api.normalizeError(error, window.CRM.i18n.t('js.pab.bulk_action_failed', 'Bulk action failed'));
         if (resultNode) {
@@ -5772,6 +5781,7 @@ window.CRM.pageApiBindings = (function () {
           resultNode.className = 'small text-danger';
         }
         notify(window.CRM.api.formatErrorMessage(bulkErr, { withRequestId: true }), 'error');
+        return false;
       }
     }
 
@@ -5882,6 +5892,79 @@ window.CRM.pageApiBindings = (function () {
         });
       });
       prioritySelect.dataset.boundBulk = '1';
+    }
+
+    var assignButton = bulkBar && bulkBar.querySelector('[data-task-bulk-assign]');
+    var assignModal = document.getElementById('assignUserModal');
+    var assignForm = document.getElementById('assignUserForm');
+    if (assignButton && assignModal && assignForm && assignButton.dataset.boundBulk !== '1' && window.bootstrap && window.bootstrap.Modal) {
+      var taskSelect = assignForm.querySelector('[name="task_public_id"]');
+      var assigneeSelect = assignForm.querySelector('[name="assignee_user_public_id"]');
+      var submitAssign = assignForm.querySelector('[type="submit"]');
+      var assignHint = assignForm.querySelector('[data-assign-user-hint]');
+      var assignmentSelection = [];
+      var assignmentLoad = 0;
+      if (taskSelect && assigneeSelect && submitAssign) {
+        assignButton.addEventListener('click', async function () {
+          assignmentSelection = Array.from(document.querySelectorAll('[data-select-table] tbody [data-task-public-id]:checked')).map(function (node) {
+            return { id: String(node.dataset.taskPublicId || '').trim(), version: Number(node.dataset.taskRowVersion) };
+          });
+          if (!assignmentSelection.length) {
+            notify(window.CRM.i18n.t('js.pab.select_at_least_one_task', 'Select at least one task'), 'warning');
+            return;
+          }
+          var load = ++assignmentLoad;
+          taskSelect.parentElement.hidden = true;
+          assigneeSelect.replaceChildren();
+          var placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = window.CRM.i18n.t('js.modal.label_employee', 'Employee');
+          placeholder.disabled = true;
+          placeholder.selected = true;
+          assigneeSelect.appendChild(placeholder);
+          assigneeSelect.disabled = true;
+          submitAssign.disabled = true;
+          if (assignHint) assignHint.textContent = window.CRM.i18n.t('js.pab.tasks', 'Tasks') + ': ' + assignmentSelection.length;
+          window.bootstrap.Modal.getOrCreateInstance(assignModal).show();
+          try {
+            var response = await request('api/v1/tasks/assignee-options', { query: { limit: 500 } });
+            if (load !== assignmentLoad) return;
+            var clear = document.createElement('option');
+            clear.value = '__clear__';
+            clear.textContent = window.CRM.i18n.t('js.pab.remove_assignment', 'Remove assignment');
+            assigneeSelect.appendChild(clear);
+            mapItems(response).forEach(function (user) {
+              var option = document.createElement('option');
+              option.value = String(user.public_id || '');
+              option.textContent = user.full_name || user.login || user.public_id || '';
+              if (option.value) assigneeSelect.appendChild(option);
+            });
+            assigneeSelect.disabled = false;
+          } catch (error) {
+            if (load === assignmentLoad) notify(window.CRM.i18n.t('js.pab.failed_assign_executor', 'Failed to assign executor'), 'error');
+          }
+        });
+        assigneeSelect.addEventListener('change', function () { submitAssign.disabled = !assigneeSelect.value; });
+        assignForm.addEventListener('submit', async function (event) {
+          event.preventDefault();
+          if (submitAssign.disabled || !assignmentSelection.length || !assigneeSelect.value) return;
+          submitAssign.disabled = true;
+          var value = assigneeSelect.value === '__clear__' ? '' : assigneeSelect.value;
+          assigneeSelect.disabled = true;
+          var applied = await applyBulkChanges({ assignee_user_public_id: value }, window.CRM.i18n.t('js.pab.assign_executor', 'Assign executor'), false, assignmentSelection);
+          if (applied) window.bootstrap.Modal.getOrCreateInstance(assignModal).hide();
+          else {
+            assigneeSelect.disabled = false;
+            submitAssign.disabled = false;
+          }
+        });
+        assignModal.addEventListener('hidden.bs.modal', function () {
+          assignmentLoad++;
+          assignmentSelection = [];
+          taskSelect.parentElement.hidden = false;
+        });
+        assignButton.dataset.boundBulk = '1';
+      }
     }
 
     if (archiveBtn && archiveBtn.dataset.boundBulk !== '1') {
