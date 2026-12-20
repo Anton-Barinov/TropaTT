@@ -22510,3 +22510,13 @@ body[data-page="admin-settings"] [data-settings-group] {
     white-space: normal;
   }
 }
+
+@media (max-width: 767.98px) {
+  .crm-tasks-page [data-tasks-list-view] {
+    overflow-x: auto;
+  }
+
+  .crm-tasks-page [data-tasks-list-view] .crm-table {
+    min-width: 850px;
+  }
+}
