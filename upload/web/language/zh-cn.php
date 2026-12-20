@@ -5179,6 +5179,8 @@ return array (
     'bulk_unarchive' => '取消归档',
     'bulk_assign' => '分配',
     'bulk_delete' => '删除',
+    'bulk_shortcuts' => '键盘快捷键',
+    'bulk_more' => '更多',
     'bulk_help' => '?',
     'bulk_help_title' => '快捷键：Shift+A 归档，Shift+U 取消归档，Shift+D 删除',
     'status_new' => '新建',

@@ -22382,3 +22382,141 @@ body[data-page="admin-settings"] [data-settings-group] {
 }
 
 .crm-task-due.is-overdue { color: var(--crm-danger, #b42318); font-weight: 600; }
+
+.crm-tasks-page .crm-task-bulk-bar {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius-md, var(--radius-lg));
+  background: var(--crm-surface);
+  color: var(--crm-text);
+}
+
+.crm-tasks-page .crm-task-bulk-bar:not(.d-none) {
+  display: flex;
+}
+
+.crm-task-bulk-count {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.crm-task-bulk-count strong {
+  color: var(--crm-primary);
+}
+
+.crm-task-bulk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.crm-task-bulk-actions .form-select {
+  width: auto;
+  max-width: 100%;
+  min-width: 8rem;
+}
+
+.crm-task-bulk-actions .btn {
+  white-space: nowrap;
+}
+
+.crm-task-bulk-more {
+  position: relative;
+}
+
+.crm-task-bulk-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.crm-task-bulk-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.crm-task-bulk-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  display: grid;
+  padding: 0.25rem;
+  min-width: max-content;
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius-md, var(--radius-lg));
+  background: var(--crm-surface);
+}
+
+.crm-task-bulk-menu-item {
+  display: block;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--crm-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.crm-task-bulk-menu-item:hover,
+.crm-task-bulk-menu-item:focus-visible {
+  background: var(--crm-surface-2);
+}
+
+.crm-task-bulk-menu-item.is-danger {
+  color: var(--crm-danger);
+}
+
+@media (max-width: 991.98px) {
+  .crm-task-bulk-more {
+    position: static;
+  }
+
+  .crm-task-bulk-menu {
+    position: static;
+    margin-top: 0.25rem;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .crm-task-bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    width: 100%;
+  }
+
+  .crm-task-bulk-actions .form-select,
+  .crm-task-bulk-actions > .btn,
+  .crm-task-bulk-more > summary {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .crm-task-bulk-more > summary {
+    text-align: center;
+  }
+
+  .crm-task-bulk-menu-item {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .crm-tasks-page [data-tasks-list-view] {
+    overflow-x: auto;
+  }
+
+  .crm-tasks-page [data-tasks-list-view] table.crm-table {
+    min-width: 850px;
+  }
+}

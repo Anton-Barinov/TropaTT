@@ -66,9 +66,9 @@
   </div>
 </section>
 
-<div id="bulkActionsBar" class="alert alert-primary d-none d-flex justify-content-between align-items-center" role="region" aria-label="<?= htmlspecialchars($t('tasks.bulk_aria', 'Bulk actions'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.bulk_aria">
-  <div data-i18n="tasks.bulk_selected"><?= htmlspecialchars($t('tasks.bulk_selected', 'Выбрано задач: '), ENT_QUOTES, 'UTF-8') ?><strong data-selected-count>0</strong> <span class="small ms-2" id="tasksBulkResult" aria-live="polite"></span></div>
-  <div class="d-flex gap-2">
+<div id="bulkActionsBar" class="crm-task-bulk-bar d-none" role="region" aria-label="<?= htmlspecialchars($t('tasks.bulk_aria', 'Bulk actions'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.bulk_aria">
+  <div class="crm-task-bulk-count" aria-live="polite"><span data-i18n="tasks.bulk_selected"><?= htmlspecialchars($t('tasks.bulk_selected', 'Выбрано: '), ENT_QUOTES, 'UTF-8') ?></span> <strong data-selected-count>0</strong></div>
+  <div class="crm-task-bulk-actions">
     <select id="tasksBulkStatusSelect" class="form-select form-select-sm crm-field-w-170" aria-label="<?= htmlspecialchars($t('tasks.bulk_status_aria', 'Изменить статус'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-aria-label="tasks.bulk_status_aria">
       <option value="" data-i18n="tasks.bulk_status_placeholder"><?= htmlspecialchars($t('tasks.bulk_status_placeholder', 'Статус...'), ENT_QUOTES, 'UTF-8') ?></option>
       <option value="new" data-i18n="tasks.status_new"><?= htmlspecialchars($t('tasks.status_new', 'Новая'), ENT_QUOTES, 'UTF-8') ?></option>
@@ -83,11 +83,16 @@
       <option value="high" data-i18n="priority.high"><?= htmlspecialchars($t('priority.high', 'Высокий'), ENT_QUOTES, 'UTF-8') ?></option>
       <option value="urgent" data-i18n="priority.urgent"><?= htmlspecialchars($t('priority.urgent', 'Срочный'), ENT_QUOTES, 'UTF-8') ?></option>
     </select>
-    <button class="btn btn-sm crm-btn-secondary" type="button" data-bulk-archive="1" data-i18n="tasks.bulk_archive"><?= htmlspecialchars($t('tasks.bulk_archive', 'В архив'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn btn-sm crm-btn-secondary" type="button" data-bulk-unarchive="1" data-i18n="tasks.bulk_unarchive"><?= htmlspecialchars($t('tasks.bulk_unarchive', 'Из архива'), ENT_QUOTES, 'UTF-8') ?></button>
     <button type="button" class="btn btn-sm crm-btn-secondary" data-task-bulk-assign data-i18n="tasks.bulk_assign"><?= htmlspecialchars($t('tasks.bulk_assign', 'Назначить'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn btn-sm crm-btn-danger-soft" data-confirm-delete data-i18n="tasks.bulk_delete"><?= htmlspecialchars($t('tasks.bulk_delete', 'Удалить'), ENT_QUOTES, 'UTF-8') ?></button>
-    <button class="btn btn-sm crm-btn-secondary" type="button" id="tasksBulkHelpBtn" title="<?= htmlspecialchars($t('tasks.bulk_help_title', 'Шорткаты: Shift+A архив, Shift+U из архива, Shift+D удалить'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.bulk_help_title" data-i18n="tasks.bulk_help"><?= htmlspecialchars($t('tasks.bulk_help', '?'), ENT_QUOTES, 'UTF-8') ?></button>
+    <details class="crm-task-bulk-more">
+      <summary class="btn btn-sm crm-btn-secondary" data-i18n="tasks.bulk_more"><?= htmlspecialchars($t('tasks.bulk_more', 'Ещё'), ENT_QUOTES, 'UTF-8') ?></summary>
+      <div class="crm-task-bulk-menu">
+        <button class="crm-task-bulk-menu-item" type="button" data-bulk-archive="1" data-i18n="tasks.bulk_archive"><?= htmlspecialchars($t('tasks.bulk_archive', 'В архив'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item" type="button" data-bulk-unarchive="1" data-i18n="tasks.bulk_unarchive"><?= htmlspecialchars($t('tasks.bulk_unarchive', 'Из архива'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item is-danger" data-confirm-delete data-i18n="tasks.bulk_delete"><?= htmlspecialchars($t('tasks.bulk_delete', 'Удалить'), ENT_QUOTES, 'UTF-8') ?></button>
+        <button class="crm-task-bulk-menu-item" type="button" id="tasksBulkHelpBtn" title="<?= htmlspecialchars($t('tasks.bulk_help_title', 'Шорткаты: Shift+A архив, Shift+U из архива, Shift+D удалить'), ENT_QUOTES, 'UTF-8') ?>" data-i18n-title="tasks.bulk_help_title" data-i18n="tasks.bulk_shortcuts"><?= htmlspecialchars($t('tasks.bulk_shortcuts', 'Горячие клавиши'), ENT_QUOTES, 'UTF-8') ?></button>
+      </div>
+    </details>
   </div>
 </div>
 

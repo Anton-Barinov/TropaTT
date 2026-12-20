@@ -5169,6 +5169,8 @@ return array (
     'bulk_unarchive' => 'Unarchive',
     'bulk_assign' => 'Assign',
     'bulk_delete' => 'Delete',
+    'bulk_shortcuts' => 'Keyboard shortcuts',
+    'bulk_more' => 'More',
     'bulk_help' => '?',
     'bulk_help_title' => 'Shortcuts: Shift+A archive, Shift+U unarchive, Shift+D delete',
     'status_new' => 'New',
