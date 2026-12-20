@@ -220,49 +220,33 @@ final class MenuController extends BaseController
         $roleCodes = $user['roles'] ?? [];
         $rolePublicIds = $this->resolveRolePublicIds($roleCodes);
 
-        $allAvailableItems = $availableItems;
-
-        // Mark default_hidden items so we can filter them after templates,
-        // while still letting user preferences override the default.
-        $availableItems = array_map(static function (array $item): array {
+        $defaultHidden = [];
+        foreach ($availableItems as $item) {
             if (!empty($item['default_hidden'])) {
-                $item['_hidden_by_default'] = true;
+                $defaultHidden[(string)($item['key'] ?? '')] = true;
             }
-            return $item;
-        }, $availableItems);
+        }
 
         $roleTemplate = $this->loadRoleTemplate($rolePublicIds);
         $teamTemplate = $this->loadTeamTemplate($userInternalId);
         $userPreferences = $this->loadUserPreferences($userPublicId);
 
-        $availableItems = $this->applyRoleTemplate($availableItems, $roleTemplate);
-        $availableItems = $this->applyTeamTemplate($availableItems, $teamTemplate);
-        $availableItems = $this->applyUserPreferences($availableItems, $userPreferences);
-
-        // Filter out default_hidden items that the user hasn't explicitly enabled.
-        // applyUserPreferences keeps items not in prefs (appends them at the end)
-        // and removes items with visible=false.  So _hidden_by_default items that
-        // the user hasn't added to preferences will remain in the array and must
-        // be removed here.  Items the user explicitly enabled (visible=true in
-        // prefs) survived applyUserPreferences and must be kept.
-        $prefItems = $userPreferences['items'] ?? $userPreferences ?? [];
-        $enabledByUser = [];
-        if (is_array($prefItems)) {
-            foreach ($prefItems as $entry) {
-                if (is_array($entry) && !empty($entry['visible'])) {
-                    $enabledByUser[$entry['key'] ?? ''] = true;
-                }
-            }
-        }
-        $availableItems = array_values(array_filter($availableItems, static function (array $item) use ($enabledByUser): bool {
-            if (empty($item['_hidden_by_default'])) {
-                return true;
-            }
-            return !empty($enabledByUser[$item['key'] ?? '']);
+        // Keys hidden by a higher-priority layer (role, then team) cannot be
+        // shown again by lower layers, so they are not offered in the
+        // self-service customize modal either.
+        $blockedForUser = $this->hiddenMenuKeys($roleTemplate) + $this->hiddenMenuKeys($teamTemplate);
+        $allAvailableItems = array_values(array_filter($availableItems, static function (array $item) use ($blockedForUser): bool {
+            return !isset($blockedForUser[(string)($item['key'] ?? '')]);
         }));
-        // Strip internal flags
+
+        $availableItems = $this->applyMenuSettings($availableItems, $roleTemplate, $teamTemplate, $userPreferences, $defaultHidden);
+
+        $allAvailableItems = array_map(static function (array $item): array {
+            unset($item['default_hidden']);
+            return $item;
+        }, $allAvailableItems);
         $availableItems = array_map(static function (array $item): array {
-            unset($item['_hidden_by_default'], $item['default_hidden']);
+            unset($item['default_hidden']);
             return $item;
         }, $availableItems);
 
@@ -355,6 +339,7 @@ final class MenuController extends BaseController
 
         return $this->success('MENU_PREFERENCES', $this->t('auth/messages.menu_preferences_loaded'), [
             'preferences' => $preferences,
+            'catalog' => $this->menuCatalog(),
         ]);
     }
 
@@ -429,6 +414,7 @@ final class MenuController extends BaseController
 
         return $this->success('TEAM_MENU_TEMPLATE', $this->t('auth/messages.team_menu_template_loaded'), [
             'template' => $template,
+            'catalog' => $this->menuCatalog(),
         ]);
     }
 
@@ -770,6 +756,7 @@ final class MenuController extends BaseController
         if (!$this->container->has('service.setting')) {
             return $this->success('ROLE_MENU_TEMPLATE', $this->t('auth/messages.role_menu_template_loaded'), [
                 'template' => [],
+                'catalog' => $this->menuCatalog(),
             ]);
         }
 
@@ -789,6 +776,7 @@ final class MenuController extends BaseController
 
         return $this->success('ROLE_MENU_TEMPLATE', $this->t('auth/messages.role_menu_template_loaded'), [
             'template' => $template,
+            'catalog' => $this->menuCatalog(),
         ]);
     }
 
@@ -846,15 +834,28 @@ final class MenuController extends BaseController
         ]);
     }
 
-    private function applyRoleTemplate(array $items, array $template): array
+    private function menuCatalog(): array
     {
-        if (empty($template)) {
-            return $items;
+        $catalog = [];
+        foreach (self::MENU_ITEMS as $item) {
+            $catalog[] = [
+                'key' => (string)$item['key'],
+                'label' => $this->t($item['label_key'] ?? $item['i18n']),
+                'default_hidden' => !empty($item['default_hidden']),
+            ];
         }
+        return $catalog;
+    }
 
+    /**
+     * Normalize a menu template into an ordered map key => visible.
+     * Duplicate keys combine with AND so a hidden entry always wins.
+     */
+    private function menuVisibilityMap(array $template): array
+    {
         $templateItems = $template['items'] ?? $template;
         if (!is_array($templateItems)) {
-            return $items;
+            return [];
         }
 
         $visMap = [];
@@ -863,192 +864,143 @@ final class MenuController extends BaseController
                 continue;
             }
             $key = $entry['key'] ?? '';
-            if ($key !== '') {
-                $visMap[$key] = (bool)($entry['visible'] ?? true);
-            }
-        }
-
-        if (empty($visMap)) {
-            return $items;
-        }
-
-        $filtered = [];
-        foreach ($items as $item) {
-            $key = $item['key'] ?? '';
-            if (isset($visMap[$key]) && !$visMap[$key]) {
+            if (!is_string($key) || $key === '') {
                 continue;
             }
-            $filtered[] = $item;
+            $visible = (bool)($entry['visible'] ?? true);
+            $visMap[$key] = array_key_exists($key, $visMap) ? ($visMap[$key] && $visible) : $visible;
         }
 
-        $itemMap = [];
-        foreach ($filtered as $item) {
-            $itemMap[$item['key'] ?? ''] = $item;
-        }
-
-        $reordered = [];
-        foreach ($templateItems as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $key = $entry['key'] ?? '';
-            if (isset($itemMap[$key])) {
-                $reordered[] = $itemMap[$key];
-                unset($itemMap[$key]);
-            }
-        }
-
-        foreach ($itemMap as $item) {
-            $reordered[] = $item;
-        }
-
-        return $reordered;
+        return $visMap;
     }
 
-    private function applyTeamTemplate(array $items, array $template): array
+    /** @return array<string,true> */
+    private function hiddenMenuKeys(array $template): array
     {
-        if (empty($template)) {
-            return $items;
-        }
-
-        $templateItems = $template['items'] ?? $template;
-        if (!is_array($templateItems)) {
-            return $items;
-        }
-
-        $visMap = [];
-        foreach ($templateItems as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $key = $entry['key'] ?? '';
-            if ($key !== '') {
-                $visMap[$key] = (bool)($entry['visible'] ?? true);
+        $hidden = [];
+        foreach ($this->menuVisibilityMap($template) as $key => $visible) {
+            if (!$visible) {
+                $hidden[(string)$key] = true;
             }
         }
-
-        if (empty($visMap)) {
-            return $items;
-        }
-
-        $filtered = [];
-        foreach ($items as $item) {
-            $key = $item['key'] ?? '';
-            if (isset($visMap[$key]) && !$visMap[$key]) {
-                continue;
-            }
-            $filtered[] = $item;
-        }
-
-        $itemMap = [];
-        foreach ($filtered as $item) {
-            $itemMap[$item['key'] ?? ''] = $item;
-        }
-
-        $reordered = [];
-        foreach ($templateItems as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $key = $entry['key'] ?? '';
-            if (isset($itemMap[$key])) {
-                $reordered[] = $itemMap[$key];
-                unset($itemMap[$key]);
-            }
-        }
-
-        foreach ($itemMap as $item) {
-            $reordered[] = $item;
-        }
-
-        return $reordered;
+        return $hidden;
     }
 
-    private function applyUserPreferences(array $items, array $preferences): array
+    /** @return array<int,array<string,mixed>> */
+    private function menuPreferenceEntries(array $preferences): array
     {
-        if (empty($preferences)) {
-            return $items;
-        }
-
         $prefItems = $preferences['items'] ?? $preferences;
         if (!is_array($prefItems)) {
-            return $items;
+            return [];
         }
 
-        $visMap = [];
-        $customItems = [];
+        $entries = [];
         foreach ($prefItems as $entry) {
             if (!is_array($entry)) {
                 continue;
             }
             $key = $entry['key'] ?? '';
-            if ($key !== '') {
-                $visMap[$key] = (bool)($entry['visible'] ?? true);
-            }
-            if (str_starts_with($key, 'custom_')) {
-                $customItems[] = $entry;
+            if (is_string($key) && $key !== '') {
+                $entries[] = $entry;
             }
         }
 
-        $filtered = [];
-        foreach ($items as $item) {
-            $key = $item['key'] ?? '';
-            if (isset($visMap[$key]) && !$visMap[$key]) {
+        return $entries;
+    }
+
+    /**
+     * Apply menu settings with strict precedence: role template > team
+     * template > user preferences > defaults. Visibility is combined with AND
+     * across layers (a hidden item at a higher layer cannot be shown again).
+     * Ordering takes keys from the highest-priority layer first. Items with
+     * default_hidden stay hidden unless a layer explicitly enables them.
+     */
+    private function applyMenuSettings(array $items, array $roleTemplate, array $teamTemplate, array $userPreferences, array $defaultHidden): array
+    {
+        $roleVis = $this->menuVisibilityMap($roleTemplate);
+        $teamVis = $this->menuVisibilityMap($teamTemplate);
+        $userEntries = $this->menuPreferenceEntries($userPreferences);
+
+        $userVis = [];
+        foreach ($userEntries as $entry) {
+            $key = (string)$entry['key'];
+            if (str_starts_with($key, 'custom_')) {
                 continue;
             }
-            $filtered[] = $item;
+            $visible = (bool)($entry['visible'] ?? true);
+            $userVis[$key] = array_key_exists($key, $userVis) ? ($userVis[$key] && $visible) : $visible;
         }
 
         $itemMap = [];
-        foreach ($filtered as $item) {
-            $itemMap[$item['key'] ?? ''] = $item;
-        }
-
-        $reordered = [];
-        foreach ($prefItems as $entry) {
-            if (!is_array($entry)) {
+        foreach ($items as $item) {
+            $key = (string)($item['key'] ?? '');
+            if ($key === '') {
                 continue;
             }
-            $key = $entry['key'] ?? '';
+            $visible = true;
+            $explicitlyShown = false;
+            foreach ([$roleVis, $teamVis, $userVis] as $layer) {
+                if (array_key_exists($key, $layer)) {
+                    $visible = $visible && $layer[$key];
+                    if ($layer[$key]) {
+                        $explicitlyShown = true;
+                    }
+                }
+            }
+            if (isset($defaultHidden[$key]) && !$explicitlyShown) {
+                $visible = false;
+            }
+            if ($visible) {
+                $itemMap[$key] = $item;
+            }
+        }
+
+        $ordered = [];
+        $appendItem = static function (string $key) use (&$ordered, &$itemMap): void {
             if (isset($itemMap[$key])) {
-                $reordered[] = $itemMap[$key];
+                $ordered[] = $itemMap[$key];
                 unset($itemMap[$key]);
-            } elseif (str_starts_with($key, 'custom_')) {
-                $reordered[] = [
-                    'key' => $key,
-                    'label' => $entry['title'] ?? $entry['label'] ?? $key,
-                    'href' => $entry['href'] ?? '#',
-                    'icon' => $entry['icon'] ?? null,
-                    'is_custom' => true,
-                ];
+            }
+        };
+
+        foreach (array_keys($roleVis) as $key) {
+            $appendItem((string)$key);
+        }
+        foreach (array_keys($teamVis) as $key) {
+            $appendItem((string)$key);
+        }
+        foreach ($userEntries as $entry) {
+            $key = (string)$entry['key'];
+            if (str_starts_with($key, 'custom_')) {
+                if (($entry['visible'] ?? true) === false) {
+                    continue;
+                }
+                $alreadyAdded = false;
+                foreach ($ordered as $orderedItem) {
+                    if (($orderedItem['key'] ?? '') === $key) {
+                        $alreadyAdded = true;
+                        break;
+                    }
+                }
+                if (!$alreadyAdded) {
+                    $ordered[] = [
+                        'key' => $key,
+                        'label' => $entry['title'] ?? $entry['label'] ?? $key,
+                        'href' => $entry['href'] ?? '#',
+                        'icon' => $entry['icon'] ?? null,
+                        'is_custom' => true,
+                    ];
+                }
+            } else {
+                $appendItem($key);
             }
         }
 
         foreach ($itemMap as $item) {
-            $reordered[] = $item;
+            $ordered[] = $item;
         }
 
-        foreach ($customItems as $entry) {
-            $key = $entry['key'] ?? '';
-            $alreadyAdded = false;
-            foreach ($reordered as $r) {
-                if (($r['key'] ?? '') === $key) {
-                    $alreadyAdded = true;
-                    break;
-                }
-            }
-            if (!$alreadyAdded) {
-                $reordered[] = [
-                    'key' => $key,
-                    'label' => $entry['title'] ?? $entry['label'] ?? $key,
-                    'href' => $entry['href'] ?? '#',
-                    'icon' => $entry['icon'] ?? null,
-                    'is_custom' => true,
-                ];
-            }
-        }
-
-        return $reordered;
+        return $ordered;
     }
 
     private function validatePreferencesItems(array $items): array

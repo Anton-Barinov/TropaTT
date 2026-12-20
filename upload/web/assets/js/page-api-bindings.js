@@ -15334,7 +15334,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       var existing = document.getElementById('teamMenuTemplateModal');
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-      var allMenuItems = [
+      var defaultMenuItems = [
         { key: 'dashboard', label: tp('nav.dashboard', 'Dashboard') },
         { key: 'ideas', label: tp('nav.ideas', 'Ideas') },
         { key: 'tasks', label: tp('nav.tasks', 'Tasks') },
@@ -15364,12 +15364,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         calendar: 'fa-calendar-days', counterparties: 'fa-address-book', teams: 'fa-people-group',
         intake: 'fa-inbox', cycles: 'fa-arrows-spin', knowledge: 'fa-book-open-reader',
         analytics: 'fa-chart-column', notifications: 'fa-bell', admin: 'fa-shield-halved',
-        'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code'
+        'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code',
+        'project-lessons': 'fa-graduation-cap', specs: 'fa-file-lines', 'agent-experience': 'fa-brain',
+        'my-earnings': 'fa-sack-dollar', 'rate-cards': 'fa-money-bill'
       };
 
       request('api/v1/teams/' + encodeURIComponent(teamId) + '/menu-template')
         .then(function (envelope) {
           var data = envelope && envelope.data ? envelope.data : {};
+          var catalog = Array.isArray(data.catalog) ? data.catalog : [];
+          var allMenuItems = catalog.length > 0
+            ? catalog.map(function (entry) { return { key: String(entry.key || ''), label: entry.label || String(entry.key || '') }; })
+            : defaultMenuItems;
           var templateItems = data.template || [];
           var visMap = {};
           var orderKeys = [];
@@ -18572,7 +18578,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       var existing = document.getElementById('userMenuPrefsModal');
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-      var allMenuItems = [
+      var defaultMenuItems = [
         { key: 'dashboard', label: tp('nav.dashboard', 'Dashboard') },
         { key: 'ideas', label: tp('nav.ideas', 'Ideas') },
         { key: 'tasks', label: tp('nav.tasks', 'Tasks') },
@@ -18602,12 +18608,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         calendar: 'fa-calendar-days', counterparties: 'fa-address-book', teams: 'fa-people-group',
         intake: 'fa-inbox', cycles: 'fa-arrows-spin', knowledge: 'fa-book-open-reader',
         analytics: 'fa-chart-column', notifications: 'fa-bell', admin: 'fa-shield-halved',
-        'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code'
+        'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code',
+        'project-lessons': 'fa-graduation-cap', specs: 'fa-file-lines', 'agent-experience': 'fa-brain',
+        'my-earnings': 'fa-sack-dollar', 'rate-cards': 'fa-money-bill'
       };
 
       request('api/v1/users/' + encodeURIComponent(userPublicId) + '/menu-preferences')
         .then(function (envelope) {
           var data = envelope && envelope.data ? envelope.data : {};
+          var catalog = Array.isArray(data.catalog) ? data.catalog : [];
+          var allMenuItems = catalog.length > 0
+            ? catalog.map(function (entry) { return { key: String(entry.key || ''), label: entry.label || String(entry.key || '') }; })
+            : defaultMenuItems;
           var prefs = data.preferences || [];
           var visMap = {};
           var orderKeys = [];
@@ -18950,7 +18962,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
     var existing = document.getElementById('roleMenuTemplateModal');
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-    var allMenuItems = [
+    var defaultMenuItems = [
       { key: 'dashboard', label: tp('nav.dashboard', 'Dashboard') },
       { key: 'ideas', label: tp('nav.ideas', 'Ideas') },
       { key: 'tasks', label: tp('nav.tasks', 'Tasks') },
@@ -18980,12 +18992,18 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       calendar: 'fa-calendar-days', counterparties: 'fa-address-book', teams: 'fa-people-group',
       intake: 'fa-inbox', cycles: 'fa-arrows-spin', knowledge: 'fa-book-open-reader',
       analytics: 'fa-chart-column', notifications: 'fa-bell', admin: 'fa-shield-halved',
-      'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code'
+      'admin-estimates': 'fa-ruler-combined', 'admin-modules': 'fa-cubes', chat: 'fa-comments', docs: 'fa-code',
+      'project-lessons': 'fa-graduation-cap', specs: 'fa-file-lines', 'agent-experience': 'fa-brain',
+      'my-earnings': 'fa-sack-dollar', 'rate-cards': 'fa-money-bill'
     };
 
     request('api/v1/roles/' + encodeURIComponent(roleId) + '/menu-template')
       .then(function (envelope) {
         var data = envelope && envelope.data ? envelope.data : {};
+        var catalog = Array.isArray(data.catalog) ? data.catalog : [];
+        var allMenuItems = catalog.length > 0
+          ? catalog.map(function (entry) { return { key: String(entry.key || ''), label: entry.label || String(entry.key || '') }; })
+          : defaultMenuItems;
         var templateItems = data.template || [];
         var visMap = {};
         var orderKeys = [];
