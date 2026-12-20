@@ -1272,7 +1272,7 @@ window.CRM.pageApiBindings = (function () {
     return next;
   }
 
-  function mapTaskRow(item) {
+  function mapTaskRow(item, dueState) {
     var taskId = item.public_id || '';
     var taskLink = 'index.php?route=task-detail&task_public_id=' + encodeURIComponent(taskId);
     var projectLink = item.project_public_id
@@ -1319,7 +1319,8 @@ window.CRM.pageApiBindings = (function () {
       + '</td>'
       + '<td class="crm-cell-people">' + taskPeopleColumnHtml(item) + '</td>'
       + '<td class="crm-cell-state">'
-      + '<div class="crm-state-line"><span class="crm-task-due">' + safeText(formatDate(item.due_at)) + '</span></div>'
+      + '<div class="crm-state-line"><span class="crm-task-due' + (dueState && dueState.tone === 'danger' ? ' is-overdue' : '') + '">'
+      + safeText(formatDate(item.due_at)) + (dueState && dueState.tone === 'danger' ? ' · ' + safeText(dueState.label) : '') + '</span></div>'
       + '<div class="crm-state-line">' + (typeof taskStatusBadgeHtml === 'function' ? taskStatusBadgeHtml(item.status_code) : ('<span class="crm-badge ' + statusClass(item.status_code) + '">' + safeText(statusLabel(item.status_code)) + '</span>')) + '</div>'
       + '<div class="crm-state-line"><span class="crm-state-label">' + safeText(window.CRM.i18n.t('tasks.th_priority', 'Приоритет')) + ':</span> <span class="crm-chip">' + safeText(priorityLabel(item.priority_code || 'normal')) + '</span></div>'
       + '</td>'
@@ -1474,7 +1475,7 @@ window.CRM.pageApiBindings = (function () {
     return '<div class="crm-task-card-meta">'
       + '<div><span>' + window.CRM.i18n.t('js.pab.project', 'Project') + '</span><a href="' + projectLink(item.project_public_id) + '">' + safeText(item.project_title || '—') + '</a></div>'
       + clientRow
-      + '<div><span>' + window.CRM.i18n.t('js.pab.deadline', 'Deadline') + '</span><strong>' + safeText(formatDate(item.due_at)) + '</strong></div>'
+      + '<div><span>' + window.CRM.i18n.t('js.pab.deadline', 'Deadline') + '</span>' + taskDeadlineHtml(item) + '</div>'
       + '<div><span>' + window.CRM.i18n.t('js.pab.priority', 'Priority') + '</span><strong>' + safeText(priorityLabel(item.priority_code || 'normal')) + '</strong></div>'
       + aiRow
       + (tagChips ? '<div class="crm-task-card-tags-wrap">' + tagChips + '</div>' : '')
@@ -1494,6 +1495,13 @@ window.CRM.pageApiBindings = (function () {
     return many;
   }
 
+  function taskDeadlineHtml(item) {
+    var due = kanbanDueState(item);
+    var overdue = due && due.tone === 'danger';
+    return '<span class="crm-task-due' + (overdue ? ' is-overdue' : '') + '">'
+      + safeText(formatDate(item.due_at)) + (overdue ? ' · ' + safeText(due.label) : '') + '</span>';
+  }
+
   function taskTreeMetaHtml(item, options) {
     var config = options || {};
     var metaClass = 'crm-task-tree-meta' + (config.showProject === false ? ' is-compact' : ' has-project');
@@ -1504,7 +1512,7 @@ window.CRM.pageApiBindings = (function () {
     return '<div class="' + metaClass + '">'
       + (config.showProject === false ? '' : '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.project', 'Project') + '</span><a href="' + projectLink(item.project_public_id) + '">' + safeText(item.project_title || '—') + '</a></span>')
       + clientItem
-      + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.task_deadline', 'Task deadline') + '</span><strong>' + safeText(formatDate(item.due_at)) + '</strong></span>'
+      + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.task_deadline', 'Task deadline') + '</span>' + taskDeadlineHtml(item) + '</span>'
       + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.status', 'Status') + '</span>' + taskStatusBadgeHtml(item.status_code) + '</span>'
       + '<span class="crm-task-tree-meta-item"><span>' + window.CRM.i18n.t('js.pab.priority', 'Priority') + '</span><b class="crm-chip">' + safeText(priorityLabel(item.priority_code || 'normal')) + '</b></span>'
       + '</div>';
@@ -5509,6 +5517,19 @@ window.CRM.pageApiBindings = (function () {
         }
       }
       if (tasksManagerSelect) fillSelect(tasksManagerSelect, taskUsers, 'public_id', function (u) { return u.full_name || u.login; });
+      if (tasksAssignSelect && hasPermission('task.manage')) {
+        tryRequest('api/v1/tasks/assignee-options', { query: { limit: 500 }, silent: true }).then(function (response) {
+          if (!tasksAssignSelect.isConnected || !response || response.success === false) return;
+          var selected = tasksAssignSelect.value;
+          fillSelect(tasksAssignSelect, mapItems(response), 'public_id', function (u) { return u.full_name || u.login; });
+          var unassigned = document.createElement('option');
+          unassigned.value = 'none';
+          unassigned.textContent = window.CRM.i18n.t('js.pab.filter_unassigned', 'Без исполнителя');
+          tasksAssignSelect.insertBefore(unassigned, tasksAssignSelect.options[1] || null);
+          tasksAssignSelect.value = selected;
+          syncSearchableSingleSelect(tasksAssignSelect);
+        });
+      }
     }
     if (tasksStatusSelect) {
       var statusEnv = await statusOptionsPromise;
@@ -5609,7 +5630,7 @@ window.CRM.pageApiBindings = (function () {
       bulkBar.classList.add('d-none');
     }
 
-    tbody.innerHTML = currentView === 'list' ? pagedItems.map(mapTaskRow).join('') : '';
+    tbody.innerHTML = currentView === 'list' ? pagedItems.map(function (item) { return mapTaskRow(item, kanbanDueState(item)); }).join('') : '';
     if (treeView) treeView.innerHTML = currentView === 'tree' ? renderTaskTree(pagedItems, hierarchyMeta) : '';
     if (cardsView) cardsView.innerHTML = currentView === 'cards' ? renderTaskCards(pagedItems) : '';
     bindTaskDeleteOnPage();
@@ -6003,7 +6024,6 @@ window.CRM.pageApiBindings = (function () {
   async function ensureDashboardQuickActions(tasks, preloadedUsers) {
     var list = Array.isArray(tasks) ? tasks.slice() : [];
     var canManageTasks = hasPermission('task.manage');
-    var canViewUsers = hasPermission('user.view');
 
     document.querySelectorAll('[data-open-drawer="quickTaskDrawer"], [data-open-modal="assignUserModal"]').forEach(function (node) {
       node.classList.toggle('d-none', !canManageTasks);
@@ -6026,11 +6046,8 @@ window.CRM.pageApiBindings = (function () {
       list = mapItems(fallbackTasksEnvelope);
     }
 
-    var users = Array.isArray(preloadedUsers) ? preloadedUsers : [];
-    if (canViewUsers && !Array.isArray(preloadedUsers)) {
-      var usersEnvelope = await tryRequest('api/v1/users', { query: { limit: 200 } });
-      users = mapItems(usersEnvelope);
-    }
+    var usersEnvelope = await tryRequest('api/v1/tasks/assignee-options', { query: { limit: 500 } });
+    var users = mapItems(usersEnvelope);
 
     window.CRM.__dashboardQuickActions = {
       tasks: list,
@@ -8724,13 +8741,14 @@ window.CRM.pageApiBindings = (function () {
     }
 
     function parseEventDate(item) {
-      var raw = String(item && (item.starts_at || item.start_at || item.date || item.due_at || item.created_at) || '').trim();
+      var raw = String(item && (item.__calendar_date || item.starts_at || item.start_at || item.date || item.due_at || item.created_at) || '').trim();
       if (!raw) return null;
       var parsed = new Date(raw.replace(' ', 'T'));
       return Number.isNaN(parsed.getTime()) ? null : parsed;
     }
 
     function eventEndDate(item) {
+      if (item && item.__calendar_date_field === 'due_at') return null;
       var raw = String(item && (item.ends_at || item.end_at) || '').trim();
       if (!raw) return null;
       var parsed = new Date(raw.replace(' ', 'T'));
@@ -8738,7 +8756,7 @@ window.CRM.pageApiBindings = (function () {
     }
 
     function isDateOnlyItem(item) {
-      return /^\d{4}-\d{2}-\d{2}$/.test(String(item && (item.starts_at || item.start_at || item.date) || '').trim());
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(item && (item.__calendar_date || item.starts_at || item.start_at || item.date) || '').trim());
     }
 
     function timeLabel(date) {
@@ -8755,7 +8773,7 @@ window.CRM.pageApiBindings = (function () {
     function eventTimeRange(item) {
       var start = parseEventDate(item);
       var end = eventEndDate(item);
-      if (item && item.__calendar_kind === 'task' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.start_at || '').trim())) {
+      if (item && item.__calendar_kind === 'task' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.__calendar_date || item.start_at || '').trim())) {
         return window.CRM.i18n.t('js.pab.all_day', 'All day');
       }
       if (!start) return window.CRM.i18n.t('js.pab.all_day', 'All day');
@@ -8763,7 +8781,8 @@ window.CRM.pageApiBindings = (function () {
     }
 
     function eventTitle(item) {
-      return safeText(item.title || item.name || item.public_id || window.CRM.i18n.t('js.pab.event', 'Event'));
+      var title = safeText(item.title || item.name || item.public_id || window.CRM.i18n.t('js.pab.event', 'Event'));
+      return item.__calendar_date_field === 'due_at' ? title + ' · ' + safeText(tp('calendar.due_prefix', 'Due: ')) : title;
     }
 
     function eventUid(item, index) {
@@ -9552,22 +9571,36 @@ window.CRM.pageApiBindings = (function () {
     var tasksTruncated = false;
     var tasksLoadFailed = false;
     if (state.showTasks) {
-      var taskEnvelope = await tryRequest('api/v1/tasks', {
-        query: { start_at_from: dateKey(rangeStart), start_at_to: dateKey(rangeEnd), page: 1, limit: 500 },
-        silent: true
-      });
-      if (!taskEnvelope || taskEnvelope.success === false) {
-        tasksLoadFailed = true;
-      } else {
-        tasks = mapItems(taskEnvelope);
-        var taskMeta = taskEnvelope.meta || (taskEnvelope.data && taskEnvelope.data.meta) || {};
-        var taskPagination = taskMeta.pagination || {};
-        tasksTruncated = Number(taskPagination.total || 0) > tasks.length || tasks.length >= 500;
-        tasks.forEach(function (task, taskIndex) {
-          task.__calendar_kind = 'task';
-          task.__calendar_uid = 'task:' + String(task.public_id || taskIndex);
+      var taskDates = ['start_at', 'due_at'];
+      var results = await Promise.all(taskDates.map(function (field) {
+        var query = { page: 1, limit: 500 };
+        query[field + '_from'] = dateKey(rangeStart);
+        query[field + '_to'] = dateKey(rangeEnd);
+        return tryRequest('api/v1/tasks', { query: query, silent: true });
+      }));
+      var seen = {};
+      results.forEach(function (response, index) {
+        if (!response || response.success === false) {
+          tasksLoadFailed = true;
+          return;
+        }
+        var rows = mapItems(response);
+        var meta = response.meta || (response.data && response.data.meta) || {};
+        tasksTruncated = tasksTruncated || Number((meta.pagination || {}).total || 0) > rows.length || rows.length >= 500;
+        rows.forEach(function (task) {
+          var date = task[taskDates[index]];
+          var day = String(date || '').slice(0, 10);
+          var id = String(task.public_id || '');
+          if (!id || !day || seen[id + ':' + day]) return;
+          seen[id + ':' + day] = true;
+          tasks.push(Object.assign({}, task, {
+            __calendar_kind: 'task',
+            __calendar_uid: 'task:' + id + ':' + day,
+            __calendar_date: date,
+            __calendar_date_field: taskDates[index]
+          }));
         });
-      }
+      });
     }
     var calendarItems = events.concat(tasks);
     // Only assert a definite collision when both records have an end time.
@@ -19004,7 +19037,9 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         var allMenuItems = catalog.length > 0
           ? catalog.map(function (entry) { return { key: String(entry.key || ''), label: entry.label || String(entry.key || '') }; })
           : defaultMenuItems;
-        var templateItems = data.template || [];
+        var roleTemplate = data.template || [];
+        var strictTemplate = roleTemplate.strict === true;
+        var templateItems = Array.isArray(roleTemplate.items) ? roleTemplate.items : roleTemplate;
         var visMap = {};
         var orderKeys = [];
         templateItems.forEach(function (item) {
@@ -19022,7 +19057,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
         });
 
         var listHtml = sortedItems.map(function (item) {
-          var isVisible = visMap[item.key] !== false;
+          var isVisible = strictTemplate ? visMap[item.key] === true : visMap[item.key] !== false;
           var iconClass = menuIcons[item.key] || 'fa-circle-dot';
           return '<div class="crm-menu-customize-item" data-key="' + safeText(item.key) + '">'
             + '<span class="crm-menu-customize-drag" title="' + safeText(tp('nav.drag_reorder', 'Drag to reorder')) + '"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></span>'
@@ -19048,6 +19083,8 @@ tableBody.innerHTML = counterparties.map(function (cp) {
           + '</div>'
           + '<div class="modal-body">'
           + '<p class="text-muted small mb-3">' + safeText(tp('admin.role_menu_template_hint', 'Configure the default menu for all users with this role. This is the highest priority — items hidden here cannot be shown by team or user settings.')) + '</p>'
+          + '<label class="form-check mb-3"><input type="checkbox" class="form-check-input" data-role-menu-strict' + (strictTemplate ? ' checked' : '') + '> '
+          + safeText(tp('admin.role_menu_strict', 'Hide items absent from this template')) + '</label>'
           + '<div class="crm-menu-customize-list" data-role-menu-list>' + listHtml + '</div>'
           + '</div>'
           + '<div class="modal-footer">'
@@ -19085,7 +19122,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
 
           request('api/v1/roles/' + encodeURIComponent(roleId) + '/menu-template', {
             method: 'PUT',
-            body: { items: items }
+            body: { items: items, strict: !!modal.querySelector('[data-role-menu-strict]').checked }
           }).then(function () {
             notify(tp('admin.role_menu_template_saved', 'Role menu template saved'));
             bsModal.hide();
@@ -22882,7 +22919,7 @@ tableBody.innerHTML = counterparties.map(function (cp) {
       return Promise.resolve(window.CRM.kanbanFilterOptions || {});
     }
     var buckets = { assignee: {}, manager: {}, project: {}, cycle: {}, tag: {} };
-    var usersPromise = tryRequest('api/v1/users', { query: { limit: 500, is_active: 1 }, silent: true });
+    var usersPromise = tryRequest('api/v1/tasks/assignee-options', { query: { limit: 500 }, silent: true });
     var projectsPromise = tryRequest('api/v1/projects', { query: { limit: 200, archived: '1' }, silent: true });
     var tagsPromise = tryRequest('api/v1/tags', { query: { limit: 200 }, silent: true });
     return Promise.all([usersPromise, projectsPromise, tagsPromise]).then(function (results) {

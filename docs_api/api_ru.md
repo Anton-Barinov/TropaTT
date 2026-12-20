@@ -268,7 +268,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 | GET | `/api/v1/auth/menu/preferences` | Предпочтения меню | Да | — | Настройки видимости пунктов |
 | PUT, PATCH | `/api/v1/auth/menu/preferences` | Сохранение предпочтений меню | Да | — | Обновление настроек видимости |
 | GET | `/api/v1/roles/{public_id}/menu-template` | Шаблон меню роли | Да | `role.manage` | Шаблон меню для назначения роли |
-| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | Сохранение шаблона меню роли | Да | `role.manage` | Обновление шаблона |
+| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | Сохранение шаблона меню роли | Да | `role.manage` | Обновление шаблона. Строгий режим скрывает пункты, отсутствующие в шаблоне роли. Передайте strict: true вместе с items. Существующие шаблоны сохраняют прежнее поведение. |
 | GET | `/api/v1/teams/{public_id}/menu-template` | Шаблон меню команды | Да | `team.manage` | Шаблон меню для назначения команды |
 | PUT, PATCH | `/api/v1/teams/{public_id}/menu-template` | Сохранение шаблона меню команды | Да | `team.manage` | Обновление шаблона |
 | GET | `/api/v1/users/{public_id}/menu-preferences` | Предпочтения меню пользователя (админ) | Да | `user.manage` | Админское управление |
@@ -481,6 +481,7 @@ Cursor-based: используйте параметр `cursor` и `limit`, чи�
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/tasks` 🔄 | Список задач | Да | `task.manage \| task.view` | Cursor-based, фильтры; `start_at_from` и `start_at_to` ограничивают включительный диапазон плановой даты начала (до 62 дней) |
 | POST | `/api/v1/tasks` 🔄 | Создание задачи | Да | `task.manage` | — |
+| GET | `/api/v1/tasks/assignee-options` | Исполнители задач | Да | `task.manage` | Активные участники выбранного пространства. Возвращает public_id, full_name и login. Требуется task.manage. |
 | GET | `/api/v1/tasks/board` 🔄 | Канбан-доска | Да | `task.manage` | Группировка по статусам |
 | POST | `/api/v1/tasks/bulk` 🔄 | Массовое обновление | Да | `task.manage` | — |
 | GET | `/api/v1/tasks/by-key/{task_key}` | Задача по ключу | Да | `task.manage` | Человекочитаемый ключ |

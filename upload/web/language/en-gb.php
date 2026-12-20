@@ -7515,6 +7515,7 @@ return array (
     'role_delete_confirm_prefix' => 'Delete role "',
     'role_delete_confirm_suffix' => '"?',
     'role_deleted' => 'Role deleted',
+    'role_menu_strict' => 'Hide items absent from this template',
     'role_menu_template' => 'Role menu template',
     'role_menu_template_hint' => 'Configure the default menu for all users with this role. This is the highest priority — items hidden here cannot be shown by team or user settings.',
     'role_menu_template_load_fail' => 'Failed to load role menu template',

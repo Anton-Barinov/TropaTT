@@ -19,6 +19,25 @@ use Api\System\Library\Validation\Validator;
 
 final class TaskController extends BaseController
 {
+    public function assigneeOptions(): \Api\System\Library\Http\JsonResponse
+    {
+        $auth = $this->user();
+        if (!$auth || !empty($auth['user']['is_external'])) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        if (($error = $this->rejectInvalidOrganizationContext()) !== null) {
+            return $error;
+        }
+        $actor = $this->organizationScopedActor((array)$auth['user']);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if ($organizationId < 1) {
+            return $this->error('ORGANIZATION_CONTEXT_NOT_FOUND', $this->t('common/messages.forbidden'), 404);
+        }
+        $limit = (int)($this->request()->allInput()['limit'] ?? 500);
+        $items = $this->container->get('repository.team')->taskAssigneeOptions($organizationId, $limit);
+        return $this->success('TASK_ASSIGNEES', $this->t('user/messages.list', 'Users'), ['items' => $items]);
+    }
+
     public function board(): \Api\System\Library\Http\JsonResponse
     {
         $authUser = $this->user();

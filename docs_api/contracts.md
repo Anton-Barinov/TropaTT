@@ -237,6 +237,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/tasks/{public_id}/activity` | TaskActivityController::list | task.manage | — | 1deebb6671dc85da2ce3340b |
 | `GET /api/v1/tasks` | TaskController::list | task.manage, task.view | — | 81996303f9f2f918e7a38169 |
 | `POST /api/v1/tasks` | TaskController::create | task.manage | local | 15a5f4b62b272cce33c38ee6 |
+| `GET /api/v1/tasks/assignee-options` | TaskController::assigneeOptions | task.manage | — | bbd43b2d83c39d890f12f1d0 |
 | `GET /api/v1/tasks/board` | TaskController::board | task.manage | — | b16321e36af5174b325240a4 |
 | `POST /api/v1/tasks/bulk` | TaskController::bulkUpdate | task.manage | local | f4cbbec14bd6aeed8728435f |
 | `GET /api/v1/tasks/by-key/{task_key}` | TaskController::getByKey | task.manage | local | 733366aafa0885d5125cca3c |

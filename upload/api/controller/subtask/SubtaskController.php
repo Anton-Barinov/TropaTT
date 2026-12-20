@@ -72,6 +72,9 @@ final class SubtaskController extends BaseController
         $parentPublicId = (string)$params['public_id'];
         return $this->withIdempotency(function () use ($service, $parentPublicId, $input, $auth): \Api\System\Library\Http\JsonResponse {
             $item = $service->create($parentPublicId, $input, $auth['user']);
+            if ($item === 'ASSIGNEE_NOT_FOUND') {
+                return $this->error('ASSIGNEE_NOT_FOUND', $this->t('task/messages.assignee_not_found'), 404);
+            }
             if ($item === 'DESCRIPTION_TOO_LONG') {
                 return $this->error('VALIDATION_ERROR', $this->t('common/messages.validation_error'), 422, [
                     'description' => [$this->t('subtask/messages.max_8000')],
@@ -153,6 +156,9 @@ final class SubtaskController extends BaseController
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
         $item = $service->update((string)$params['public_id'], $input, $auth['user']);
+        if ($item === 'ASSIGNEE_NOT_FOUND') {
+            return $this->error('ASSIGNEE_NOT_FOUND', $this->t('task/messages.assignee_not_found'), 404);
+        }
         if ($item === 'ROW_VERSION_CONFLICT') {
             return $this->rowVersionConflict($this->t('common/messages.row_version_conflict'), $service->get((string)$params['public_id'], $auth['user']));
         }

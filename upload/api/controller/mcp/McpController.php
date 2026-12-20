@@ -11194,6 +11194,9 @@ $tools[] = $this->tool(
         /** @var SubtaskService $service */
         $service = $this->container->get('service.subtask');
         $item = $service->create($taskPublicId, $input, $this->actor());
+        if ($item === 'ASSIGNEE_NOT_FOUND') {
+            return ['error' => 'Assignee not found or not available in this organization.', 'code' => 'ASSIGNEE_NOT_FOUND', 'status' => 404];
+        }
         if ($item === 'DESCRIPTION_TOO_LONG') {
             return ['error' => 'Description is too long.'];
         }
@@ -11246,6 +11249,9 @@ $tools[] = $this->tool(
         $service = $this->container->get('service.subtask');
         $input['row_version'] = (int)($arguments['row_version'] ?? 0);
         $item = $service->update($publicId, $input, $this->actor());
+        if ($item === 'ASSIGNEE_NOT_FOUND') {
+            return ['error' => 'Assignee not found or not available in this organization.', 'code' => 'ASSIGNEE_NOT_FOUND', 'status' => 404];
+        }
         if ($item === 'ROW_VERSION_CONFLICT') {
             return ['error' => 'Record changed. Reload before retrying.', 'code' => 'ROW_VERSION_CONFLICT', 'status' => 409];
         }

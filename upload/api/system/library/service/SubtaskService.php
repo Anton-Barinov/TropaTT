@@ -45,9 +45,18 @@ final class SubtaskService
             return null;
         }
 
+        $organizationId = (int)($task['organization_id'] ?? 0) ?: ((int)($actor['organization_id'] ?? 0) ?: null);
         $assigneeUserId = null;
-        if (!empty($input['assignee_user_public_id'])) {
-            $assigneeUserId = $this->subtasks->userIdByPublicId((string)$input['assignee_user_public_id']);
+        if (($input['assignee_user_id'] ?? $input['assignee_user_public_id'] ?? '') !== '') {
+            $assigneeInput = $this->tasks->normalizeAssigneeInput(
+                array_intersect_key($input, array_flip(['assignee_user_id', 'assignee_user_public_id'])),
+                $organizationId,
+                !empty($actor['is_root'])
+            );
+            if (is_string($assigneeInput)) {
+                return $assigneeInput;
+            }
+            $assigneeUserId = $assigneeInput['assignee_user_id'];
         }
 
         $childPublicId = Ulid::generate('tsk');
@@ -92,9 +101,6 @@ final class SubtaskService
             return 'DESCRIPTION_TOO_LONG';
         }
 
-        $organizationId = isset($actor['organization_id']) && (int)$actor['organization_id'] > 0
-            ? (int)$actor['organization_id']
-            : (isset($parentTask['organization_id']) && (int)$parentTask['organization_id'] > 0 ? (int)$parentTask['organization_id'] : null);
 
         $directClientPublicId = !empty($input['client_public_id']) ? trim((string)$input['client_public_id']) : null;
         $parentClientPublicId = !empty($parentTask['client_public_id'])
@@ -249,10 +255,17 @@ final class SubtaskService
         if (array_key_exists('end_at', $input)) {
             $taskSet['end_at'] = $input['end_at'] !== '' ? $this->normalizeDueAt((string)$input['end_at']) : null;
         }
-        if (array_key_exists('assignee_user_public_id', $input)) {
-            $taskSet['assignee_user_id'] = $input['assignee_user_public_id'] !== ''
-                ? $this->subtasks->userIdByPublicId((string)$input['assignee_user_public_id'])
-                : null;
+        if (array_key_exists('assignee_user_public_id', $input) || array_key_exists('assignee_user_id', $input)) {
+            $organizationId = (int)($parentTask['organization_id'] ?? 0) ?: ((int)($actor['organization_id'] ?? 0) ?: null);
+            $assigneeInput = $this->tasks->normalizeAssigneeInput(
+                array_intersect_key($input, array_flip(['assignee_user_id', 'assignee_user_public_id'])),
+                $organizationId,
+                !empty($actor['is_root'])
+            );
+            if (is_string($assigneeInput)) {
+                return $assigneeInput;
+            }
+            $taskSet['assignee_user_id'] = $assigneeInput['assignee_user_id'];
         }
         if (array_key_exists('project_public_id', $input)) {
             $projectPublicId = trim((string)$input['project_public_id']);
