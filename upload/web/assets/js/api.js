@@ -6,6 +6,7 @@ window.CRM.api = (function () {
   var LEGACY_USER_KEY = 'crm_api_user_v1';
   var LOCALE_KEY = 'crm_api_locale_v1';
   var ORGANIZATION_CONTEXT_KEY = 'crm_active_organization_public_id_v1';
+  var ORGANIZATION_OWNER_KEY = 'crm_active_organization_user_v1';
 
   window.CRM.theme = (function () {
     var STORAGE_KEY = 'crm_theme';
@@ -125,8 +126,15 @@ window.CRM.api = (function () {
     var value = String(publicId || '').trim();
     var previous = getOrganizationContext();
     try {
-      if (value) localStorage.setItem(ORGANIZATION_CONTEXT_KEY, value);
-      else localStorage.removeItem(ORGANIZATION_CONTEXT_KEY);
+      if (value) {
+        localStorage.setItem(ORGANIZATION_CONTEXT_KEY, value);
+        var owner = getUser();
+        if (owner && owner.public_id) localStorage.setItem(ORGANIZATION_OWNER_KEY, String(owner.public_id));
+        else localStorage.removeItem(ORGANIZATION_OWNER_KEY);
+      } else {
+        localStorage.removeItem(ORGANIZATION_CONTEXT_KEY);
+        localStorage.removeItem(ORGANIZATION_OWNER_KEY);
+      }
     } catch (e) {}
     // Workspace is part of the data identity. Invalidate in-memory and
     // session reference caches and notify already-mounted pages immediately;
@@ -248,7 +256,13 @@ window.CRM.api = (function () {
   }
 
   function setUser(user) {
+    var nextId = String(user && user.public_id || '');
+    var ownerId = '';
+    try { ownerId = String(localStorage.getItem(ORGANIZATION_OWNER_KEY) || ''); } catch (e) {}
     window.CRM.__memoryUser = user || null;
+    if (getOrganizationContext() && (!nextId || ownerId !== nextId)) {
+      setOrganizationContext('');
+    }
   }
 
   function getUser() {
@@ -922,7 +936,7 @@ window.CRM.api = (function () {
       headers['X-Locale'] = getPreferredLocale();
     }
     var organizationContext = getOrganizationContext();
-    if (organizationContext && !headers['X-Organization-Id'] && !headers['X-Organization-Public-Id'] && !headers['x-organization-id'] && !headers['x-organization-public-id']) {
+    if (organizationContext && ['api/v1/auth/login', 'api/v1/auth/me', 'api/v1/auth/logout', 'api/v1/security/2fa/verify'].indexOf(route) === -1 && !headers['X-Organization-Id'] && !headers['X-Organization-Public-Id'] && !headers['x-organization-id'] && !headers['x-organization-public-id']) {
       headers['X-Organization-Id'] = organizationContext;
     }
 

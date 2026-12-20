@@ -268,7 +268,7 @@ To eliminate enum friction across external systems, AI agents, and frontend clie
 | GET | `/api/v1/auth/menu/preferences` | Menu preferences | Yes | — | Item visibility settings |
 | PUT, PATCH | `/api/v1/auth/menu/preferences` | Save menu preferences | Yes | — | Update visibility settings |
 | GET | `/api/v1/roles/{public_id}/menu-template` | Role menu template | Yes | `role.manage` | Menu template for a role |
-| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | Save role menu template | Yes | `role.manage` | Update template |
+| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | Save role menu template | Yes | `role.manage` | Update template. Optional strict mode hides items absent from the role template. Send strict: true with items. Existing templates retain their previous behavior. |
 | GET | `/api/v1/teams/{public_id}/menu-template` | Team menu template | Yes | `team.manage` | Menu template for a team |
 | PUT, PATCH | `/api/v1/teams/{public_id}/menu-template` | Save team menu template | Yes | `team.manage` | Update template |
 | GET | `/api/v1/users/{public_id}/menu-preferences` | User menu preferences (admin) | Yes | `user.manage` | Admin management |
@@ -483,6 +483,7 @@ Beyond permission checks, a hard route allowlist (`external_ok` in `routes.php`,
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/tasks` 🔄 | List tasks | Yes | `task.manage | task.view` | Cursor-based, filters; `start_at_from` and `start_at_to` filter the inclusive scheduled-start range (up to 62 days) |
 | POST | `/api/v1/tasks` 🔄 | Create task | Yes | `task.manage` | — |
+| GET | `/api/v1/tasks/assignee-options` | Task assignee options | Yes | `task.manage` | Active members of the selected workspace. Returns public_id, full_name and login. Requires task.manage. |
 | GET | `/api/v1/tasks/board` 🔄 | Kanban board | Yes | `task.manage` | Grouped by statuses |
 | POST | `/api/v1/tasks/bulk` 🔄 | Bulk update | Yes | `task.manage` | — |
 | GET | `/api/v1/tasks/by-key/{task_key}` | Task by key | Yes | `task.manage` | Human-readable key |

@@ -328,7 +328,7 @@ final class TaskService
             unset($input['assignee_user_id'], $input['assignee_user_public_id']);
         }
 
-        $assigneeInput = $this->normalizeAssigneeInput($input);
+        $assigneeInput = $this->normalizeAssigneeInput($input, $this->organizationId($actor), !empty($actor['is_root']));
         if (is_string($assigneeInput)) {
             return $assigneeInput;
         }
@@ -794,7 +794,7 @@ final class TaskService
         if (array_key_exists('end_at', $input)) {
             $set['end_at'] = $this->normalizeTaskDate($input['end_at']);
         }
-        $assigneeInput = $this->normalizeAssigneeInput($input);
+        $assigneeInput = $this->normalizeAssigneeInput($input, (int)($task['organization_id'] ?? 0) ?: $this->organizationId($actor), !empty($actor['is_root']));
         if (is_string($assigneeInput)) {
             return $assigneeInput;
         }
@@ -1205,7 +1205,7 @@ final class TaskService
      * @param array<string,mixed> $input
      * @return array<string,mixed>|string normalized input, or 'ASSIGNEE_NOT_FOUND'
      */
-    private function normalizeAssigneeInput(array $input): array|string
+    public function normalizeAssigneeInput(array $input, ?int $organizationId, bool $isRoot): array|string
     {
         if (!array_key_exists('assignee_user_id', $input)
             && array_key_exists('assignee_user_public_id', $input)) {
@@ -1229,20 +1229,12 @@ final class TaskService
                 return 'ASSIGNEE_NOT_FOUND';
             }
         }
-        $resolved = $this->resolveAssigneeUserId($input);
-
-        // The reference is only "unknown" when something was actually named: an
-        // empty value clears the assignee, which is not a failure.
-        $named = is_int($raw)
-            ? $raw > 0
-            : trim((string)$raw) !== '';
-        if ($resolved === null && $named) {
+        $named = $raw !== null && $raw !== '' && $raw !== 0;
+        if ($named && ($organizationId === null || $organizationId < 1) && !$isRoot) {
             return 'ASSIGNEE_NOT_FOUND';
         }
-
-        // A bare integer id was previously trusted without a lookup, so a typo
-        // quietly wrote a dangling foreign key. Verify it like a public id.
-        if ($resolved !== null && $this->teams->usersByIds([$resolved]) === []) {
+        $resolved = $this->resolveAssigneeUserId($input);
+        if ($named && ($resolved === null || $this->teams->activeAssignableUserId($resolved, $organizationId) === null)) {
             return 'ASSIGNEE_NOT_FOUND';
         }
 

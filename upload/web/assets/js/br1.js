@@ -2055,7 +2055,7 @@ window.CRM.br1 = (function () {
       : Promise.resolve();
 
     var pUsers = availableUsers.length === 0
-      ? window.CRM.api.request('api/v1/users', { query: { limit: 100, is_active: 1 } })
+      ? window.CRM.api.request('api/v1/tasks/assignee-options', { query: { limit: 500 } })
           .then(function (res) { availableUsers = window.CRM.api.items(res); })
           .catch(function () { availableUsers = []; })
       : Promise.resolve();
@@ -4247,7 +4247,7 @@ window.CRM.br1 = (function () {
   }
 
   async function loadTaskReferenceData() {
-    var pUsers = window.CRM.api.request('api/v1/users', { query: { limit: 100, is_active: 1 } })
+    var pUsers = window.CRM.api.request('api/v1/tasks/assignee-options', { query: { limit: 500 } })
       .then(function (res) { availableUsers = window.CRM.api.items(res); })
       .catch(function () { availableUsers = []; });
 
@@ -4812,6 +4812,14 @@ window.CRM.br1 = (function () {
       var selected = selectedAssignee === value ? ' selected' : '';
       return '<option value="' + escapeHtml(value) + '"' + selected + '>' + escapeHtml(label || window.CRM.i18n.t('js.br1.polzovatel_4', 'Пользователь')) + '</option>';
     }).join('');
+    if (selectedAssignee && !Array.prototype.some.call(assigneeSelect.options, function (option) { return option.value === selectedAssignee; })) {
+      var option = document.createElement('option');
+      option.value = selectedAssignee;
+      option.textContent = selectedAssignee;
+      assigneeSelect.appendChild(option);
+    }
+    assigneeSelect.value = selectedAssignee;
+    formNode.dataset.initialAssignee = selectedAssignee;
   }
 
   function renderSubtaskFormTagOptions(formNode, selectedTagIds) {
@@ -6182,11 +6190,14 @@ window.CRM.br1 = (function () {
           status: String((editForm.querySelector('[name="status"]') || {}).value || 'new'),
           priority: String((editForm.querySelector('[name="priority"]') || {}).value || 'normal'),
           description: getVisualEditorTextareaValue(editForm.querySelector('[name="description"]')).trim(),
-          assignee_user_public_id: String((editForm.querySelector('[name="assignee_user_public_id"]') || {}).value || '').trim(),
           due_at: String((editForm.querySelector('[name="due_at"]') || {}).value || '').trim(),
           start_at: String((editForm.querySelector('[name="start_at"]') || {}).value || '').trim(),
           end_at: String((editForm.querySelector('[name="end_at"]') || {}).value || '').trim()
         };
+        var assigneeSelect = editForm.querySelector('[name="assignee_user_public_id"]');
+        if (assigneeSelect && assigneeSelect.value !== String(editForm.dataset.initialAssignee || '')) {
+          patchBody.assignee_user_public_id = assigneeSelect.value;
+        }
         var selectedProjectValue = String((editForm.querySelector('[name="project_public_id"]') || {}).value || '').trim();
         // Only send the project when it actually changed: on an untouched form
         // the field mirrors the stored value, and an empty one would otherwise
@@ -9134,7 +9145,7 @@ window.CRM.br1 = (function () {
       if (priorityCode) body.priority_code = priorityCode;
 
       var assigneePublicId = assigneeSelect ? String(assigneeSelect.value || '').trim() : '';
-      if (assigneePublicId || assigneePublicId === '') body.assignee_user_public_id = assigneePublicId;
+      if (assigneeSelect && assigneePublicId !== String(currentTask.assignee_user_public_id || '')) body.assignee_user_public_id = assigneePublicId;
 
       var startAt = startInput ? String(startInput.value || '').trim() : '';
       body.start_at = startAt ? startAt + ' 00:00:00' : '';
@@ -9215,7 +9226,7 @@ window.CRM.br1 = (function () {
   async function populateEditTaskFormSelects() {
     if (!availableUsers || !availableUsers.length) {
       try {
-        var usersEnvelope = await window.CRM.api.request('api/v1/users', { query: { limit: 200, is_active: 1 } });
+        var usersEnvelope = await window.CRM.api.request('api/v1/tasks/assignee-options', { query: { limit: 500 } });
         availableUsers = window.CRM.api.items(usersEnvelope);
       } catch (e) {
         availableUsers = [];
@@ -9323,6 +9334,14 @@ window.CRM.br1 = (function () {
         return '<option value="' + escapeHtml(u.public_id || '') + '"' + selected + '>' + escapeHtml(u.full_name || u.login || u.public_id || '') + '</option>';
       }));
       assigneeSelect.innerHTML = assigneeOptions.join('');
+      var currentAssigneeId = String(currentTask && currentTask.assignee_user_public_id || '');
+      if (currentAssigneeId && !users.some(function (user) { return String(user.public_id || '') === currentAssigneeId; })) {
+        var currentOption = document.createElement('option');
+        currentOption.value = currentAssigneeId;
+        currentOption.textContent = currentTask.assignee_name || currentTask.assignee_login || currentAssigneeId;
+        assigneeSelect.appendChild(currentOption);
+        assigneeSelect.value = currentAssigneeId;
+      }
     }
 
     var tagsSelect = form.querySelector('[name="tag_public_ids"]');

@@ -22380,3 +22380,5 @@ body[data-page="admin-settings"] [data-settings-group] {
     max-width: none;
   }
 }
+
+.crm-task-due.is-overdue { color: var(--crm-danger, #b42318); font-weight: 600; }

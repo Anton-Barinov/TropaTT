@@ -264,7 +264,7 @@ Authorization: Bearer <token>
 | GET | `/api/v1/auth/menu/preferences` | 菜单偏好 | 是 | — | 条目可见性设置 |
 | PUT, PATCH | `/api/v1/auth/menu/preferences` | 保存菜单偏好 | 是 | — | 更新可见性设置 |
 | GET | `/api/v1/roles/{public_id}/menu-template` | 角色菜单模板 | 是 | `role.manage` | 角色菜单模板 |
-| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | 保存角色菜单模板 | 是 | `role.manage` | 更新模板 |
+| PUT, PATCH | `/api/v1/roles/{public_id}/menu-template` | 保存角色菜单模板 | 是 | `role.manage` | 更新模板。严格模式隐藏角色模板中未列出的项目。保存时在 items 中同时传入 strict: true 的同级字段。现有模板保持原有行为。 |
 | GET | `/api/v1/teams/{public_id}/menu-template` | 团队菜单模板 | 是 | `team.manage` | 团队菜单模板 |
 | PUT, PATCH | `/api/v1/teams/{public_id}/menu-template` | 保存团队菜单模板 | 是 | `team.manage` | 更新模板 |
 | GET | `/api/v1/users/{public_id}/menu-preferences` | 用户菜单偏好（管理员） | 是 | `user.manage` | 管理员管理 |
@@ -470,6 +470,7 @@ Authorization: Bearer <token>
 |-------|----------|------------|:---:|-------------|----------|
 | GET | `/api/v1/tasks` 🔄 | 任务列表 | 是 | `task.manage | task.view` | 基于游标，带过滤器 |
 | POST | `/api/v1/tasks` 🔄 | 创建任务 | 是 | `task.manage` | — |
+| GET | `/api/v1/tasks/assignee-options` | 任务负责人选项 | 是 | `task.manage` | 返回当前工作空间的有效成员，仅含 public_id、full_name 和 login。需要 task.manage。 |
 | GET | `/api/v1/tasks/board` 🔄 | 看板 | 是 | `task.manage` | 按状态分组 |
 | POST | `/api/v1/tasks/bulk` 🔄 | 批量更新 | 是 | `task.manage` | — |
 | GET | `/api/v1/tasks/by-key/{task_key}` | 按键获取任务 | 是 | `task.manage` | 人类可读的键 |

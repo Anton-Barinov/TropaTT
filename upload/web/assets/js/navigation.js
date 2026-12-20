@@ -125,7 +125,7 @@ window.CRM.navigation = (function () {
 
   async function loadNavItems() {
     var fetched = await fetchMenuFromApi();
-    if (fetched && fetched.length > 0) {
+    if (Array.isArray(fetched)) {
       navItems = fetched;
       cacheMenu(fetched);
       menuLoaded = true;
@@ -1313,7 +1313,7 @@ window.CRM.navigation = (function () {
 
     var customItems = navItems.filter(function (item) { return item.is_custom; });
 
-    var sourceItems = allAvailableItems.length > 0 ? allAvailableItems : getDefaultNavItems();
+    var sourceItems = menuLoaded ? allAvailableItems : getDefaultNavItems();
     var standardItems = sourceItems.slice();
 
     var sortedItems = standardItems.slice().sort(function (a, b) {
@@ -1543,8 +1543,7 @@ window.CRM.navigation = (function () {
   }
 
   function resetCustomizeModal(modal) {
-    var defaultItems = getDefaultNavItems();
-    var sortedItems = defaultItems.slice();
+    var sortedItems = (menuLoaded ? allAvailableItems : getDefaultNavItems()).slice();
 
     var listHtml = sortedItems.map(function (item) {
       var iconHtml = navIconByKey(item.key);

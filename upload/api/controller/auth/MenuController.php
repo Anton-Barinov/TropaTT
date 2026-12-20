@@ -18,7 +18,7 @@ final class MenuController extends BaseController
         ['key' => 'week', 'i18n' => 'nav.week', 'label_key' => 'nav.week', 'href' => 'index.php?route=my-week', 'permissions' => ['task.manage'], 'default_hidden' => true],
         ['key' => 'kanban', 'i18n' => 'nav.kanban', 'label_key' => 'nav.kanban', 'href' => 'index.php?route=kanban', 'permissions' => ['task.manage']],
         ['key' => 'gantt', 'i18n' => 'nav.gantt', 'label_key' => 'nav.gantt', 'href' => 'index.php?route=gantt', 'permissions' => ['project.manage']],
-        ['key' => 'projects', 'i18n' => 'nav.projects', 'label_key' => 'nav.projects', 'href' => 'index.php?route=projects', 'permissions' => ['project.manage']],
+        ['key' => 'projects', 'i18n' => 'nav.projects', 'label_key' => 'nav.projects', 'href' => 'index.php?route=projects', 'permissions' => ['project.manage', 'project.view']],
         ['key' => 'project-lessons', 'i18n' => 'nav.project_lessons', 'label_key' => 'nav.project_lessons', 'href' => 'index.php?route=project-lessons', 'permissions' => ['project.manage', 'project.view']],
         ['key' => 'calendar', 'i18n' => 'nav.calendar', 'label_key' => 'nav.calendar', 'href' => 'index.php?route=calendar', 'permissions' => ['task.manage']],
         ['key' => 'counterparties', 'i18n' => 'nav.counterparties', 'label_key' => 'nav.counterparties', 'href' => 'index.php?route=counterparties', 'permissions' => ['counterparty.manage']],
@@ -235,8 +235,12 @@ final class MenuController extends BaseController
         // shown again by lower layers, so they are not offered in the
         // self-service customize modal either.
         $blockedForUser = $this->hiddenMenuKeys($roleTemplate) + $this->hiddenMenuKeys($teamTemplate);
-        $allAvailableItems = array_values(array_filter($availableItems, static function (array $item) use ($blockedForUser): bool {
-            return !isset($blockedForUser[(string)($item['key'] ?? '')]);
+        $strictRoleItems = ($roleTemplate['strict'] ?? false) === true
+            ? $this->menuVisibilityMap($roleTemplate)
+            : null;
+        $allAvailableItems = array_values(array_filter($availableItems, static function (array $item) use ($blockedForUser, $strictRoleItems): bool {
+            $key = (string)($item['key'] ?? '');
+            return !isset($blockedForUser[$key]) && ($strictRoleItems === null || ($strictRoleItems[$key] ?? false));
         }));
 
         $availableItems = $this->applyMenuSettings($availableItems, $roleTemplate, $teamTemplate, $userPreferences, $defaultHidden);
@@ -662,6 +666,7 @@ final class MenuController extends BaseController
 
             $mergedVisMap = [];
             $orderFromFirst = null;
+            $strictMaps = [];
 
             foreach ($rolePublicIds as $rolePublicId) {
                 $scope = self::ROLE_SCOPE_PREFIX . $rolePublicId;
@@ -674,6 +679,9 @@ final class MenuController extends BaseController
                     continue;
                 }
 
+                if (($template['strict'] ?? false) === true) {
+                    $strictMaps[] = $this->menuVisibilityMap($template);
+                }
                 $templateItems = $template['items'] ?? $template;
                 if (!is_array($templateItems)) {
                     continue;
@@ -710,7 +718,7 @@ final class MenuController extends BaseController
                 }
             }
 
-            if (empty($mergedVisMap)) {
+            if (empty($mergedVisMap) && $strictMaps === []) {
                 return [];
             }
 
@@ -722,6 +730,19 @@ final class MenuController extends BaseController
                 ];
             }
 
+            if ($strictMaps !== []) {
+                $allowed = $strictMaps[0];
+                foreach ($strictMaps as $map) {
+                    foreach ($allowed as $key => $visible) {
+                        $allowed[$key] = $visible && ($map[$key] ?? false);
+                    }
+                }
+                foreach ($result as &$entry) {
+                    $entry['visible'] = $entry['visible'] && ($allowed[$entry['key']] ?? false);
+                }
+                unset($entry);
+                return ['items' => $result, 'strict' => true];
+            }
             return $result;
         } catch (\Throwable $e) {
             AppLog::error('[MenuController::loadRoleTemplate] ' . $e->getMessage());
@@ -824,13 +845,16 @@ final class MenuController extends BaseController
             ];
         }
 
+        $strict = $this->request()->input('strict') === true;
+        $stored = $strict ? ['items' => $validated, 'strict' => true] : $validated;
+
         $scope = self::ROLE_SCOPE_PREFIX . $rolePublicId;
         /** @var \Api\System\Library\Service\SettingService $settingService */
         $settingService = $this->container->get('service.setting');
-        $settingService->set($scope, self::TEMPLATE_NAME, $validated);
+        $settingService->set($scope, self::TEMPLATE_NAME, $stored);
 
         return $this->success('ROLE_MENU_TEMPLATE_SAVED', $this->t('auth/messages.role_menu_template_saved'), [
-            'template' => $validated,
+            'template' => $stored,
         ]);
     }
 
@@ -843,6 +867,36 @@ final class MenuController extends BaseController
                 'label' => $this->t($item['label_key'] ?? $item['i18n']),
                 'default_hidden' => !empty($item['default_hidden']),
             ];
+        }
+        if ($this->container->has('plugin.manager')) {
+            $manager = $this->container->get('plugin.manager');
+            $modules = $manager->getActive();
+            $providers = $this->container->has('module.service_provider_registry')
+                ? $this->container->get('module.service_provider_registry')->getProviders()
+                : [];
+            $seen = array_fill_keys(array_column($catalog, 'key'), true);
+            foreach ($modules as $name => $manifest) {
+                $routes = \Api\System\Library\Module\ModuleMenuRouteResolver::registeredRoutes(
+                    $manager->getModulesDir(), (string)$name, $manifest->webRoutes
+                );
+                $entries = array_merge(
+                    isset($providers[$name]) ? $providers[$name]->getMenuItems() : [],
+                    $manifest->menuItems
+                );
+                foreach ($entries as $entry) {
+                    $key = (string)($entry['route'] ?? $entry['href'] ?? '');
+                    if ($key === '' || isset($seen[$key])
+                        || \Api\System\Library\Module\ModuleMenuRouteResolver::resolve($key, $routes) === null) {
+                        continue;
+                    }
+                    $catalog[] = [
+                        'key' => $key,
+                        'label' => (string)($entry['label'] ?? $entry['title'] ?? $key),
+                        'default_hidden' => false,
+                    ];
+                    $seen[$key] = true;
+                }
+            }
         }
         return $catalog;
     }
@@ -937,7 +991,7 @@ final class MenuController extends BaseController
             if ($key === '') {
                 continue;
             }
-            $visible = true;
+            $visible = ($roleTemplate['strict'] ?? false) !== true || ($roleVis[$key] ?? false);
             $explicitlyShown = false;
             foreach ([$roleVis, $teamVis, $userVis] as $layer) {
                 if (array_key_exists($key, $layer)) {
@@ -972,6 +1026,9 @@ final class MenuController extends BaseController
         foreach ($userEntries as $entry) {
             $key = (string)$entry['key'];
             if (str_starts_with($key, 'custom_')) {
+                if (($roleTemplate['strict'] ?? false) === true && !($roleVis[$key] ?? false)) {
+                    continue;
+                }
                 if (($entry['visible'] ?? true) === false) {
                     continue;
                 }

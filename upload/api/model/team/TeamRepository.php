@@ -317,6 +317,42 @@ final class TeamRepository
         return $id !== false && $id !== null ? (int)$id : null;
     }
 
+    public function activeAssignableUserId(int $userId, ?int $organizationId): ?int
+    {
+        if ($userId < 1) {
+            return null;
+        }
+        $query = (new QueryBuilder($this->pdo))
+            ->from('users u')
+            ->select(['u.id'])
+            ->where('u.id', '=', $userId)
+            ->where('u.is_active', '=', 1)
+            ->whereNull('u.deleted_at');
+        if ($organizationId !== null && $organizationId > 0) {
+            $query->join('organization_memberships om', 'om.user_id', '=', 'u.id')
+                ->where('om.organization_id', '=', $organizationId);
+        }
+        $id = $query->value('u.id');
+        return $id !== false && $id !== null ? (int)$id : null;
+    }
+
+    public function taskAssigneeOptions(int $organizationId, int $limit = 500): array
+    {
+        if ($organizationId < 1) {
+            return [];
+        }
+        return (new QueryBuilder($this->pdo))
+            ->from('users u')
+            ->select(['u.public_id', 'u.full_name', 'u.login'])
+            ->join('organization_memberships om', 'om.user_id', '=', 'u.id')
+            ->where('om.organization_id', '=', $organizationId)
+            ->where('u.is_active', '=', 1)
+            ->whereNull('u.deleted_at')
+            ->orderBy('u.full_name', 'ASC')
+            ->limit(max(1, min(500, $limit)))
+            ->get();
+    }
+
     /**
      * Verify a raw numeric user id exists and, when an organization is
      * given, belongs to it (via organization_memberships). Used to close
