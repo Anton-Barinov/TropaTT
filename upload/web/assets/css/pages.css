@@ -22485,3 +22485,28 @@ body[data-page="admin-settings"] [data-settings-group] {
     min-width: 0;
   }
 }
+
+@media (max-width: 575.98px) {
+  .crm-task-bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    width: 100%;
+  }
+
+  .crm-task-bulk-actions .form-select,
+  .crm-task-bulk-actions > .btn,
+  .crm-task-bulk-more > summary {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .crm-task-bulk-more > summary {
+    text-align: center;
+  }
+
+  .crm-task-bulk-menu-item {
+    white-space: normal;
+  }
+}
