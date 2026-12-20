@@ -22516,7 +22516,7 @@ body[data-page="admin-settings"] [data-settings-group] {
     overflow-x: auto;
   }
 
-  .crm-tasks-page [data-tasks-list-view] .crm-table {
+  .crm-tasks-page [data-tasks-list-view] table.crm-table {
     min-width: 850px;
   }
 }
