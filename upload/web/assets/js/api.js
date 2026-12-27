@@ -167,7 +167,13 @@ window.CRM.api = (function () {
 
   function getBaseUrl() {
     var preset = window.CRM && window.CRM.config && window.CRM.config.apiBaseUrl;
-    if (preset) return preset;
+    if (preset) {
+      var normalized = String(preset).replace(/\\/g, '/');
+      if (normalized.indexOf('//') === 0) {
+        normalized = '/' + normalized.replace(/^\/+/, '');
+      }
+      return normalized;
+    }
     // No preset (e.g. pages rendered without the standard header): derive the
     // API location from the web base. The API lives one directory above the
     // web app — '/web/' -> '/api/index.php', '/crm/web/' -> '/crm/api/index.php'

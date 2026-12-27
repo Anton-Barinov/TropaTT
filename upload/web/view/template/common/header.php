@@ -93,34 +93,29 @@ if ($assetsVersion !== '') {
 // from this, so every install — on any domain or sub-path — gets its own
 // correctly-scoped PWA without hardcoding '/web/'.
 $webBase = '/';
-$webScriptName = (string)($_SERVER['SCRIPT_NAME'] ?? '');
+$webScriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
 if ($webScriptName !== '') {
   $webBaseDir = rtrim(str_replace('index.php', '', $webScriptName), '/');
   $webBase = ($webBaseDir !== '' ? $webBaseDir : '') . '/';
 }
-// URL base of the install root that holds modules/. Modules live one
-// directory above the web app, so the base is '/' at the domain root and
-// '/crm/' in a subdirectory install — the same sibling relationship the API
-// entry point has with the web app. Module asset paths already start with
-// 'modules/', so prepending this base yields '/modules/...' or
-// '/crm/modules/...'. Deriving it from SCRIPT_NAME keeps every install
-// (domain root or any sub-path) pointing at its own modules/ directory
-// instead of hardcoding '/modules/' (which silently breaks subdirectory
-// installs).
 $modulesBase = '/';
 if (isset($webBaseDir) && $webBaseDir !== '') {
-  $modulesBase = rtrim(dirname($webBaseDir), '/') . '/';
+  $modulesParent = rtrim(str_replace('\\', '/', dirname($webBaseDir)), '/');
+  if ($modulesParent === '.' || $modulesParent === '') {
+    $modulesBase = '/';
+  } else {
+    $modulesBase = '/' . ltrim($modulesParent, '/') . '/';
+  }
 }
-// URL of the API entry point relative to the site root. The API lives one
-// directory above the web app ('/api/index.php' at the domain root,
-// '/crm/api/index.php' in a subdirectory install). Exposed to the JS client
-// (window.CRM.config.apiBaseUrl) so every install talks to ITS OWN API —
-// without this a subdirectory copy would silently call the domain-root
-// install's /api/index.php instead of its own.
 $apiBase = '/api/index.php';
 if ($webScriptName !== '') {
-  $apiBaseDir = rtrim(dirname($webScriptName), '/');
-  $apiBase = rtrim(dirname($apiBaseDir), '/') . '/api/index.php';
+  $apiBaseDir = rtrim(str_replace('\\', '/', dirname($webScriptName)), '/');
+  $apiParent = ($apiBaseDir === '' || $apiBaseDir === '.') ? '' : rtrim(str_replace('\\', '/', dirname($apiBaseDir)), '/');
+  if ($apiParent === '.' || $apiParent === '') {
+    $apiBase = '/api/index.php';
+  } else {
+    $apiBase = '/' . ltrim($apiParent, '/') . '/api/index.php';
+  }
 }
 $jsOverridesPath = dirname(__DIR__, 3) . '/language/js_overrides.php';
 if (is_file($jsOverridesPath)) {

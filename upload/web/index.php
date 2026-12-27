@@ -146,7 +146,10 @@ $envLocal = dirname(__DIR__) . '/api/.env.local';
 $envIsSet = (getenv('DB_CONNECTION') || getenv('CRM_DB_DRIVER') || getenv('CRM_STORAGE_BASE'));
 $hasConfig = $envIsSet || is_file($rootEnvFile) || is_file($rootEnvLocal) || is_file($envFile) || is_file($envLocal);
 if ($scriptFile !== 'install.php' && !$hasConfig) {
-    $webDir = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/web'), '/');
+    $webDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/web')), '/');
+    if ($webDir === '.') {
+        $webDir = '';
+    }
     header('Location: ' . $webDir . '/install.php', true, 302);
     exit;
 }
@@ -181,7 +184,7 @@ spl_autoload_register(static function (string $class) use ($baseDir): void {
 $routes = require $baseDir . '/config/routes.php';
 
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
-$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+$scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
 $basePath = rtrim(str_replace('index.php', '', $scriptName), '/');
 
 $route = $_GET['route'] ?? $_GET['_route_'] ?? null;
