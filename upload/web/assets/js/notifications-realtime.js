@@ -42,8 +42,11 @@ window.CRM.notificationsRealtime = (function () {
 
   function streamUrl() {
     var base = window.CRM && window.CRM.config && window.CRM.config.apiBaseUrl
-      ? String(window.CRM.config.apiBaseUrl)
+      ? String(window.CRM.config.apiBaseUrl).replace(/\\/g, '/')
       : apiBaseFallback();
+    if (base.indexOf('//') === 0) {
+      base = '/' + base.replace(/^\/+/, '');
+    }
     var url = new URL(base, window.location.origin);
     url.searchParams.set('route', 'api/v1/events/stream');
     if (lastEventId > 0) {
