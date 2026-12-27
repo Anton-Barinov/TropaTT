@@ -36,9 +36,11 @@ final class TaskShortLinkController extends Controller
             return;
         }
 
-        $entry = trim((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        $entry = str_replace('\\', '/', trim((string)($_SERVER['SCRIPT_NAME'] ?? '')));
         if ($entry === '') {
             $entry = './index.php';
+        } elseif (str_starts_with($entry, '//')) {
+            $entry = '/' . ltrim($entry, '/');
         }
         header('Location: ' . $entry . '?route=task-detail&task_public_id=' . rawurlencode($publicId), true, 302);
         exit;
