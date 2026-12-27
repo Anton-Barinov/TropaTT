@@ -63,7 +63,7 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_create_organization` | all organization.manage | — | — | 479bdaa40b477bdbf6128deb | Create an organization. |
 | `crm_update_organization` | all organization.manage | strict organization | — | 441a099e324ff1b043775466 | Update an organization. Requires row_version (or expected_row_version/If-Match) for strict optimistic concurrency. |
 | `crm_delete_organization` | all organization.manage | — | yes | fa506b30ec7ca229ae2bd8d3 | Delete an organization. |
-| `crm_list_priorities` | all task.manage | — | — | 2ae6aac9e474c1244d9662ef | List priority levels. |
+| `crm_list_priorities` | any task.manage, task.view | — | — | 8ed0e7b78b2f12128acd6cfd | List priority levels. |
 | `crm_create_priority` | all task.manage | — | — | bbf2527872916eeaa896b62c | Create a new priority level. |
 | `crm_update_priority` | all task.manage | priority dictionary row | — | 6879b65774ff52d6dcce5307 | Update a priority level. |
 | `crm_delete_priority` | all task.manage | — | yes | 27f700111c591ac325a563d5 | Delete a priority level. |
@@ -522,15 +522,15 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_upload_file_base64` | all task.manage | — | — | 46116c187b3fe5917350ceb3 | Upload a small base64-encoded file to a visible task, project, counterparty/client or knowledge page. |
 | `crm_get_file_download_info` | all task.manage | — | — | 5db2e5cadf54128e2390c6b4 | Get a safe API download URL for a file if the current user can access it. |
 | `crm_delete_file` | all task.manage | — | yes | 358878d0779e0958cc2b4701 | Soft-delete a file by public id when CRM rules allow it. |
-| `crm_list_statuses` | all task.manage | — | — | ce4a0d6e4a5e0372e475f112 | List task/project status dictionary entries. |
-| `crm_get_status` | all task.manage | — | — | 2d56baca0e9321ea04f65133 | Get one status dictionary entry by public id. |
+| `crm_list_statuses` | any task.manage, task.view, project.manage, project.view | — | — | 5b6dc6f2585a79e17b2c3a1f | List task/project status dictionary entries. |
+| `crm_get_status` | any task.manage, task.view, project.manage, project.view | — | — | 4c771bc1168bdaffaee5851b | Get one status dictionary entry by public id. |
 | `crm_create_status` | all task.manage | — | — | 608692615d337a8cd85d170c | Create a status dictionary entry. |
 | `crm_update_status` | all task.manage | status dictionary row | — | a98f131a8a0f47320f5c62d7 | Update a status dictionary entry by public id. |
-| `crm_list_tags` | all task.manage | — | — | 01a7d24a32efe5c9dcda4c2e | List tags. |
-| `crm_get_tag` | all task.manage | — | — | 08744edae22add530df5280a | Get one tag by public id. |
+| `crm_list_tags` | any task.manage, task.view | — | — | 0116a55d1a2e94e1b03f0b3f | List tags. |
+| `crm_get_tag` | any task.manage, task.view | — | — | 107ea940ce5f035d3e354d0d | Get one tag by public id. |
 | `crm_create_tag` | all task.manage | — | — | 87a4fe7228b14797df92e05b | Create a tag. |
 | `crm_update_tag` | all task.manage | tag dictionary row | — | 0a90a1f209dac03a3b198d20 | Update a tag by public id. |
-| `crm_list_task_tags` | all task.manage | — | — | 471a2162235a8448575ca063 | List tags attached to a task. |
+| `crm_list_task_tags` | any task.manage, task.view | — | — | e9b23471c99a6688787bdaa4 | List tags attached to a task. |
 | `crm_attach_task_tag` | all task.manage | — | — | ef0b4aa0201b2aedb0af8ac5 | Attach a tag to a visible task. |
 | `crm_detach_task_tag` | all task.manage | — | — | e032518853f7ce482eae0e0c | Detach a tag from a visible task. |
 | `crm_list_task_checklists` | all task.manage | — | — | 8726e7014bee2734b69ef495 | List checklists for a visible task. |
@@ -1108,15 +1108,15 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_admin/delete_custom_field` | all task.manage | — | yes | 172910795ca430afacce675a |  |
 | `crm_admin/get_custom_field_values` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/set_custom_field_values` | all task.manage | — | — | 172910795ca430afacce675a |  |
-| `crm_admin/list_statuses` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/list_statuses` | any task.manage, task.view, project.manage, project.view | — | — | 293868a3224beb1cda5f9a2c |  |
 | `crm_admin/create_status` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/update_status` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/delete_status` | all task.manage | — | yes | 172910795ca430afacce675a |  |
-| `crm_admin/list_priorities` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/list_priorities` | any task.manage, task.view | — | — | c9136d72f771156bbd880d01 |  |
 | `crm_admin/create_priority` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/update_priority` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/delete_priority` | all task.manage | — | yes | 172910795ca430afacce675a |  |
-| `crm_admin/list_tags_mgmt` | all task.manage | — | — | 172910795ca430afacce675a |  |
+| `crm_admin/list_tags_mgmt` | any task.manage, task.view | — | — | c9136d72f771156bbd880d01 |  |
 | `crm_admin/create_tag` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/update_tag` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/delete_tag` | all task.manage | — | yes | 172910795ca430afacce675a |  |
