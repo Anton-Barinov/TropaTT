@@ -875,7 +875,7 @@ function sanitizeInput(string $value): string
 
 function redirectToDashboard(): void
 {
-    $scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+    $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
     $base = rtrim(str_replace('install.php', '', $scriptName), '/');
     $url = ($base ?: '') . '/index.php?route=dashboard';
     header('Location: ' . $url, true, 302);
@@ -901,7 +901,7 @@ function autoDetectSiteUrl(): string
     }
 
     $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost';
-    $script = $_SERVER['SCRIPT_NAME'] ?? '/install.php';
+    $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/install.php'));
     $base = rtrim(str_replace('/install.php', '', $script), '/');
     $port = $forwardedProto !== ''
         ? trim((string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))
