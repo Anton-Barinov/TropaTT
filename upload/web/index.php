@@ -28,6 +28,7 @@ require_once $baseDir . '/system/I18n/EarlyResponse.php';
  */
 $isPublicFormRoute = (($_GET['route'] ?? '') === 'public-form');
 $isDrawioViewRoute = (($_GET['route'] ?? '') === 'module-drawio' && !empty($_GET['view']));
+$isDadataRoute = in_array(($_GET['route'] ?? ''), ['counterparty-detail'], true);
 if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     if (!$isPublicFormRoute) {
@@ -71,7 +72,9 @@ if (!headers_sent()) {
         // (onclick/onsubmit/onchange/onmouseenter/onmouseleave) have been
         // migrated to addEventListener / data-attribute delegation (M-7).
         // Adding it back = classic XSS vector unlocked.
-        "connect-src 'self' https://suggestions.dadata.ru",
+        $isDadataRoute
+            ? "connect-src 'self' https://suggestions.dadata.ru"
+            : "connect-src 'self'",
         "worker-src 'self' blob:",
         "report-uri /api/index.php?route=api/v1/telemetry/csp-report",
     ]);
