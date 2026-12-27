@@ -159,22 +159,22 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `PATCH /api/v1/contacts/{public_id}` | ContactController::update | contact.manage | key | 1ffa196233ffeb62ab1a177a |
 | `PUT /api/v1/contacts/{public_id}` | ContactController::update | contact.manage | key | 263a1b9661f281b8a7b1f069 |
 | `DELETE /api/v1/contacts/{public_id}` | ContactController::delete | contact.manage | — | 68e8d69fe31e4b80de43b1f7 |
-| `GET /api/v1/statuses` | StatusController::list | task.manage | — | a1275d3c7848fb35f9788152 |
+| `GET /api/v1/statuses` | StatusController::list | task.manage, task.view, project.manage, project.view | — | 5677fb0067741c22238bc008 |
 | `POST /api/v1/statuses` | StatusController::create | task.manage | — | 434416abee52670f48c7bbec |
-| `GET /api/v1/statuses/{public_id}` | StatusController::get | task.manage | — | f32627e925d98ab4732bdcd5 |
+| `GET /api/v1/statuses/{public_id}` | StatusController::get | task.manage, task.view, project.manage, project.view | — | ba2c18b7a8044a50f1680556 |
 | `PATCH /api/v1/statuses/{public_id}` | StatusController::update | task.manage | — | 1a435000ac79193bc67aa95e |
 | `PUT /api/v1/statuses/{public_id}` | StatusController::update | task.manage | — | e1f061a9fea09443d211994f |
 | `DELETE /api/v1/statuses/{public_id}` | StatusController::delete | task.manage | — | 01f0cb75e7204224cdf51826 |
 | `POST /api/v1/statuses/{public_id}/remap-delete` | StatusController::remapDelete | task.manage | — | 154f74ccc1511c18608c36e2 |
-| `GET /api/v1/priorities` | PriorityController::list | task.manage | — | 8ed87210b0b9479aa17e180e |
+| `GET /api/v1/priorities` | PriorityController::list | task.manage, task.view | — | 25607affa5989e42cb126d18 |
 | `POST /api/v1/priorities` | PriorityController::create | task.manage | — | b479315f78b783264f9471ed |
-| `GET /api/v1/priorities/{public_id}` | PriorityController::get | task.manage | — | 3bcfc95a197999b89e824ff6 |
+| `GET /api/v1/priorities/{public_id}` | PriorityController::get | task.manage, task.view | — | 0c214beb7c8ff77382232d98 |
 | `PATCH /api/v1/priorities/{public_id}` | PriorityController::update | task.manage | — | 67da8c411d17653475b03372 |
 | `PUT /api/v1/priorities/{public_id}` | PriorityController::update | task.manage | — | 71f9fa83283b9dbee74f22aa |
 | `DELETE /api/v1/priorities/{public_id}` | PriorityController::delete | task.manage | — | 23ee91099d2ed8eafc4c65b2 |
-| `GET /api/v1/tags` | TagController::list | task.manage | — | 72157a941f1928060e1cc768 |
+| `GET /api/v1/tags` | TagController::list | task.manage, task.view | — | f506578b88cf0dfeb4788118 |
 | `POST /api/v1/tags` | TagController::create | task.manage | — | d8041810378a483aa51b686b |
-| `GET /api/v1/tags/{public_id}` | TagController::get | task.manage | — | 06e7fe1f693baf42f566b830 |
+| `GET /api/v1/tags/{public_id}` | TagController::get | task.manage, task.view | — | 61397a95a622f81a5e374ec9 |
 | `PATCH /api/v1/tags/{public_id}` | TagController::update | task.manage | — | 778d0cde9d50ecd1ffbe0f3e |
 | `PUT /api/v1/tags/{public_id}` | TagController::update | task.manage | — | 8e0eda91770ee7096f34a42d |
 | `DELETE /api/v1/tags/{public_id}` | TagController::delete | task.manage | — | 2fd5afdce3ef3a388dfa831a |
