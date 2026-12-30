@@ -984,6 +984,7 @@ final class UpdaterKernel
             if (!is_array($item) || !is_string($item['path'] ?? null)) { return false; }
             $relative = str_replace('\\', '/', $item['path']);
             if ($relative === '' || str_starts_with($relative, '/')
+                || preg_match('/^[A-Za-z]:/', $relative) === 1
                 || preg_match('/(?:^|\/)\.\.(?:\/|$)/', $relative) === 1) { return false; }
             if (($item['existed'] ?? false) !== true) { continue; }
             $path = $dir . '/files/' . $relative;
@@ -1036,9 +1037,11 @@ final class UpdaterKernel
 
     private function safeArtifactFile(string $path): bool
     {
-        $root = rtrim($this->storageDir, '/') . '/backups';
-        $relative = substr($path, strlen($root) + 1);
+        $root = rtrim(str_replace('\\', '/', $this->storageDir), '/') . '/backups';
+        $normalizedPath = str_replace('\\', '/', $path);
+        $relative = substr($normalizedPath, strlen($root) + 1);
         if ($relative === false || $relative === '' || str_starts_with($relative, '/')
+            || preg_match('/^[A-Za-z]:/', $relative) === 1
             || preg_match('/(?:^|\/)\.\.(?:\/|$)/', $relative) === 1) { return false; }
         $cursor = $root;
         foreach (explode('/', $relative) as $index => $part) {

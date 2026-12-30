@@ -18,7 +18,7 @@ final class ModuleFileStorage
             throw new InvalidArgumentException('INVALID_MODULE_NAME');
         }
         $this->moduleName = $moduleName;
-        $this->basePath = rtrim($storageBase, '/') . '/modules/' . $moduleName;
+        $this->basePath = rtrim(str_replace('\\', '/', $storageBase), '/') . '/modules/' . $moduleName;
 
         foreach (['', '/uploads', '/temp', '/exports', '/cache'] as $sub) {
             $dir = $this->basePath . $sub;
@@ -196,6 +196,8 @@ final class ModuleFileStorage
      */
     private function isContained(string $fullPath): bool
     {
-        return str_starts_with($fullPath, $this->basePath . '/');
+        $normalized = str_replace('\\', '/', $fullPath);
+        $base = rtrim(str_replace('\\', '/', $this->basePath), '/');
+        return str_starts_with($normalized, $base . '/');
     }
 }

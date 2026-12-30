@@ -51,7 +51,8 @@ final class RollbackManager
             }
             $item = $items[$position];
             $relative = str_replace('\\', '/', trim((string)($item['path'] ?? '')));
-            if ($relative === '' || str_contains($relative, '../') || str_starts_with($relative, '/')) {
+            if ($relative === '' || str_contains($relative, '../') || str_starts_with($relative, '/')
+                || preg_match('/^[A-Za-z]:/', $relative) === 1) {
                 throw new \RuntimeException('Backup contains invalid path.');
             }
 

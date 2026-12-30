@@ -1024,7 +1024,9 @@ final class ChatController extends BaseController
         // H-8 fix: prevent path traversal — resolved path must stay within allowed directories.
         $realPath = realpath((string)$file['storage_path']);
         $allowedBase = realpath(dirname(__DIR__, 3) . '/storage_api/uploads');
-        if ($realPath === false || $allowedBase === false || !str_starts_with($realPath, $allowedBase . '/')) {
+        $realNorm = $realPath !== false ? str_replace('\\', '/', $realPath) : '';
+        $baseNorm = $allowedBase !== false ? rtrim(str_replace('\\', '/', $allowedBase), '/') : '';
+        if ($realNorm === '' || $baseNorm === '' || !str_starts_with($realNorm, $baseNorm . '/')) {
             return ['error' => 'FILE_NOT_FOUND'];
         }
 
