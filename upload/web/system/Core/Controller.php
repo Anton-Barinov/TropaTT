@@ -176,7 +176,11 @@ abstract class Controller
     {
         http_response_code($statusCode);
 
-        if (str_starts_with($template, '/') || str_contains($template, 'modules/')) {
+        $normalizedTemplate = str_replace('\\', '/', $template);
+        $isAbsoluteTemplate = str_starts_with($template, '/')
+            || (bool)preg_match('/^[A-Za-z]:[\\\\\/]/', $template)
+            || str_starts_with($template, '\\\\');
+        if ($isAbsoluteTemplate || str_contains($normalizedTemplate, 'modules/')) {
             $viewFile = $template;
         } else {
             $viewFile = $this->baseDir . '/view/template/' . $template . '.php';
@@ -199,8 +203,9 @@ abstract class Controller
         }
 
         if (!$isAllowed || !is_file($realViewFile)) {
+            error_log('[Web\\Controller::render] Template not found or denied: ' . $template);
             http_response_code(500);
-            echo 'Template not found: ' . htmlspecialchars($template, ENT_QUOTES, 'UTF-8');
+            echo 'Template not found';
             return;
         }
         $viewFile = $realViewFile;

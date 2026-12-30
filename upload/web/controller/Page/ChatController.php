@@ -9,7 +9,7 @@ final class ChatController extends Controller
 {
     public function index(): void
     {
-        $this->render(__DIR__ . '/../../view/template/page/chat.php', [
+        $this->render('page/chat', [
             'title' => 'Чаты',
             'route' => 'chat',
         ]);
