@@ -9,7 +9,7 @@ final class IdeasController extends Controller
 {
     public function index(): void
     {
-        $this->render(__DIR__ . '/../../view/template/page/ideas.php', [
+        $this->render('page/ideas', [
             'title' => 'Идеи',
             'route' => 'ideas',
         ]);
