@@ -440,7 +440,8 @@ final class PluginManager
     private function isUnsafeRelativePath(string $path): bool
     {
         if ($path === '' || str_contains($path, "\0") || str_contains($path, '..')
-            || str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+            || str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path)
+            || preg_match('/^[A-Za-z]:/', $path) === 1) {
             return true;
         }
 
