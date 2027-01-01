@@ -37,7 +37,7 @@ final class SwarmSyncController extends BaseController
         $pdo = $this->container->get('db.pdo');
         $capService = new AgentPipelineCapabilityService();
         if (!$capService->isSwarmEnabledViaRuntime($pdo)) {
-            return $this->error('SWARM_CAPABILITY_NOT_ACCEPTED', 'Swarm mode is not enabled on this installation.', 403);
+            return $this->error('SWARM_CAPABILITY_NOT_ACCEPTED', $this->t('swarm/messages.capability_not_accepted'), 403);
         }
 
         $runId = trim((string)($params['run_id'] ?? ''));
@@ -58,21 +58,21 @@ final class SwarmSyncController extends BaseController
                 http_response_code(304);
                 exit(0);
             }
-            $response = $this->success('SWARM_SYNC', 'OK', $result['payload'] ?? []);
+            $response = $this->success('SWARM_SYNC', $this->t('swarm/messages.sync_ok'), $result['payload'] ?? []);
             header('ETag: ' . $result['etag']);
             header('Cache-Control: no-cache, must-revalidate');
             return $response;
         } catch (RuntimeException $e) {
             $code = $e->getMessage();
             if ($code === 'SWARM_RUN_NOT_FOUND') {
-                return $this->error('SWARM_RUN_NOT_FOUND', 'Swarm run not found.', 404);
+                return $this->error('SWARM_RUN_NOT_FOUND', $this->t('swarm/messages.run_not_found'), 404);
             }
             if ($code === 'SWARM_INVALID_ARGUMENT') {
-                return $this->error('SWARM_INVALID_ARGUMENT', 'Invalid swarm sync request.', 400);
+                return $this->error('SWARM_INVALID_ARGUMENT', $this->t('swarm/messages.invalid_argument'), 400);
             }
-            return $this->error('SWARM_STORAGE_UNAVAILABLE', 'Swarm sync unavailable.', 503);
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', $this->t('swarm/messages.storage_unavailable'), 503);
         } catch (Throwable) {
-            return $this->error('SWARM_STORAGE_UNAVAILABLE', 'Swarm sync unavailable.', 503);
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', $this->t('swarm/messages.storage_unavailable'), 503);
         }
     }
 }
