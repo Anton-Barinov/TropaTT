@@ -1,0 +1,78 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\Controller\Swarm;
+
+use Api\Controller\Common\BaseController;
+use Api\System\Library\Http\JsonResponse;
+use Api\System\Library\Service\AgentPipelineCapabilityService;
+use Api\System\Library\Service\SwarmSyncService;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Lightweight swarm synchronization endpoint (`GET /api/v1/swarm/{run_id}/sync`).
+ * Uses `swarm_watermarks` + ETag / `If-None-Match` to return 304 Not Modified immediately
+ * when state has not changed, protecting shared-hosting PHP-FPM pools.
+ */
+final class SwarmSyncController extends BaseController
+{
+    public function sync(array $params = []): JsonResponse
+    {
+        $auth = $this->user();
+        if (!$auth) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return $this->error('FORBIDDEN', 'SWARM_ACCESS_DENIED', 403);
+        }
+
+        $pdo = $this->container->get('db.pdo');
+        $capService = new AgentPipelineCapabilityService();
+        if (!$capService->isSwarmEnabledViaRuntime($pdo)) {
+            return $this->error('SWARM_CAPABILITY_NOT_ACCEPTED', 'Swarm mode is not enabled on this installation.', 403);
+        }
+
+        $runId = trim((string)($params['run_id'] ?? ''));
+        $input = $this->request()->allInput();
+        $afterEventId = max(0, (int)($input['after_event_id'] ?? 0));
+        $limit = max(1, min(100, (int)($input['limit'] ?? 50)));
+        $ifNoneMatch = $_SERVER['HTTP_IF_NONE_MATCH'] ?? null;
+        if (!is_string($ifNoneMatch)) {
+            $ifNoneMatch = null;
+        }
+
+        try {
+            $service = new SwarmSyncService($pdo);
+            $result = $service->sync($organizationId, $actorId, $runId, $afterEventId, $ifNoneMatch, $limit);
+            if (!empty($result['not_modified'])) {
+                header('ETag: ' . $result['etag']);
+                header('Cache-Control: no-cache, must-revalidate');
+                http_response_code(304);
+                exit(0);
+            }
+            $response = $this->success('SWARM_SYNC', 'OK', $result['payload'] ?? []);
+            header('ETag: ' . $result['etag']);
+            header('Cache-Control: no-cache, must-revalidate');
+            return $response;
+        } catch (RuntimeException $e) {
+            $code = $e->getMessage();
+            if ($code === 'SWARM_RUN_NOT_FOUND') {
+                return $this->error('SWARM_RUN_NOT_FOUND', 'Swarm run not found.', 404);
+            }
+            if ($code === 'SWARM_INVALID_ARGUMENT') {
+                return $this->error('SWARM_INVALID_ARGUMENT', 'Invalid swarm sync request.', 400);
+            }
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', 'Swarm sync unavailable.', 503);
+        } catch (Throwable) {
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', 'Swarm sync unavailable.', 503);
+        }
+    }
+}

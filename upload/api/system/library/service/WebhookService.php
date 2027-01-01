@@ -12,6 +12,15 @@ use Api\System\Library\Support\Ulid;
 
 final class WebhookService
 {
+    public const SWARM_EVENTS = [
+        'swarm.run.started',
+        'swarm.run.finished',
+        'swarm.event.created',
+        'swarm.lease.expired',
+        'task.unblocked',
+        'approval.decided',
+    ];
+
     private UrlSafetyValidator $urlSafety;
     /**
      * Per-request cache for event fan-out, keyed by organization_id (0 stands

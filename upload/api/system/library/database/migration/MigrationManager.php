@@ -169,6 +169,11 @@ final class MigrationManager
             new AgentRunsMigration(),
             new ApiKeyResourceBindingMigration(),
             new SnapshotDriftRepairMigration(),
+            new McpConcurrencyScopesMigration(),
+            new AgentSwarmEvolutionMigration(),
+            new SwarmCoordinationP1Migration(),
+            new SwarmFulltextSearchMigration(),
+            new SwarmEnterpriseP3Migration(),
         ];
     }
 

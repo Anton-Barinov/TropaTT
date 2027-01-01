@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS `agent_memory` (
   `organization_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `owner_user_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `scope` varchar(64) NOT NULL DEFAULT 'global',
+  `visibility` enum('private','swarm_run','project') NOT NULL DEFAULT 'private',
+  `swarm_run_id` char(32) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `project_public_id` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `key_name` varchar(190) NOT NULL,
   `value_text` longtext NOT NULL,
   `value_type` varchar(32) NOT NULL DEFAULT 'string',
@@ -48,7 +51,9 @@ CREATE TABLE IF NOT EXISTS `agent_memory` (
   KEY `idx_agent_memory_owner` (`owner_user_id`),
   KEY `idx_agent_memory_org_owner_scope` (`organization_id`,`owner_user_id`,`scope`),
   KEY `idx_agent_memory_updated` (`updated_at`),
-  KEY `idx_agent_memory_expires` (`expires_at`)
+  KEY `idx_agent_memory_expires` (`expires_at`),
+  KEY `idx_agent_memory_swarm_run` (`organization_id`,`visibility`,`swarm_run_id`),
+  KEY `idx_agent_memory_project` (`organization_id`,`visibility`,`project_public_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -350,6 +355,7 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
   `organization_id` int(11) DEFAULT NULL,
   `bound_resource_type` varchar(32) DEFAULT NULL,
   `bound_resource_public_id` varchar(64) DEFAULT NULL,
+  `proposal_only` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_api_keys_organization` (`organization_id`),
@@ -3615,6 +3621,7 @@ CREATE TABLE IF NOT EXISTS `tasks` (
   `override_bill_rate` decimal(12,2) DEFAULT NULL,
   `override_payout_rate` decimal(12,2) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
+  `reassignment_count` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   UNIQUE KEY `uq_tasks_task_key` (`task_key`),
@@ -4118,6 +4125,7 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `swarm_run_id` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `parent_task_public_id` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `project_public_id` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `repo_scope` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   `base_sha` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `created_by_user_id` bigint(20) unsigned NOT NULL,
   `parent_agent_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -4126,6 +4134,13 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `payload_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `created_at` datetime NOT NULL,
+  `finished_at` datetime DEFAULT NULL,
+  `summary` text DEFAULT NULL,
+  `tokens_in` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `tokens_out` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `cost_usd` decimal(12,6) NOT NULL DEFAULT 0.000000,
+  `budget_limit_usd` decimal(12,6) DEFAULT NULL,
+  `max_events_without_progress` int(10) unsigned NOT NULL DEFAULT 20,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_agent_swarm_run` (`organization_id`,`swarm_run_id`),
   KEY `idx_agent_swarm_parent` (`organization_id`,`parent_task_public_id`,`created_at`)
@@ -4136,23 +4151,27 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_participants` (
   `swarm_run_id` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `task_public_id` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `agent_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `participant_user_id` bigint(20) unsigned DEFAULT NULL,
   `registered_by_user_id` bigint(20) unsigned NOT NULL,
   `created_at` datetime NOT NULL,
   PRIMARY KEY (`organization_id`,`swarm_run_id`,`task_public_id`),
   UNIQUE KEY `uq_agent_swarm_participant_agent` (`organization_id`,`swarm_run_id`,`agent_id`),
-  KEY `idx_agent_swarm_participant_task` (`organization_id`,`task_public_id`)
+  KEY `idx_agent_swarm_participant_task` (`organization_id`,`task_public_id`),
+  KEY `idx_agent_swarm_participant_user` (`organization_id`,`participant_user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Organization-scoped mutex row; it serializes only the short path-overlap transaction.
+-- Repo-scoped mutex row; it serializes only the short path-overlap transaction.
 CREATE TABLE IF NOT EXISTS `agent_source_claim_scopes` (
   `organization_id` bigint(20) unsigned NOT NULL,
+  `repo_scope` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   `created_at` datetime NOT NULL,
-  PRIMARY KEY (`organization_id`)
+  PRIMARY KEY (`organization_id`,`repo_scope`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `agent_source_path_claims` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `organization_id` bigint(20) unsigned NOT NULL,
+  `repo_scope` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   `path_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `normalized_path` varchar(512) NOT NULL,
   `swarm_run_id` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -4164,7 +4183,7 @@ CREATE TABLE IF NOT EXISTS `agent_source_path_claims` (
   `owner_user_id` bigint(20) unsigned NOT NULL,
   `created_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_agent_source_path` (`organization_id`,`path_hash`),
+  UNIQUE KEY `uq_agent_source_path` (`organization_id`,`repo_scope`,`path_hash`),
   KEY `idx_agent_source_claim_run` (`organization_id`,`swarm_run_id`,`task_public_id`),
   KEY `idx_agent_source_claim_lease` (`organization_id`,`task_public_id`,`lease_generation`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -4341,7 +4360,12 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20261028_000001_status_progress_percent', 'Add progress_percent column to statuses table for deterministic workflow progress', NOW()),
 ('20261105_000001_counterparty_requisites_expansion', 'Widen counterparty tax_inn, tax_kpp, tax_ogrn, tax_ogrnip to VARCHAR(32)', NOW()),
 ('20261125_000001_task_description_repair', 'Repair damaged task descriptions and restore rich-text formatting', NOW()),
-('20261219_000001_snapshot_drift_repair', 'Repair clean-install snapshot drift for statuses.progress_percent, webhook_deliveries.source_event_id, knowledge_comment_sources and install permissions', NOW());
+('20261219_000001_snapshot_drift_repair', 'Repair clean-install snapshot drift for statuses.progress_percent, webhook_deliveries.source_event_id, knowledge_comment_sources and install permissions', NOW()),
+('20270102_000001_mcp_concurrency_scopes', 'Add parent lock rows table for MCP concurrency scopes', NOW()),
+('20270102_000002_agent_swarm_evolution', 'Add repo_scope, lifecycle columns, participant_user_id, and swarm.coordinate permission', NOW()),
+('20270102_000003_swarm_coordination_p1', 'Add swarm_watermarks, agent_memory blackboard columns, and dead-agent recovery columns', NOW()),
+('20270102_000004_swarm_fulltext_search', 'Add InnoDB FULLTEXT indexes on tasks, knowledge_pages, agent_experience, and project_lessons', NOW()),
+('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW());
 
 
 -- Baseline core permissions
@@ -4467,6 +4491,7 @@ CREATE TABLE IF NOT EXISTS `agent_leases` (
   `generation` BIGINT UNSIGNED NOT NULL,
   `expires_at` BIGINT UNSIGNED NOT NULL,
   `heartbeat_at` BIGINT UNSIGNED NOT NULL,
+  `watchdog_handled_generation` BIGINT UNSIGNED NOT NULL DEFAULT 0,
   UNIQUE KEY `uq_agent_lease_resource` (`organization_id`, `resource_key`),
   KEY `idx_agent_lease_expiry` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -4659,4 +4684,54 @@ CREATE TABLE IF NOT EXISTS `spec_change_events` (
   KEY `idx_spec_change_events_change` (`change_id`, `id`),
   KEY `idx_spec_change_events_spec` (`spec_id`, `id`),
   KEY `idx_spec_change_events_org` (`organization_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `mcp_concurrency_scopes` (
+  `scope_key` VARCHAR(190) NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`scope_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `swarm_watermarks` (
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `swarm_run_id` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_event_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `state_version` BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`organization_id`, `swarm_run_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `agent_roster` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `agent_id` VARCHAR(96) NOT NULL,
+  `model` VARCHAR(96) NULL DEFAULT NULL,
+  `capabilities_json` TEXT NULL,
+  `max_parallel_tasks` INT UNSIGNED NOT NULL DEFAULT 1,
+  `last_heartbeat_at` DATETIME NOT NULL,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'online',
+  UNIQUE KEY `uq_agent_roster_org_agent` (`organization_id`, `agent_id`),
+  UNIQUE KEY `uq_agent_roster_public_id` (`public_id`),
+  KEY `idx_agent_roster_heartbeat` (`organization_id`, `last_heartbeat_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `agent_handoffs` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `task_public_id` VARCHAR(64) NOT NULL,
+  `from_agent` VARCHAR(96) NOT NULL,
+  `target_role` VARCHAR(32) NOT NULL,
+  `summary` TEXT NOT NULL,
+  `git_branch` VARCHAR(128) NULL DEFAULT NULL,
+  `commit_sha` VARCHAR(64) NULL DEFAULT NULL,
+  `changed_files_json` TEXT NULL,
+  `verification_commands_json` TEXT NULL,
+  `open_questions_json` TEXT NULL,
+  `created_by_user_id` BIGINT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  UNIQUE KEY `uq_agent_handoff_public_id` (`public_id`),
+  KEY `idx_agent_handoff_task` (`organization_id`, `task_public_id`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

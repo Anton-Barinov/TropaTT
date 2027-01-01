@@ -1190,6 +1190,9 @@ This table lists every registered tool that is not already described above (incl
 | `crm_agent_journal` | Fenced idempotent internal work journal in native task comments; persist `event_id` before append and use `get` to reconcile lost responses. | all: task.manage | data change |
 | `crm_agent_lease` | Atomic agent task leases and root-only global release resource leases; generate a private 64-hex token before claim, never returned. | all: task.manage | data change |
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
+| `crm_agent_queue` | Dependency-aware pull queue for multi-agent swarms: `claim_next`, `peek`, and `release_and_requeue`. | all: task.manage | none |
+| `crm_agent_handoff` | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. | all: task.manage | none |
+| `crm_batch` | Execute up to 10 read-only MCP tool calls in one HTTP request within a 5s budget under per-call RBAC. | self | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_clear_idea_ai_debug_log` | Delete the stored AI iteration log for an idea. | any: ai.admin | none |
 | `crm_clear_idea_ai_interview` | Delete every interview question, answer and AI iteration generated for an idea. | any: idea.manage | none |

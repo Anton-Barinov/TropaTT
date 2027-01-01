@@ -10,6 +10,9 @@ declare(strict_types=1);
 return [
     'crm_agent_capabilities' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_swarm' => ['mode' => 'all', 'permissions' => ['task.manage']],
+    'crm_agent_queue' => ['mode' => 'all', 'permissions' => ['task.manage']],
+    'crm_agent_handoff' => ['mode' => 'all', 'permissions' => ['task.manage']],
+    'crm_batch' => ['mode' => 'self', 'permissions' => []],
     'crm_agent_bundle' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_journal' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_lease' => ['mode' => 'all', 'permissions' => ['task.manage']],

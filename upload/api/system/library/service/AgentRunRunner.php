@@ -152,6 +152,8 @@ final class AgentRunRunner
             }
         }
         $stepsCount = (int)($run['total_steps'] ?? 0);
+        /** @var array<int,mixed> $stepOutputs */
+        $stepOutputs = [];
         while (true) {
             if ((microtime(true) - $batchStartedAt) >= $maxSeconds) {
                 $next = $this->runs->findNextOpenStep($runId);
@@ -195,6 +197,7 @@ final class AgentRunRunner
                 $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_ARGUMENTS_UNAVAILABLE', 'Step arguments could not be decoded.');
                 return 'failed';
             }
+            $arguments = $this->resolveStepTemplates($arguments, $stepOutputs);
             if (!ResourceKeyBindingPolicy::allowsMcpTool($actor, $tool, $arguments)) {
                 $this->runs->failStep($run, $stepId, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
                 $this->runs->failRun($run, $stepIndex, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
@@ -307,6 +310,9 @@ final class AgentRunRunner
             }
 
             [$ok, $errorCode, $errorMessage, $payload] = $this->interpretToolResult($result);
+            if ($ok) {
+                $stepOutputs[$stepIndex] = $payload;
+            }
             $attempts = (int)($step['attempts'] ?? 0) + 1;
             if ($ok) {
                 if (!$this->runs->completeStep($run, $stepId, $payload)) {
@@ -375,6 +381,58 @@ final class AgentRunRunner
             }
         }
         return [false, trim($codeCandidate), $message !== '' ? $message : 'Tool execution failed.', $structured];
+    }
+
+    /**
+     * Resolve `{{$steps.<index>.<dot.path>}}` placeholders using previously completed step outputs.
+     *
+     * @param array<string,mixed> $arguments
+     * @param array<int,mixed> $stepOutputs
+     * @return array<string,mixed>
+     */
+    public function resolveStepTemplates(array $arguments, array $stepOutputs): array
+    {
+        $resolver = function (mixed $value) use (&$resolver, $stepOutputs): mixed {
+            if (is_array($value)) {
+                $out = [];
+                foreach ($value as $k => $v) {
+                    $out[$k] = $resolver($v);
+                }
+                return $out;
+            }
+            if (!is_string($value) || !str_contains($value, '{{$steps.')) {
+                return $value;
+            }
+            if (preg_match('/\A\{\{\$steps\.(\d+)\.([A-Za-z0-9_.-]+)\}\}\z/', $value, $m) === 1) {
+                return $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $value);
+            }
+            return (string)preg_replace_callback(
+                '/\{\{\$steps\.(\d+)\.([A-Za-z0-9_.-]+)\}\}/',
+                function (array $m) use ($stepOutputs): string {
+                    $resolved = $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $m[0]);
+                    return is_scalar($resolved) ? (string)$resolved : $m[0];
+                },
+                $value
+            );
+        };
+        /** @var array<string,mixed> */
+        return $resolver($arguments);
+    }
+
+    /** @param array<int,mixed> $stepOutputs */
+    private function lookupStepValue(array $stepOutputs, int $stepIndex, string $dotPath, mixed $fallback): mixed
+    {
+        if (!array_key_exists($stepIndex, $stepOutputs)) {
+            return $fallback;
+        }
+        $current = $stepOutputs[$stepIndex];
+        foreach (explode('.', $dotPath) as $segment) {
+            if ($segment === '' || !is_array($current) || !array_key_exists($segment, $current)) {
+                return $fallback;
+            }
+            $current = $current[$segment];
+        }
+        return $current;
     }
 
     private function unknownOutcome(array $run, array $step): string

@@ -1,0 +1,364 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Dependency-aware pull queue for multi-agent swarms.
+ * Uses FOR UPDATE SKIP LOCKED on MySQL 8.0+ / MariaDB 10.6+ with an automatic
+ * optimistic row_version fallback on older MariaDB / SQLite installs.
+ */
+final class AgentQueueService
+{
+    public const DEFAULT_TTL_SECONDS = 300;
+    public const MIN_TTL_SECONDS = 30;
+    public const MAX_TTL_SECONDS = 1800;
+
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * Peek available tasks without acquiring a lease.
+     *
+     * @param array<string,mixed> $filters
+     * @return list<array<string,mixed>>
+     */
+    public function peek(int $organizationId, array $filters = [], int $limit = 10): array
+    {
+        $limit = max(1, min(50, $limit));
+        $candidates = $this->findCandidates($organizationId, $filters, $limit, false);
+        return array_map(fn(array $row): array => $this->publicTaskRow($row), $candidates);
+    }
+
+    /**
+     * Atomically claim the next unblocked task and issue an agent lease.
+     *
+     * @param array<string,mixed> $filters
+     * @return array{ok:bool,task?:array<string,mixed>,lease?:array<string,mixed>,empty?:bool,error?:string}
+     */
+    public function claimNext(
+        int $organizationId,
+        int $actorId,
+        string $agentId,
+        string $runId,
+        array $filters = [],
+        int $ttlSeconds = self::DEFAULT_TTL_SECONDS
+    ): array {
+        if ($organizationId < 1 || $actorId < 1 || !$this->validId($agentId) || !$this->validId($runId)) {
+            return ['ok' => false, 'error' => 'QUEUE_INVALID_ARGUMENT'];
+        }
+        $ttlSeconds = max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, $ttlSeconds));
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $useSkipLocked = $driver === 'mysql' && $this->supportsSkipLocked();
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $ownTx = !$this->pdo->inTransaction();
+            try {
+                if ($ownTx) {
+                    $this->pdo->beginTransaction();
+                }
+                $candidates = $this->findCandidates($organizationId, $filters, 1, $useSkipLocked);
+                if ($candidates === []) {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->commit();
+                    }
+                    return ['ok' => true, 'empty' => true];
+                }
+                $task = $candidates[0];
+                $taskId = (int)$task['id'];
+                $taskPublicId = (string)$task['public_id'];
+                $rowVersion = isset($task['row_version']) ? (int)$task['row_version'] : 1;
+
+                // Optimistic claim guard for older MariaDB / SQLite or when SKIP LOCKED is unavailable.
+                if (!$useSkipLocked) {
+                    $upd = $this->pdo->prepare(
+                        'UPDATE tasks SET row_version = COALESCE(row_version, 1) + 1
+                         WHERE id = :id AND organization_id = :org AND COALESCE(row_version, 1) = :ver AND deleted_at IS NULL'
+                    );
+                    $upd->bindValue(':id', $taskId, PDO::PARAM_INT);
+                    $upd->bindValue(':org', $organizationId, PDO::PARAM_INT);
+                    $upd->bindValue(':ver', $rowVersion, PDO::PARAM_INT);
+                    $upd->execute();
+                    if ($upd->rowCount() !== 1) {
+                        if ($ownTx && $this->pdo->inTransaction()) {
+                            $this->pdo->rollBack();
+                        }
+                        continue;
+                    }
+                }
+
+                $nowTs = time();
+                $expiresAt = $nowTs + $ttlSeconds;
+                $token = bin2hex(random_bytes(32));
+                $tokenHash = hash('sha256', $token);
+                $resourceKey = 'task:' . $taskPublicId;
+
+                if ($driver === 'mysql') {
+                    $this->pdo->prepare(
+                        "INSERT INTO agent_leases (organization_id, resource_key, owner_user_id, agent_id, run_id, token_hash, generation, expires_at, heartbeat_at)
+                         VALUES (:org, :res, 0, '', '', '', 0, 0, 0)
+                         ON DUPLICATE KEY UPDATE id = id"
+                    )->execute(['org' => $organizationId, 'res' => $resourceKey]);
+                    $leaseStmt = $this->pdo->prepare(
+                        'SELECT generation, expires_at, UNIX_TIMESTAMP() AS server_now FROM agent_leases WHERE organization_id = :org AND resource_key = :res FOR UPDATE'
+                    );
+                } else {
+                    $this->pdo->prepare(
+                        "INSERT OR IGNORE INTO agent_leases (organization_id, resource_key, owner_user_id, agent_id, run_id, token_hash, generation, expires_at, heartbeat_at)
+                         VALUES (:org, :res, 0, '', '', '', 0, 0, 0)"
+                    )->execute(['org' => $organizationId, 'res' => $resourceKey]);
+                    $leaseStmt = $this->pdo->prepare(
+                        "SELECT generation, expires_at, CAST(strftime('%s','now') AS INTEGER) AS server_now FROM agent_leases WHERE organization_id = :org AND resource_key = :res"
+                    );
+                }
+                $leaseStmt->execute(['org' => $organizationId, 'res' => $resourceKey]);
+                $leaseRow = $leaseStmt->fetch(PDO::FETCH_ASSOC);
+                if (!is_array($leaseRow) || (int)$leaseRow['expires_at'] > (int)$leaseRow['server_now']) {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    continue;
+                }
+                $nextGeneration = max(1, (int)$leaseRow['generation'] + 1);
+
+                $this->pdo->prepare(
+                    'UPDATE agent_leases
+                     SET owner_user_id = :actor, agent_id = :agent, run_id = :run, token_hash = :token_hash,
+                         generation = :gen, expires_at = :expires, heartbeat_at = :heartbeat
+                     WHERE organization_id = :org AND resource_key = :res'
+                )->execute([
+                    'actor' => $actorId,
+                    'agent' => $agentId,
+                    'run' => $runId,
+                    'token_hash' => $tokenHash,
+                    'gen' => $nextGeneration,
+                    'expires' => $expiresAt,
+                    'heartbeat' => $nowTs,
+                    'org' => $organizationId,
+                    'res' => $resourceKey,
+                ]);
+
+                // Assign task to the claiming worker so downstream permissions match.
+                $this->pdo->prepare(
+                    'UPDATE tasks SET assignee_user_id = :actor WHERE id = :id AND organization_id = :org'
+                )->execute(['actor' => $actorId, 'id' => $taskId, 'org' => $organizationId]);
+
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->commit();
+                }
+
+                return [
+                    'ok' => true,
+                    'empty' => false,
+                    'task' => $this->publicTaskRow($task),
+                    'lease' => [
+                        'resource_key' => $resourceKey,
+                        'agent_id' => $agentId,
+                        'run_id' => $runId,
+                        'token' => $token,
+                        'generation' => $nextGeneration,
+                        'expires_at' => $expiresAt,
+                    ],
+                ];
+            } catch (Throwable) {
+                try {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                } catch (Throwable) {
+                }
+                return ['ok' => false, 'error' => 'QUEUE_CLAIM_FAILED'];
+            }
+        }
+
+        return ['ok' => true, 'empty' => true];
+    }
+
+    /**
+     * Release a claimed task lease and optionally return it to the queue.
+     *
+     * @param array{agent_id:string,run_id:string,token:string,generation:int} $lease
+     * @return array{ok:bool,released?:bool,error?:string}
+     */
+    public function releaseAndRequeue(
+        int $organizationId,
+        int $actorId,
+        string $taskPublicId,
+        array $lease,
+        bool $requeue = true
+    ): array {
+        if ($organizationId < 1 || $actorId < 1 || !preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $taskPublicId)) {
+            return ['ok' => false, 'error' => 'QUEUE_INVALID_ARGUMENT'];
+        }
+        $resourceKey = 'task:' . $taskPublicId;
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $ownTx = !$this->pdo->inTransaction();
+        try {
+            if ($ownTx) {
+                $this->pdo->beginTransaction();
+            }
+            $sql = 'SELECT owner_user_id, agent_id, run_id, token_hash, generation FROM agent_leases WHERE organization_id = :org AND resource_key = :res';
+            if ($driver === 'mysql') {
+                $sql .= ' FOR UPDATE';
+            }
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(['org' => $organizationId, 'res' => $resourceKey]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)
+                || (int)$row['owner_user_id'] !== $actorId
+                || (string)$row['agent_id'] !== (string)($lease['agent_id'] ?? '')
+                || (string)$row['run_id'] !== (string)($lease['run_id'] ?? '')
+                || (int)$row['generation'] !== (int)($lease['generation'] ?? -1)
+                || !hash_equals((string)$row['token_hash'], hash('sha256', (string)($lease['token'] ?? '')))) {
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['ok' => false, 'error' => 'LEASE_OWNERSHIP_LOST'];
+            }
+
+            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res')
+                ->execute(['org' => $organizationId, 'res' => $resourceKey]);
+            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task')
+                ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+
+            if ($requeue) {
+                $this->pdo->prepare('UPDATE tasks SET assignee_user_id = NULL WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL')
+                    ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+            }
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+            return ['ok' => true, 'released' => true];
+        } catch (Throwable) {
+            try {
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            } catch (Throwable) {
+            }
+            return ['ok' => false, 'error' => 'QUEUE_RELEASE_FAILED'];
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $filters
+     * @return list<array<string,mixed>>
+     */
+    private function findCandidates(int $organizationId, array $filters, int $limit, bool $forUpdateSkipLocked): array
+    {
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+        $params = ['org' => $organizationId];
+        $where = [
+            't.organization_id = :org',
+            't.deleted_at IS NULL',
+        ];
+
+        $statusCode = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
+            ? trim($filters['status'])
+            : 'new';
+        $where[] = "(s.code = :status_code OR s.code IS NULL)";
+        $params['status_code'] = $statusCode;
+
+        if (!empty($filters['project_public_id']) && is_string($filters['project_public_id'])) {
+            $where[] = 'p.public_id = :project_public_id';
+            $params['project_public_id'] = trim($filters['project_public_id']);
+        }
+
+        if (!empty($filters['tags']) && is_array($filters['tags'])) {
+            $tags = array_values(array_filter(array_map(static fn($t): string => is_string($t) ? trim($t) : '', $filters['tags']), static fn(string $t): bool => $t !== ''));
+            if ($tags !== []) {
+                $placeholders = [];
+                foreach ($tags as $idx => $tag) {
+                    $ph = ':tag_' . $idx;
+                    $placeholders[] = $ph;
+                    $params['tag_' . $idx] = $tag;
+                }
+                $where[] = 'EXISTS (
+                    SELECT 1 FROM task_tags tt
+                    JOIN tags tg ON tg.id = tt.tag_id
+                    WHERE tt.task_id = t.id AND tg.name IN (' . implode(',', $placeholders) . ')
+                )';
+            }
+        }
+
+        // Exclude tasks blocked by any unfinished incoming BLOCKS relation.
+        $where[] = "NOT EXISTS (
+            SELECT 1 FROM task_relations tr
+            JOIN tasks blocker ON blocker.id = tr.source_task_id
+            LEFT JOIN statuses bs ON bs.id = blocker.status_id
+            WHERE tr.target_task_id = t.id
+              AND tr.relation_type = 'blocks'
+              AND blocker.deleted_at IS NULL
+              AND COALESCE(bs.is_final, 0) = 0
+        )";
+
+        // Exclude tasks with an active unexpired lease.
+        $resExpr = $driver === 'sqlite' ? "'task:' || t.public_id" : "CONCAT('task:', t.public_id)";
+        $where[] = "NOT EXISTS (
+            SELECT 1 FROM agent_leases al
+            WHERE al.organization_id = t.organization_id
+              AND al.resource_key = {$resExpr}
+              AND al.expires_at > {$nowExpr}
+        )";
+
+        $sql = 'SELECT t.id, t.public_id, t.title, t.project_id, p.public_id AS project_public_id,
+                       t.status_id, s.code AS status_code, t.priority_id, pr.weight AS priority_weight,
+                       t.assignee_user_id, t.row_version
+                FROM tasks t
+                LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
+                LEFT JOIN statuses s ON s.id = t.status_id
+                LEFT JOIN priorities pr ON pr.id = t.priority_id
+                WHERE ' . implode(' AND ', $where) . '
+                ORDER BY COALESCE(pr.weight, 0) DESC, t.id ASC
+                LIMIT ' . (int)$limit;
+
+        if ($forUpdateSkipLocked) {
+            $sql .= ' FOR UPDATE SKIP LOCKED';
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    private function supportsSkipLocked(): bool
+    {
+        try {
+            $version = (string)$this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+            if (stripos($version, 'mariadb') !== false) {
+                if (preg_match('/(\d+\.\d+)/', $version, $m)) {
+                    return version_compare($m[1], '10.6', '>=');
+                }
+                return false;
+            }
+            if (preg_match('/(\d+\.\d+)/', $version, $m)) {
+                return version_compare($m[1], '8.0', '>=');
+            }
+            return false;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    private function validId(string $id): bool
+    {
+        return (bool)preg_match('/\A[A-Za-z0-9._-]{1,96}\z/D', $id) && !preg_match('/\bapk_/i', $id);
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function publicTaskRow(array $row): array
+    {
+        return [
+            'public_id' => (string)($row['public_id'] ?? ''),
+            'title' => (string)($row['title'] ?? ''),
+            'project_public_id' => isset($row['project_public_id']) ? (string)$row['project_public_id'] : null,
+            'status' => isset($row['status_code']) ? (string)$row['status_code'] : null,
+            'priority_weight' => (int)($row['priority_weight'] ?? 0),
+        ];
+    }
+}

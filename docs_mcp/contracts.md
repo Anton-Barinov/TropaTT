@@ -1142,13 +1142,26 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_admin/list_api_endpoints` | all task.manage | — | — | 172910795ca430afacce675a |  |
 | `crm_admin/get_admin_summary_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
 | `crm_admin/get_admin_system_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
-| `crm_agent_capabilities/status` | all task.manage | — | — | a23611bea2fe960766c76c8e | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. |
-| `crm_agent_swarm/create_run` | all task.manage | — | — | b6583e296d95fe69cac10dd2 | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_context is required only for create_run, claim_paths, release_paths, and append_event. |
-| `crm_agent_swarm/get_run` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
-| `crm_agent_swarm/claim_paths` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
-| `crm_agent_swarm/release_paths` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
-| `crm_agent_swarm/append_event` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
-| `crm_agent_swarm/list_events` | all task.manage | — | — | b6583e296d95fe69cac10dd2 |  |
+| `crm_agent_capabilities/status` | all task.manage | — | — | d0bd8bc278b4a93bc61e4c7d | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. |
+| `crm_agent_capabilities/self_check` | all task.manage | — | — | d0bd8bc278b4a93bc61e4c7d |  |
+| `crm_agent_swarm/create_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a | Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event. |
+| `crm_agent_swarm/get_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/claim_paths` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/release_paths` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/append_event` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/list_events` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/complete_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/cancel_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/pause_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/resume_run` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/add_participant` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_swarm/remove_participant` | all task.manage | — | — | b5fe9e73328e26bbc2c75b8a |  |
+| `crm_agent_queue/claim_next` | all task.manage | — | — | 7817690a7b86d451898980ba | Dependency-aware pull queue for multi-agent swarms. Lets workers atomically claim the next unblocked task (FOR UPDATE SKIP LOCKED on MySQL 8+ / MariaDB 10.6+ with optimistic fallback), peek available tasks, or release and requeue a claimed task. |
+| `crm_agent_queue/peek` | all task.manage | — | — | 7817690a7b86d451898980ba |  |
+| `crm_agent_queue/release_and_requeue` | all task.manage | — | — | 7817690a7b86d451898980ba |  |
+| `crm_batch` | self | — | — | 95b46fe3917637291bea6aec | Execute up to 10 read-only MCP tool calls in a single HTTP request (5s wall-clock budget). Each sub-call is authorized independently under the authenticated caller RBAC. |
+| `crm_agent_handoff/create` | all task.manage | — | — | f4344862a184784d6e0eaeff | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. |
+| `crm_agent_handoff/list` | all task.manage | — | — | f4344862a184784d6e0eaeff |  |
 | `crm_agent_bundle` | all task.manage | — | — | 09a4cd07616f131569e5aff2 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
 | `crm_agent_journal/append` | all task.manage | — | — | 64c4417189c1f2c86ecc680e | Fenced idempotent internal work journal in native task comments. Persist event_id before append. Get reconciles lost responses. Pipeline log entries do not send subscriber notifications or trigger comment automations. |
 | `crm_agent_journal/get` | all task.manage | — | — | 64c4417189c1f2c86ecc680e |  |
