@@ -147,18 +147,15 @@ final class AgentSwarmEvolutionMigration implements MigrationInterface
         $stmt->execute(['code' => 'swarm.coordinate']);
         $permId = $stmt->fetchColumn();
         if ($permId === false || $permId === null) {
-            $ins = $pdo->prepare('INSERT INTO permissions (public_id, code, name, group_name, created_at, updated_at) VALUES (:pid, :code, :name, :grp, :created, :updated)');
             try {
+                $ins = $pdo->prepare('INSERT INTO permissions (public_id, code, title, created_at) VALUES (:pid, :code, :title, :created)');
                 $ins->execute([
                     'pid' => 'perm_swarm_coordinate',
                     'code' => 'swarm.coordinate',
-                    'name' => 'Coordinate multi-agent swarm runs',
-                    'grp' => 'tasks',
+                    'title' => 'Coordinate multi-agent swarm runs',
                     'created' => $now,
-                    'updated' => $now,
                 ]);
             } catch (\Throwable) {
-                // Alternate minimal schema in some tests (code/name only).
                 $check = $pdo->prepare('SELECT id FROM permissions WHERE code = :code LIMIT 1');
                 $check->execute(['code' => 'swarm.coordinate']);
                 if ($check->fetchColumn() === false) {
@@ -177,8 +174,8 @@ final class AgentSwarmEvolutionMigration implements MigrationInterface
             $chk = $pdo->prepare('SELECT 1 FROM role_permissions WHERE role_id = :role_id AND permission_id = :permission_id LIMIT 1');
             $chk->execute(['role_id' => (int)$roleId, 'permission_id' => (int)$permId]);
             if ($chk->fetchColumn() === false) {
-                $insRp = $pdo->prepare('INSERT INTO role_permissions (role_id, permission_id) VALUES (:role_id, :permission_id)');
-                $insRp->execute(['role_id' => (int)$roleId, 'permission_id' => (int)$permId]);
+                $insRp = $pdo->prepare('INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (:role_id, :permission_id, :created)');
+                $insRp->execute(['role_id' => (int)$roleId, 'permission_id' => (int)$permId, 'created' => $now]);
             }
         }
     }
