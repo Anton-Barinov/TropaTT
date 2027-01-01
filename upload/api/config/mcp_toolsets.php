@@ -73,6 +73,9 @@ return [
             // AgentOS tools: capability status, bundle, memory, and chat communication hub
             'crm_agent_capabilities',
             'crm_agent_swarm',
+            'crm_agent_queue',
+            'crm_agent_handoff',
+            'crm_batch',
             'crm_agent_bundle',
             'crm_agent_memory',
             'crm_agent_experience',

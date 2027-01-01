@@ -8,20 +8,25 @@ use Throwable;
 
 /**
  * Bounded in-flight MCP execution leases per workspace and per credential.
- * Complements request-rate quotas for multi-agent swarms on shared hosting:
- * expired leases are reclaimed automatically, so a crashed PHP worker cannot
- * hold a slot forever.
+ * Serializes checks through sorted parent lock rows (mcp_concurrency_scopes)
+ * to eliminate TOCTOU races and hot-path range-DELETE gap locks on InnoDB.
  */
 final class McpConcurrencyService
 {
     public const DEFAULT_WORKSPACE_LIMIT = 8;
     public const DEFAULT_CREDENTIAL_LIMIT = 4;
+    public const DEFAULT_READ_WORKSPACE_LIMIT = 24;
+    public const DEFAULT_READ_CREDENTIAL_LIMIT = 12;
     public const DEFAULT_TTL_SECONDS = 120;
     public const MIN_TTL_SECONDS = 30;
     public const MAX_TTL_SECONDS = 600;
+    public const PRUNE_CHANCE_DENOMINATOR = 64;
+    public const PRUNE_BATCH_LIMIT = 50;
 
     private readonly int $workspaceLimit;
     private readonly int $credentialLimit;
+    private readonly int $readWorkspaceLimit;
+    private readonly int $readCredentialLimit;
     private readonly int $ttlSeconds;
     private readonly bool $enabled;
 
@@ -30,10 +35,18 @@ final class McpConcurrencyService
         ?int $workspaceLimit = null,
         ?int $credentialLimit = null,
         ?int $ttlSeconds = null,
-        ?bool $enabled = null
+        ?bool $enabled = null,
+        ?int $readWorkspaceLimit = null,
+        ?int $readCredentialLimit = null
     ) {
         $this->workspaceLimit = max(1, min(64, $workspaceLimit ?? $this->envInt('CRM_MCP_WORKSPACE_CONCURRENCY_MAX', self::DEFAULT_WORKSPACE_LIMIT)));
         $this->credentialLimit = max(1, min(32, $credentialLimit ?? $this->envInt('CRM_MCP_CREDENTIAL_CONCURRENCY_MAX', self::DEFAULT_CREDENTIAL_LIMIT)));
+        // When explicit write limits are passed without explicit read limits, keep read limits
+        // aligned with the caller-provided bounds so strict tests and overrides remain exact.
+        $defaultReadWs = $workspaceLimit !== null ? $this->workspaceLimit : $this->envInt('CRM_MCP_READ_WORKSPACE_CONCURRENCY_MAX', max($this->workspaceLimit, self::DEFAULT_READ_WORKSPACE_LIMIT));
+        $defaultReadCred = $credentialLimit !== null ? $this->credentialLimit : $this->envInt('CRM_MCP_READ_CREDENTIAL_CONCURRENCY_MAX', max($this->credentialLimit, self::DEFAULT_READ_CREDENTIAL_LIMIT));
+        $this->readWorkspaceLimit = max(1, min(128, $readWorkspaceLimit ?? $defaultReadWs));
+        $this->readCredentialLimit = max(1, min(64, $readCredentialLimit ?? $defaultReadCred));
         $this->ttlSeconds = max(
             self::MIN_TTL_SECONDS,
             min(self::MAX_TTL_SECONDS, $ttlSeconds ?? $this->envInt('CRM_MCP_CONCURRENCY_TTL', self::DEFAULT_TTL_SECONDS))
@@ -74,9 +87,40 @@ final class McpConcurrencyService
         return $this->credentialLimit;
     }
 
+    public function readWorkspaceLimit(): int
+    {
+        return $this->readWorkspaceLimit;
+    }
+
+    public function readCredentialLimit(): int
+    {
+        return $this->readCredentialLimit;
+    }
+
     public function ttlSeconds(): int
     {
         return $this->ttlSeconds;
+    }
+
+    public function isReadOnlyTool(string $toolName): bool
+    {
+        $name = strtolower(trim($toolName));
+        if ($name === '') {
+            return false;
+        }
+        foreach (['crm_get_', 'crm_list_', 'crm_search_', 'crm_find_', 'crm_overview', 'crm_status'] as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+        return in_array($name, [
+            'crm_agent_capabilities',
+            'crm_agent_observability',
+            'crm_agent_whats_new',
+            'crm_my_day',
+            'crm_notifications',
+            'crm_dashboard',
+        ], true);
     }
 
     /**
@@ -100,25 +144,55 @@ final class McpConcurrencyService
         if ($credentialId === '') {
             $credentialId = 'user:' . ($actorPublicId !== '' ? $actorPublicId : 'anonymous');
         }
+        $isRead = $this->isReadOnlyTool($toolName);
+        $poolSuffix = $isRead && ($this->readWorkspaceLimit !== $this->workspaceLimit || $this->readCredentialLimit !== $this->credentialLimit)
+            ? ':read'
+            : '';
+        $wsLimit = $isRead ? $this->readWorkspaceLimit : $this->workspaceLimit;
+        $credLimit = $isRead ? $this->readCredentialLimit : $this->credentialLimit;
+
         $scopes = [];
         if ($organizationPublicId !== '') {
-            $scopes[] = ['type' => 'workspace', 'key' => 'workspace:' . $organizationPublicId, 'limit' => $this->workspaceLimit];
+            $scopes[] = ['type' => 'workspace', 'key' => 'workspace:' . $organizationPublicId . $poolSuffix, 'limit' => $wsLimit];
         }
-        $scopes[] = ['type' => 'credential', 'key' => 'credential:' . $credentialId, 'limit' => $this->credentialLimit];
+        $scopes[] = ['type' => 'credential', 'key' => 'credential:' . $credentialId . $poolSuffix, 'limit' => $credLimit];
+
+        // Deterministic ascending lock order prevents AB-BA deadlocks across concurrent requests.
+        usort($scopes, static fn(array $a, array $b): int => strcmp($a['key'], $b['key']));
+
         $tool = $toolName !== '' ? mb_substr($toolName, 0, 128) : null;
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
 
         try {
             $ownTransaction = !$this->pdo->inTransaction();
             if ($ownTransaction) {
                 $this->pdo->beginTransaction();
             }
-            $this->pdo->prepare('DELETE FROM mcp_concurrency_leases WHERE expires_at <= :now')->execute([':now' => $now]);
+
+            $upsertScopeSql = $driver === 'sqlite'
+                ? 'INSERT OR IGNORE INTO mcp_concurrency_scopes (scope_key, updated_at) VALUES (:scope_key, :updated_at)'
+                : 'INSERT IGNORE INTO mcp_concurrency_scopes (scope_key, updated_at) VALUES (:scope_key, :updated_at)';
+            $lockScopeSql = $driver === 'sqlite'
+                ? 'SELECT scope_key FROM mcp_concurrency_scopes WHERE scope_key = :scope_key'
+                : 'SELECT scope_key FROM mcp_concurrency_scopes WHERE scope_key = :scope_key FOR UPDATE';
+
+            $upsertScopeStmt = $this->pdo->prepare($upsertScopeSql);
+            $lockScopeStmt = $this->pdo->prepare($lockScopeSql);
+            $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM mcp_concurrency_leases WHERE scope_key = :scope_key AND expires_at > :now');
+            $retryStmt = $this->pdo->prepare('SELECT MIN(expires_at) FROM mcp_concurrency_leases WHERE scope_key = :scope_key AND expires_at > :now');
+
             foreach ($scopes as $scope) {
-                $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM mcp_concurrency_leases WHERE scope_key = :scope_key AND expires_at > :now');
+                $upsertScopeStmt->execute([':scope_key' => $scope['key'], ':updated_at' => $now]);
+                $lockScopeStmt->execute([':scope_key' => $scope['key']]);
+                if ($lockScopeStmt->fetchColumn() === false) {
+                    throw new \RuntimeException('CONCURRENCY_SCOPE_LOCK_FAILED');
+                }
+            }
+
+            foreach ($scopes as $scope) {
                 $countStmt->execute([':scope_key' => $scope['key'], ':now' => $now]);
                 $inFlight = (int)$countStmt->fetchColumn();
                 if ($inFlight >= $scope['limit']) {
-                    $retryStmt = $this->pdo->prepare('SELECT MIN(expires_at) FROM mcp_concurrency_leases WHERE scope_key = :scope_key AND expires_at > :now');
                     $retryStmt->execute([':scope_key' => $scope['key'], ':now' => $now]);
                     $minExpires = $retryStmt->fetchColumn();
                     $retryAfter = 1;
@@ -146,6 +220,7 @@ final class McpConcurrencyService
                     ];
                 }
             }
+
             $insert = $this->pdo->prepare(
                 'INSERT INTO mcp_concurrency_leases (public_id, scope_key, actor_public_id, tool, expires_at, created_at)
                  VALUES (:public_id, :scope_key, :actor_public_id, :tool, :expires_at, :created_at)'
@@ -166,8 +241,14 @@ final class McpConcurrencyService
             if ($ownTransaction) {
                 $this->pdo->commit();
             }
+
+            // Probabilistic bounded cleanup keeps expired rows small without hot-path gap locks.
+            if (random_int(1, self::PRUNE_CHANCE_DENOMINATOR) === 1) {
+                $this->pruneExpired(self::PRUNE_BATCH_LIMIT);
+            }
+
             return ['ok' => true, 'leases' => $leases];
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             try {
                 if ($this->pdo->inTransaction()) {
                     $this->pdo->rollBack();
@@ -207,11 +288,23 @@ final class McpConcurrencyService
         }
     }
 
-    public function pruneExpired(): int
+    public function pruneExpired(int $limit = 500): int
     {
+        $limit = max(1, min(5000, $limit));
+        $now = gmdate('Y-m-d H:i:s');
         try {
-            $stmt = $this->pdo->prepare('DELETE FROM mcp_concurrency_leases WHERE expires_at <= :now');
-            $stmt->execute([':now' => gmdate('Y-m-d H:i:s')]);
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'mysql') {
+                $stmt = $this->pdo->prepare('DELETE FROM mcp_concurrency_leases WHERE expires_at <= :now LIMIT ' . $limit);
+                $stmt->execute([':now' => $now]);
+                return $stmt->rowCount();
+            }
+            $stmt = $this->pdo->prepare(
+                'DELETE FROM mcp_concurrency_leases WHERE id IN (
+                    SELECT id FROM mcp_concurrency_leases WHERE expires_at <= :now LIMIT ' . $limit . '
+                )'
+            );
+            $stmt->execute([':now' => $now]);
             return $stmt->rowCount();
         } catch (Throwable) {
             return 0;

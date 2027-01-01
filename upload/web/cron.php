@@ -282,6 +282,27 @@ if (isset($container) && $container instanceof \Api\System\Library\Container && 
 
 // Durable MCP Tasks background execution (io.modelcontextprotocol/tasks).
 // Bounded so a queued admin maintenance call cannot exceed the HTTP cron budget.
+$mcpConcurrencyPruned = 0;
+if (isset($container) && $container instanceof \Api\System\Library\Container && $container->has('service.mcp_concurrency')) {
+    try {
+        $concurrencyService = $container->get('service.mcp_concurrency');
+        if ($concurrencyService instanceof \Api\System\Library\Service\McpConcurrencyService) {
+            $mcpConcurrencyPruned = $concurrencyService->pruneExpired(200);
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] MCP concurrency prune failed: ' . $e->getMessage());
+    }
+}
+
+// Dead-agent recovery watchdog (P1.4): reclaim expired leases and orphaned path claims.
+$swarmWatchdogSummary = ['expired_leases' => 0, 'claims_released' => 0, 'requeued' => 0, 'blocked' => 0, 'events_recorded' => 0];
+try {
+    $watchdog = new \Api\System\Library\Service\AgentSwarmWatchdogService($pdo);
+    $swarmWatchdogSummary = $watchdog->sweep(50);
+} catch (\Throwable $e) {
+    \Api\System\Library\Support\AppLog::error('[Cron] Swarm watchdog sweep failed: ' . $e->getMessage());
+}
+
 $mcpTasksSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
 if (isset($container) && $container instanceof \Api\System\Library\Container
     && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
@@ -434,6 +455,8 @@ $response = [
     'recurring' => $recurringSummary,
     'jobs' => $jobQueuesSummary,
     'mcp_anomaly' => $mcpAnomalySummary,
+    'mcp_concurrency_pruned' => $mcpConcurrencyPruned,
+    'swarm_watchdog' => $swarmWatchdogSummary,
     'mcp_tasks' => $mcpTasksSummary,
     'agent_runs' => $agentRunsSummary,
     'web_workers' => $webWorkersSummary,

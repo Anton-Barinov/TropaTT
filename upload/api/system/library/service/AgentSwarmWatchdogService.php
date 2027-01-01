@@ -1,0 +1,153 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use PDO;
+use Throwable;
+
+/**
+ * Dead-agent recovery watchdog intended to run inside the existing 1-minute
+ * shared-hosting `web/cron.php` tick. Reclaims expired task leases, frees
+ * orphaned path claims, records `lease_expired` events, and requeues tasks
+ * (or marks them blocked after exceeding max reassignments).
+ */
+final class AgentSwarmWatchdogService
+{
+    public const MAX_REASSIGNMENTS = 2;
+
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * @return array{expired_leases:int,claims_released:int,requeued:int,blocked:int,events_recorded:int}
+     */
+    public function sweep(int $limit = 50): array
+    {
+        $limit = max(1, min(200, $limit));
+        $stats = [
+            'expired_leases' => 0,
+            'claims_released' => 0,
+            'requeued' => 0,
+            'blocked' => 0,
+            'events_recorded' => 0,
+        ];
+
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+
+        try {
+            $stmt = $this->pdo->query(
+                "SELECT id, organization_id, resource_key, owner_user_id, agent_id, run_id, generation, expires_at
+                 FROM agent_leases
+                 WHERE expires_at > 0
+                   AND expires_at <= {$nowExpr}
+                   AND generation > COALESCE(watchdog_handled_generation, 0)
+                   AND resource_key LIKE 'task:%'
+                 ORDER BY expires_at ASC
+                 LIMIT {$limit}"
+            );
+            $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        } catch (Throwable) {
+            return $stats;
+        }
+
+        foreach ($rows as $row) {
+            $ownTx = !$this->pdo->inTransaction();
+            try {
+                if ($ownTx) {
+                    $this->pdo->beginTransaction();
+                }
+                $orgId = (int)$row['organization_id'];
+                $leaseId = (int)$row['id'];
+                $gen = (int)$row['generation'];
+                $taskPublicId = substr((string)$row['resource_key'], 5);
+                $agentId = (string)$row['agent_id'];
+                $ownerId = (int)$row['owner_user_id'];
+                $runId = (string)$row['run_id'];
+
+                // Mark handled atomically so parallel cron ticks don't double-process.
+                $mark = $this->pdo->prepare(
+                    'UPDATE agent_leases SET watchdog_handled_generation = :gen
+                     WHERE id = :id AND generation = :gen2 AND COALESCE(watchdog_handled_generation, 0) < :gen3'
+                );
+                $mark->execute(['gen' => $gen, 'id' => $leaseId, 'gen2' => $gen, 'gen3' => $gen]);
+                if ($mark->rowCount() !== 1) {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    continue;
+                }
+                $stats['expired_leases']++;
+
+                // Release path claims tied to this expired lease.
+                $delClaims = $this->pdo->prepare(
+                    'DELETE FROM agent_source_path_claims
+                     WHERE organization_id = :org AND task_public_id = :task AND lease_generation <= :gen'
+                );
+                $delClaims->execute(['org' => $orgId, 'task' => $taskPublicId, 'gen' => $gen]);
+                $stats['claims_released'] += $delClaims->rowCount();
+
+                // Emit lease_expired events into any swarm runs containing this task.
+                $runsStmt = $this->pdo->prepare(
+                    'SELECT swarm_run_id FROM agent_swarm_participants WHERE organization_id = :org AND task_public_id = :task'
+                );
+                $runsStmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
+                $swarmRunIds = $runsStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+                $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+                foreach ($swarmRunIds as $swarmRunId) {
+                    $eventId = bin2hex(random_bytes(16));
+                    $body = 'Lease expired for task ' . $taskPublicId . ' (agent ' . $agentId . ', gen ' . $gen . ')';
+                    $hash = hash('sha256', $eventId . $body);
+                    try {
+                        $this->pdo->prepare(
+                            "INSERT INTO agent_swarm_events
+                                (organization_id, swarm_run_id, event_id, operation_id, event_kind, stage, owner_user_id, agent_id, task_public_id, lease_run_id, lease_generation, body, payload_hash, created_at)
+                             VALUES (:org, :srun, :eid, :op, 'lease_expired', 'watchdog', :owner, :agent, :task, :lrun, :gen, :body, :hash, {$nowSql})"
+                        )->execute([
+                            'org' => $orgId, 'srun' => (string)$swarmRunId, 'eid' => $eventId,
+                            'op' => 'watchdog_' . $gen, 'owner' => $ownerId, 'agent' => $agentId !== '' ? $agentId : 'watchdog',
+                            'task' => $taskPublicId, 'lrun' => $runId !== '' ? $runId : 'watchdog',
+                            'gen' => $gen, 'body' => $body, 'hash' => $hash,
+                        ]);
+                        $stats['events_recorded']++;
+                    } catch (Throwable) {
+                    }
+                }
+
+                // Increment reassignment_count: <= 2 requeue, > 2 mark blocked.
+                $taskStmt = $this->pdo->prepare(
+                    'SELECT id, COALESCE(reassignment_count, 0) AS rc FROM tasks WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL LIMIT 1'
+                );
+                $taskStmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
+                $taskRow = $taskStmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($taskRow)) {
+                    $nextCount = (int)$taskRow['rc'] + 1;
+                    if ($nextCount <= self::MAX_REASSIGNMENTS) {
+                        $this->pdo->prepare(
+                            'UPDATE tasks SET reassignment_count = :rc, assignee_user_id = NULL WHERE id = :id'
+                        )->execute(['rc' => $nextCount, 'id' => (int)$taskRow['id']]);
+                        $stats['requeued']++;
+                    } else {
+                        $this->pdo->prepare(
+                            'UPDATE tasks SET reassignment_count = :rc WHERE id = :id'
+                        )->execute(['rc' => $nextCount, 'id' => (int)$taskRow['id']]);
+                        $stats['blocked']++;
+                    }
+                }
+
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->commit();
+                }
+            } catch (Throwable) {
+                try {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                } catch (Throwable) {
+                }
+            }
+        }
+
+        return $stats;
+    }
+}

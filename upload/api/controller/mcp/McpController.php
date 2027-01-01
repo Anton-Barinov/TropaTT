@@ -4807,28 +4807,31 @@ $tools[] = $this->tool(
             'crm_agent_capabilities',
             'Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified.',
             [
-                'action' => ['type' => 'string', 'enum' => ['status']],
+                'action' => ['type' => 'string', 'enum' => ['status', 'self_check']],
             ],
             ['action']
         );
 
         $tools[] = $this->tool(
             'crm_agent_swarm',
-            'Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_context is required only for create_run, claim_paths, release_paths, and append_event.',
+            'Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event.',
             [
-                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events']],
+                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant']],
                 'run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'swarm_run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'parent_task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                 'project_public_id' => ['type' => ['string', 'null']],
+                'repo_key' => ['type' => ['string', 'null'], 'maxLength' => 64],
                 'base_sha' => ['type' => 'string', 'pattern' => '^(?:[a-f0-9]{40}|[a-f0-9]{64})$'],
+                'summary' => ['type' => ['string', 'null'], 'maxLength' => 4000],
                 'participants' => [
-                    'type' => 'array', 'maxItems' => 16,
+                    'type' => 'array', 'maxItems' => 32,
                     'items' => [
                         'type' => 'object',
                         'properties' => [
                             'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                             'agent_id' => ['type' => 'string', 'maxLength' => 96],
+                            'participant_user_public_id' => ['type' => 'string', 'maxLength' => 64],
                         ],
                         'required' => ['task_public_id', 'agent_id'],
                         'additionalProperties' => false,
@@ -4836,10 +4839,11 @@ $tools[] = $this->tool(
                 ],
                 'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                 'agent_id' => ['type' => 'string', 'maxLength' => 96],
+                'participant_user_public_id' => ['type' => 'string', 'maxLength' => 64],
                 'paths' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 200, 'items' => ['type' => 'string', 'maxLength' => 512]],
                 'event_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'operation_id' => ['type' => 'string', 'maxLength' => 96],
-                'event_kind' => ['type' => 'string', 'enum' => ['intent', 'result', 'checkpoint', 'blocker', 'message', 'decision', 'question', 'conflict', 'qa_result']],
+                'event_kind' => ['type' => 'string', 'enum' => ['intent', 'result', 'checkpoint', 'blocker', 'message', 'decision', 'question', 'conflict', 'qa_result', 'lease_expired']],
                 'stage' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$'],
                 'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16000],
                 'after_id' => ['type' => 'integer', 'minimum' => 0],
@@ -4857,6 +4861,77 @@ $tools[] = $this->tool(
                 ],
             ],
             ['action']
+        );
+
+        $tools[] = $this->tool(
+            'crm_agent_queue',
+            'Dependency-aware pull queue for multi-agent swarms. Lets workers atomically claim the next unblocked task (FOR UPDATE SKIP LOCKED on MySQL 8+ / MariaDB 10.6+ with optimistic fallback), peek available tasks, or release and requeue a claimed task.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['claim_next', 'peek', 'release_and_requeue']],
+                'project_public_id' => ['type' => ['string', 'null']],
+                'status' => ['type' => 'string', 'maxLength' => 64],
+                'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 64]],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+                'agent_id' => ['type' => 'string', 'maxLength' => 96],
+                'run_id' => ['type' => 'string', 'maxLength' => 96],
+                'ttl_seconds' => ['type' => 'integer', 'minimum' => 30, 'maximum' => 1800],
+                'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
+                'requeue' => ['type' => 'boolean'],
+                'lease_context' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'agent_id' => ['type' => 'string', 'maxLength' => 96],
+                        'run_id' => ['type' => 'string', 'maxLength' => 96],
+                        'token' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                        'generation' => ['type' => 'integer', 'minimum' => 1],
+                    ],
+                    'required' => ['agent_id', 'run_id', 'token', 'generation'],
+                    'additionalProperties' => false,
+                ],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
+            'crm_batch',
+            'Execute up to 10 read-only MCP tool calls in a single HTTP request (5s wall-clock budget). Each sub-call is authorized independently under the authenticated caller RBAC.',
+            [
+                'calls' => [
+                    'type' => 'array',
+                    'minItems' => 1,
+                    'maxItems' => 10,
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'id' => ['type' => 'string', 'maxLength' => 64],
+                            'name' => ['type' => 'string', 'maxLength' => 96],
+                            'arguments' => ['type' => 'object'],
+                        ],
+                        'required' => ['name'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            ['calls']
+        );
+
+        $tools[] = $this->tool(
+            'crm_agent_handoff',
+            'Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['create', 'list']],
+                'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
+                'from_agent' => ['type' => 'string', 'maxLength' => 96],
+                'target_role' => ['type' => 'string', 'enum' => ['developer', 'qa', 'reviewer', 'devops', 'coordinator', 'analyst']],
+                'summary' => ['type' => 'string', 'maxLength' => 16000],
+                'git_branch' => ['type' => ['string', 'null'], 'maxLength' => 128],
+                'commit_sha' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'changed_files' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'string', 'maxLength' => 512]],
+                'verification_commands' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 512]],
+                'open_questions' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 512]],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            ],
+            ['action', 'task_public_id']
         );
 
         $tools[] = $this->tool(
@@ -6843,6 +6918,9 @@ $tools[] = $this->tool(
             'crm_admin' => $this->handleMegaTool('crm_admin', $arguments),
             'crm_agent_capabilities' => $this->toolResult($this->crmAgentCapabilities($arguments)),
             'crm_agent_swarm' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSwarm($arguments))),
+            'crm_agent_queue' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentQueue($arguments))),
+            'crm_agent_handoff' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentHandoff($arguments))),
+            'crm_batch' => $this->toolResult($this->crmBatch($arguments)),
             'crm_agent_bundle' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentBundle($arguments))),
             'crm_agent_lease' => $this->toolResult($this->crmAgentLease($arguments)),
             'crm_agent_journal' => $this->toolResult($this->crmAgentJournal($arguments)),
@@ -9783,31 +9861,61 @@ $tools[] = $this->tool(
     {
         $service = new \Api\System\Library\Service\AgentPipelineCapabilityService();
         $action = (string)($arguments['action'] ?? 'status');
+        if ($action === 'self_check') {
+            $auth = $this->user();
+            $actor = is_array($auth['user'] ?? null) ? $auth['user'] : [];
+            $isAdmin = !empty($actor['is_root']) || $this->actorHasPermission($actor, 'settings.manage') || $this->actorHasPermission($actor, 'swarm.coordinate');
+            if (!$isAdmin) {
+                return ['error' => 'CAPABILITY_ACCESS_DENIED'];
+            }
+            $pdo = $this->pdo();
+            $check = $service->runSelfCheck($pdo);
+            $coreVersion = '';
+            try {
+                $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
+                $runtime = (new \Api\System\Library\Update\CoreVersion(
+                    (string)($updateConfig['storage_dir'] ?? ''), dirname(__DIR__, 3)
+                ))->current();
+                $coreVersion = trim((string)($runtime['version'] ?? ''));
+            } catch (\Throwable) {
+            }
+            $persisted = !empty($check['ok']) ? $service->persistSelfCheckVerification($pdo, $coreVersion, $check) : false;
+            return ['self_check' => $check, 'persisted' => $persisted];
+        }
         if ($action !== 'status') {
             return ['error' => 'CAPABILITY_INVALID_ARGUMENT'];
         }
 
+        $pdo = null;
+        $coreVersion = '';
+        try {
+            $pdo = $this->pdo();
+        } catch (\Throwable) {
+        }
         try {
             $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
             $runtime = (new \Api\System\Library\Update\CoreVersion(
                 (string)($updateConfig['storage_dir'] ?? ''), dirname(__DIR__, 3)
             ))->current();
             $runtimeSha = $runtime['source_sha'] ?? null;
+            $coreVersion = trim((string)($runtime['version'] ?? ''));
             if (!is_string($runtimeSha)) {
                 $runtimeSha = null;
             }
+            $swarmRuntimeEnabled = $service->isSwarmEnabledViaRuntime($pdo, $coreVersion);
 
             $storageDir = trim((string)($updateConfig['storage_dir'] ?? ''));
             if ($storageDir === '') {
-                return $service->status([], null);
+                return $service->status([], null, $swarmRuntimeEnabled);
             }
             $runtimeEvidencePath = rtrim(dirname($storageDir), DIRECTORY_SEPARATOR)
                 . DIRECTORY_SEPARATOR . 'agent_pipeline_capabilities.json';
             $record = $service->readRuntimeRecord($runtimeEvidencePath);
-            return $service->status($record, $runtimeSha);
+            return $service->status($record, $runtimeSha, $swarmRuntimeEnabled);
         } catch (\Throwable) {
+            $swarmRuntimeEnabled = $service->isSwarmEnabledViaRuntime($pdo, $coreVersion);
             // Do not expose filesystem paths, parser errors, or runtime metadata.
-            return $service->status([], null);
+            return $service->status([], null, $swarmRuntimeEnabled);
         }
     }
 
@@ -9832,14 +9940,21 @@ $tools[] = $this->tool(
         if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
             return ['error' => 'SWARM_ACCESS_DENIED'];
         }
+        $hasCoordinatePermission = !empty($actor['is_root'])
+            || $this->actorHasPermission($actor, 'swarm.coordinate')
+            || $this->actorHasPermission($actor, 'settings.manage');
 
         $inputKeys = match ($action) {
-            'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'base_sha', 'participants'],
+            'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'participants'],
             'get_run' => ['swarm_run_id'],
             'claim_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'base_sha', 'paths'],
             'release_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'paths'],
             'append_event' => ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body'],
             'list_events' => ['swarm_run_id', 'after_id', 'limit'],
+            'complete_run', 'cancel_run', 'pause_run' => ['swarm_run_id', 'summary'],
+            'resume_run' => ['swarm_run_id'],
+            'add_participant' => ['swarm_run_id', 'task_public_id', 'agent_id', 'participant_user_public_id'],
+            'remove_participant' => ['swarm_run_id', 'task_public_id'],
         };
         $input = $this->pick($arguments, $inputKeys);
         try {
@@ -9853,6 +9968,24 @@ $tools[] = $this->tool(
                     (int)($input['after_id'] ?? 0), (int)($input['limit'] ?? 50)
                 );
             }
+            if ($action === 'complete_run') {
+                return $service->completeRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''), isset($input['summary']) ? (string)$input['summary'] : null);
+            }
+            if ($action === 'cancel_run') {
+                return $service->cancelRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''), isset($input['summary']) ? (string)$input['summary'] : null);
+            }
+            if ($action === 'pause_run') {
+                return $service->pauseRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''), isset($input['summary']) ? (string)$input['summary'] : null);
+            }
+            if ($action === 'resume_run') {
+                return $service->resumeRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''));
+            }
+            if ($action === 'add_participant') {
+                return $service->addParticipant($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''), $this->pick($input, ['task_public_id', 'agent_id', 'participant_user_public_id']), $hasCoordinatePermission);
+            }
+            if ($action === 'remove_participant') {
+                return $service->removeParticipant($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''), (string)($input['task_public_id'] ?? ''), $hasCoordinatePermission);
+            }
 
             $lease = $arguments['lease_context'] ?? null;
             if (!is_array($lease) || array_is_list($lease)
@@ -9862,7 +9995,7 @@ $tools[] = $this->tool(
                 return ['error' => 'SWARM_INVALID_LEASE_CONTEXT'];
             }
             return match ($action) {
-                'create_run' => $service->createRun($organizationId, $actorId, $input, $lease),
+                'create_run' => $service->createRun($organizationId, $actorId, $input, $lease, $hasCoordinatePermission),
                 'claim_paths' => $service->claimPaths($organizationId, $actorId, $input, $lease),
                 'release_paths' => $service->releasePaths($organizationId, $actorId, $input, $lease),
                 'append_event' => $service->appendEvent($organizationId, $actorId, $input, $lease),
@@ -9877,13 +10010,106 @@ $tools[] = $this->tool(
                 'SWARM_INVALID_EVENT', 'SWARM_INVALID_PARTICIPANT', 'SWARM_INVALID_PATH',
                 'SWARM_MYSQL_TRANSACTION_REQUIRED', 'SWARM_PARTICIPANT_DENIED',
                 'SWARM_PARTICIPANT_SCOPE_MISMATCH', 'SWARM_PATH_OVERLAP',
-                'SWARM_PROJECT_SCOPE_MISMATCH', 'SWARM_RUN_CONFLICT', 'SWARM_RUN_NOT_FOUND',
-                'SWARM_TASK_ACCESS_DENIED',
+                'SWARM_PROJECT_SCOPE_MISMATCH', 'SWARM_RUN_CONFLICT', 'SWARM_RUN_NOT_ACTIVE',
+                'SWARM_RUN_NOT_FOUND', 'SWARM_TASK_ACCESS_DENIED',
             ];
             return ['error' => in_array($code, $safeCodes, true) ? $code : 'SWARM_STORAGE_UNAVAILABLE'];
         } catch (\Throwable) {
             return ['error' => 'SWARM_STORAGE_UNAVAILABLE'];
         }
+    }
+
+    private function crmAgentQueue(array $arguments): array
+    {
+        $action = (string)($arguments['action'] ?? '');
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'QUEUE_ACCESS_DENIED'];
+        }
+        $filters = $this->pick($arguments, ['project_public_id', 'status', 'tags']);
+        try {
+            $service = new \Api\System\Library\Service\AgentQueueService($this->pdo());
+            if ($action === 'peek') {
+                $limit = max(1, min(50, (int)($arguments['limit'] ?? 10)));
+                return ['tasks' => $service->peek($organizationId, $filters, $limit)];
+            }
+            if ($action === 'claim_next') {
+                $agentId = trim((string)($arguments['agent_id'] ?? ''));
+                $runId = trim((string)($arguments['run_id'] ?? ''));
+                $ttl = (int)($arguments['ttl_seconds'] ?? \Api\System\Library\Service\AgentQueueService::DEFAULT_TTL_SECONDS);
+                return $service->claimNext($organizationId, $actorId, $agentId, $runId, $filters, $ttl);
+            }
+            if ($action === 'release_and_requeue') {
+                $taskId = trim((string)($arguments['task_public_id'] ?? ''));
+                $lease = $arguments['lease_context'] ?? null;
+                if (!is_array($lease) || array_is_list($lease)) {
+                    return ['error' => 'QUEUE_INVALID_LEASE_CONTEXT'];
+                }
+                $requeue = !array_key_exists('requeue', $arguments) || (bool)$arguments['requeue'];
+                return $service->releaseAndRequeue($organizationId, $actorId, $taskId, $lease, $requeue);
+            }
+            return ['error' => 'QUEUE_INVALID_ACTION'];
+        } catch (\Throwable) {
+            return ['error' => 'QUEUE_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmAgentHandoff(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'HANDOFF_ACCESS_DENIED'];
+        }
+        try {
+            $handler = new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo());
+            return $handler->handleHandoff($organizationId, $actorId, $arguments);
+        } catch (\Throwable) {
+            return ['error' => 'HANDOFF_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmBatch(array $arguments): array
+    {
+        $calls = $arguments['calls'] ?? null;
+        if (!is_array($calls) || !array_is_list($calls) || $calls === [] || count($calls) > 10) {
+            return ['error' => 'BATCH_INVALID_ARGUMENT'];
+        }
+        $concurrency = new \Api\System\Library\Service\McpConcurrencyService($this->pdo());
+        $startedAt = microtime(true);
+        $budgetSeconds = 5.0;
+        $results = [];
+        foreach ($calls as $idx => $call) {
+            if ((microtime(true) - $startedAt) >= $budgetSeconds) {
+                $results[] = [
+                    'id' => is_array($call) ? (string)($call['id'] ?? (string)$idx) : (string)$idx,
+                    'ok' => false,
+                    'error' => 'BATCH_TIME_BUDGET_EXCEEDED',
+                ];
+                break;
+            }
+            $id = is_array($call) ? (string)($call['id'] ?? (string)$idx) : (string)$idx;
+            $name = is_array($call) ? trim((string)($call['name'] ?? '')) : '';
+            $subArgs = is_array($call) && is_array($call['arguments'] ?? null) ? $call['arguments'] : [];
+            if ($name === '' || $name === 'crm_batch' || !$concurrency->isReadOnlyTool($name)) {
+                $results[] = ['id' => $id, 'name' => $name, 'ok' => false, 'error' => 'BATCH_READ_ONLY_ALLOWED'];
+                continue;
+            }
+            $subResult = $this->callToolInner(['name' => $name, 'arguments' => $subArgs]);
+            $isError = !empty($subResult['isError']);
+            $results[] = [
+                'id' => $id,
+                'name' => $name,
+                'ok' => !$isError,
+                'result' => $subResult['structuredContent'] ?? $subResult,
+            ];
+        }
+        return ['results' => $results, 'count' => count($results)];
     }
 
     private function crmAgentJournal(array $arguments): array

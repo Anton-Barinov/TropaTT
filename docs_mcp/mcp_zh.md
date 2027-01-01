@@ -1177,6 +1177,9 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_agent_journal` | 在任务内部评论中记录工作。调用 `append` 前保存 `event_id`，响应丢失时用 `get` 核对。 | all: task.manage | data change |
 | `crm_agent_lease` | 原子获取任务租约。仅 root 可获取全局资源租约。申请前生成由 64 个十六进制字符组成的私密令牌，服务器不会返回该令牌。 | all: task.manage | data change |
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
+| `crm_agent_queue` | Dependency-aware pull queue for multi-agent swarms: `claim_next`, `peek`, and `release_and_requeue`. | all: task.manage | none |
+| `crm_agent_handoff` | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. | all: task.manage | none |
+| `crm_batch` | Execute up to 10 read-only MCP tool calls in one HTTP request within a 5s budget under per-call RBAC. | self | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_clear_idea_ai_debug_log` | Delete the stored AI iteration log for an idea. | any: ai.admin | none |
 | `crm_clear_idea_ai_interview` | Delete every interview question, answer and AI iteration generated for an idea. | any: idea.manage | none |

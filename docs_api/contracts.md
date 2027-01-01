@@ -1233,3 +1233,4 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `POST /api/v1/rates/lock` | RateController::lock | finance.rate.manage | — | ab09920c192af5d1476b908f |
 | `POST /api/v1/rates/unlock` | RateController::unlock | finance.rate.manage | — | a217415a55ecd7e630cb2fd7 |
 | `GET /api/v1/rates/locks` | RateController::listLocks | finance.rate.manage | — | acd0818fff9932d96fb4284e |
+| `GET /api/v1/swarm/{run_id}/sync` | SwarmSyncController::sync | task.manage | — | 4843d595f6026d12e0d8ba29 |

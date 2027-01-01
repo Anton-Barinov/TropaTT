@@ -1,0 +1,165 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use PDO;
+use Throwable;
+
+/**
+ * Atomic handoff contract between agents (`qa`, `reviewer`, `devops`, etc.).
+ * In a single transaction: stores the handoff card, releases active leases
+ * and path claims for the task, and optionally moves the task to `review`.
+ */
+final class AgentHandoffService
+{
+    private const ALLOWED_ROLES = ['developer', 'qa', 'reviewer', 'devops', 'coordinator', 'analyst'];
+
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function create(int $organizationId, int $actorId, array $input): array
+    {
+        $taskPublicId = trim((string)($input['task_public_id'] ?? ''));
+        $fromAgent = trim((string)($input['from_agent'] ?? ''));
+        $targetRole = strtolower(trim((string)($input['target_role'] ?? '')));
+        $summary = trim((string)($input['summary'] ?? ''));
+
+        if ($organizationId < 1 || $actorId < 1
+            || !preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $taskPublicId)
+            || !preg_match('/\A[A-Za-z0-9._-]{1,96}\z/D', $fromAgent)
+            || !in_array($targetRole, self::ALLOWED_ROLES, true)
+            || $summary === '' || strlen($summary) > 16000) {
+            return ['error' => 'HANDOFF_INVALID_ARGUMENT'];
+        }
+
+        $gitBranch = isset($input['git_branch']) && is_string($input['git_branch']) ? mb_substr(trim($input['git_branch']), 0, 128) : null;
+        $commitSha = isset($input['commit_sha']) && is_string($input['commit_sha']) ? strtolower(trim($input['commit_sha'])) : null;
+        if ($commitSha !== null && $commitSha !== '' && !preg_match('/\A[a-f0-9]{7,64}\z/D', $commitSha)) {
+            return ['error' => 'HANDOFF_INVALID_ARGUMENT'];
+        }
+        $changedFiles = $this->normalizeStringList($input['changed_files'] ?? []);
+        $verification = $this->normalizeStringList($input['verification_commands'] ?? []);
+        $openQuestions = $this->normalizeStringList($input['open_questions'] ?? []);
+
+        $publicId = 'hnd_' . bin2hex(random_bytes(10));
+        $now = gmdate('Y-m-d H:i:s');
+        $ownTx = !$this->pdo->inTransaction();
+
+        try {
+            if ($ownTx) {
+                $this->pdo->beginTransaction();
+            }
+            $taskStmt = $this->pdo->prepare('SELECT id FROM tasks WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL LIMIT 1');
+            $taskStmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+            $taskId = $taskStmt->fetchColumn();
+            if ($taskId === false) {
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['error' => 'HANDOFF_TASK_NOT_FOUND'];
+            }
+
+            $this->pdo->prepare(
+                'INSERT INTO agent_handoffs
+                    (public_id, organization_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_by_user_id, created_at)
+                 VALUES (:pid, :org, :task, :from_agent, :target_role, :summary, :branch, :sha, :files, :cmds, :questions, :actor, :created)'
+            )->execute([
+                'pid' => $publicId,
+                'org' => $organizationId,
+                'task' => $taskPublicId,
+                'from_agent' => $fromAgent,
+                'target_role' => $targetRole,
+                'summary' => $summary,
+                'branch' => $gitBranch,
+                'sha' => $commitSha,
+                'files' => json_encode($changedFiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'cmds' => json_encode($verification, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'questions' => json_encode($openQuestions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'actor' => $actorId,
+                'created' => $now,
+            ]);
+
+            // Release active lease and path claims atomically.
+            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res')
+                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId]);
+            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task')
+                ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+
+            // Move task status to `review` if that status exists.
+            $reviewStmt = $this->pdo->prepare("SELECT id FROM statuses WHERE code = 'review' LIMIT 1");
+            $reviewStmt->execute();
+            $reviewStatusId = $reviewStmt->fetchColumn();
+            if ($reviewStatusId !== false) {
+                $this->pdo->prepare('UPDATE tasks SET status_id = :sid, assignee_user_id = NULL WHERE id = :tid')
+                    ->execute(['sid' => (int)$reviewStatusId, 'tid' => (int)$taskId]);
+            }
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return [
+                'ok' => true,
+                'handoff' => [
+                    'public_id' => $publicId,
+                    'task_public_id' => $taskPublicId,
+                    'from_agent' => $fromAgent,
+                    'target_role' => $targetRole,
+                    'summary' => $summary,
+                    'git_branch' => $gitBranch,
+                    'commit_sha' => $commitSha,
+                    'changed_files' => $changedFiles,
+                    'verification_commands' => $verification,
+                    'open_questions' => $openQuestions,
+                    'created_at' => $now,
+                ],
+            ];
+        } catch (Throwable) {
+            try {
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            } catch (Throwable) {
+            }
+            return ['error' => 'HANDOFF_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listForTask(int $organizationId, string $taskPublicId, int $limit = 20): array
+    {
+        $limit = max(1, min(100, $limit));
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT public_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_at
+                 FROM agent_handoffs
+                 WHERE organization_id = :org AND task_public_id = :task
+                 ORDER BY id DESC
+                 LIMIT ' . $limit
+            );
+            $stmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /** @return list<string> */
+    private function normalizeStringList(mixed $items): array
+    {
+        if (!is_array($items)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_slice($items, 0, 100) as $item) {
+            if (is_string($item) && trim($item) !== '') {
+                $out[] = mb_substr(trim($item), 0, 512);
+            }
+        }
+        return $out;
+    }
+}
