@@ -215,13 +215,13 @@ final class AgentPipelineCapabilityService
             return self::$cachedCoreVersion;
         }
         try {
-            $root = $apiRoot !== '' ? $apiRoot : dirname(__DIR__, 3);
+            $root = $apiRoot !== '' ? $apiRoot : dirname(__DIR__, 4);
             $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
             $runtime = (new \Api\System\Library\Update\CoreVersion(
                 (string)($updateConfig['storage_dir'] ?? ''),
                 $root
             ))->current();
-            $ver = trim((string)($runtime['version'] ?? ''));
+            $ver = trim((string)($runtime['core_version'] ?? ($runtime['version'] ?? '')));
             if ($apiRoot === '') {
                 self::$cachedCoreVersion = $ver;
             }
