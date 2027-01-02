@@ -23,6 +23,7 @@ final class AgentQueueService
     private ?bool $hasNeedsHumanTriage = null;
     private ?bool $hasReassignmentCount = null;
     private ?bool $hasTaskDependencies = null;
+    private ?bool $hasTaskArchivedAt = null;
     private ?bool $skipLockedSupported = null;
 
     public function __construct(private readonly PDO $pdo) {}
@@ -83,7 +84,7 @@ final class AgentQueueService
                 if (!$useSkipLocked) {
                     $upd = $this->pdo->prepare(
                         'UPDATE tasks SET row_version = COALESCE(row_version, 1) + 1
-                         WHERE id = :id AND organization_id = :org AND COALESCE(row_version, 1) = :ver AND deleted_at IS NULL'
+                         WHERE id = :id AND organization_id = :org AND COALESCE(row_version, 1) = :ver AND deleted_at IS NULL AND assignee_user_id IS NULL'
                     );
                     $upd->bindValue(':id', $taskId, PDO::PARAM_INT);
                     $upd->bindValue(':org', $organizationId, PDO::PARAM_INT);
@@ -266,7 +267,12 @@ final class AgentQueueService
         $where = [
             't.organization_id = :org',
             't.deleted_at IS NULL',
+            't.assignee_user_id IS NULL',
+            'COALESCE(cs.is_closed, 0) = 0',
         ];
+        if ($this->hasTaskArchivedAtColumn()) {
+            $where[] = 't.archived_at IS NULL';
+        }
         if ($this->hasNeedsHumanTriageColumn()) {
             $where[] = 'COALESCE(t.needs_human_triage, 0) = 0';
         }
@@ -352,6 +358,7 @@ final class AgentQueueService
                 FROM tasks t
                 LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id AND p.deleted_at IS NULL
                 LEFT JOIN priorities pr ON pr.code = t.priority_code
+                LEFT JOIN statuses cs ON cs.code = t.status_code AND (cs.organization_id = t.organization_id OR cs.organization_id IS NULL)
                 WHERE ' . implode(' AND ', $where) . '
                 ORDER BY COALESCE(pr.weight, 0) DESC, t.id ASC
                 LIMIT ' . (int)$limit;
@@ -379,6 +386,14 @@ final class AgentQueueService
             return $this->hasReassignmentCount;
         }
         return $this->hasReassignmentCount = $this->hasTaskColumn('agent_reassignment_count');
+    }
+
+    private function hasTaskArchivedAtColumn(): bool
+    {
+        if ($this->hasTaskArchivedAt !== null) {
+            return $this->hasTaskArchivedAt;
+        }
+        return $this->hasTaskArchivedAt = $this->hasTaskColumn('archived_at');
     }
 
     private function hasTaskColumn(string $column): bool

@@ -155,11 +155,12 @@ final class AgentLeaseService
                     throw new RuntimeException('LEASE_OWNERSHIP_LOST');
                 }
                 $nextGeneration = $generation;
-                $expiry = $action === 'release' ? $now : $now + $ttl;
+                $expiry = $action === 'release' ? 0 : $now + $ttl;
+                $heartbeat = $action === 'release' ? 0 : $now;
             }
             $statement = $this->pdo->prepare('UPDATE agent_leases SET owner_user_id = :actor, agent_id = :agent, run_id = :run, token_hash = :token, generation = :generation, expires_at = :expires, heartbeat_at = :heartbeat WHERE organization_id = :organization AND resource_key = :resource');
             $statement->execute(['actor' => $actorId, 'agent' => $agentId, 'run' => $runId, 'token' => $hash,
-                'generation' => $nextGeneration, 'expires' => $expiry, 'heartbeat' => $now,
+                'generation' => $nextGeneration, 'expires' => $expiry, 'heartbeat' => $heartbeat ?? $now,
                 'organization' => $organizationId, 'resource' => $resource]);
             if ($action === 'claim') {
                 $statement = $this->pdo->prepare('INSERT INTO agent_lease_runs (organization_id, resource_key, owner_user_id, agent_id, run_id, generation, claimed_at) VALUES (:organization, :resource, :actor, :agent, :run, :generation, :claimed)');

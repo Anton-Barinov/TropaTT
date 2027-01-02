@@ -117,13 +117,17 @@ final class AgentSwarmWatchdogService
                     }
                 }
 
-                // Increment reassignment_count and agent_reassignment_count: <= 2 requeue, > 2 mark needs_human_triage.
+                // Increment reassignment_count and agent_reassignment_count only on open tasks.
                 $taskStmt = $this->pdo->prepare(
-                    'SELECT id, COALESCE(reassignment_count, 0) AS rc FROM tasks WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL LIMIT 1'
+                    'SELECT t.id, COALESCE(t.reassignment_count, 0) AS rc, COALESCE(st.is_closed, 0) AS is_closed
+                     FROM tasks t
+                     LEFT JOIN statuses st ON st.code = t.status_code AND (st.organization_id = t.organization_id OR st.organization_id IS NULL)
+                     WHERE t.organization_id = :org AND t.public_id = :task AND t.deleted_at IS NULL
+                     LIMIT 1'
                 );
                 $taskStmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
                 $taskRow = $taskStmt->fetch(PDO::FETCH_ASSOC);
-                if (is_array($taskRow)) {
+                if (is_array($taskRow) && (int)($taskRow['is_closed'] ?? 0) === 0) {
                     $nextCount = (int)$taskRow['rc'] + 1;
                     $hasAgentRc = $this->hasAgentReassignmentCountColumn();
                     $agentRcClause = $hasAgentRc ? ', agent_reassignment_count = :arc' : '';
