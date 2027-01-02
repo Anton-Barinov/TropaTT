@@ -6972,9 +6972,9 @@ $tools[] = $this->tool(
             'crm_agent_queue' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentQueue($arguments))),
             'crm_agent_handoff' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentHandoff($arguments))),
             'crm_agent_whoami' => $this->toolResult($this->crmAgentWhoami()),
-            'crm_context_pack' => $this->withAnyPermission(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
+            'crm_context_pack' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
             'crm_discover_tools' => $this->toolResult($this->crmDiscoverTools($arguments)),
-            'crm_whats_changed' => $this->withAnyPermission(['task.manage', 'task.view', 'project.manage', 'project.view'], fn() => $this->toolResult($this->crmWhatsChanged($arguments))),
+            'crm_whats_changed' => $this->withPermissionAny(['task.manage', 'task.view', 'project.manage', 'project.view'], fn() => $this->toolResult($this->crmWhatsChanged($arguments))),
             'crm_batch' => $this->toolResult($this->crmBatch($arguments)),
             'crm_agent_bundle' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentBundle($arguments))),
             'crm_agent_lease' => $this->toolResult($this->crmAgentLease($arguments)),
@@ -9919,7 +9919,7 @@ $tools[] = $this->tool(
         if ($action === 'self_check') {
             $auth = $this->user();
             $actor = is_array($auth['user'] ?? null) ? $auth['user'] : [];
-            $isAdmin = !empty($actor['is_root']) || $this->actorHasPermission($actor, 'settings.manage') || $this->actorHasPermission($actor, 'swarm.coordinate');
+            $isAdmin = !empty($actor['is_root']) || $this->can('settings.manage') || $this->can('swarm.coordinate');
             if (!$isAdmin) {
                 return ['error' => 'CAPABILITY_ACCESS_DENIED'];
             }
@@ -9996,8 +9996,8 @@ $tools[] = $this->tool(
             return ['error' => 'SWARM_ACCESS_DENIED'];
         }
         $hasCoordinatePermission = !empty($actor['is_root'])
-            || $this->actorHasPermission($actor, 'swarm.coordinate')
-            || $this->actorHasPermission($actor, 'settings.manage');
+            || $this->can('swarm.coordinate')
+            || $this->can('settings.manage');
 
         $inputKeys = match ($action) {
             'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'participants'],
@@ -10160,14 +10160,14 @@ $tools[] = $this->tool(
             }
             if (($meta['mode'] ?? 'all') === 'any') {
                 foreach ($perms as $p) {
-                    if ($this->actorHasPermission($actor, (string)$p)) {
+                    if ($this->can((string)$p)) {
                         return true;
                     }
                 }
                 return false;
             }
             foreach ($perms as $p) {
-                if (!$this->actorHasPermission($actor, (string)$p)) {
+                if (!$this->can((string)$p)) {
                     return false;
                 }
             }
