@@ -38,6 +38,15 @@ return [
             'crm_context_pack', 'crm_discover_tools', 'crm_whats_changed', 'crm_agent_whoami',
         ],
     ],
+    'worker' => [
+        'title' => 'Swarm worker',
+        'description' => 'Minimal profile for parallel swarm worker agents to minimize context token overhead.',
+        'tools' => [
+            'crm_agent_whoami', 'crm_agent_queue', 'crm_agent_lease', 'crm_context_pack',
+            'crm_agent_swarm', 'crm_agent_handoff', 'crm_add_task_comment', 'crm_update_task',
+            'crm_project_lesson', 'crm_discover_tools',
+        ],
+    ],
     'core' => [
         'title' => 'Core',
         'description' => 'Default profile: mega-tools (consolidated intent-based) for tasks, projects, people, CRM records, time, knowledge, AI, admin, plus profile, search, dashboard, notifications and the full spec-driven development workflow (specifications, change proposals, requirement deltas and tasks).',

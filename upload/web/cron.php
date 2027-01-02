@@ -518,6 +518,62 @@ try {
     \Api\System\Library\Support\AppLog::error('[Cron] Runtime GC failed: ' . $e->getMessage());
 }
 
+// Bounded hourly compaction of stale swarm heartbeat events (> 24h old),
+// keeping the latest heartbeat per (organization_id, swarm_run_id, agent_id).
+$swarmEventsCompacted = 0;
+if (!$cronHasBudget(2.0)) {
+    $cronSkippedBudget[] = 'swarm_event_compact';
+} else {
+    try {
+        $compactNow = time();
+        $lastCompactStmt = $pdo->query("SELECT value FROM settings WHERE scope = 'system' AND name = 'cron.last_swarm_compact_at' LIMIT 1");
+        $lastCompactRaw = $lastCompactStmt ? (string)$lastCompactStmt->fetchColumn() : '';
+        $lastCompactMeta = $lastCompactRaw !== '' ? json_decode($lastCompactRaw, true) : null;
+        $lastCompactTs = is_array($lastCompactMeta) ? (int)($lastCompactMeta['ts_utc'] ?? 0) : 0;
+        if (($compactNow - $lastCompactTs) >= 3600) {
+            $cutoffDt = gmdate('Y-m-d H:i:s', $compactNow - 86400);
+            if ($driver === 'mysql') {
+                $staleIdsStmt = $pdo->prepare(
+                    "SELECT e.id
+                     FROM agent_swarm_events e
+                     INNER JOIN (
+                         SELECT organization_id, swarm_run_id, agent_id, MAX(id) AS keep_id
+                         FROM agent_swarm_events
+                         WHERE event_kind = 'heartbeat'
+                         GROUP BY organization_id, swarm_run_id, agent_id
+                     ) latest
+                       ON latest.organization_id = e.organization_id
+                      AND latest.swarm_run_id = e.swarm_run_id
+                      AND latest.agent_id = e.agent_id
+                     WHERE e.event_kind = 'heartbeat'
+                       AND e.id < latest.keep_id
+                       AND e.created_at < :cutoff
+                     ORDER BY e.id ASC
+                     LIMIT 200"
+                );
+                $staleIdsStmt->execute(['cutoff' => $cutoffDt]);
+                $staleIds = array_map('intval', $staleIdsStmt->fetchAll(\PDO::FETCH_COLUMN));
+                if ($staleIds !== []) {
+                    $ph = implode(',', array_fill(0, count($staleIds), '?'));
+                    $delStmt = $pdo->prepare("DELETE FROM agent_swarm_events WHERE id IN ($ph)");
+                    $delStmt->execute($staleIds);
+                    $swarmEventsCompacted = $delStmt->rowCount();
+                }
+            }
+            $stampNow = gmdate('Y-m-d H:i:s', $compactNow);
+            $stampVal = json_encode(['ts' => $stampNow, 'ts_utc' => $compactNow], JSON_UNESCAPED_SLASHES);
+            $upd = $pdo->prepare("UPDATE settings SET value = :value, updated_at = :now WHERE scope = 'system' AND name = 'cron.last_swarm_compact_at'");
+            $upd->execute(['value' => $stampVal, 'now' => $stampNow]);
+            if ($upd->rowCount() === 0) {
+                $ins = $pdo->prepare("INSERT INTO settings (public_id, scope, name, value, created_at, updated_at) VALUES (:pid, 'system', 'cron.last_swarm_compact_at', :value, :created_at, :updated_at)");
+                $ins->execute(['pid' => 'set_' . bin2hex(random_bytes(12)), 'value' => $stampVal, 'created_at' => $stampNow, 'updated_at' => $stampNow]);
+            }
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] Swarm heartbeat compaction failed: ' . $e->getMessage());
+    }
+}
+
 $response = [
     'ok' => true,
     'processed' => $result['processed'],
@@ -540,6 +596,7 @@ $response = [
     'web_workers' => $webWorkersSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
     'runtime_gc_pruned' => $runtimeGcPruned,
+    'swarm_events_compacted' => $swarmEventsCompacted,
     'skipped_budget' => $cronSkippedBudget,
     'elapsed_ms' => (int)round((microtime(true) - $cronStartedAt) * 1000),
     'generated_at' => gmdate('c'),

@@ -6123,8 +6123,21 @@ $tools[] = $this->tool(
                 $concurrency->release($leases);
             }
         }
+        $toolName = (string)($params['name'] ?? '');
         $toolArguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
-        $validated = $this->validateToolOutputContract((string)($params['name'] ?? ''), $toolArguments, $result);
+        if (isset($result['structuredContent']) && is_array($result['structuredContent'])) {
+            $skipKeys = in_array($toolName, ['crm_create_api_client', 'crm_issue_api_client_key', 'crm_admin'], true)
+                ? ['plain_key']
+                : [];
+            $redacted = \Api\System\Library\Service\SecretOutputRedactor::redactValue($result['structuredContent'], $skipKeys);
+            if ($redacted !== $result['structuredContent']) {
+                $result['structuredContent'] = $redacted;
+                if (isset($result['content'][0]['type']) && $result['content'][0]['type'] === 'text') {
+                    $result['content'][0]['text'] = json_encode($redacted, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+                }
+            }
+        }
+        $validated = $this->validateToolOutputContract($toolName, $toolArguments, $result);
         if (isset($validated['structuredContent']) && is_array($validated['structuredContent'])) {
             $meter = (new \Api\System\Library\Service\McpResponseBudgetService())->meter($validated['structuredContent']);
             if ($meter['compact_hint'] !== null) {

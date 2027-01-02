@@ -503,6 +503,12 @@ final class AgentSwarmCoordinationService
                 $this->pdo->commit();
                 return ['event' => $this->publicEvent($old), 'replayed' => true];
             }
+            if ($usage !== null) {
+                $budgetCheck = (new AgentFinopsService($this->pdo))->checkBudget($organizationId, $runId);
+                if (!empty($budgetCheck['exhausted']) && ($budgetCheck['reason'] ?? '') === 'BUDGET_LIMIT_EXCEEDED') {
+                    throw new RuntimeException('SWARM_BUDGET_EXHAUSTED');
+                }
+            }
             $this->exec('INSERT INTO agent_swarm_events (organization_id,swarm_run_id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,body,payload_hash,created_at) VALUES (:org,:run,:event,:operation,:kind,:stage,:actor,:agent,:task,:lease_run,:generation,:body,:hash,UTC_TIMESTAMP())', ['org' => $organizationId, 'run' => $runId, 'event' => $eventId, 'operation' => $operation, 'kind' => $kind, 'stage' => $stage, 'actor' => $actorId, 'agent' => $agent, 'task' => $task, 'lease_run' => $lease['run_id'], 'generation' => $lease['generation'], 'body' => $body, 'hash' => $hash]);
             $id = (int)$this->pdo->lastInsertId();
             $row = $this->one('SELECT * FROM agent_swarm_events WHERE id=:id', ['id' => $id]);
