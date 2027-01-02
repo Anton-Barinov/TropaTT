@@ -16,6 +16,7 @@ return [
     'crm_agent_snapshot' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_blackboard' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_decision' => ['mode' => 'all', 'permissions' => ['task.manage']],
+    'crm_agent_plan' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_agent_whoami' => ['mode' => 'self', 'permissions' => []],
     'crm_context_pack' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_discover_tools' => ['mode' => 'self', 'permissions' => []],

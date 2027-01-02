@@ -9,6 +9,8 @@ use Api\System\Library\Service\AgentQueueService;
 use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentStateSnapshotService;
 use Api\System\Library\Service\SwarmDecisionService;
+use Api\System\Library\Service\SwarmParallelismPlannerService;
+use Api\System\Library\Service\SwarmSemanticConflictService;
 use PDO;
 
 /**
@@ -127,6 +129,29 @@ final class SwarmHandler
             );
         }
         return ['error' => 'DECISION_INVALID_ACTION'];
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    public function handlePlan(array $arguments): array
+    {
+        $action = (string)($arguments['action'] ?? '');
+        if ($action === 'estimate_parallelism') {
+            $branches = is_array($arguments['branches'] ?? null) ? $arguments['branches'] : [];
+            $maxSlots = max(1, min(32, (int)($arguments['max_slots'] ?? 1)));
+            $budgetUsd = isset($arguments['budget_usd']) && (is_int($arguments['budget_usd']) || is_float($arguments['budget_usd']))
+                ? (float)$arguments['budget_usd']
+                : null;
+            return (new SwarmParallelismPlannerService())->estimate($branches, $maxSlots, $budgetUsd);
+        }
+        if ($action === 'check_patch_conflicts') {
+            $baseState = is_array($arguments['base_state'] ?? null) ? $arguments['base_state'] : [];
+            $patches = is_array($arguments['patches'] ?? null) ? $arguments['patches'] : [];
+            $baseVersion = isset($arguments['base_version']) && (is_int($arguments['base_version']) || is_string($arguments['base_version']))
+                ? $arguments['base_version']
+                : null;
+            return (new SwarmSemanticConflictService())->check($baseState, $patches, $baseVersion);
+        }
+        return ['error' => 'PLAN_INVALID_ACTION'];
     }
 
     /** @param array<string,mixed> $filters @return array<string,mixed> */
