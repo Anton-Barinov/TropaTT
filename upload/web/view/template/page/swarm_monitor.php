@@ -72,6 +72,14 @@
         </div>
       </div>
 
+      <div class="card border mb-3 d-none" id="swarmRunDetailCard">
+        <div class="card-header bg-transparent d-flex align-items-center justify-content-between gap-2">
+          <span class="fw-semibold" id="swarmRunDetailTitle" data-i18n="swarm.monitor.run_detail_heading">Run details</span>
+          <button type="button" class="btn-close" id="swarmRunDetailCloseBtn" aria-label="<?= htmlspecialchars($t('common.close', 'Close'), ENT_QUOTES, 'UTF-8') ?>"></button>
+        </div>
+        <div class="card-body small" id="swarmRunDetailBody"></div>
+      </div>
+
       <div class="row g-3">
         <div class="col-12 col-lg-6">
           <div class="card border h-100">

@@ -9,6 +9,7 @@ use Api\System\Library\Service\AgentAntiLoopService;
 use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentSwarmCoordinationService;
 use Api\System\Library\Service\LegacyUnscopedDataAuditService;
+use Api\System\Library\Service\SecretOutputRedactor;
 use Api\System\Library\Service\SwarmDecisionService;
 use Api\System\Library\Support\AppLog;
 use PDO;
@@ -64,6 +65,77 @@ final class SwarmMonitorController extends BaseController
             'triage_blocked_count' => $triageCount,
             'legacy_unscoped_audit' => $legacyAudit,
         ]);
+    }
+
+    public function runDetail(array $params = []): JsonResponse
+    {
+        $actor = $this->resolveInternalActor();
+        if ($actor === null) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $runId = trim((string)($params['run_id'] ?? ''));
+        if (!preg_match('/\A[a-f0-9]{32}\z/D', $runId)) {
+            return $this->error('SWARM_INVALID_ARGUMENT', $this->t('swarm/messages.invalid_argument'), 400);
+        }
+        $orgId = (int)$actor['organization_id'];
+        $pdo = $this->container->get('db.pdo');
+        try {
+            $runStmt = $pdo->prepare(
+                'SELECT swarm_run_id, parent_task_public_id, project_public_id, repo_scope, status, base_sha,
+                        cost_usd, budget_limit_usd, summary, created_at, finished_at
+                 FROM agent_swarm_runs
+                 WHERE organization_id = :org AND swarm_run_id = :run
+                 LIMIT 1'
+            );
+            $runStmt->execute(['org' => $orgId, 'run' => $runId]);
+            $run = $runStmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($run)) {
+                return $this->error('SWARM_RUN_NOT_FOUND', $this->t('swarm/messages.run_not_found'), 404);
+            }
+
+            $participantsStmt = $pdo->prepare(
+                'SELECT task_public_id, agent_id, created_at
+                 FROM agent_swarm_participants
+                 WHERE organization_id = :org AND swarm_run_id = :run
+                 ORDER BY task_public_id ASC
+                 LIMIT 50'
+            );
+            $participantsStmt->execute(['org' => $orgId, 'run' => $runId]);
+            $participants = $participantsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $claimsStmt = $pdo->prepare(
+                'SELECT normalized_path, task_public_id, agent_id, lease_generation, created_at
+                 FROM agent_source_path_claims
+                 WHERE organization_id = :org AND swarm_run_id = :run
+                 ORDER BY normalized_path ASC
+                 LIMIT 50'
+            );
+            $claimsStmt->execute(['org' => $orgId, 'run' => $runId]);
+            $claims = $claimsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $eventsStmt = $pdo->prepare(
+                'SELECT id, event_id, event_kind, stage, agent_id, task_public_id, body, created_at
+                 FROM agent_swarm_events
+                 WHERE organization_id = :org AND swarm_run_id = :run
+                 ORDER BY id DESC
+                 LIMIT 20'
+            );
+            $eventsStmt->execute(['org' => $orgId, 'run' => $runId]);
+            $events = array_map(static function (array $ev): array {
+                $ev['body'] = SecretOutputRedactor::redactString(mb_substr((string)($ev['body'] ?? ''), 0, 500));
+                return $ev;
+            }, $eventsStmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
+
+            return $this->success('SWARM_RUN_DETAIL', $this->t('swarm/messages.sync_ok'), [
+                'run' => SecretOutputRedactor::redactValue($run),
+                'participants' => $participants,
+                'path_claims' => $claims,
+                'recent_events' => $events,
+            ]);
+        } catch (Throwable $e) {
+            AppLog::error('[SwarmMonitor] Failed to load run detail: ' . $e->getMessage());
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', $this->t('swarm/messages.storage_unavailable'), 503);
+        }
     }
 
     public function cancelRun(array $params = []): JsonResponse

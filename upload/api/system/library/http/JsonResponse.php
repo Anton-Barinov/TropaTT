@@ -219,6 +219,23 @@ final class JsonResponse
             // Advisory only: a missing Link header must not fail the request.
         }
 
-        echo json_encode($this->payload(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $encoded = (string)json_encode($this->payload(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $acceptEncoding = strtolower((string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''));
+        $zlibActive = in_array(strtolower((string)ini_get('zlib.output_compression')), ['1', 'on', 'true'], true);
+        if (strlen($encoded) >= 4096
+            && !$zlibActive
+            && !isset($this->extraHeaders['Content-Encoding'])
+            && str_contains($acceptEncoding, 'gzip')
+            && function_exists('gzencode')) {
+            $gz = @gzencode($encoded, 5);
+            if (is_string($gz) && strlen($gz) < strlen($encoded)) {
+                header('Content-Encoding: gzip');
+                header('Vary: Accept-Encoding');
+                header('Content-Length: ' . strlen($gz));
+                echo $gz;
+                return;
+            }
+        }
+        echo $encoded;
     }
 }
