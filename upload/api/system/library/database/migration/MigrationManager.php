@@ -179,6 +179,7 @@ final class MigrationManager
             new SwarmFinalPolishMigration(),
             new SwarmPerformanceIndexesMigration(),
             new AuthHotPathIndexesMigration(),
+            new CoreHotPathIndexesMigration(),
         ];
     }
 
