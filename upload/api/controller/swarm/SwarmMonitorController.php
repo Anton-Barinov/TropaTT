@@ -81,8 +81,12 @@ final class SwarmMonitorController extends BaseController
                 'Cancelled via Swarm Monitor Kill Switch.'
             );
             return $this->success('SWARM_RUN_CANCELLED', $this->t('swarm/messages.sync_ok'), $res);
-        } catch (Throwable) {
-            return $this->error('SWARM_RUN_NOT_FOUND', $this->t('swarm/messages.run_not_found'), 404);
+        } catch (Throwable $e) {
+            if ($e->getMessage() === 'SWARM_RUN_NOT_FOUND') {
+                return $this->error('SWARM_RUN_NOT_FOUND', $this->t('swarm/messages.run_not_found'), 404);
+            }
+            AppLog::error('[SwarmMonitor] Failed to cancel run: ' . $e->getMessage());
+            return $this->error('SWARM_STORAGE_UNAVAILABLE', $this->t('swarm/messages.storage_unavailable'), 503);
         }
     }
 
@@ -139,21 +143,14 @@ final class SwarmMonitorController extends BaseController
             return false;
         }
         $rawUser = $auth['user'];
+        if (!empty($rawUser['scope_restricted'])) {
+            return false;
+        }
         if (!empty($rawUser['is_root'])) {
             return true;
         }
         $actor = $this->organizationScopedActor($rawUser);
-        if (!empty($actor['is_root'])) {
-            return true;
-        }
-        $roles = is_array($actor['roles'] ?? null) ? $actor['roles'] : [];
-        foreach ($roles as $role) {
-            $name = is_array($role) ? ($role['code'] ?? $role['name'] ?? '') : (string)$role;
-            if (strtolower(trim((string)$name)) === 'root') {
-                return true;
-            }
-        }
-        return false;
+        return !empty($actor['is_root']) && empty($actor['scope_restricted']);
     }
 
     /** @return array<string,mixed>|null */
