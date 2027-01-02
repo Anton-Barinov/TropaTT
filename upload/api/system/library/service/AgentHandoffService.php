@@ -117,6 +117,30 @@ final class AgentHandoffService
             $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor AND agent_id = :agent')
                 ->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId, 'agent' => $fromAgent]);
 
+            // Bump swarm_watermarks for every run containing this task so old ETags invalidate (A09).
+            try {
+                $rStmt = $this->pdo->prepare('SELECT swarm_run_id FROM agent_swarm_participants WHERE organization_id = :org AND task_public_id = :task');
+                $rStmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+                $runIds = $rStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+                $nowExpr = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+                foreach ($runIds as $srunId) {
+                    if ($driver === 'sqlite') {
+                        $this->pdo->prepare(
+                            "INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                             VALUES (:org, :run, 0, 1, {$nowExpr})
+                             ON CONFLICT(organization_id, swarm_run_id) DO UPDATE SET state_version = state_version + 1, updated_at = {$nowExpr}"
+                        )->execute(['org' => $organizationId, 'run' => (string)$srunId]);
+                    } else {
+                        $this->pdo->prepare(
+                            "INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                             VALUES (:org, :run, 0, 1, {$nowExpr})
+                             ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = {$nowExpr}"
+                        )->execute(['org' => $organizationId, 'run' => (string)$srunId]);
+                    }
+                }
+            } catch (Throwable) {
+            }
+
             // Move task status to `review` if that status exists in the organization/global scope.
             $reviewStmt = $this->pdo->prepare("SELECT code FROM statuses WHERE code = 'review' AND (organization_id = :org OR organization_id IS NULL) LIMIT 1");
             $reviewStmt->execute(['org' => $organizationId]);

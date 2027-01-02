@@ -207,13 +207,37 @@ final class AgentContextPackService
                         'section' => 'comments',
                         'omitted_count' => $omittedCount,
                         'fetch_tool' => 'crm_list_task_comments',
-                        'args' => ['task_public_id' => $taskPublicId, 'before_id' => $firstId],
+                        'args' => ['task_public_id' => $taskPublicId, 'page' => 2, 'limit' => 50],
                     ];
                 }
             }
         }
 
-        $result['estimated_tokens'] = $usedTokens;
+        // Enforce max_tokens ceiling on open_blockers (A14): keep full count, trim titles/items if needed.
+        $rawBlockers = $result['trusted_instructions']['open_blockers'] ?? [];
+        $blockerTotal = is_array($rawBlockers) ? count($rawBlockers) : 0;
+        if ($blockerTotal > 0 && $this->estimateTokens($result) > $maxTokens) {
+            $result['trusted_instructions']['open_blockers_total'] = $blockerTotal;
+            $compactBlockers = [];
+            foreach ($rawBlockers as $blk) {
+                $compactBlockers[] = [
+                    'public_id' => (string)($blk['public_id'] ?? ''),
+                    'status' => (string)($blk['status'] ?? ''),
+                ];
+                $result['trusted_instructions']['open_blockers'] = $compactBlockers;
+                if ($this->estimateTokens($result) >= $maxTokens) {
+                    break;
+                }
+            }
+            $result['truncated_refs'][] = [
+                'section' => 'open_blockers',
+                'omitted_count' => max(0, $blockerTotal - count($result['trusted_instructions']['open_blockers'])),
+                'fetch_tool' => 'crm_get_task',
+                'args' => ['public_id' => $taskPublicId],
+            ];
+        }
+
+        $result['estimated_tokens'] = $this->estimateTokens($result);
         /** @var array<string,mixed> $redacted */
         $redacted = SecretOutputRedactor::redactValue($result);
         return $redacted;
@@ -255,6 +279,7 @@ final class AgentContextPackService
     /** @return list<array<string,mixed>> */
     private function fetchBlockers(int $orgId, int $taskId): array
     {
+        $byId = [];
         try {
             $stmt = $this->pdo->prepare(
                 "SELECT blocker.public_id, blocker.title, blocker.status_code AS status
@@ -267,10 +292,34 @@ final class AgentContextPackService
                  LIMIT 20"
             );
             $stmt->execute(['tid' => $taskId, 'org' => $orgId]);
-            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $pid = (string)($row['public_id'] ?? '');
+                if ($pid !== '') {
+                    $byId[$pid] = $row;
+                }
+            }
         } catch (Throwable) {
-            return [];
         }
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT dep.public_id, dep.title, dep.status_code AS status
+                 FROM task_dependencies td
+                 JOIN tasks dep ON dep.id = td.depends_on_task_id
+                 LEFT JOIN statuses s ON s.code = dep.status_code AND (s.organization_id = dep.organization_id OR s.organization_id IS NULL)
+                 WHERE td.task_id = :tid AND td.organization_id = :org
+                   AND dep.deleted_at IS NULL AND COALESCE(s.is_closed, 0) = 0
+                 LIMIT 20"
+            );
+            $stmt->execute(['tid' => $taskId, 'org' => $orgId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $pid = (string)($row['public_id'] ?? '');
+                if ($pid !== '' && !isset($byId[$pid])) {
+                    $byId[$pid] = $row;
+                }
+            }
+        } catch (Throwable) {
+        }
+        return array_slice(array_values($byId), 0, 20);
     }
 
     /** @return list<array<string,mixed>> */
@@ -350,7 +399,7 @@ final class AgentContextPackService
                  LEFT JOIN users u ON u.id = c.author_user_id
                  WHERE c.task_id = :tid AND c.organization_id = :org AND c.id > :cp AND c.deleted_at IS NULL
                  ORDER BY c.id DESC
-                 LIMIT 50'
+                 LIMIT 51'
             );
             $stmt->execute(['tid' => $taskId, 'org' => $orgId, 'cp' => $checkpointId]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -358,9 +407,14 @@ final class AgentContextPackService
             return [[], 0, null];
         }
 
+        $hasMoreBeyondCap = count($rows) > 50;
+        if ($hasMoreBeyondCap) {
+            $rows = array_slice($rows, 0, 50);
+        }
+
         $included = [];
         $used = 0;
-        $omitted = 0;
+        $omitted = $hasMoreBeyondCap ? 1 : 0;
         $firstId = null;
         foreach ($rows as $row) {
             $isExt = !empty($row['is_external']);

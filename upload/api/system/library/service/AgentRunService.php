@@ -359,6 +359,31 @@ final class AgentRunService
         return is_array($decoded) ? $decoded : null;
     }
 
+    /**
+     * Rehydrate decoded outputs of already-completed steps so {{$steps.N.*}}
+     * templates keep resolving across cron ticks, approval pauses and retries (A12).
+     *
+     * @return array<int,mixed>
+     */
+    public function completedStepOutputs(int $runId): array
+    {
+        $outputs = [];
+        foreach ($this->repo->listSteps($runId) as $step) {
+            if (($step['status'] ?? '') !== 'completed') {
+                continue;
+            }
+            $payload = (string)($step['result_payload'] ?? '');
+            if ($payload === '') {
+                continue;
+            }
+            $decoded = $this->decrypt($payload);
+            if ($decoded !== null) {
+                $outputs[(int)$step['step_index']] = $decoded;
+            }
+        }
+        return $outputs;
+    }
+
     /** @return list<string> */
     public function reviewersForRun(array $run): array
     {
