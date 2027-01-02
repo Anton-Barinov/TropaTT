@@ -218,8 +218,13 @@ switch ($command) {
                     'webhook' => 'service.webhook',
                 ];
                 $rotatedQueues = $queueTracker->rotate(array_keys($queueDefs));
+                $stopFlagFile = $queueStorageBase . '/locks/scheduler.stop';
                 $queueSummaries = [];
                 foreach ($rotatedQueues as $queueName) {
+                    if (is_file($stopFlagFile)) {
+                        $queueSummaries[] = $queueName . '=stopped';
+                        break;
+                    }
                     $queueServiceKey = $queueDefs[$queueName];
                     if (!$container->has($queueServiceKey)) {
                         $queueSummaries[] = $queueName . '=unavailable';
