@@ -1119,6 +1119,13 @@ function getPreflightChecks(): array
             'ok' => function_exists('dns_get_record'),
             'detail' => function_exists('dns_get_record') ? 'dns_get_record' : 'missing (webhook security reduced)',
         ],
+        [
+            'label' => 'Cron lock & rewrite fallback',
+            'ok' => is_dir($storageBase . '/locks')
+                ? is_writable($storageBase . '/locks')
+                : (is_dir($storageBase) ? is_writable($storageBase) : is_writable($storageParent)),
+            'detail' => 'locks/cron_web.lock; no-rewrite: api/index.php?route=...',
+        ],
     ];
 }
 

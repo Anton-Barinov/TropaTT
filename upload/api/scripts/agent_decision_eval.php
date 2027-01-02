@@ -51,6 +51,12 @@ if ($mode === 'compare') {
         fwrite(STDERR, json_encode(['ok' => false, 'error' => 'BASELINE_AND_DECISIONS_REQUIRED']) . "\n");
         exit(2);
     }
+    $baselineReal = realpath($baselinePath);
+    $candidateReal = realpath($candidatePath);
+    if ($baselineReal !== false && $candidateReal !== false && $baselineReal === $candidateReal) {
+        fwrite(STDERR, json_encode(['ok' => false, 'error' => 'SAME_FILE_COMPARE_FORBIDDEN']) . "\n");
+        exit(2);
+    }
     $selfScript = escapeshellarg(__FILE__);
     $scenArg = escapeshellarg('--scenarios=' . $scenariosPath);
     $runOne = static function (string $path) use ($selfScript, $scenArg): array {

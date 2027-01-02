@@ -122,21 +122,37 @@ if (!is_dir($cronLockDir)) {
     @mkdir($cronLockDir, 0750, true);
 }
 $cronLockPath = $cronLockDir . '/cron_web.lock';
-if (is_dir($cronLockDir)) {
-    $lockHandle = @fopen($cronLockPath, 'c');
-    if (is_resource($lockHandle)) {
-        if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-            fclose($lockHandle);
-            echo json_encode([
-                'ok' => true,
-                'skipped' => 'already_running',
-                'generated_at' => gmdate('c'),
-            ], JSON_UNESCAPED_SLASHES);
-            exit(0);
-        }
-        $cronLockHandle = $lockHandle;
-    }
+if (!is_dir($cronLockDir) || !is_writable($cronLockDir)) {
+    http_response_code(503);
+    \Api\System\Library\Support\AppLog::error('[Cron] Lock directory unavailable');
+    echo json_encode([
+        'ok' => false,
+        'error' => 'cron_lock_unavailable',
+        'generated_at' => gmdate('c'),
+    ], JSON_UNESCAPED_SLASHES);
+    exit(0);
 }
+$lockHandle = @fopen($cronLockPath, 'c');
+if (!is_resource($lockHandle)) {
+    http_response_code(503);
+    \Api\System\Library\Support\AppLog::error('[Cron] Failed to open lock file');
+    echo json_encode([
+        'ok' => false,
+        'error' => 'cron_lock_unavailable',
+        'generated_at' => gmdate('c'),
+    ], JSON_UNESCAPED_SLASHES);
+    exit(0);
+}
+if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
+    fclose($lockHandle);
+    echo json_encode([
+        'ok' => true,
+        'skipped' => 'already_running',
+        'generated_at' => gmdate('c'),
+    ], JSON_UNESCAPED_SLASHES);
+    exit(0);
+}
+$cronLockHandle = $lockHandle;
 
 // Module cron handlers live in Module\Vendor\Name\... and are resolved by the
 // module autoloader that the web application registers in app.php on a normal
@@ -624,6 +640,8 @@ $response = [
     'swarm_events_compacted' => $swarmEventsCompacted,
     'agent_leases_pruned' => $agentLeasesPruned,
     'mcp_ledger_pruned' => $mcpLedgerPruned,
+    'lock_acquired' => is_resource($cronLockHandle),
+    'budget_seconds' => $cronBudgetSeconds,
     'skipped_budget' => $cronSkippedBudget,
     'elapsed_ms' => (int)round((microtime(true) - $cronStartedAt) * 1000),
     'generated_at' => gmdate('c'),
