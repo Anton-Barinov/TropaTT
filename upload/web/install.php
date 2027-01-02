@@ -3602,11 +3602,28 @@ function finalizeInstall(PDO $pdo): void
     }
 
     $storageBase = rtrim(getenv('CRM_STORAGE_BASE') ?: STORAGE_BASE_DEFAULT, '/');
-    $dirs = [$storageBase, $storageBase . '/temp'];
+    $dirs = [
+        $storageBase,
+        $storageBase . '/temp',
+        $storageBase . '/locks',
+        $storageBase . '/webhook_dedup',
+        $storageBase . '/logs',
+        $storageBase . '/sessions',
+    ];
     foreach ($dirs as $dir) {
         if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
             error_log('[Installer] Cannot create directory: ' . $dir);
             throw new RuntimeException('Storage directory is not writable.');
+        }
+        if (!is_writable($dir)) {
+            error_log('[Installer] Directory is not writable: ' . $dir);
+            throw new RuntimeException('Storage directory is not writable.');
+        }
+    }
+    foreach ([$storageBase . '/locks', $storageBase . '/webhook_dedup'] as $privateDir) {
+        $htaccess = $privateDir . '/.htaccess';
+        if (!is_file($htaccess)) {
+            @file_put_contents($htaccess, "Require all denied\n");
         }
     }
 
