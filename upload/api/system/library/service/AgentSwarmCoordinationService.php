@@ -639,6 +639,62 @@ final class AgentSwarmCoordinationService
         ];
     }
 
+    /**
+     * Read-only conflict check for candidate paths within the run's repo_scope.
+     *
+     * @param list<mixed> $paths
+     * @return array<string,mixed>
+     */
+    public function checkPaths(int $organizationId, int $actorId, string $runId, array $paths): array
+    {
+        if (!$paths || count($paths) > 200) {
+            throw new RuntimeException('SWARM_INVALID_PATH');
+        }
+        $run = $this->authorizedRun($organizationId, $actorId, $runId);
+        $repoScope = (string)($run['repo_scope'] ?? '');
+        $normalized = [];
+        foreach ($paths as $rawPath) {
+            if (!is_string($rawPath)) {
+                throw new RuntimeException('SWARM_INVALID_PATH');
+            }
+            $normalized[] = $this->normalizePath($rawPath);
+        }
+        $normalized = array_values(array_unique($normalized));
+        $claims = $this->all(
+            'SELECT normalized_path, swarm_run_id, task_public_id, agent_id, lease_generation, created_at
+             FROM agent_source_path_claims
+             WHERE organization_id = :org AND repo_scope = :scope',
+            ['org' => $organizationId, 'scope' => $repoScope]
+        );
+        $conflicts = [];
+        foreach ($normalized as $candidate) {
+            foreach ($claims as $claim) {
+                $existing = (string)($claim['normalized_path'] ?? '');
+                if ($existing === '') {
+                    continue;
+                }
+                if ($candidate === $existing
+                    || str_starts_with($candidate, $existing . '/')
+                    || str_starts_with($existing, $candidate . '/')) {
+                    $conflicts[] = [
+                        'requested_path' => $candidate,
+                        'claimed_path' => $existing,
+                        'swarm_run_id' => (string)($claim['swarm_run_id'] ?? ''),
+                        'task_public_id' => (string)($claim['task_public_id'] ?? ''),
+                        'agent_id' => (string)($claim['agent_id'] ?? ''),
+                        'lease_generation' => (int)($claim['lease_generation'] ?? 0),
+                    ];
+                }
+            }
+        }
+        return [
+            'ok' => $conflicts === [],
+            'repo_scope' => $repoScope,
+            'checked_paths' => $normalized,
+            'conflicts' => $conflicts,
+        ];
+    }
+
     /** @param list<string> $allowedFrom */
     private function transitionRun(int $org, int $actor, string $runId, string $targetStatus, array $allowedFrom, ?string $summary, bool $releaseClaims): array
     {
@@ -705,9 +761,8 @@ final class AgentSwarmCoordinationService
         if (!preg_match('/\A[a-f0-9]{32}\z/D', $runId)) {
             throw new RuntimeException('SWARM_INVALID_ARGUMENT');
         }
-        $row = $this->one(
-            'SELECT r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.base_sha, r.created_by_user_id, r.status, r.created_at, r.finished_at, r.summary
-             FROM agent_swarm_runs r
+        $baseSelect = 'r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.base_sha, r.created_by_user_id, r.status, r.created_at, r.finished_at, r.summary';
+        $whereSql = ' FROM agent_swarm_runs r
              WHERE r.organization_id = :org AND r.swarm_run_id = :run
                AND (r.created_by_user_id = :actor
                     OR EXISTS (
@@ -716,9 +771,20 @@ final class AgentSwarmCoordinationService
                         WHERE p.organization_id = r.organization_id AND p.swarm_run_id = r.swarm_run_id
                           AND t.deleted_at IS NULL
                           AND (t.assignee_user_id = :participant_actor OR p.participant_user_id = :direct_actor)
-                    ))',
-            ['org' => $org, 'run' => $runId, 'actor' => $actor, 'participant_actor' => $actor, 'direct_actor' => $actor]
-        );
+                    ))';
+        $params = ['org' => $org, 'run' => $runId, 'actor' => $actor, 'participant_actor' => $actor, 'direct_actor' => $actor];
+        try {
+            $row = $this->one('SELECT ' . $baseSelect . ', r.trace_id' . $whereSql, $params);
+        } catch (\PDOException $e) {
+            $msg = $e->getMessage();
+            if ($e->getCode() !== '42S22' && !str_contains($msg, 'no such column') && !str_contains($msg, 'Unknown column')) {
+                throw $e;
+            }
+            $row = $this->one('SELECT ' . $baseSelect . $whereSql, $params);
+            if ($row !== null) {
+                $row['trace_id'] = null;
+            }
+        }
         if (!$row) {
             throw new RuntimeException('SWARM_RUN_NOT_FOUND');
         }
