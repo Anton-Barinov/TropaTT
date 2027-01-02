@@ -361,7 +361,9 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_api_keys_organization` (`organization_id`),
-  KEY `idx_api_keys_bound_resource` (`bound_resource_type`, `bound_resource_public_id`)
+  KEY `idx_api_keys_bound_resource` (`bound_resource_type`, `bound_resource_public_id`),
+  KEY `idx_api_keys_key_hash` (`key_hash`(191)),
+  KEY `idx_api_keys_client_revoked` (`client_id`,`revoked_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3104,7 +3106,8 @@ CREATE TABLE IF NOT EXISTS `role_permissions` (
   `role_id` int(11) DEFAULT NULL,
   `permission_id` int(11) DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_role_permissions_role_perm` (`role_id`,`permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3707,7 +3710,8 @@ CREATE TABLE IF NOT EXISTS `user_roles` (
   `user_id` int(11) DEFAULT NULL,
   `role_id` int(11) DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_user_roles_user_role` (`user_id`,`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4392,7 +4396,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW()),
 ('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW()),
 ('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW()),
-('20270102_000009_swarm_performance_indexes', 'Add composite indexes for agent_swarm_events compaction and swarm_decisions project bundle queries', NOW());
+('20270102_000009_swarm_performance_indexes', 'Add composite indexes for agent_swarm_events compaction and swarm_decisions project bundle queries', NOW()),
+('20270102_000010_auth_hot_path_indexes', 'Add lookup indexes for api_keys.key_hash, api_keys(client_id, revoked_at), user_roles(user_id, role_id), and role_permissions(role_id, permission_id)', NOW());
 
 
 -- Baseline core permissions
