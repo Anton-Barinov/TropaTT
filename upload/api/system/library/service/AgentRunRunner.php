@@ -390,9 +390,9 @@ final class AgentRunRunner
      * @param array<int,mixed> $stepOutputs
      * @return array<string,mixed>
      */
-    public function resolveStepTemplates(array $arguments, array $stepOutputs): array
+    public function resolveStepTemplates(array $arguments, array $stepOutputs, bool $strict = true): array
     {
-        $resolver = function (mixed $value) use (&$resolver, $stepOutputs): mixed {
+        $resolver = function (mixed $value) use (&$resolver, $stepOutputs, $strict): mixed {
             if (is_array($value)) {
                 $out = [];
                 foreach ($value as $k => $v) {
@@ -404,12 +404,12 @@ final class AgentRunRunner
                 return $value;
             }
             if (preg_match('/\A\{\{\$steps\.(\d+)\.([A-Za-z0-9_.-]+)\}\}\z/', $value, $m) === 1) {
-                return $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $value);
+                return $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $value, $strict);
             }
             return (string)preg_replace_callback(
                 '/\{\{\$steps\.(\d+)\.([A-Za-z0-9_.-]+)\}\}/',
-                function (array $m) use ($stepOutputs): string {
-                    $resolved = $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $m[0]);
+                function (array $m) use ($stepOutputs, $strict): string {
+                    $resolved = $this->lookupStepValue($stepOutputs, (int)$m[1], $m[2], $m[0], $strict);
                     return is_scalar($resolved) ? (string)$resolved : $m[0];
                 },
                 $value
@@ -420,14 +420,20 @@ final class AgentRunRunner
     }
 
     /** @param array<int,mixed> $stepOutputs */
-    private function lookupStepValue(array $stepOutputs, int $stepIndex, string $dotPath, mixed $fallback): mixed
+    private function lookupStepValue(array $stepOutputs, int $stepIndex, string $dotPath, mixed $fallback, bool $strict = true): mixed
     {
         if (!array_key_exists($stepIndex, $stepOutputs)) {
+            if ($strict) {
+                throw new \RuntimeException("UNRESOLVED_STEP_REFERENCE: step {$stepIndex} path {$dotPath}");
+            }
             return $fallback;
         }
         $current = $stepOutputs[$stepIndex];
         foreach (explode('.', $dotPath) as $segment) {
             if ($segment === '' || !is_array($current) || !array_key_exists($segment, $current)) {
+                if ($strict) {
+                    throw new \RuntimeException("UNRESOLVED_STEP_REFERENCE: step {$stepIndex} path {$dotPath}");
+                }
                 return $fallback;
             }
             $current = $current[$segment];

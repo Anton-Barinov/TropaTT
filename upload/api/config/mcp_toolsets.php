@@ -51,7 +51,7 @@ return [
         'title' => 'Swarm coordinator',
         'description' => 'Compact orchestration profile for swarm coordinators managing runs, queues, handoffs, and bundles.',
         'tools' => [
-            'crm_agent_whoami', 'crm_agent_swarm', 'crm_agent_queue', 'crm_agent_handoff',
+            'crm_agent_whoami', 'crm_agent_swarm', 'crm_agent_queue', 'crm_agent_lease', 'crm_agent_handoff',
             'crm_context_pack', 'crm_whats_changed', 'crm_discover_tools', 'crm_agent_bundle',
             'crm_agent_run', 'crm_project_lesson', 'crm_agent_capabilities',
         ],
@@ -60,7 +60,8 @@ return [
         'title' => 'QA / reviewer',
         'description' => 'Focused verification and code-review profile with handoff and lesson recording.',
         'tools' => [
-            'crm_agent_whoami', 'crm_context_pack', 'crm_agent_handoff',
+            'crm_agent_whoami', 'crm_agent_queue', 'crm_agent_lease', 'crm_get_task', 'crm_list_task_comments',
+            'crm_context_pack', 'crm_agent_handoff',
             'crm_update_task', 'crm_add_task_comment', 'crm_project_lesson', 'crm_discover_tools',
         ],
     ],

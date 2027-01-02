@@ -90,8 +90,18 @@ final class AgentLeaseService
         return null;
     }
 
-    public function execute(string $action, int $organizationId, int $actorId, string $resource, string $agentId, string $runId, string $token, int $generation = 0, int $ttl = 300): array
-    {
+    public function execute(
+        string $action,
+        int $organizationId,
+        int $actorId,
+        string $resource,
+        string $agentId,
+        string $runId,
+        string $token,
+        int $generation = 0,
+        int $ttl = 300,
+        bool $claimIfUnassigned = false
+    ): array {
         if (!in_array($action, ['claim', 'renew', 'release', 'status'], true)
             || $organizationId < 1 || $actorId < 1 || strlen($resource) > 96
             || !preg_match('/\A(?:task:tsk_[A-Za-z0-9]+|release:[a-z0-9][a-z0-9._-]{0,63})\z/D', $resource)) {
@@ -147,6 +157,17 @@ final class AgentLeaseService
                     'actor' => $actorId, 'agent' => $agentId, 'run' => $runId]);
                 if ($seen->fetchColumn() !== false) {
                     throw new RuntimeException('LEASE_RUN_EXPIRED');
+                }
+                if ($claimIfUnassigned && str_starts_with($resource, 'task:')) {
+                    $taskPublicId = substr($resource, 5);
+                    $assignStmt = $this->pdo->prepare(
+                        'UPDATE tasks SET assignee_user_id = :actor, row_version = COALESCE(row_version, 1) + 1, updated_at = UTC_TIMESTAMP()
+                         WHERE organization_id = :org AND public_id = :pid AND assignee_user_id IS NULL AND deleted_at IS NULL'
+                    );
+                    $assignStmt->execute(['actor' => $actorId, 'org' => $organizationId, 'pid' => $taskPublicId]);
+                    if ($assignStmt->rowCount() !== 1) {
+                        throw new RuntimeException('LEASE_ACCESS_DENIED');
+                    }
                 }
                 $nextGeneration = (int)$row['generation'] + 1;
                 $expiry = $now + $ttl;
