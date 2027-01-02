@@ -70,13 +70,18 @@ jobs:
         run: php upload/api/scripts/benchmark_mcp_catalog.php --iterations=3 --max-avg-ms=5000
 
   mysql-smoke:
-    name: MySQL snapshot, migrations and API fixtures
+    name: DB snapshot, migrations and API fixtures (${{ matrix.db-image }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    strategy:
+      fail-fast: false
+      matrix:
+        db-image: ['mysql:8.0', 'mariadb:10.4']
+
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ matrix.db-image }}
         env:
           MYSQL_ROOT_PASSWORD: ci_root_password
           MYSQL_DATABASE: crm_ci
