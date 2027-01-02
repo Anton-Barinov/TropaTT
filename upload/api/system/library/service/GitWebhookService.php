@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\System\Library\Service;
 
+use Api\System\Library\Support\AppLog;
 use PDO;
 use Throwable;
 
@@ -69,18 +70,21 @@ final class GitWebhookService
         }
         $storageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: dirname(__DIR__, 4) . '/storage_api'), '/\\');
         $storageDir = $storageBase . '/webhook_dedup';
-        if (!is_dir($storageDir) && !@mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
-            return true;
+        if (!is_dir($storageDir) && !@mkdir($storageDir, 0770, true) && !is_dir($storageDir)) {
+            AppLog::error('[GitWebhook] Replay dedup dir unavailable: ' . $storageDir);
+            return false;
         }
         $safeProvider = preg_replace('/[^a-z0-9_-]/', '', strtolower($provider)) ?: 'git';
         $filePath = $storageDir . '/org_' . $organizationId . '_' . $safeProvider . '.json';
         $fp = @fopen($filePath, 'c+');
         if (!is_resource($fp)) {
-            return true;
+            AppLog::error('[GitWebhook] Replay dedup file not writable: ' . $filePath);
+            return false;
         }
         try {
             if (!flock($fp, LOCK_EX)) {
-                return true;
+                AppLog::error('[GitWebhook] Replay dedup lock failed: ' . $filePath);
+                return false;
             }
             $raw = stream_get_contents($fp);
             $entries = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
