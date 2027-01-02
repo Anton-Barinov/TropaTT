@@ -4816,7 +4816,7 @@ $tools[] = $this->tool(
             'crm_agent_swarm',
             'Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event.',
             [
-                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant']],
+                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant', 'stale_summary']],
                 'run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'swarm_run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'parent_task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
@@ -10037,10 +10037,14 @@ $tools[] = $this->tool(
             'resume_run' => ['swarm_run_id'],
             'add_participant' => ['swarm_run_id', 'task_public_id', 'agent_id', 'participant_user_public_id'],
             'remove_participant' => ['swarm_run_id', 'task_public_id'],
+            'stale_summary' => ['limit'],
         };
         $input = $this->pick($arguments, $inputKeys);
         try {
             $service = new \Api\System\Library\Service\AgentSwarmCoordinationService($this->pdo());
+            if ($action === 'stale_summary') {
+                return $service->staleSummary($organizationId, (int)($input['limit'] ?? 20));
+            }
             if ($action === 'get_run') {
                 return $service->getRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''));
             }
