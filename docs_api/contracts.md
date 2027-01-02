@@ -88,6 +88,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/api-clients/options` | ApiClientController::options | api_client.view | — | 0788b66c5ef05ec5c09cd26e |
 | `POST /api/v1/api-clients` | ApiClientController::create | api_client.manage | — | 4d216efba87cb28ae53fb9f9 |
 | `GET /api/v1/api-clients/{public_id}` | ApiClientController::get | api_client.view | — | a1b05a23928b2dc752c406c0 |
+| `GET /api/v1/api-clients/{public_id}/effective-access` | ApiClientController::effectiveAccess | api_client.view | — | aa706aa84b44f4648caaa755 |
 | `PATCH /api/v1/api-clients/{public_id}` | ApiClientController::update | api_client.manage | — | 0583155b998776e53d9e9f05 |
 | `PUT /api/v1/api-clients/{public_id}` | ApiClientController::update | api_client.manage | — | 9bb530454f619c25e098224f |
 | `DELETE /api/v1/api-clients/{public_id}` | ApiClientController::delete | api_client.manage | — | 14144e85edd60149b79e5e41 |
@@ -189,6 +190,8 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/projects/{public_id}/milestones-summary` | ProjectController::milestonesSummary | project.manage | — | 8c8e9ca4a4b5f446c4c295d5 |
 | `GET /api/v1/projects/{public_id}/risks` | ProjectController::risksSummary | project.manage | — | 6b03e295c660343980029406 |
 | `GET /api/v1/projects/{public_id}/workload` | ProjectController::workloadSummary | project.manage | — | fd709ca77d244ccae2cb7673 |
+| `GET /api/v1/projects/{public_id}/knowledge-bundle` | ProjectController::exportKnowledgeBundle | project.manage, project.view | — | 947eeb6254c1264913a5a4de |
+| `POST /api/v1/projects/{public_id}/knowledge-bundle/import` | ProjectController::importKnowledgeBundle | project.manage | — | 083da5f68958f594df7ba3d9 |
 | `GET /api/v1/projects/{public_id}/statuses` | StatusController::projectList | project.manage, project.view | — | ee3e648c213fecea6d6f90cd |
 | `PUT /api/v1/projects/{public_id}/statuses` | StatusController::projectSave | project.manage | — | d88d0d2b99fd168cc69306b6 |
 | `POST /api/v1/projects/{public_id}/statuses` | StatusController::projectCreate | project.manage | — | e67627a47e551c6fc4e31b14 |
@@ -248,6 +251,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `PUT /api/v1/tasks/{public_id}` | TaskController::update | task.manage | key | 803b8c520ce0c67476e8d0ea |
 | `DELETE /api/v1/tasks/{public_id}` | TaskController::delete | task.manage | key | 2175b4e20dad5275303e5e1f |
 | `POST /api/v1/tasks/{public_id}/move` | TaskController::move | task.manage | key | db6207b20eef33ede9501bf0 |
+| `POST /api/v1/tasks/{public_id}/description-patch` | TaskController::patchDescription | task.manage | local | 8550c064d7d72d2cc6290f33 |
 | `GET /api/v1/tasks/{public_id}/comments` | TaskController::comments | task.manage | — | a35579ae55a3fbb0f2e14f9a |
 | `GET /api/v1/tasks/{public_id}/files` | FileController::listByTask | task.manage | — | d56be6a9d083ee49c6090c2c |
 | `POST /api/v1/tasks/{public_id}/comments` | TaskController::addComment | task.manage | — | 34998aa11d3258c4f70440bb |
