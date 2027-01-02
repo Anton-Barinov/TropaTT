@@ -161,7 +161,7 @@ final class SwarmParallelismPlannerService
                 }
             }
             usort($ready, static function (array $a, array $b): int {
-                return ($a['ready_at'] <=> $b['ready_at']) ?: ($b['tail'] <=> $a['tail']) ?: strcmp($a['id'], $b['id']);
+                return ($a['ready_at'] <=> $b['ready_at']) ?: ($b['tail'] <=> $a['tail']) ?: strcmp((string)$a['id'], (string)$b['id']);
             });
 
             $pick = $ready[0];
