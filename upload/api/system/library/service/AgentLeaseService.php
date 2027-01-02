@@ -167,6 +167,30 @@ final class AgentLeaseService
                 $statement->execute(['organization' => $organizationId, 'resource' => $resource,
                     'actor' => $actorId, 'agent' => $agentId, 'run' => $runId,
                     'generation' => $nextGeneration, 'claimed' => $now]);
+            } elseif ($action === 'release' && str_starts_with($resource, 'task:')) {
+                $taskPublicId = substr($resource, 5);
+                try {
+                    $delClaims = $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor AND agent_id = :agent AND lease_generation <= :gen');
+                    $delClaims->execute([
+                        'org' => $organizationId,
+                        'task' => $taskPublicId,
+                        'actor' => $actorId,
+                        'agent' => $agentId,
+                        'gen' => $nextGeneration,
+                    ]);
+                    if ($delClaims->rowCount() > 0) {
+                        $rStmt = $this->pdo->prepare('SELECT DISTINCT swarm_run_id FROM agent_swarm_participants WHERE organization_id = :org AND task_public_id = :task');
+                        $rStmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+                        foreach (($rStmt->fetchAll(PDO::FETCH_COLUMN) ?: []) as $srunId) {
+                            $this->pdo->prepare(
+                                'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                                 VALUES (:org, :run, 0, 1, UTC_TIMESTAMP())
+                                 ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = UTC_TIMESTAMP()'
+                            )->execute(['org' => $organizationId, 'run' => (string)$srunId]);
+                        }
+                    }
+                } catch (Throwable) {
+                }
             }
             $row = array_merge($row, ['owner_user_id' => $actorId, 'agent_id' => $agentId, 'run_id' => $runId,
                 'generation' => $nextGeneration, 'expires_at' => $expiry, 'heartbeat_at' => $now]);

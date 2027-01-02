@@ -225,7 +225,7 @@ final class JsonResponse
         if (strlen($encoded) >= 4096
             && !$zlibActive
             && !isset($this->extraHeaders['Content-Encoding'])
-            && str_contains($acceptEncoding, 'gzip')
+            && $this->acceptsGzip($acceptEncoding)
             && function_exists('gzencode')) {
             $gz = @gzencode($encoded, 5);
             if (is_string($gz) && strlen($gz) < strlen($encoded)) {
@@ -237,5 +237,41 @@ final class JsonResponse
             }
         }
         echo $encoded;
+    }
+
+    /** RFC 9110 §12.5.3 Accept-Encoding negotiation honoring q=0 opt-outs. */
+    private function acceptsGzip(string $header): bool
+    {
+        if (trim($header) === '') {
+            return false;
+        }
+        $gzipQ = null;
+        $wildcardQ = null;
+        foreach (explode(',', $header) as $part) {
+            $segments = array_map('trim', explode(';', strtolower(trim($part))));
+            $token = $segments[0] ?? '';
+            if ($token === '') {
+                continue;
+            }
+            $q = 1.0;
+            for ($i = 1, $n = count($segments); $i < $n; $i++) {
+                if (str_starts_with($segments[$i], 'q=')) {
+                    $qVal = substr($segments[$i], 2);
+                    if (is_numeric($qVal)) {
+                        $q = max(0.0, min(1.0, (float)$qVal));
+                    }
+                    break;
+                }
+            }
+            if ($token === 'gzip') {
+                $gzipQ = $q;
+            } elseif ($token === '*') {
+                $wildcardQ = $q;
+            }
+        }
+        if ($gzipQ !== null) {
+            return $gzipQ > 0.0;
+        }
+        return $wildcardQ !== null && $wildcardQ > 0.0;
     }
 }

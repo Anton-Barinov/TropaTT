@@ -197,6 +197,7 @@ final class AgentSwarmCoordinationService
         }
 
         $keyEvents = [];
+        $keyEventsTruncated = false;
         try {
             $eStmt = $this->pdo->prepare(
                 "SELECT event_kind, stage, agent_id, task_public_id, body, created_at
@@ -204,17 +205,27 @@ final class AgentSwarmCoordinationService
                  WHERE organization_id = :org AND swarm_run_id = :run
                    AND event_kind IN ('result', 'decision', 'qa_result', 'blocker', 'conflict')
                  ORDER BY id DESC
-                 LIMIT 15"
+                 LIMIT 16"
             );
             $eStmt->execute(['org' => $organizationId, 'run' => $runId]);
-            $rows = array_reverse($eStmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
+            $rows = $eStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if (count($rows) > 15) {
+                $keyEventsTruncated = true;
+                $rows = array_slice($rows, 0, 15);
+            }
+            $rows = array_reverse($rows);
             foreach ($rows as $row) {
+                $rawBody = (string)($row['body'] ?? '');
+                $excerpt = mb_substr($rawBody, 0, 240);
+                if (mb_strlen($rawBody, 'UTF-8') > 240) {
+                    $excerpt .= '…';
+                }
                 $keyEvents[] = [
                     'event_kind' => (string)($row['event_kind'] ?? ''),
                     'stage' => (string)($row['stage'] ?? ''),
                     'agent_id' => (string)($row['agent_id'] ?? ''),
                     'task_public_id' => (string)($row['task_public_id'] ?? ''),
-                    'body' => SecretOutputRedactor::redactString(mb_substr((string)($row['body'] ?? ''), 0, 240)),
+                    'body' => SecretOutputRedactor::redactString($excerpt),
                     'created_at' => (string)($row['created_at'] ?? ''),
                 ];
             }
@@ -235,7 +246,7 @@ final class AgentSwarmCoordinationService
         }
         if ($keyEvents !== []) {
             $lines[] = '';
-            $lines[] = '#### Key events';
+            $lines[] = $keyEventsTruncated ? '#### Key events (latest 15, older events truncated)' : '#### Key events';
             foreach ($keyEvents as $ev) {
                 $lines[] = '- `[' . $ev['event_kind'] . '/' . $ev['stage'] . ']` **' . $ev['agent_id'] . '**: ' . $ev['body'];
             }
@@ -247,6 +258,7 @@ final class AgentSwarmCoordinationService
             'participants_count' => count($participants),
             'active_claims_count' => $claimsCount,
             'key_events_count' => count($keyEvents),
+            'key_events_truncated' => $keyEventsTruncated,
             'markdown' => implode("\n", $lines),
         ];
     }
@@ -562,11 +574,15 @@ final class AgentSwarmCoordinationService
         }
         $this->validateLeaseShape($lease);
         $this->assertLeaseAgent($agent, $lease);
-        $hash = hash('sha256', json_encode([$operation, $kind, $stage, $body], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $usageHashPart = $usage !== null ? [$usage['tokens_in'], $usage['tokens_out'], number_format((float)$usage['cost_usd'], 6, '.', '')] : null;
+        $hash = hash('sha256', json_encode([$operation, $kind, $stage, $body, $usageHashPart], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         $this->requireMysql();
         $this->pdo->beginTransaction();
         try {
-            $this->lockRun($organizationId, $actorId, $runId);
+            $lockedRun = $this->lockRun($organizationId, $actorId, $runId);
+            if (in_array((string)($lockedRun['status'] ?? ''), ['completed', 'cancelled'], true)) {
+                throw new RuntimeException('SWARM_RUN_CLOSED');
+            }
             $this->assertLease($organizationId, $actorId, $task, $lease);
             $this->assertParticipant($organizationId, $runId, $task, $agent, $actorId);
             $old = $this->one('SELECT id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,body,payload_hash,created_at FROM agent_swarm_events WHERE organization_id=:org AND swarm_run_id=:run AND event_id=:event FOR UPDATE', ['org' => $organizationId, 'run' => $runId, 'event' => $eventId]);
@@ -618,7 +634,11 @@ final class AgentSwarmCoordinationService
         $selectCols = $compact
             ? 'id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,payload_hash,created_at'
             : 'id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,body,payload_hash,created_at';
-        $rows = $this->all('SELECT ' . $selectCols . ' FROM agent_swarm_events WHERE organization_id=:org AND swarm_run_id=:run AND id>:cursor ORDER BY id LIMIT ' . (int)$limit, ['org' => $organizationId, 'run' => $runId, 'cursor' => $afterId]);
+        $rows = $this->all('SELECT ' . $selectCols . ' FROM agent_swarm_events WHERE organization_id=:org AND swarm_run_id=:run AND id>:cursor ORDER BY id LIMIT ' . ((int)$limit + 1), ['org' => $organizationId, 'run' => $runId, 'cursor' => $afterId]);
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            $rows = array_slice($rows, 0, $limit);
+        }
         $events = array_map(function (array $r) use ($compact): array {
             $item = $this->publicEvent($r);
             if ($compact) {
@@ -626,7 +646,7 @@ final class AgentSwarmCoordinationService
             }
             return $item;
         }, $rows);
-        return ['events' => $events, 'next_cursor' => $rows ? (int)end($rows)['id'] : $afterId, 'compact' => $compact];
+        return ['events' => $events, 'next_cursor' => $rows ? (int)end($rows)['id'] : $afterId, 'has_more' => $hasMore, 'compact' => $compact];
     }
 
     /**
@@ -1128,7 +1148,7 @@ final class AgentSwarmCoordinationService
             'task_public_id' => (string)$r['task_public_id'],
             'lease_run_id' => (string)$r['lease_run_id'],
             'lease_generation' => (int)$r['lease_generation'],
-            'body' => (string)$r['body'],
+            'body' => array_key_exists('body', $r) ? (string)$r['body'] : '',
             'created_at' => (string)$r['created_at'],
         ];
     }

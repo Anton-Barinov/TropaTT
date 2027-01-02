@@ -134,10 +134,13 @@ final class AgentHandoffService
                 $leaseGen = (int)($activeLease['generation'] ?? 0);
                 $expectedRun = isset($input['from_run_id']) && is_string($input['from_run_id']) ? trim($input['from_run_id']) : '';
                 $expectedGen = isset($input['from_generation']) ? (int)$input['from_generation'] : 0;
+                // Fail closed when an active lease exists: require explicit matching run_id + generation (A04).
                 if ($leaseOwner !== $actorId
                     || ($leaseAgent !== '' && $leaseAgent !== $fromAgent)
-                    || ($expectedRun !== '' && $leaseRun !== $expectedRun)
-                    || ($expectedGen > 0 && $leaseGen !== $expectedGen)) {
+                    || $expectedRun === ''
+                    || $expectedGen < 1
+                    || $leaseRun !== $expectedRun
+                    || $leaseGen !== $expectedGen) {
                     if ($ownTx && $this->pdo->inTransaction()) {
                         $this->pdo->rollBack();
                     }
@@ -145,9 +148,18 @@ final class AgentHandoffService
                 }
             }
 
-            // Release caller's matching lease and path claims atomically.
-            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res AND owner_user_id = :actor AND (agent_id = :agent OR agent_id = \'\')')
-                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId, 'actor' => $actorId, 'agent' => $fromAgent]);
+            // Release caller's matching fenced lease and path claims atomically.
+            if (is_array($activeLease)) {
+                $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res AND owner_user_id = :actor AND (agent_id = :agent OR agent_id = \'\') AND run_id = :run AND generation = :gen')
+                    ->execute([
+                        'org' => $organizationId,
+                        'res' => 'task:' . $taskPublicId,
+                        'actor' => $actorId,
+                        'agent' => $fromAgent,
+                        'run' => (string)($activeLease['run_id'] ?? ''),
+                        'gen' => (int)($activeLease['generation'] ?? 0),
+                    ]);
+            }
             $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor AND agent_id = :agent')
                 ->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId, 'agent' => $fromAgent]);
 
@@ -175,14 +187,17 @@ final class AgentHandoffService
             } catch (Throwable) {
             }
 
-            // Move task status to `review` if that status exists in the organization/global scope.
+            // Move task status to `review` if that status exists; always release assignee so next role can pick up (A05).
             $reviewStmt = $this->pdo->prepare("SELECT code FROM statuses WHERE code = 'review' AND (organization_id = :org OR organization_id IS NULL) LIMIT 1");
             $reviewStmt->execute(['org' => $organizationId]);
             $reviewCode = $reviewStmt->fetchColumn();
+            $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
             if ($reviewCode !== false) {
-                $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
                 $this->pdo->prepare("UPDATE tasks SET status_code = :scode, assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :tid AND organization_id = :org")
                     ->execute(['scode' => (string)$reviewCode, 'tid' => (int)$taskId, 'org' => $organizationId]);
+            } else {
+                $this->pdo->prepare("UPDATE tasks SET assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :tid AND organization_id = :org")
+                    ->execute(['tid' => (int)$taskId, 'org' => $organizationId]);
             }
 
             if ($ownTx && $this->pdo->inTransaction()) {
