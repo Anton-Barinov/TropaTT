@@ -391,10 +391,22 @@ window.CRM.adminApiClients = (function () {
         var ts = d.toolsets || {};
         panel.textContent = '';
 
+        var headerRow = document.createElement('div');
+        headerRow.className = 'd-flex align-items-center justify-content-between gap-2 mb-2';
         var heading = document.createElement('div');
-        heading.className = 'small fw-semibold mb-2';
+        heading.className = 'small fw-semibold';
         heading.textContent = t('admin_api_clients.effective_access_title', 'Эффективный доступ');
-        panel.appendChild(heading);
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('aria-label', t('common.close', 'Закрыть'));
+        closeBtn.addEventListener('click', function () {
+          panel.classList.add('d-none');
+          panel.textContent = '';
+        });
+        headerRow.appendChild(heading);
+        headerRow.appendChild(closeBtn);
+        panel.appendChild(headerRow);
 
         var capLine = document.createElement('div');
         capLine.className = 'small mb-2';

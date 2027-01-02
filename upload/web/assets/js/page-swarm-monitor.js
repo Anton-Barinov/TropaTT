@@ -265,6 +265,9 @@
       if (killBtn) {
         var runId = killBtn.getAttribute('data-kill-run');
         if (!runId) return;
+        if (typeof window.confirm === 'function' && !window.confirm(t('kill_confirm', 'Stop this swarm run and release its active claims?'))) {
+          return;
+        }
         killBtn.disabled = true;
         apiRequest('api/v1/swarm/runs/' + encodeURIComponent(runId) + '/cancel', { method: 'POST', body: {} })
           .then(function () {

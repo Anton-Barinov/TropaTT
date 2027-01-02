@@ -106,7 +106,20 @@ final class SwarmSyncService
         $status = (string)($run['status'] ?? 'active');
         $terminal = in_array($status, ['completed', 'cancelled'], true);
         $stopPolling = $terminal && !$hasMore;
-        $pollAfterMs = $stopPolling ? null : ($hasMore ? 0 : ($status === 'paused' ? 30000 : ($events !== [] ? 2000 : 10000)));
+        if ($stopPolling) {
+            $pollAfterMs = null;
+        } elseif ($hasMore) {
+            $pollAfterMs = 0;
+        } elseif ($status === 'paused') {
+            $pollAfterMs = 60000;
+        } elseif ($events !== []) {
+            $lastCreatedRaw = (string)(end($events)['created_at'] ?? '');
+            $lastTs = $lastCreatedRaw !== '' ? strtotime($lastCreatedRaw . ' UTC') : false;
+            $ageSec = $lastTs !== false ? max(0, time() - $lastTs) : 0;
+            $pollAfterMs = $ageSec < 30 ? 3000 : 15000;
+        } else {
+            $pollAfterMs = 15000;
+        }
 
         return [
             'not_modified' => false,

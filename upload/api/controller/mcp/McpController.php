@@ -4857,6 +4857,7 @@ $tools[] = $this->tool(
                 ],
                 'after_id' => ['type' => 'integer', 'minimum' => 0],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'compact' => ['type' => 'boolean', 'description' => 'When true on list_events, omit event body for lightweight timeline polling.'],
                 'lease_context' => [
                     'type' => 'object',
                     'properties' => [
@@ -5086,6 +5087,7 @@ $tools[] = $this->tool(
                 'token' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$', 'description' => 'Private capability, never include in comments or logs.'],
                 'generation' => ['type' => 'integer', 'minimum' => 1],
                 'ttl' => ['type' => 'integer', 'minimum' => 30, 'maximum' => 900, 'default' => 300],
+                'claim_if_unassigned' => ['type' => 'boolean', 'description' => 'Atomically assign an unassigned task to the caller before claiming its lease (requires task.manage).'],
                 'organization_public_id' => ['type' => 'string'],
             ],
             ['action', 'resource']
@@ -10030,7 +10032,7 @@ $tools[] = $this->tool(
             'claim_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'base_sha', 'paths'],
             'release_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'paths'],
             'append_event' => ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body', 'usage'],
-            'list_events' => ['swarm_run_id', 'after_id', 'limit'],
+            'list_events' => ['swarm_run_id', 'after_id', 'limit', 'compact'],
             'complete_run', 'cancel_run', 'pause_run' => ['swarm_run_id', 'summary'],
             'resume_run' => ['swarm_run_id'],
             'add_participant' => ['swarm_run_id', 'task_public_id', 'agent_id', 'participant_user_public_id'],
@@ -10045,7 +10047,8 @@ $tools[] = $this->tool(
             if ($action === 'list_events') {
                 return $service->listEvents(
                     $organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''),
-                    (int)($input['after_id'] ?? 0), (int)($input['limit'] ?? 50)
+                    (int)($input['after_id'] ?? 0), (int)($input['limit'] ?? 50),
+                    !empty($input['compact'])
                 );
             }
             if ($action === 'complete_run') {
@@ -10346,10 +10349,25 @@ $tools[] = $this->tool(
         } elseif (str_starts_with($resource, 'task:')) {
             /** @var TaskService $service */
             $service = $this->container->get('service.task');
-            $task = $service->get(substr($resource, 5), $actor);
-            if (!$task || $organizationId < 1 || ($action !== 'status'
-                && (int)($task['assignee_user_id'] ?? 0) !== $actorId)) {
+            $taskPublicId = substr($resource, 5);
+            $task = $service->get($taskPublicId, $actor);
+            if (!$task || $organizationId < 1) {
                 return ['error' => 'LEASE_ACCESS_DENIED'];
+            }
+            $assigneeId = (int)($task['assignee_user_id'] ?? 0);
+            if ($action !== 'status' && $assigneeId !== $actorId) {
+                if ($action === 'claim' && $assigneeId === 0 && !empty($arguments['claim_if_unassigned']) && $this->can('task.manage')) {
+                    $assignStmt = $this->pdo()->prepare(
+                        'UPDATE tasks SET assignee_user_id = :actor, row_version = COALESCE(row_version, 1) + 1
+                         WHERE organization_id = :org AND public_id = :pid AND assignee_user_id IS NULL AND deleted_at IS NULL'
+                    );
+                    $assignStmt->execute(['actor' => $actorId, 'org' => $organizationId, 'pid' => $taskPublicId]);
+                    if ($assignStmt->rowCount() !== 1) {
+                        return ['error' => 'LEASE_ACCESS_DENIED'];
+                    }
+                } else {
+                    return ['error' => 'LEASE_ACCESS_DENIED'];
+                }
             }
         } else {
             return ['error' => 'LEASE_INVALID_ARGUMENT'];
