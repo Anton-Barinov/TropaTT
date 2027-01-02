@@ -10,9 +10,33 @@ use Api\System\Library\Support\LikeEscaper;
 final class ApiClientRepository
 {
     private ?bool $hasBindingCols = null;
+    private ?array $apiKeyColumns = null;
 
     public function __construct(private readonly PDO $pdo)
     {
+    }
+
+    private function apiKeyExtraColumns(): array
+    {
+        if ($this->apiKeyColumns !== null) {
+            return $this->apiKeyColumns;
+        }
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $stmt = $this->pdo->query('PRAGMA table_info(api_keys)');
+                $cols = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+                $this->apiKeyColumns = array_map(static fn(array $r): string => (string)($r['name'] ?? ''), $cols);
+                return $this->apiKeyColumns;
+            }
+            $stmt = $this->pdo->query('SHOW COLUMNS FROM api_keys');
+            $cols = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+            $this->apiKeyColumns = array_map(static fn(array $r): string => (string)($r['Field'] ?? ''), $cols);
+            return $this->apiKeyColumns;
+        } catch (\Throwable) {
+            $this->apiKeyColumns = [];
+            return [];
+        }
     }
 
     private function hasResourceBindingColumns(): bool
@@ -301,6 +325,12 @@ final class ApiClientRepository
         if ($this->hasResourceBindingColumns()) {
             $selectCols[] = 'k.bound_resource_type';
             $selectCols[] = 'k.bound_resource_public_id';
+        }
+        $extraKeyCols = $this->apiKeyExtraColumns();
+        foreach (['default_agent_id', 'default_role', 'proposal_only'] as $extraCol) {
+            if (in_array($extraCol, $extraKeyCols, true)) {
+                $selectCols[] = 'k.' . $extraCol;
+            }
         }
         $selectCols = array_merge($selectCols, [
             'k.expires_at',

@@ -206,6 +206,24 @@ final class AgentPipelineCapabilityService
     }
 
     /**
+     * Resolve the running core version string without throwing on shared hosts.
+     */
+    public function resolveCoreVersion(string $apiRoot = ''): string
+    {
+        try {
+            $root = $apiRoot !== '' ? $apiRoot : dirname(__DIR__, 3);
+            $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
+            $runtime = (new \Api\System\Library\Update\CoreVersion(
+                (string)($updateConfig['storage_dir'] ?? ''),
+                $root
+            ))->current();
+            return trim((string)($runtime['version'] ?? ''));
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    /**
      * Check whether Swarm Mode is enabled via environment override or DB self-check.
      */
     public function isSwarmEnabledViaRuntime(?PDO $pdo = null, string $coreVersion = ''): bool

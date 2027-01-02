@@ -4963,6 +4963,7 @@ $tools[] = $this->tool(
                 'project_public_id' => ['type' => ['string', 'null'], 'maxLength' => 64],
                 'task_public_ids' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 64]],
                 'max_items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'cursor' => ['type' => ['string', 'null'], 'maxLength' => 512],
             ],
             ['since']
         );
@@ -10219,7 +10220,8 @@ $tools[] = $this->tool(
             (string)($arguments['since'] ?? ''),
             isset($arguments['project_public_id']) && is_string($arguments['project_public_id']) ? $arguments['project_public_id'] : null,
             is_array($arguments['task_public_ids'] ?? null) ? $arguments['task_public_ids'] : null,
-            (int)($arguments['max_items'] ?? 30)
+            (int)($arguments['max_items'] ?? 30),
+            isset($arguments['cursor']) && is_string($arguments['cursor']) ? $arguments['cursor'] : null
         );
     }
 

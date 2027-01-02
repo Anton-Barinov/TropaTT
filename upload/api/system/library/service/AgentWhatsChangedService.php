@@ -22,10 +22,22 @@ final class AgentWhatsChangedService
         string $sinceIso,
         ?string $projectPublicId = null,
         ?array $taskPublicIds = null,
-        int $maxItems = 30
+        int $maxItems = 30,
+        ?string $cursor = null
     ): array {
         $maxItems = max(1, min(100, $maxItems));
-        $sinceTs = strtotime($sinceIso);
+        $effectiveSince = $sinceIso;
+        if ($cursor !== null && trim($cursor) !== '') {
+            $padded = strtr(trim($cursor), '-_', '+/');
+            $decodedRaw = base64_decode($padded . str_repeat('=', (4 - strlen($padded) % 4) % 4), true);
+            if (is_string($decodedRaw)) {
+                $decoded = json_decode($decodedRaw, true);
+                if (is_array($decoded) && is_string($decoded['ts'] ?? null) && trim($decoded['ts']) !== '') {
+                    $effectiveSince = trim($decoded['ts']);
+                }
+            }
+        }
+        $sinceTs = strtotime($effectiveSince);
         $since = gmdate('Y-m-d H:i:s', $sinceTs !== false ? $sinceTs : (time() - 3600));
         $summary = [
             'task_updates' => 0,
@@ -69,7 +81,7 @@ final class AgentWhatsChangedService
                     'ts' => (string)$row['updated_at'],
                     'kind' => 'task_update',
                     'entity_public_id' => (string)$row['public_id'],
-                    'excerpt' => (string)$row['title'] . ' (' . (string)($row['status'] ?? '') . ')',
+                    'excerpt' => SecretOutputRedactor::redactString((string)$row['title'] . ' (' . (string)($row['status'] ?? '') . ')'),
                 ];
             }
         } catch (Throwable) {
@@ -97,7 +109,7 @@ final class AgentWhatsChangedService
                     'ts' => (string)$row['resolved_at'],
                     'kind' => 'decision_resolved',
                     'entity_public_id' => (string)$row['public_id'],
-                    'excerpt' => (string)$row['title'] . ' -> ' . (string)($row['chosen_option_key'] ?? ''),
+                    'excerpt' => SecretOutputRedactor::redactString((string)$row['title'] . ' -> ' . (string)($row['chosen_option_key'] ?? '')),
                 ];
             }
         } catch (Throwable) {
