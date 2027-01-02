@@ -6117,6 +6117,15 @@ $tools[] = $this->tool(
                     'scope' => 'concurrency_budget',
                     'retry_after' => 5,
                 ];
+                if (!headers_sent()) {
+                    $retryMs = (int)($error['retry_after_ms'] ?? 0);
+                    $retrySec = $retryMs > 0
+                        ? (int)ceil($retryMs / 1000)
+                        : (int)($error['retry_after'] ?? 0);
+                    if ($retrySec > 0) {
+                        header('Retry-After: ' . (string)min(300, $retrySec));
+                    }
+                }
                 return $this->toolResult($error);
             }
             $leases = is_array($acquired['leases'] ?? null) ? $acquired['leases'] : [];

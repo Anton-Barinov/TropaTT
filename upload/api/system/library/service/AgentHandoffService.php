@@ -47,6 +47,13 @@ final class AgentHandoffService
 
         $publicId = 'hnd_' . bin2hex(random_bytes(10));
         $now = gmdate('Y-m-d H:i:s');
+        $traceId = null;
+        if (isset($input['trace_id']) && is_string($input['trace_id'])) {
+            $candidate = strtolower(trim($input['trace_id']));
+            if (preg_match('/\A[a-f0-9]{32}\z/D', $candidate)) {
+                $traceId = $candidate;
+            }
+        }
         $ownTx = !$this->pdo->inTransaction();
 
         try {
@@ -63,25 +70,52 @@ final class AgentHandoffService
                 return ['error' => 'HANDOFF_TASK_NOT_FOUND'];
             }
 
-            $this->pdo->prepare(
-                'INSERT INTO agent_handoffs
-                    (public_id, organization_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_by_user_id, created_at)
-                 VALUES (:pid, :org, :task, :from_agent, :target_role, :summary, :branch, :sha, :files, :cmds, :questions, :actor, :created)'
-            )->execute([
-                'pid' => $publicId,
-                'org' => $organizationId,
-                'task' => $taskPublicId,
-                'from_agent' => $fromAgent,
-                'target_role' => $targetRole,
-                'summary' => $summary,
-                'branch' => $gitBranch,
-                'sha' => $commitSha,
-                'files' => json_encode($changedFiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'cmds' => json_encode($verification, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'questions' => json_encode($openQuestions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'actor' => $actorId,
-                'created' => $now,
-            ]);
+            try {
+                $this->pdo->prepare(
+                    'INSERT INTO agent_handoffs
+                        (public_id, organization_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_by_user_id, trace_id, created_at)
+                     VALUES (:pid, :org, :task, :from_agent, :target_role, :summary, :branch, :sha, :files, :cmds, :questions, :actor, :trace_id, :created)'
+                )->execute([
+                    'pid' => $publicId,
+                    'org' => $organizationId,
+                    'task' => $taskPublicId,
+                    'from_agent' => $fromAgent,
+                    'target_role' => $targetRole,
+                    'summary' => $summary,
+                    'branch' => $gitBranch,
+                    'sha' => $commitSha,
+                    'files' => json_encode($changedFiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'cmds' => json_encode($verification, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'questions' => json_encode($openQuestions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'actor' => $actorId,
+                    'trace_id' => $traceId,
+                    'created' => $now,
+                ]);
+            } catch (Throwable $e) {
+                $msg = $e->getMessage();
+                if (!str_contains($msg, 'trace_id') && !str_contains($msg, '42S22') && !str_contains($msg, 'no column named')) {
+                    throw $e;
+                }
+                $this->pdo->prepare(
+                    'INSERT INTO agent_handoffs
+                        (public_id, organization_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_by_user_id, created_at)
+                     VALUES (:pid, :org, :task, :from_agent, :target_role, :summary, :branch, :sha, :files, :cmds, :questions, :actor, :created)'
+                )->execute([
+                    'pid' => $publicId,
+                    'org' => $organizationId,
+                    'task' => $taskPublicId,
+                    'from_agent' => $fromAgent,
+                    'target_role' => $targetRole,
+                    'summary' => $summary,
+                    'branch' => $gitBranch,
+                    'sha' => $commitSha,
+                    'files' => json_encode($changedFiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'cmds' => json_encode($verification, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'questions' => json_encode($openQuestions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'actor' => $actorId,
+                    'created' => $now,
+                ]);
+            }
 
             // Fail closed if another user or another active agent/run/generation holds the lease.
             $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -168,6 +202,7 @@ final class AgentHandoffService
                     'changed_files' => $changedFiles,
                     'verification_commands' => $verification,
                     'open_questions' => $openQuestions,
+                    'trace_id' => $traceId,
                     'created_at' => $now,
                 ],
             ];
@@ -191,7 +226,7 @@ final class AgentHandoffService
         $limit = max(1, min(100, $limit));
         try {
             $stmt = $this->pdo->prepare(
-                'SELECT public_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_at
+                'SELECT public_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, trace_id, created_at
                  FROM agent_handoffs
                  WHERE organization_id = :org AND task_public_id = :task
                  ORDER BY id DESC
@@ -200,7 +235,19 @@ final class AgentHandoffService
             $stmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable) {
-            return [];
+            try {
+                $stmt = $this->pdo->prepare(
+                    'SELECT public_id, task_public_id, from_agent, target_role, summary, git_branch, commit_sha, changed_files_json, verification_commands_json, open_questions_json, created_at
+                     FROM agent_handoffs
+                     WHERE organization_id = :org AND task_public_id = :task
+                     ORDER BY id DESC
+                     LIMIT ' . $limit
+                );
+                $stmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+                return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            } catch (Throwable) {
+                return [];
+            }
         }
     }
 

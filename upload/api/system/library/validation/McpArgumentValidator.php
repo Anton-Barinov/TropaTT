@@ -48,6 +48,20 @@ final class McpArgumentValidator
         return $this->exhausted ? 'Arguments exceed the supported complexity limit.' : $error;
     }
 
+    private function patternHint(string $pattern): string
+    {
+        return match ($pattern) {
+            '^[a-f0-9]{32}$', '\A[a-f0-9]{32}\z' => ' (expected 32 lowercase hex characters)',
+            '^[a-f0-9]{64}$', '\A[a-f0-9]{64}\z' => ' (expected 64 lowercase hex characters)',
+            '^tsk_[A-Za-z0-9]{1,60}$', '\Atsk_[A-Za-z0-9]{1,60}\z' => ' (expected task public_id like tsk_...)',
+            '^prj_[A-Za-z0-9]{1,60}$', '\Aprj_[A-Za-z0-9]{1,60}\z' => ' (expected project public_id like prj_...)',
+            '^org_[A-Za-z0-9]{1,60}$', '\Aorg_[A-Za-z0-9]{1,60}\z' => ' (expected organization public_id like org_...)',
+            '^usr_[A-Za-z0-9]{1,60}$', '\Ausr_[A-Za-z0-9]{1,60}\z' => ' (expected user public_id like usr_...)',
+            '^[a-f0-9]{7,64}$', '\A[a-f0-9]{7,64}\z' => ' (expected 7-64 lowercase hex commit SHA)',
+            default => '',
+        };
+    }
+
     private function check(mixed $value, array|bool $schema, bool $nativeArrays, string $path, int $depth): ?string
     {
         if (--$this->remaining < 0 || $depth > 64) {
@@ -140,7 +154,7 @@ final class McpArgumentValidator
                     $this->invalidSchema = true;
                 }
                 if ($match !== 1) {
-                    return $path . ': string does not match the required pattern.';
+                    return $path . ': string does not match the required pattern' . $this->patternHint($pattern) . '.';
                 }
             }
         }
