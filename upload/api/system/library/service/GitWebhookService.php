@@ -67,7 +67,8 @@ final class GitWebhookService
         if ($organizationId < 1 || !preg_match('/\A[a-f0-9]{64}\z/D', $deliveryKey)) {
             return false;
         }
-        $storageDir = dirname(__DIR__, 3) . '/storage/webhook_dedup';
+        $storageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: dirname(__DIR__, 4) . '/storage_api'), '/\\');
+        $storageDir = $storageBase . '/webhook_dedup';
         if (!is_dir($storageDir) && !@mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
             return true;
         }

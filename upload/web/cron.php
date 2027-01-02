@@ -104,11 +104,24 @@ if (is_file($rateLimitFile)) {
     @unlink($rateLimitFile);
 }
 
+$cronStartedAt = microtime(true);
+$cronBudgetSeconds = min(20.0, max(8.0, (float)(getenv('CRM_CRON_BUDGET_SEC') ?: 20.0)));
+$cronDeadline = $cronStartedAt + $cronBudgetSeconds;
+$cronSkippedBudget = [];
+$cronHasBudget = static function (float $minRemaining = 1.5) use ($cronDeadline): bool {
+    return ($cronDeadline - microtime(true)) >= $minRemaining;
+};
+$storageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: $projectRoot . '/storage_api'), '/\\');
+
 // Non-blocking overlap guard: a slow tick must not run the same queues twice
 // when the hosting scheduler overlaps calls. The lock is released on exit.
 $cronLockHandle = null;
-$cronLockPath = $apiRoot . '/storage/cron_web.lock';
-if (is_dir(dirname($cronLockPath))) {
+$cronLockDir = $storageBase . '/locks';
+if (!is_dir($cronLockDir)) {
+    @mkdir($cronLockDir, 0750, true);
+}
+$cronLockPath = $cronLockDir . '/cron_web.lock';
+if (is_dir($cronLockDir)) {
     $lockHandle = @fopen($cronLockPath, 'c');
     if (is_resource($lockHandle)) {
         if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
@@ -325,12 +338,15 @@ try {
 }
 
 $mcpTasksSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
-if (isset($container) && $container instanceof \Api\System\Library\Container
+if (!$cronHasBudget(3.0)) {
+    $cronSkippedBudget[] = 'mcp_tasks';
+} elseif (isset($container) && $container instanceof \Api\System\Library\Container
     && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
     try {
         $taskRunner = $container->get('service.mcp_task_runner');
         if ($taskRunner instanceof \Api\System\Library\Service\McpTaskRunner) {
-            $mcpTasksSummary = $taskRunner->runBatch($container, 2, 8.0);
+            $slice = max(2.0, min(6.0, ($cronDeadline - microtime(true)) - 2.0));
+            $mcpTasksSummary = $taskRunner->runBatch($container, 2, $slice);
         }
     } catch (\Throwable $e) {
         \Api\System\Library\Support\AppLog::error('[Cron] MCP task runner failed: ' . $e->getMessage());
@@ -339,12 +355,15 @@ if (isset($container) && $container instanceof \Api\System\Library\Container
 
 // Durable multi-step agent runs (bounded cron orchestration).
 $agentRunsSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'waiting_approval' => 0, 'cancelled' => 0, 'retried' => 0, 'pruned' => 0];
-if (isset($container) && $container instanceof \Api\System\Library\Container
+if (!$cronHasBudget(3.0)) {
+    $cronSkippedBudget[] = 'agent_runs';
+} elseif (isset($container) && $container instanceof \Api\System\Library\Container
     && $container->has('service.agent_run') && $container->has('service.agent_run_runner')) {
     try {
         $runRunner = $container->get('service.agent_run_runner');
         if ($runRunner instanceof \Api\System\Library\Service\AgentRunRunner) {
-            $agentRunsSummary = $runRunner->runBatch($container, 1, 8.0);
+            $slice = max(2.0, min(6.0, ($cronDeadline - microtime(true)) - 2.0));
+            $agentRunsSummary = $runRunner->runBatch($container, 1, $slice);
         }
     } catch (\Throwable $e) {
         \Api\System\Library\Support\AppLog::error('[Cron] Agent run runner failed: ' . $e->getMessage());
@@ -385,13 +404,18 @@ try {
 // Run only a few module jobs per request. The companion context table makes
 // legacy unscoped jobs pause safely instead of silently changing workspaces.
 $moduleJobsSummary = ['processed' => 0, 'completed' => 0, 'retrying' => 0, 'failed' => 0, 'paused' => 0];
-try {
-    $moduleJobs = new Api\System\Library\Module\ModuleJobDispatcher($pdo);
-    $moduleJobs->ensureTable($driver);
-    $moduleJobsSummary = $moduleJobs->runBatch(5, 8.0);
-} catch (\Throwable $e) {
-    \Api\System\Library\Support\AppLog::error('[Cron] Module jobs failed: ' . $e->getMessage());
-    $moduleJobsSummary['failed']++;
+if (!$cronHasBudget(2.5)) {
+    $cronSkippedBudget[] = 'module_jobs';
+} else {
+    try {
+        $moduleJobs = new Api\System\Library\Module\ModuleJobDispatcher($pdo);
+        $moduleJobs->ensureTable($driver);
+        $slice = max(1.5, min(6.0, ($cronDeadline - microtime(true)) - 1.5));
+        $moduleJobsSummary = $moduleJobs->runBatch(5, $slice);
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] Module jobs failed: ' . $e->getMessage());
+        $moduleJobsSummary['failed']++;
+    }
 }
 
 // Recurring templates: materialise due task/project/reminder/calendar
@@ -463,6 +487,37 @@ try {
     \Api\System\Library\Support\AppLog::error('[Cron] Failed to record heartbeat: ' . $e->getMessage());
 }
 
+// Bounded hourly GC for webhook_dedup and temp files to protect shared-hosting inode quotas.
+$runtimeGcPruned = 0;
+try {
+    $gcNow = time();
+    $gcCutoff = $gcNow - 86400;
+    foreach ([$storageBase . '/webhook_dedup', $storageBase . '/temp'] as $gcDir) {
+        if (!is_dir($gcDir)) {
+            continue;
+        }
+        $scanned = 0;
+        foreach (new \FilesystemIterator($gcDir, \FilesystemIterator::SKIP_DOTS) as $item) {
+            if ($scanned >= 200 || !$item->isFile()) {
+                break;
+            }
+            $scanned++;
+            $name = $item->getFilename();
+            if ($name === '.htaccess' || $name === '.keep' || $name === '.gitignore' || str_contains($name, '.sqlite')) {
+                continue;
+            }
+            $mtime = $item->getMTime();
+            if ($mtime > 0 && $mtime < $gcCutoff) {
+                if (@unlink($item->getPathname())) {
+                    $runtimeGcPruned++;
+                }
+            }
+        }
+    }
+} catch (\Throwable $e) {
+    \Api\System\Library\Support\AppLog::error('[Cron] Runtime GC failed: ' . $e->getMessage());
+}
+
 $response = [
     'ok' => true,
     'processed' => $result['processed'],
@@ -484,6 +539,9 @@ $response = [
     'agent_runs' => $agentRunsSummary,
     'web_workers' => $webWorkersSummary,
     'upcoming_calendar_reminders' => $upcomingCreated,
+    'runtime_gc_pruned' => $runtimeGcPruned,
+    'skipped_budget' => $cronSkippedBudget,
+    'elapsed_ms' => (int)round((microtime(true) - $cronStartedAt) * 1000),
     'generated_at' => gmdate('c'),
 ];
 
