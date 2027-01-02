@@ -64,7 +64,18 @@ final class SwarmSyncService
         if ($ifNoneMatch !== null && trim($ifNoneMatch) !== '') {
             $normalized = trim($ifNoneMatch);
             if ($normalized === $etag || $normalized === 'W/' . $etag || ($afterEventId === 0 && trim($normalized, '"') === (string)$stateVersion)) {
-                return ['not_modified' => true, 'state_version' => $stateVersion, 'etag' => $etag];
+                $statusForHint = (string)($run['status'] ?? 'active');
+                $pollAfterMs = match ($statusForHint) {
+                    'completed', 'cancelled' => 0,
+                    'paused' => 60000,
+                    default => 15000,
+                };
+                return [
+                    'not_modified' => true,
+                    'state_version' => $stateVersion,
+                    'etag' => $etag,
+                    'poll_after_ms' => $pollAfterMs,
+                ];
             }
         }
 

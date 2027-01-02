@@ -197,7 +197,13 @@ final class AgentRunRunner
                 $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_ARGUMENTS_UNAVAILABLE', 'Step arguments could not be decoded.');
                 return 'failed';
             }
-            $arguments = $this->resolveStepTemplates($arguments, $stepOutputs);
+            try {
+                $arguments = $this->resolveStepTemplates($arguments, $stepOutputs);
+            } catch (\RuntimeException $refErr) {
+                $this->runs->failStep($run, $stepId, 'AGENT_RUN_UNRESOLVED_REFERENCE', $refErr->getMessage());
+                $this->runs->failRun($run, $stepIndex, 'AGENT_RUN_UNRESOLVED_REFERENCE', $refErr->getMessage());
+                return 'failed';
+            }
             if (!ResourceKeyBindingPolicy::allowsMcpTool($actor, $tool, $arguments)) {
                 $this->runs->failStep($run, $stepId, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
                 $this->runs->failRun($run, $stepIndex, 'RESOURCE_KEY_SCOPE_DENIED', 'API key is bound to a specific resource and cannot execute this step.');
