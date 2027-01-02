@@ -899,23 +899,28 @@ final class App
             $duration = (int)round((microtime(true) - $start) * 1000);
             $auth = $this->container->has('auth_user') ? $this->container->get('auth_user') : null;
             $safeRequestPayload = $this->buildSafeRequestPayload($request, $mcpResponsePayload);
-            $logger->request([
-                'request_id' => $request->requestId,
-                'correlation_id' => $request->correlationId,
-                'timestamp' => gmdate('c'),
-                'user_id' => $auth['user']['id'] ?? null,
-                'user_public_id' => $auth['user']['public_id'] ?? null,
-                'login' => $auth['user']['login'] ?? null,
-                'ip' => $this->maskIpForLog($request->ip(), $auth),
-                'user_agent' => $request->userAgent(),
-                'route' => $routePath,
-                'method' => $request->method,
-                'payload' => $safeRequestPayload,
-                'response_status' => $statusCode,
-                'result_code' => $resultCode,
-                'execution_time_ms' => $duration,
-                'success' => $statusCode < 400,
-            ]);
+            $skipHighFreqPollLog = $request->method === 'GET'
+                && ($statusCode === 200 || $statusCode === 304)
+                && ($routePath === '/api/v1/health' || preg_match('#\A/api/v1/swarm/[a-f0-9]{32}/sync\z#', $routePath) === 1);
+            if (!$skipHighFreqPollLog) {
+                $logger->request([
+                    'request_id' => $request->requestId,
+                    'correlation_id' => $request->correlationId,
+                    'timestamp' => gmdate('c'),
+                    'user_id' => $auth['user']['id'] ?? null,
+                    'user_public_id' => $auth['user']['public_id'] ?? null,
+                    'login' => $auth['user']['login'] ?? null,
+                    'ip' => $this->maskIpForLog($request->ip(), $auth),
+                    'user_agent' => $request->userAgent(),
+                    'route' => $routePath,
+                    'method' => $request->method,
+                    'payload' => $safeRequestPayload,
+                    'response_status' => $statusCode,
+                    'result_code' => $resultCode,
+                    'execution_time_ms' => $duration,
+                    'success' => $statusCode < 400,
+                ]);
+            }
             $this->recordMcpLedger($safeRequestPayload, $request->requestId, $request->correlationId, $duration);
 
             // Opportunistic database log rotation for shared hosting (probabilistic, non-blocking)
