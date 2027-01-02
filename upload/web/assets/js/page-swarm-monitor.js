@@ -72,7 +72,7 @@
       var tr = document.createElement('tr');
 
       var tdId = document.createElement('td');
-      tdId.className = 'font-monospace small';
+      tdId.className = 'font-monospace small ps-3';
       tdId.textContent = String(r.swarm_run_id || '').slice(0, 12);
       tr.appendChild(tdId);
 
@@ -94,7 +94,7 @@
       tr.appendChild(tdCost);
 
       var tdAct = document.createElement('td');
-      tdAct.className = 'text-end';
+      tdAct.className = 'text-end pe-3';
       if (status === 'active' || status === 'paused') {
         var btn = document.createElement('button');
         btn.type = 'button';
