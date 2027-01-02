@@ -153,7 +153,7 @@ final class AgentRunRunner
         }
         $stepsCount = (int)($run['total_steps'] ?? 0);
         /** @var array<int,mixed> $stepOutputs */
-        $stepOutputs = [];
+        $stepOutputs = $this->runs->completedStepOutputs($runId);
         while (true) {
             if ((microtime(true) - $batchStartedAt) >= $maxSeconds) {
                 $next = $this->runs->findNextOpenStep($runId);
