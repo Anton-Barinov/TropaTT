@@ -1116,7 +1116,11 @@ final class TaskController extends BaseController
             return $this->error('DESCRIPTION_TOO_LARGE', 'Description exceeds 100 KiB limit', 422);
         }
 
-        $updated = $service->update($publicId, ['description' => $nextDescription], (int)($actor['id'] ?? 0), $actor);
+        $updatePayload = ['description' => $nextDescription];
+        if (array_key_exists('row_version', $input)) {
+            $updatePayload['row_version'] = (int)$input['row_version'];
+        }
+        $updated = $service->update($publicId, $updatePayload, (int)($actor['id'] ?? 0), $actor);
         if (!is_array($updated)) {
             return $this->error('TASK_UPDATE_FAILED', 'Unable to update task description', 422, ['reason' => [(string)$updated]]);
         }

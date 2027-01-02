@@ -89,9 +89,12 @@ final class AgentSwarmWatchdogService
                 $delClaims->execute(['org' => $orgId, 'task' => $taskPublicId, 'gen' => $gen]);
                 $stats['claims_released'] += $delClaims->rowCount();
 
-                // Emit lease_expired events into any swarm runs containing this task.
+                // Emit lease_expired events only into active or paused swarm runs containing this task.
                 $runsStmt = $this->pdo->prepare(
-                    'SELECT swarm_run_id FROM agent_swarm_participants WHERE organization_id = :org AND task_public_id = :task'
+                    "SELECT p.swarm_run_id
+                     FROM agent_swarm_participants p
+                     JOIN agent_swarm_runs r ON r.organization_id = p.organization_id AND r.swarm_run_id = p.swarm_run_id
+                     WHERE p.organization_id = :org AND p.task_public_id = :task AND r.status IN ('active', 'paused')"
                 );
                 $runsStmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
                 $swarmRunIds = $runsStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];

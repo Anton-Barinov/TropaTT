@@ -154,13 +154,14 @@ final class ApiClientController extends BaseController
         sort($scopes);
         $scopeSet = array_fill_keys($scopes, true);
 
-        $hasWildcard = isset($scopeSet['*']);
+        $inheritsUser = $scopes === [];
+        $hasWildcard = $inheritsUser || isset($scopeSet['*']);
         $hasScope = static fn(string $perm): bool => $hasWildcard || isset($scopeSet[$perm]);
 
-        $canDelete = false;
+        $canDelete = $hasWildcard;
         $canManageRoles = $hasScope('role.manage') || $hasScope('user.manage');
-        $canReadFinance = false;
-        $isWriteScope = false;
+        $canReadFinance = $hasWildcard;
+        $isWriteScope = $hasWildcard;
         foreach ($scopes as $sc) {
             if ($sc === '*' || str_ends_with($sc, '.delete')) {
                 $canDelete = true;
@@ -226,6 +227,7 @@ final class ApiClientController extends BaseController
                 'public_id' => (string)($client['public_id'] ?? ''),
                 'title' => (string)($client['title'] ?? ''),
                 'is_active' => (int)($client['is_active'] ?? 0) === 1,
+                'inherits_user_permissions' => $inheritsUser,
                 'proposal_only' => !empty($client['proposal_only']),
                 'bound_resource_type' => $client['bound_resource_type'] ?? null,
                 'bound_resource_id' => $client['bound_resource_id'] ?? null,

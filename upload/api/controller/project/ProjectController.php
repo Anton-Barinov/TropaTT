@@ -554,11 +554,13 @@ final class ProjectController extends BaseController
         $publicId = (string)($params['public_id'] ?? '');
         /** @var ProjectService $projectService */
         $projectService = $this->container->get('service.project');
-        if (!$projectService->get($publicId, $actor)) {
+        $project = $projectService->get($publicId, $actor);
+        if (!$project) {
             return $this->error('PROJECT_NOT_FOUND', $this->t('project/messages.not_found', 'Project not found'), 404);
         }
+        $projectOrgId = (int)($project['organization_id'] ?? $actor['organization_id'] ?? 0);
         $svc = new \Api\System\Library\Service\ProjectKnowledgeBundleService($this->container->get('db.pdo'));
-        $result = $svc->exportBundle((int)($actor['organization_id'] ?? 0), $publicId);
+        $result = $svc->exportBundle($projectOrgId, $publicId);
         if (empty($result['ok'])) {
             return $this->error((string)($result['error'] ?? 'EXPORT_FAILED'), 'Failed to export project knowledge bundle', 422);
         }
@@ -579,15 +581,17 @@ final class ProjectController extends BaseController
         $publicId = (string)($params['public_id'] ?? '');
         /** @var ProjectService $projectService */
         $projectService = $this->container->get('service.project');
-        if (!$projectService->get($publicId, $actor)) {
+        $project = $projectService->get($publicId, $actor);
+        if (!$project) {
             return $this->error('PROJECT_NOT_FOUND', $this->t('project/messages.not_found', 'Project not found'), 404);
         }
+        $projectOrgId = (int)($project['organization_id'] ?? $actor['organization_id'] ?? 0);
         $rawContentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($rawContentLength > \Api\System\Library\Service\ProjectKnowledgeBundleService::MAX_IMPORT_BYTES) {
             return $this->error('BUNDLE_TOO_LARGE', 'Knowledge bundle exceeds 512 KiB limit', 413);
         }
         $svc = new \Api\System\Library\Service\ProjectKnowledgeBundleService($this->container->get('db.pdo'));
-        $result = $svc->importBundle((int)($actor['organization_id'] ?? 0), (int)($actor['id'] ?? 0), $publicId, $this->request()->allInput());
+        $result = $svc->importBundle($projectOrgId, (int)($actor['id'] ?? 0), $publicId, $this->request()->allInput());
         if (empty($result['ok'])) {
             return $this->error((string)($result['error'] ?? 'IMPORT_FAILED'), 'Failed to import project knowledge bundle', 422);
         }
