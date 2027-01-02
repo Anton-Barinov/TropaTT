@@ -32,10 +32,12 @@ final class SwarmSyncService
         $afterEventId = max(0, $afterEventId);
         $limit = max(1, min(100, $limit));
 
-        // Verify caller is authorized for this run.
+        // Verify caller is authorized and fetch watermark in a single query.
         $runStmt = $this->pdo->prepare(
-            'SELECT r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.status, r.base_sha, r.finished_at
+            'SELECT r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.status, r.base_sha, r.finished_at,
+                    w.last_event_id AS wm_last_event_id, w.state_version AS wm_state_version
              FROM agent_swarm_runs r
+             LEFT JOIN swarm_watermarks w ON w.organization_id = r.organization_id AND w.swarm_run_id = r.swarm_run_id
              WHERE r.organization_id = :org AND r.swarm_run_id = :run
                AND (r.created_by_user_id = :actor
                     OR EXISTS (
@@ -53,12 +55,10 @@ final class SwarmSyncService
             throw new RuntimeException('SWARM_RUN_NOT_FOUND');
         }
 
-        $wmStmt = $this->pdo->prepare(
-            'SELECT last_event_id, state_version FROM swarm_watermarks WHERE organization_id = :org AND swarm_run_id = :run LIMIT 1'
-        );
-        $wmStmt->execute(['org' => $organizationId, 'run' => $runId]);
-        $wm = $wmStmt->fetch(PDO::FETCH_ASSOC);
-        $stateVersion = is_array($wm) ? (int)$wm['state_version'] : 1;
+        $stateVersion = isset($run['wm_state_version']) && $run['wm_state_version'] !== null
+            ? (int)$run['wm_state_version']
+            : 1;
+        unset($run['wm_last_event_id'], $run['wm_state_version']);
         $etag = '"' . $stateVersion . ':' . $afterEventId . ':' . $limit . '"';
 
         if ($ifNoneMatch !== null && trim($ifNoneMatch) !== '') {

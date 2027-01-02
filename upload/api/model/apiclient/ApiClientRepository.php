@@ -314,7 +314,7 @@ final class ApiClientRepository
 
     public function findValidKeyByHash(string $keyHash): ?array
     {
-        $selectCols = [
+        $baseCols = [
             'k.id',
             'k.public_id',
             'k.client_id',
@@ -322,17 +322,14 @@ final class ApiClientRepository
             'k.name',
             'k.scopes',
         ];
-        if ($this->hasResourceBindingColumns()) {
-            $selectCols[] = 'k.bound_resource_type';
-            $selectCols[] = 'k.bound_resource_public_id';
-        }
-        $extraKeyCols = $this->apiKeyExtraColumns();
-        foreach (['default_agent_id', 'default_role', 'proposal_only'] as $extraCol) {
-            if (in_array($extraCol, $extraKeyCols, true)) {
-                $selectCols[] = 'k.' . $extraCol;
-            }
-        }
-        $selectCols = array_merge($selectCols, [
+        $optionalCols = [
+            'k.bound_resource_type',
+            'k.bound_resource_public_id',
+            'k.default_agent_id',
+            'k.default_role',
+            'k.proposal_only',
+        ];
+        $tailCols = [
             'k.expires_at',
             'k.revoked_at',
             'k.created_at',
@@ -350,17 +347,36 @@ final class ApiClientRepository
             'u.is_external',
             'u.external_role',
             'u.created_by_user_id',
-        ]);
-        $row = (new QueryBuilder($this->pdo))
+        ];
+
+        $runQuery = fn(array $cols): ?array => (new QueryBuilder($this->pdo))
             ->from('api_keys k')
             ->join('api_clients c', 'c.id', '=', 'k.client_id')
             ->join('users u', 'u.id', '=', 'k.user_id')
-            ->select($selectCols)
+            ->select($cols)
             ->where('k.key_hash', '=', $keyHash)
             ->whereNull('k.revoked_at')
             ->where('c.is_active', '=', 1)
             ->where('u.is_active', '=', 1)
             ->first();
+
+        try {
+            // Fast path: 0 SHOW COLUMNS metadata queries on migrated installations.
+            $row = $runQuery(array_merge($baseCols, $optionalCols, $tailCols));
+        } catch (\PDOException $e) {
+            $msg = $e->getMessage();
+            if ($e->getCode() !== '42S22' && !str_contains($msg, 'no such column') && !str_contains($msg, 'Unknown column')) {
+                throw $e;
+            }
+            $extraKeyCols = $this->apiKeyExtraColumns();
+            $detected = [];
+            foreach (['bound_resource_type', 'bound_resource_public_id', 'default_agent_id', 'default_role', 'proposal_only'] as $col) {
+                if (in_array($col, $extraKeyCols, true)) {
+                    $detected[] = 'k.' . $col;
+                }
+            }
+            $row = $runQuery(array_merge($baseCols, $detected, $tailCols));
+        }
         if (!$row) {
             return null;
         }
