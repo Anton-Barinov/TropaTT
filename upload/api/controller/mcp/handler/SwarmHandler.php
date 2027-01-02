@@ -8,8 +8,10 @@ use Api\System\Library\Service\AgentHandoffService;
 use Api\System\Library\Service\AgentQueueService;
 use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentStateSnapshotService;
+use Api\System\Library\Service\SwarmBlindReviewService;
 use Api\System\Library\Service\SwarmDecisionService;
 use Api\System\Library\Service\SwarmFanInService;
+use Api\System\Library\Service\SwarmOutcomeMetricsService;
 use Api\System\Library\Service\SwarmParallelismPlannerService;
 use Api\System\Library\Service\SwarmResultCardService;
 use Api\System\Library\Service\SwarmSemanticConflictService;
@@ -163,6 +165,16 @@ final class SwarmHandler
             $card = is_array($arguments['card'] ?? null) ? $arguments['card'] : [];
             $format = isset($arguments['format']) && is_string($arguments['format']) ? $arguments['format'] : 'json';
             return (new SwarmResultCardService())->format($card, $format);
+        }
+        if ($action === 'evaluate_blind_review') {
+            $round = is_array($arguments['round'] ?? null) ? $arguments['round'] : [];
+            $submissions = is_array($arguments['submissions'] ?? null) ? $arguments['submissions'] : [];
+            $nowTs = isset($arguments['now_ts']) && is_int($arguments['now_ts']) ? $arguments['now_ts'] : null;
+            return (new SwarmBlindReviewService())->evaluate($round, $submissions, $nowTs);
+        }
+        if ($action === 'compute_outcome_metrics') {
+            $outcomes = is_array($arguments['outcomes'] ?? null) ? $arguments['outcomes'] : [];
+            return (new SwarmOutcomeMetricsService())->compute($outcomes);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }
