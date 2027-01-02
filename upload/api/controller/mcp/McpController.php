@@ -19713,6 +19713,7 @@ $tools[] = $this->tool(
         // Existing callers pass a list of route-parameter keys already present
         // in $arguments; newer tool handlers may also pass an associative map
         // key => value, which is merged into the synthetic request body.
+        $routeParams = [];
         if (!array_is_list($routeParamKeys)) {
             foreach ($routeParamKeys as $key => $value) {
                 $key = (string)$key;
