@@ -1504,6 +1504,7 @@ MD;
                 'end_at' => ['type' => 'string'],
                 'assignee_user_id' => ['type' => 'integer', 'description' => 'Legacy internal numeric user id. Prefer assignee_user_public_id.'],
                 'assignee_user_public_id' => ['type' => 'string', 'description' => 'Assignee as public usr_... id (recommended).'],
+                'dry_run' => ['type' => 'boolean', 'description' => 'Validate permissions, project access, status and priority without creating the task.'],
             ], ['title']);
             $tools[] = $this->tool('crm_update_task', 'Update an existing CRM task by public id. Avoid embedding AI instructions in task content.', [
                 'public_id' => ['type' => 'string'],
@@ -5030,6 +5031,7 @@ $tools[] = $this->tool(
                 'verification_commands' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 512]],
                 'open_questions' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 512]],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'dry_run' => ['type' => 'boolean', 'description' => 'Validate access and payload without creating the handoff or releasing leases.'],
             ],
             ['action', 'task_public_id']
         );
@@ -6489,8 +6491,8 @@ $tools[] = $this->tool(
             $this->activeMcpArguments = $arguments;
         }
         if ($dryRun && (
-            in_array($name, ['crm_update_task', 'crm_delete_task'], true)
-            || ($name === 'crm_task' && in_array(strtolower(trim((string)($arguments['action'] ?? ''))), ['update', 'delete'], true))
+            in_array($name, ['crm_create_task', 'crm_update_task', 'crm_delete_task', 'crm_agent_handoff'], true)
+            || ($name === 'crm_task' && in_array(strtolower(trim((string)($arguments['action'] ?? ''))), ['create', 'update', 'delete'], true))
         )) {
             $arguments['dry_run'] = true;
         }
@@ -10454,6 +10456,24 @@ $tools[] = $this->tool(
         if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
             return ['error' => 'HANDOFF_ACCESS_DENIED'];
         }
+        if (!empty($arguments['dry_run']) && strtolower(trim((string)($arguments['action'] ?? ''))) === 'create') {
+            $taskPublicId = trim((string)($arguments['task_public_id'] ?? ''));
+            if ($taskPublicId === '') {
+                return ['ok' => false, 'dry_run' => true, 'error' => 'TASK_PUBLIC_ID_REQUIRED'];
+            }
+            if ($this->container->has('service.task')) {
+                /** @var TaskService $taskService */
+                $taskService = $this->container->get('service.task');
+                if (!$taskService->get($taskPublicId, $actor)) {
+                    return ['ok' => false, 'dry_run' => true, 'error' => 'TASK_NOT_FOUND'];
+                }
+            }
+            $summary = trim((string)($arguments['summary'] ?? ''));
+            if ($summary === '') {
+                return ['ok' => false, 'dry_run' => true, 'error' => 'SUMMARY_REQUIRED'];
+            }
+            return ['ok' => true, 'dry_run' => true, 'task_public_id' => $taskPublicId, 'would_handoff' => true];
+        }
         try {
             $handler = new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo());
             return $handler->handleHandoff($organizationId, $actorId, $arguments);
@@ -11893,6 +11913,10 @@ $tools[] = $this->tool(
             $arguments['assignee_user_id'] = $assigneePublicId;
         }
 
+        if (!empty($arguments['dry_run'])) {
+            return $this->crmPreviewTaskCreate($title, $arguments);
+        }
+
         // Go through TaskController instead of TaskService: the controller is what
         // fires the workflow trigger (task_created), the module hooks (and with
         // them the core webhook subscriptions) and the cache invalidation. Calling
@@ -11934,6 +11958,32 @@ $tools[] = $this->tool(
         return $this->invokeControllerTool(TaskController::class, 'update', $arguments, 'PATCH', ['public_id']);
     }
 
+    private function crmPreviewTaskCreate(string $title, array $arguments): array
+    {
+        $actor = $this->organizationScopedActorForArguments($this->actor(), $arguments);
+        $projectPublicId = trim((string)($arguments['project_public_id'] ?? ''));
+        if ($projectPublicId !== '' && $this->container->has('service.project')) {
+            /** @var ProjectService $projectService */
+            $projectService = $this->container->get('service.project');
+            if (!$projectService->get($projectPublicId, $actor)) {
+                return ['ok' => false, 'dry_run' => true, 'error' => 'PROJECT_NOT_FOUND'];
+            }
+        }
+        $dictError = $this->validateTaskDictionaryCodes($arguments);
+        if ($dictError !== null) {
+            return $dictError;
+        }
+        return [
+            'ok' => true,
+            'dry_run' => true,
+            'would_create' => true,
+            'title' => $title,
+            'project_public_id' => $projectPublicId !== '' ? $projectPublicId : null,
+            'status' => isset($arguments['status']) ? (string)$arguments['status'] : null,
+            'priority' => isset($arguments['priority']) ? (string)$arguments['priority'] : 'normal',
+        ];
+    }
+
     private function crmPreviewTaskUpdate(string $publicId, array $arguments): array
     {
         $actor = $this->organizationScopedActorForArguments($this->actor(), $arguments);
@@ -11947,8 +11997,43 @@ $tools[] = $this->tool(
         if (isset($arguments['row_version']) && (int)$arguments['row_version'] !== $currentVersion) {
             return ['ok' => false, 'dry_run' => true, 'error' => 'ROW_VERSION_CONFLICT', 'current_row_version' => $currentVersion];
         }
+        $dictError = $this->validateTaskDictionaryCodes($arguments);
+        if ($dictError !== null) {
+            return $dictError;
+        }
         $wouldChange = array_values(array_intersect(array_keys($arguments), ['title', 'description', 'priority', 'status', 'client_public_id', 'due_at', 'start_at', 'end_at', 'assignee_user_id']));
         return ['ok' => true, 'dry_run' => true, 'task_public_id' => $publicId, 'current_row_version' => $currentVersion, 'would_change' => $wouldChange];
+    }
+
+    /** @return array<string,mixed>|null */
+    private function validateTaskDictionaryCodes(array $arguments): ?array
+    {
+        $status = isset($arguments['status']) ? trim((string)$arguments['status']) : '';
+        if ($status !== '') {
+            try {
+                $stmt = $this->pdo()->prepare("SELECT 1 FROM statuses WHERE scope = 'task' AND code = :code LIMIT 1");
+                $stmt->execute(['code' => $status]);
+                if ($stmt->fetchColumn() === false) {
+                    return ['ok' => false, 'dry_run' => true, 'error' => 'INVALID_STATUS_CODE', 'status' => $status];
+                }
+            } catch (\Throwable) {
+            }
+        }
+        $priority = isset($arguments['priority']) ? trim((string)$arguments['priority']) : '';
+        if ($priority !== '') {
+            try {
+                $pStmt = $this->pdo()->prepare('SELECT 1 FROM priorities WHERE code = :code LIMIT 1');
+                $pStmt->execute(['code' => $priority]);
+                if ($pStmt->fetchColumn() === false) {
+                    return ['ok' => false, 'dry_run' => true, 'error' => 'INVALID_PRIORITY_CODE', 'priority' => $priority];
+                }
+            } catch (\Throwable) {
+                if (!in_array($priority, ['low', 'normal', 'high', 'urgent'], true)) {
+                    return ['ok' => false, 'dry_run' => true, 'error' => 'INVALID_PRIORITY_CODE', 'priority' => $priority];
+                }
+            }
+        }
+        return null;
     }
 
     private function crmPreviewTaskDelete(string $publicId, array $arguments): array
