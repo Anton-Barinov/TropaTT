@@ -61,14 +61,20 @@ if ($secretKey === '') {
     exit(0);
 }
 
-// Rate limit: max 10 attempts per IP per 60 seconds to prevent key brute-force
-$rateLimitFile = sys_get_temp_dir() . '/cron_rate_limit_' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'unknown') . '.tmp';
+$storageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: $projectRoot . '/storage_api'), '/\\');
+$cronLockDir = $storageBase . '/locks';
+if (!is_dir($cronLockDir)) {
+    @mkdir($cronLockDir, 0750, true);
+}
+$rateLimitDir = is_dir($cronLockDir) && is_writable($cronLockDir) ? $cronLockDir : sys_get_temp_dir();
+$rateLimitHash = hash_hmac('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $secretKey);
+$rateLimitFile = $rateLimitDir . '/cron_rate_limit_' . $rateLimitHash . '.tmp';
 $rateLimitWindow = 60;
 $rateLimitMax = 10;
 
 $now = time();
 $attempts = [];
-if (is_file($rateLimitFile)) {
+if (is_file($rateLimitFile) && !is_link($rateLimitFile)) {
     $raw = @file_get_contents($rateLimitFile);
     if ($raw !== false) {
         $attempts = json_decode($raw, true);
@@ -77,8 +83,7 @@ if (is_file($rateLimitFile)) {
         }
     }
 }
-// Remove expired entries
-$attempts = array_values(array_filter($attempts, static fn(int $ts): bool => ($now - $ts) < $rateLimitWindow));
+$attempts = array_values(array_filter($attempts, static fn($ts): bool => is_int($ts) && ($now - $ts) < $rateLimitWindow));
 
 if (count($attempts) >= $rateLimitMax) {
     http_response_code(429);
@@ -89,9 +94,10 @@ if (count($attempts) >= $rateLimitMax) {
 
 $providedKey = trim((string)($_GET['key'] ?? $_SERVER['HTTP_X_CRON_KEY'] ?? ''));
 if (!hash_equals($secretKey, $providedKey)) {
-    // Record failed attempt for rate limiting
-    $attempts[] = $now;
-    @file_put_contents($rateLimitFile, json_encode($attempts), LOCK_EX);
+    if (!is_link($rateLimitFile)) {
+        $attempts[] = $now;
+        @file_put_contents($rateLimitFile, json_encode($attempts), LOCK_EX);
+    }
 
     \Api\System\Library\Support\AppLog::error('[Cron] Invalid key attempt from IP: ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     http_response_code(403);
@@ -99,8 +105,7 @@ if (!hash_equals($secretKey, $providedKey)) {
     exit(0);
 }
 
-// Clear rate limit on success
-if (is_file($rateLimitFile)) {
+if (is_file($rateLimitFile) && !is_link($rateLimitFile)) {
     @unlink($rateLimitFile);
 }
 
@@ -111,12 +116,8 @@ $cronSkippedBudget = [];
 $cronHasBudget = static function (float $minRemaining = 1.5) use ($cronDeadline): bool {
     return ($cronDeadline - microtime(true)) >= $minRemaining;
 };
-$storageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: $projectRoot . '/storage_api'), '/\\');
 
-// Non-blocking overlap guard: a slow tick must not run the same queues twice
-// when the hosting scheduler overlaps calls. The lock is released on exit.
 $cronLockHandle = null;
-$cronLockDir = $storageBase . '/locks';
 if (!is_dir($cronLockDir)) {
     @mkdir($cronLockDir, 0750, true);
 }

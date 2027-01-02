@@ -909,6 +909,8 @@ window.CRM.adminApiClients = (function () {
       sel.className = 'form-select form-select-sm w-auto';
       [
         ['worker', 'worker (10 tools)'],
+        ['coordinator', 'coordinator (11 tools)'],
+        ['reviewer', 'reviewer (7 tools)'],
         ['focus', 'focus (12 tools)'],
         ['core', 'core (default)']
       ].forEach(function (opt) {

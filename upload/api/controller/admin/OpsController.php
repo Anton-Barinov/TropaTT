@@ -73,7 +73,7 @@ final class OpsController extends BaseController
         try {
             $pdo = $this->container->get('db.pdo');
             if ((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql') {
-                $watched = ['agent_swarm_events', 'mcp_action_ledger', 'agent_memory', 'agent_leases', 'mcp_concurrency_leases'];
+                $watched = ['agent_swarm_events', 'mcp_action_ledger', 'agent_memory', 'agent_leases', 'mcp_concurrency_leases', 'agent_handoffs', 'agent_experience', 'swarm_decisions'];
                 $ph = implode(',', array_fill(0, count($watched), '?'));
                 $stmt = $pdo->prepare(
                     "SELECT TABLE_NAME, TABLE_ROWS, (DATA_LENGTH + INDEX_LENGTH) AS size_bytes

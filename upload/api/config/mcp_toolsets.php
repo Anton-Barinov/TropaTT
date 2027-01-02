@@ -47,6 +47,23 @@ return [
             'crm_project_lesson', 'crm_discover_tools',
         ],
     ],
+    'coordinator' => [
+        'title' => 'Swarm coordinator',
+        'description' => 'Compact orchestration profile for swarm coordinators managing runs, queues, handoffs, and bundles.',
+        'tools' => [
+            'crm_agent_whoami', 'crm_agent_swarm', 'crm_agent_queue', 'crm_agent_handoff',
+            'crm_context_pack', 'crm_whats_changed', 'crm_discover_tools', 'crm_agent_bundle',
+            'crm_agent_run', 'crm_project_lesson', 'crm_agent_capabilities',
+        ],
+    ],
+    'reviewer' => [
+        'title' => 'QA / reviewer',
+        'description' => 'Focused verification and code-review profile with handoff and lesson recording.',
+        'tools' => [
+            'crm_agent_whoami', 'crm_context_pack', 'crm_agent_handoff',
+            'crm_update_task', 'crm_add_task_comment', 'crm_project_lesson', 'crm_discover_tools',
+        ],
+    ],
     'core' => [
         'title' => 'Core',
         'description' => 'Default profile: mega-tools (consolidated intent-based) for tasks, projects, people, CRM records, time, knowledge, AI, admin, plus profile, search, dashboard, notifications and the full spec-driven development workflow (specifications, change proposals, requirement deltas and tasks).',
