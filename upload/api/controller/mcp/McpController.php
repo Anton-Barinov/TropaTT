@@ -181,7 +181,7 @@ final class McpController extends BaseController
 
     private ?\Api\System\Library\Module\Mcp\ModuleMcpRegistry $moduleMcpRegistry = null;
 
-    public function handle(): RawJsonResponse
+    public function handle(): RawJsonResponse|JsonResponse
     {
         if (AgentProfile::hardened() && $this->isRootActor()) {
             return $this->response($this->errorPayload(null, -32003, 'Use scoped credentials for MCP.'), 403);
