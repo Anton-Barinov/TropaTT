@@ -56,6 +56,46 @@ final class OpsController extends BaseController
         $service = $this->container->get('service.ops');
         $payload = $service->system();
 
+        // Zero-path-leak writability checks for critical runtime subdirectories.
+        $storageBase = trim((string)(getenv('CRM_STORAGE_BASE') ?: ''));
+        if ($storageBase === '') {
+            $storageBase = dirname(__DIR__, 3) . '/storage_api';
+        }
+        $storageHealth = [];
+        foreach (['locks', 'webhook_dedup', 'temp', 'logs'] as $sub) {
+            $dir = rtrim($storageBase, '/\\') . '/' . $sub;
+            $storageHealth[$sub . '_writable'] = is_dir($dir) && is_writable($dir);
+        }
+        $payload['storage_health'] = $storageHealth;
+
+        // Fast O(1) metadata estimate of swarm/agent table growth (MySQL only).
+        $tableHealth = [];
+        try {
+            $pdo = $this->container->get('db.pdo');
+            if ((string)$pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql') {
+                $watched = ['agent_swarm_events', 'mcp_action_ledger', 'agent_memory', 'agent_leases', 'mcp_concurrency_leases'];
+                $ph = implode(',', array_fill(0, count($watched), '?'));
+                $stmt = $pdo->prepare(
+                    "SELECT TABLE_NAME, TABLE_ROWS, (DATA_LENGTH + INDEX_LENGTH) AS size_bytes
+                     FROM information_schema.TABLES
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ({$ph})"
+                );
+                $stmt->execute($watched);
+                foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $name = (string)($row['TABLE_NAME'] ?? '');
+                    if ($name !== '') {
+                        $tableHealth[$name] = [
+                            'rows_est' => (int)($row['TABLE_ROWS'] ?? 0),
+                            'size_bytes' => (int)($row['size_bytes'] ?? 0),
+                        ];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            AppLog::error('[OpsController::system] table health check failed: ' . $e->getMessage());
+        }
+        $payload['swarm_table_health'] = $tableHealth;
+
         return $this->success('OPS_SYSTEM', $this->t('admin/messages.ops_system'), $payload);
     }
 
