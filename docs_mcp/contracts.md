@@ -1144,21 +1144,21 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_admin/get_admin_system_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
 | `crm_agent_capabilities/status` | all task.manage | — | — | 62c1dc0bc9a30b47d2a1144a | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. |
 | `crm_agent_capabilities/self_check` | all task.manage | — | — | 62c1dc0bc9a30b47d2a1144a |  |
-| `crm_agent_swarm/create_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 | Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event. |
-| `crm_agent_swarm/get_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/claim_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/release_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/append_event` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/list_events` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/complete_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/cancel_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/pause_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/resume_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/add_participant` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/remove_participant` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/stale_summary` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/check_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
-| `crm_agent_swarm/export_summary` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/create_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 | Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event. |
+| `crm_agent_swarm/get_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/claim_paths` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/release_paths` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/append_event` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/list_events` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/complete_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/cancel_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/pause_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/resume_run` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/add_participant` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/remove_participant` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/stale_summary` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/check_paths` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
+| `crm_agent_swarm/export_summary` | all task.manage | — | — | 8ebe087ae6176d0b3c08e1a3 |  |
 | `crm_agent_queue/claim_next` | all task.manage | — | — | 50e32cfcd98190d8e373c0ee | Dependency-aware pull queue for multi-agent swarms. Lets workers atomically claim the next unblocked task (FOR UPDATE SKIP LOCKED on MySQL 8+ / MariaDB 10.6+ with optimistic fallback), peek available tasks, or release and requeue a claimed task. |
 | `crm_agent_queue/peek` | all task.manage | — | — | 50e32cfcd98190d8e373c0ee |  |
 | `crm_agent_queue/release_and_requeue` | all task.manage | — | — | 50e32cfcd98190d8e373c0ee |  |

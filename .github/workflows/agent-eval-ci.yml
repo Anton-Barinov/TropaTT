@@ -22,5 +22,16 @@ jobs:
       - name: Run agent_decision_eval self-test
         run: php upload/api/scripts/agent_decision_eval.php --mode=self-test --scenarios=.github/fixtures/agent_eval_scenarios_v1.json
 
-      - name: Run agent_decision_eval compare gate against baseline
-        run: php upload/api/scripts/agent_decision_eval.php --mode=compare --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --baseline=.github/fixtures/agent_eval_baseline.json --decisions=.github/fixtures/agent_eval_baseline.json
+      - name: Generate and compare executable candidate against baseline
+        run: |
+          php upload/api/scripts/agent_decision_eval_candidate.php --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --out=/tmp/agent_eval_candidate.json
+          php upload/api/scripts/agent_decision_eval.php --mode=compare --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --baseline=.github/fixtures/agent_eval_baseline.json --decisions=/tmp/agent_eval_candidate.json
+
+      - name: Verify compare gate rejects negative control regression
+        run: |
+          php upload/api/scripts/agent_decision_eval_candidate.php --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --negative-control --out=/tmp/agent_eval_negative.json
+          if php upload/api/scripts/agent_decision_eval.php --mode=compare --scenarios=.github/fixtures/agent_eval_scenarios_v1.json --baseline=.github/fixtures/agent_eval_baseline.json --decisions=/tmp/agent_eval_negative.json; then
+            echo "ERROR: compare gate failed to reject negative control"
+            exit 1
+          fi
+          echo "OK: compare gate rejected negative control regression"
