@@ -647,7 +647,15 @@ final class AgentSwarmCoordinationService
 
     private function resolveUserIdByPublicId(int $org, string $publicId): ?int
     {
-        $row = $this->one('SELECT id FROM users WHERE public_id = :pid AND organization_id = :org LIMIT 1', ['pid' => $publicId, 'org' => $org]);
+        $row = $this->one(
+            'SELECT u.id
+             FROM users u
+             JOIN organization_memberships om ON om.user_id = u.id
+             WHERE u.public_id = :pid AND om.organization_id = :org
+               AND u.deleted_at IS NULL AND COALESCE(u.is_active, 1) = 1
+             LIMIT 1',
+            ['pid' => $publicId, 'org' => $org]
+        );
         return $row ? (int)$row['id'] : null;
     }
 

@@ -86,7 +86,7 @@ final class VerificationEvidenceService
         }
 
         $missing = [];
-        if (!empty($policy['require_all_checklists_done']) && $this->hasOpenChecklistItems($taskId)) {
+        if (!empty($policy['require_all_checklists_done']) && $this->hasOpenChecklistItems($organizationId, $taskId)) {
             $missing[] = 'open_checklist_items';
         }
 
@@ -122,16 +122,16 @@ final class VerificationEvidenceService
         }
     }
 
-    private function hasOpenChecklistItems(int $taskId): bool
+    private function hasOpenChecklistItems(int $orgId, int $taskId): bool
     {
         try {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM task_checklist_items ci
-                 JOIN task_checklists c ON c.id = ci.checklist_id
-                 WHERE c.task_id = :tid AND COALESCE(ci.is_done, 0) = 0
+                'SELECT 1 FROM checklist_items ci
+                 JOIN checklists c ON c.id = ci.checklist_id
+                 WHERE c.task_id = :tid AND c.organization_id = :org AND COALESCE(ci.is_done, 0) = 0
                  LIMIT 1'
             );
-            $stmt->execute(['tid' => $taskId]);
+            $stmt->execute(['tid' => $taskId, 'org' => $orgId]);
             return $stmt->fetchColumn() !== false;
         } catch (Throwable) {
             return false;

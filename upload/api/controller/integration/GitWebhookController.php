@@ -20,21 +20,21 @@ final class GitWebhookController extends BaseController
             return $this->error('INVALID_PROVIDER', $this->t('git_webhook/messages.invalid_provider'), 400);
         }
         $secret = trim((string)(getenv('CRM_GIT_WEBHOOK_SECRET') ?: ''));
-        if ($secret === '') {
+        $orgId = (int)(getenv('CRM_GIT_WEBHOOK_ORG_ID') ?: 0);
+        if ($secret === '' || $orgId < 1) {
             return $this->error('WEBHOOK_NOT_CONFIGURED', $this->t('git_webhook/messages.not_configured'), 503);
         }
 
-        $rawBody = (string)$this->request()->rawBody();
+        $rawBody = $this->request()->rawBody;
         if (strlen($rawBody) > 1048576) {
             return $this->error('PAYLOAD_TOO_LARGE', $this->t('git_webhook/messages.payload_too_large'), 413);
         }
 
-        $headers = [];
-        foreach (['HTTP_X_HUB_SIGNATURE_256' => 'x-hub-signature-256', 'HTTP_X_GITLAB_TOKEN' => 'x-gitlab-token', 'HTTP_X_GITEA_SIGNATURE' => 'x-gitea-signature'] as $serverKey => $headerKey) {
-            if (isset($_SERVER[$serverKey]) && is_string($_SERVER[$serverKey])) {
-                $headers[$headerKey] = $_SERVER[$serverKey];
-            }
-        }
+        $headers = [
+            'x-hub-signature-256' => (string)($this->request()->header('X-Hub-Signature-256') ?? ''),
+            'x-gitlab-token' => (string)($this->request()->header('X-Gitlab-Token') ?? ''),
+            'x-gitea-signature' => (string)($this->request()->header('X-Gitea-Signature') ?? ''),
+        ];
 
         $service = new GitWebhookService($this->container->get('db.pdo'));
         if (!$service->verifySignature($provider, $rawBody, $secret, $headers)) {
@@ -46,7 +46,6 @@ final class GitWebhookController extends BaseController
             return $this->error('INVALID_PAYLOAD', $this->t('git_webhook/messages.invalid_payload'), 400);
         }
 
-        $orgId = max(1, (int)(getenv('CRM_GIT_WEBHOOK_ORG_ID') ?: 1));
         $result = $service->handleEvent($orgId, $provider, $payload);
         return $this->success('GIT_WEBHOOK_PROCESSED', $this->t('git_webhook/messages.processed'), $result);
     }

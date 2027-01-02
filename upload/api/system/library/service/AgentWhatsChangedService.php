@@ -55,10 +55,9 @@ final class AgentWhatsChangedService
                 }
             }
             $stmt = $this->pdo->prepare(
-                "SELECT t.public_id, t.title, t.updated_at, s.code AS status
+                "SELECT t.public_id, t.title, t.updated_at, t.status_code AS status
                  FROM tasks t
                  LEFT JOIN projects p ON p.id = t.project_id
-                 LEFT JOIN statuses s ON s.id = t.status_id
                  WHERE t.organization_id = :org AND t.deleted_at IS NULL AND t.updated_at > :since{$filterSql}
                  ORDER BY t.updated_at DESC
                  LIMIT {$maxItems}"
@@ -78,14 +77,20 @@ final class AgentWhatsChangedService
 
         // Resolved swarm decisions
         try {
+            $dParams = ['org' => $organizationId, 'since' => $since];
+            $dFilter = '';
+            if ($projectPublicId !== null && trim($projectPublicId) !== '') {
+                $dFilter .= ' AND project_public_id = :proj';
+                $dParams['proj'] = trim($projectPublicId);
+            }
             $dStmt = $this->pdo->prepare(
                 "SELECT public_id, title, chosen_option_key, resolved_at
                  FROM swarm_decisions
-                 WHERE organization_id = :org AND status = 'resolved' AND resolved_at > :since
+                 WHERE organization_id = :org AND status = 'resolved' AND resolved_at > :since{$dFilter}
                  ORDER BY resolved_at DESC
                  LIMIT {$maxItems}"
             );
-            $dStmt->execute(['org' => $organizationId, 'since' => $since]);
+            $dStmt->execute($dParams);
             foreach ($dStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $summary['decisions_resolved']++;
                 $items[] = [
@@ -98,17 +103,37 @@ final class AgentWhatsChangedService
         } catch (Throwable) {
         }
 
-        // Human comments (non-empty)
+        // Human comments (non-empty), scoped strictly to the same org/project/task filters
         try {
+            $cParams = ['org' => $organizationId, 'since' => $since];
+            $cFilter = '';
+            if ($projectPublicId !== null && trim($projectPublicId) !== '') {
+                $cFilter .= ' AND p.public_id = :proj';
+                $cParams['proj'] = trim($projectPublicId);
+            }
+            if ($taskPublicIds !== null && $taskPublicIds !== []) {
+                $clean = array_values(array_slice(array_filter($taskPublicIds, 'is_string'), 0, 50));
+                if ($clean !== []) {
+                    $ph = [];
+                    foreach ($clean as $i => $id) {
+                        $ph[] = ':ctid_' . $i;
+                        $cParams['ctid_' . $i] = $id;
+                    }
+                    $cFilter .= ' AND t.public_id IN (' . implode(',', $ph) . ')';
+                }
+            }
             $cStmt = $this->pdo->prepare(
-                'SELECT t.public_id, c.body, c.created_at
-                 FROM task_comments c
+                "SELECT t.public_id, c.body, c.created_at
+                 FROM comments c
                  JOIN tasks t ON t.id = c.task_id
-                 WHERE t.organization_id = :org AND c.deleted_at IS NULL AND c.created_at > :since
+                 LEFT JOIN projects p ON p.id = t.project_id
+                 WHERE c.organization_id = :org AND t.organization_id = :org
+                   AND c.deleted_at IS NULL AND t.deleted_at IS NULL
+                   AND c.created_at > :since{$cFilter}
                  ORDER BY c.created_at DESC
-                 LIMIT ' . $maxItems
+                 LIMIT {$maxItems}"
             );
-            $cStmt->execute(['org' => $organizationId, 'since' => $since]);
+            $cStmt->execute($cParams);
             foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $summary['human_comments']++;
                 $items[] = [

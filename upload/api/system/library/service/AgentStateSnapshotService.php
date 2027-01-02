@@ -77,8 +77,8 @@ final class AgentStateSnapshotService
 
         $newerComments = false;
         try {
-            $cStmt = $this->pdo->prepare('SELECT COUNT(*) FROM task_comments WHERE task_id = :tid AND id > :cp AND deleted_at IS NULL');
-            $cStmt->execute(['tid' => $taskId, 'cp' => $checkpointCommentId]);
+            $cStmt = $this->pdo->prepare('SELECT COUNT(*) FROM comments WHERE task_id = :tid AND organization_id = :org AND id > :cp AND deleted_at IS NULL');
+            $cStmt->execute(['tid' => $taskId, 'org' => $organizationId, 'cp' => $checkpointCommentId]);
             $newerComments = ((int)$cStmt->fetchColumn()) > 0;
         } catch (Throwable) {
         }

@@ -264,7 +264,7 @@ final class AgentQueueService
         $statusCode = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
             ? trim($filters['status'])
             : 'new';
-        $where[] = "(s.code = :status_code OR s.code IS NULL)";
+        $where[] = 't.status_code = :status_code';
         $params['status_code'] = $statusCode;
 
         if (!empty($filters['project_public_id']) && is_string($filters['project_public_id'])) {
@@ -281,23 +281,29 @@ final class AgentQueueService
                     $placeholders[] = $ph;
                     $params['tag_' . $idx] = $tag;
                 }
-                $where[] = 'EXISTS (
-                    SELECT 1 FROM task_tags tt
-                    JOIN tags tg ON tg.id = tt.tag_id
-                    WHERE tt.task_id = t.id AND tg.name IN (' . implode(',', $placeholders) . ')
-                )';
+                $inList = implode(',', $placeholders);
+                $where[] = "EXISTS (
+                    SELECT 1 FROM entity_tags et
+                    JOIN tags tg ON tg.id = et.tag_id
+                    WHERE et.entity_type = 'task'
+                      AND et.entity_public_id = t.public_id
+                      AND et.organization_id = t.organization_id
+                      AND (tg.code IN ({$inList}) OR tg.title IN ({$inList}))
+                )";
             }
         }
 
         // Exclude tasks blocked by any unfinished incoming BLOCKS relation.
         $where[] = "NOT EXISTS (
-            SELECT 1 FROM task_relations tr
+            SELECT 1 FROM task_relations_v2 tr
             JOIN tasks blocker ON blocker.id = tr.source_task_id
-            LEFT JOIN statuses bs ON bs.id = blocker.status_id
+            LEFT JOIN statuses bs ON bs.code = blocker.status_code AND (bs.organization_id = blocker.organization_id OR bs.organization_id IS NULL)
             WHERE tr.target_task_id = t.id
-              AND tr.relation_type = 'blocks'
+              AND tr.organization_id = t.organization_id
+              AND LOWER(tr.relation_type) = 'blocks'
+              AND tr.deleted_at IS NULL
               AND blocker.deleted_at IS NULL
-              AND COALESCE(bs.is_final, 0) = 0
+              AND COALESCE(bs.is_closed, 0) = 0
         )";
 
         // Exclude tasks with an active unexpired lease.
@@ -310,12 +316,11 @@ final class AgentQueueService
         )";
 
         $sql = 'SELECT t.id, t.public_id, t.title, t.project_id, p.public_id AS project_public_id,
-                       t.status_id, s.code AS status_code, t.priority_id, pr.weight AS priority_weight,
+                       t.status_code, t.priority_code, pr.weight AS priority_weight,
                        t.assignee_user_id, t.row_version
                 FROM tasks t
                 LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
-                LEFT JOIN statuses s ON s.id = t.status_id
-                LEFT JOIN priorities pr ON pr.id = t.priority_id
+                LEFT JOIN priorities pr ON pr.code = t.priority_code
                 WHERE ' . implode(' AND ', $where) . '
                 ORDER BY COALESCE(pr.weight, 0) DESC, t.id ASC
                 LIMIT ' . (int)$limit;

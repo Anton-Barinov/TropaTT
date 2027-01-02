@@ -27,6 +27,16 @@ final class SwarmDecisionService
             || $context === '' || !is_array($options) || count($options) < 2 || count($options) > 10) {
             return ['error' => 'DECISION_INVALID_ARGUMENT'];
         }
+        $optionKeys = [];
+        foreach ($options as $opt) {
+            if (!is_array($opt) || trim((string)($opt['key'] ?? '')) === '' || trim((string)($opt['label'] ?? '')) === '') {
+                return ['error' => 'DECISION_INVALID_ARGUMENT'];
+            }
+            $optionKeys[] = trim((string)$opt['key']);
+        }
+        if (count($optionKeys) !== count(array_unique($optionKeys))) {
+            return ['error' => 'DECISION_INVALID_ARGUMENT'];
+        }
 
         $publicId = 'dec_' . bin2hex(random_bytes(10));
         $now = gmdate('Y-m-d H:i:s');
@@ -91,7 +101,7 @@ final class SwarmDecisionService
         }
         $now = gmdate('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare(
-            'SELECT id, swarm_run_id, status, title FROM swarm_decisions WHERE organization_id = :org AND public_id = :pid LIMIT 1'
+            'SELECT id, swarm_run_id, status, title, options_json FROM swarm_decisions WHERE organization_id = :org AND public_id = :pid LIMIT 1'
         );
         $stmt->execute(['org' => $organizationId, 'pid' => $decisionPublicId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -100,6 +110,18 @@ final class SwarmDecisionService
         }
         if ((string)$row['status'] === 'resolved') {
             return ['ok' => true, 'replayed' => true, 'public_id' => $decisionPublicId];
+        }
+        $declaredOptions = json_decode((string)($row['options_json'] ?? '[]'), true);
+        $allowedKeys = [];
+        if (is_array($declaredOptions)) {
+            foreach ($declaredOptions as $opt) {
+                if (is_array($opt) && isset($opt['key']) && is_string($opt['key'])) {
+                    $allowedKeys[] = trim($opt['key']);
+                }
+            }
+        }
+        if ($allowedKeys !== [] && !in_array($chosenOptionKey, $allowedKeys, true)) {
+            return ['error' => 'DECISION_INVALID_OPTION'];
         }
 
         $this->pdo->prepare(

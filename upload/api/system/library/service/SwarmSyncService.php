@@ -88,10 +88,9 @@ final class SwarmSyncService
         $claims = $claimsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $tasksStmt = $this->pdo->prepare(
-            'SELECT p.task_public_id, p.agent_id, s.code AS status, t.updated_at
+            'SELECT p.task_public_id, p.agent_id, t.status_code AS status, t.updated_at
              FROM agent_swarm_participants p
              JOIN tasks t ON t.public_id = p.task_public_id AND t.organization_id = p.organization_id
-             LEFT JOIN statuses s ON s.id = t.status_id
              WHERE p.organization_id = :org AND p.swarm_run_id = :run AND t.deleted_at IS NULL
              ORDER BY p.task_public_id ASC'
         );
