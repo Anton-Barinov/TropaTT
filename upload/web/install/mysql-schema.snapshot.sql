@@ -4400,7 +4400,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW()),
 ('20270102_000009_swarm_performance_indexes', 'Add composite indexes for agent_swarm_events compaction and swarm_decisions project bundle queries', NOW()),
 ('20270102_000010_auth_hot_path_indexes', 'Add lookup indexes for api_keys.key_hash, api_keys(client_id, revoked_at), user_roles(user_id, role_id), and role_permissions(role_id, permission_id)', NOW()),
-('20270102_000011_core_hot_path_indexes', 'Add lookup indexes for settings(scope, name) and tasks(organization_id, needs_human_triage, deleted_at)', NOW());
+('20270102_000011_core_hot_path_indexes', 'Add lookup indexes for settings(scope, name) and tasks(organization_id, needs_human_triage, deleted_at)', NOW()),
+('20270102_000012_swarm_budget_ledger', 'Add agent_budget_reservations table for atomic reserve/settle/release swarm FinOps accounting', NOW());
 
 
 -- Baseline core permissions
@@ -4750,6 +4751,21 @@ CREATE TABLE IF NOT EXISTS `agent_roster` (
   UNIQUE KEY `uq_agent_roster_org_agent` (`organization_id`, `agent_id`),
   UNIQUE KEY `uq_agent_roster_public_id` (`public_id`),
   KEY `idx_agent_roster_heartbeat` (`organization_id`, `last_heartbeat_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `agent_budget_reservations` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `organization_id` bigint(20) unsigned NOT NULL,
+  `swarm_run_id` char(32) NOT NULL,
+  `operation_id` varchar(96) NOT NULL,
+  `amount_usd` decimal(12,6) NOT NULL DEFAULT 0.000000,
+  `settled_usd` decimal(12,6) DEFAULT NULL,
+  `state` varchar(16) NOT NULL DEFAULT 'reserved',
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_abr_org_run_op` (`organization_id`,`swarm_run_id`,`operation_id`),
+  KEY `idx_abr_org_run_state` (`organization_id`,`swarm_run_id`,`state`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `agent_handoffs` (
