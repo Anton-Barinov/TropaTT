@@ -193,6 +193,9 @@ $basePath = rtrim(str_replace('index.php', '', $scriptName), '/');
 $route = $_GET['route'] ?? $_GET['_route_'] ?? null;
 if ($route !== null && $route !== '') {
     $route = trim((string)$route, '/');
+if ($route === 'settings') {
+    $route = 'admin-settings';
+}
     if (str_starts_with($route, 'web/')) {
         $route = substr($route, 4);
     }
@@ -208,6 +211,9 @@ if ($route === null || $route === '') {
 }
 
 $route = trim((string)$route, '/');
+if ($route === 'settings') {
+    $route = 'admin-settings';
+}
 // Canonical entry-point redirect: a path-derived request that resolves to
 // 'index.php' (e.g. the root entry redirects to /web/index.php, or the user
 // types /web/index.php by hand) is redirected to the clean base path

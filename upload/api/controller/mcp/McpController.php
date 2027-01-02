@@ -417,6 +417,9 @@ final class McpController extends BaseController
         }
 
         $rawParams = $message['params'] ?? new \stdClass();
+        if ($method === 'tools/call' && $rawParams instanceof \stdClass && property_exists($rawParams, 'arguments') && $rawParams->arguments === []) {
+            $rawParams->arguments = new \stdClass();
+        }
         if ($method === 'tools/call' && (!$rawParams instanceof \stdClass
             || (property_exists($rawParams, 'arguments') && !$rawParams->arguments instanceof \stdClass))) {
             return $isNotification ? null : $this->errorPayload($id, -32602, 'Tool parameters and arguments must be objects');
