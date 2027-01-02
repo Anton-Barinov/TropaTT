@@ -4975,6 +4975,8 @@ $tools[] = $this->tool(
                 'action' => ['type' => 'string', 'enum' => ['create', 'list']],
                 'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                 'from_agent' => ['type' => 'string', 'maxLength' => 96],
+                'from_run_id' => ['type' => ['string', 'null'], 'maxLength' => 96],
+                'from_generation' => ['type' => ['integer', 'null'], 'minimum' => 1],
                 'target_role' => ['type' => 'string', 'enum' => ['developer', 'qa', 'reviewer', 'devops', 'coordinator', 'analyst']],
                 'summary' => ['type' => 'string', 'maxLength' => 16000],
                 'git_branch' => ['type' => ['string', 'null'], 'maxLength' => 128],
