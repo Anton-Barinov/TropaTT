@@ -8,9 +8,11 @@ use Api\System\Library\Service\AgentHandoffService;
 use Api\System\Library\Service\AgentQueueService;
 use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentStateSnapshotService;
+use Api\System\Library\Service\SwarmAutonomyPolicyService;
 use Api\System\Library\Service\SwarmBlindReviewService;
 use Api\System\Library\Service\SwarmDecisionService;
 use Api\System\Library\Service\SwarmFanInService;
+use Api\System\Library\Service\SwarmOperationPreviewService;
 use Api\System\Library\Service\SwarmOutcomeMetricsService;
 use Api\System\Library\Service\SwarmParallelismPlannerService;
 use Api\System\Library\Service\SwarmResearchStopService;
@@ -189,6 +191,17 @@ final class SwarmHandler
                 ? (float)$arguments['min_novelty_ratio']
                 : 0.2;
             return (new SwarmResearchStopService())->evaluate($rounds, $maxStale, $minNovelty);
+        }
+        if ($action === 'check_autonomy_policy') {
+            $policy = is_array($arguments['policy'] ?? null) ? $arguments['policy'] : [];
+            $act = is_array($arguments['policy_action'] ?? null) ? $arguments['policy_action'] : [];
+            return (new SwarmAutonomyPolicyService())->evaluate($policy, $act);
+        }
+        if ($action === 'preview_operation_impact') {
+            $steps = is_array($arguments['steps'] ?? null) ? $arguments['steps'] : [];
+            $expectedFp = isset($arguments['expected_fingerprint']) && is_string($arguments['expected_fingerprint']) ? $arguments['expected_fingerprint'] : null;
+            $governed = array_key_exists('governed_mode', $arguments) ? (bool)$arguments['governed_mode'] : true;
+            return (new SwarmOperationPreviewService())->preview($steps, $expectedFp, $governed);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }
