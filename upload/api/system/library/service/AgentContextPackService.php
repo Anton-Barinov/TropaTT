@@ -214,24 +214,24 @@ final class AgentContextPackService
         }
 
         // Enforce max_tokens ceiling on open_blockers (A14): keep full count, trim titles/items if needed.
-        $rawBlockers = $result['trusted_instructions']['open_blockers'] ?? [];
+        $rawBlockers = $result['task']['open_blockers'] ?? [];
         $blockerTotal = is_array($rawBlockers) ? count($rawBlockers) : 0;
         if ($blockerTotal > 0 && $this->estimateTokens($result) > $maxTokens) {
-            $result['trusted_instructions']['open_blockers_total'] = $blockerTotal;
+            $result['task']['open_blockers_total'] = $blockerTotal;
             $compactBlockers = [];
             foreach ($rawBlockers as $blk) {
                 $compactBlockers[] = [
                     'public_id' => (string)($blk['public_id'] ?? ''),
                     'status' => (string)($blk['status'] ?? ''),
                 ];
-                $result['trusted_instructions']['open_blockers'] = $compactBlockers;
+                $result['task']['open_blockers'] = $compactBlockers;
                 if ($this->estimateTokens($result) >= $maxTokens) {
                     break;
                 }
             }
             $result['truncated_refs'][] = [
                 'section' => 'open_blockers',
-                'omitted_count' => max(0, $blockerTotal - count($result['trusted_instructions']['open_blockers'])),
+                'omitted_count' => max(0, $blockerTotal - count($result['task']['open_blockers'])),
                 'fetch_tool' => 'crm_get_task',
                 'args' => ['public_id' => $taskPublicId],
             ];
