@@ -268,8 +268,12 @@ final class AgentQueueService
             't.organization_id = :org',
             't.deleted_at IS NULL',
             't.assignee_user_id IS NULL',
-            'COALESCE(cs.is_closed, 0) = 0',
+            'COALESCE((SELECT s2.is_closed FROM statuses s2 WHERE s2.code = t.status_code AND (s2.organization_id = t.organization_id OR s2.organization_id IS NULL) ORDER BY CASE WHEN s2.organization_id = t.organization_id THEN 0 ELSE 1 END LIMIT 1), 0) = 0',
+            '(t.project_id IS NULL OR p.id IS NOT NULL)',
         ];
+        if ($this->hasProjectArchivedAtColumn()) {
+            $where[] = '(t.project_id IS NULL OR p.archived_at IS NULL)';
+        }
         if ($this->hasTaskArchivedAtColumn()) {
             $where[] = 't.archived_at IS NULL';
         }
@@ -358,7 +362,6 @@ final class AgentQueueService
                 FROM tasks t
                 LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id AND p.deleted_at IS NULL
                 LEFT JOIN priorities pr ON pr.code = t.priority_code
-                LEFT JOIN statuses cs ON cs.code = t.status_code AND (cs.organization_id = t.organization_id OR cs.organization_id IS NULL)
                 WHERE ' . implode(' AND ', $where) . '
                 ORDER BY COALESCE(pr.weight, 0) DESC, t.id ASC
                 LIMIT ' . (int)$limit;
@@ -388,12 +391,38 @@ final class AgentQueueService
         return $this->hasReassignmentCount = $this->hasTaskColumn('agent_reassignment_count');
     }
 
+    private ?bool $hasProjectArchivedAt = null;
+
     private function hasTaskArchivedAtColumn(): bool
     {
         if ($this->hasTaskArchivedAt !== null) {
             return $this->hasTaskArchivedAt;
         }
         return $this->hasTaskArchivedAt = $this->hasTaskColumn('archived_at');
+    }
+
+    private function hasProjectArchivedAtColumn(): bool
+    {
+        if ($this->hasProjectArchivedAt !== null) {
+            return $this->hasProjectArchivedAt;
+        }
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'mysql') {
+                $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'projects\' AND COLUMN_NAME = \'archived_at\'');
+                $stmt->execute();
+                return $this->hasProjectArchivedAt = (int)($stmt->fetchColumn() ?? 0) > 0;
+            }
+            $stmt = $this->pdo->query('PRAGMA table_info(projects)');
+            foreach ($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $col) {
+                if (($col['name'] ?? '') === 'archived_at') {
+                    return $this->hasProjectArchivedAt = true;
+                }
+            }
+            return $this->hasProjectArchivedAt = false;
+        } catch (Throwable) {
+            return $this->hasProjectArchivedAt = false;
+        }
     }
 
     private function hasTaskColumn(string $column): bool

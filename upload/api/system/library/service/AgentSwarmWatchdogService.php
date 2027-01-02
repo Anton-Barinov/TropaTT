@@ -122,21 +122,29 @@ final class AgentSwarmWatchdogService
 
                 // Increment reassignment_count and agent_reassignment_count only on open tasks.
                 $taskStmt = $this->pdo->prepare(
-                    'SELECT t.id, COALESCE(t.reassignment_count, 0) AS rc, COALESCE(st.is_closed, 0) AS is_closed
+                    'SELECT t.id, t.assignee_user_id, COALESCE(t.reassignment_count, 0) AS rc,
+                            COALESCE((SELECT s2.is_closed FROM statuses s2 WHERE s2.code = t.status_code AND (s2.organization_id = t.organization_id OR s2.organization_id IS NULL) ORDER BY CASE WHEN s2.organization_id = t.organization_id THEN 0 ELSE 1 END LIMIT 1), 0) AS is_closed
                      FROM tasks t
-                     LEFT JOIN statuses st ON st.code = t.status_code AND (st.organization_id = t.organization_id OR st.organization_id IS NULL)
                      WHERE t.organization_id = :org AND t.public_id = :task AND t.deleted_at IS NULL
                      LIMIT 1'
                 );
                 $taskStmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
                 $taskRow = $taskStmt->fetch(PDO::FETCH_ASSOC);
                 if (is_array($taskRow) && (int)($taskRow['is_closed'] ?? 0) === 0) {
+                    $currentAssignee = $taskRow['assignee_user_id'] !== null ? (int)$taskRow['assignee_user_id'] : null;
+                    // Never strip a manual reassignment belonging to a different user (A03).
+                    if ($currentAssignee !== null && $currentAssignee > 0 && $currentAssignee !== $ownerId) {
+                        if ($ownTx && $this->pdo->inTransaction()) {
+                            $this->pdo->commit();
+                        }
+                        continue;
+                    }
                     $nextCount = (int)$taskRow['rc'] + 1;
                     $hasAgentRc = $this->hasAgentReassignmentCountColumn();
                     $agentRcClause = $hasAgentRc ? ', agent_reassignment_count = :arc' : '';
                     if ($nextCount <= self::MAX_REASSIGNMENTS) {
                         $updTask = $this->pdo->prepare(
-                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, assignee_user_id = NULL WHERE id = :id AND organization_id = :org"
+                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :id AND organization_id = :org"
                         );
                         $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
                         if ($hasAgentRc) {
@@ -148,7 +156,7 @@ final class AgentSwarmWatchdogService
                         $stats['requeued']++;
                     } else {
                         $updTask = $this->pdo->prepare(
-                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, needs_human_triage = 1, triage_reason = 'lease_reassignment_limit_reached' WHERE id = :id AND organization_id = :org"
+                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, needs_human_triage = 1, triage_reason = 'lease_reassignment_limit_reached', row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :id AND organization_id = :org"
                         );
                         $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
                         if ($hasAgentRc) {
