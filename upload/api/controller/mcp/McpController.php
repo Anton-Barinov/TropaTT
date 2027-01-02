@@ -4816,7 +4816,7 @@ $tools[] = $this->tool(
             'crm_agent_swarm',
             'Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event.',
             [
-                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant', 'stale_summary']],
+                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant', 'stale_summary', 'check_paths']],
                 'run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'swarm_run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'parent_task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
@@ -10030,6 +10030,7 @@ $tools[] = $this->tool(
             'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'participants'],
             'get_run' => ['swarm_run_id'],
             'claim_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'base_sha', 'paths'],
+            'check_paths' => ['swarm_run_id', 'paths'],
             'release_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'paths'],
             'append_event' => ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body', 'usage'],
             'list_events' => ['swarm_run_id', 'after_id', 'limit', 'compact'],
@@ -10044,6 +10045,14 @@ $tools[] = $this->tool(
             $service = new \Api\System\Library\Service\AgentSwarmCoordinationService($this->pdo());
             if ($action === 'stale_summary') {
                 return $service->staleSummary($organizationId, (int)($input['limit'] ?? 20));
+            }
+            if ($action === 'check_paths') {
+                return $service->checkPaths(
+                    $organizationId,
+                    $actorId,
+                    (string)($input['swarm_run_id'] ?? ''),
+                    is_array($input['paths'] ?? null) ? $input['paths'] : []
+                );
             }
             if ($action === 'get_run') {
                 return $service->getRun($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''));
