@@ -1177,6 +1177,8 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_agent_decision/create` | all task.manage | — | — | 05628fa68eefa6b785c6065b | Structured arbitration and decision cards for swarm coordination conflicts. |
 | `crm_agent_decision/list` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
 | `crm_agent_decision/resolve` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
+| `crm_agent_plan/estimate_parallelism` | any task.manage, task.view | — | — | f8d69211941ac99d543687f9 | Read-only swarm planning helpers: estimate slot-constrained DAG parallelism (N13) and check cross-field semantic patch conflicts (N12). |
+| `crm_agent_plan/check_patch_conflicts` | any task.manage, task.view | — | — | f8d69211941ac99d543687f9 |  |
 | `crm_agent_bundle` | all task.manage | — | — | 04e1a319059479f3f628c170 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
 | `crm_agent_journal/append` | all task.manage | — | — | 64c4417189c1f2c86ecc680e | Fenced idempotent internal work journal in native task comments. Persist event_id before append. Get reconciles lost responses. Pipeline log entries do not send subscriber notifications or trigger comment automations. |
 | `crm_agent_journal/get` | all task.manage | — | — | 64c4417189c1f2c86ecc680e |  |

@@ -5057,6 +5057,21 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_agent_plan',
+            'Read-only swarm planning helpers: estimate slot-constrained DAG parallelism (N13) and check cross-field semantic patch conflicts (N12).',
+            [
+                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts']],
+                'branches' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'object']],
+                'max_slots' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
+                'budget_usd' => ['type' => ['number', 'null'], 'minimum' => 0],
+                'base_state' => ['type' => 'object'],
+                'patches' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'object']],
+                'base_version' => ['type' => ['integer', 'string', 'null']],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
             'crm_agent_bundle',
             'Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" | "compact".',
             [
@@ -7077,6 +7092,7 @@ $tools[] = $this->tool(
             'crm_agent_snapshot' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSnapshot($arguments))),
             'crm_agent_blackboard' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentBlackboard($arguments))),
             'crm_agent_decision' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentDecision($arguments))),
+            'crm_agent_plan' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmAgentPlan($arguments))),
             'crm_agent_whoami' => $this->toolResult($this->crmAgentWhoami()),
             'crm_context_pack' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
             'crm_discover_tools' => $this->toolResult($this->crmDiscoverTools($arguments)),
@@ -10397,6 +10413,16 @@ $tools[] = $this->tool(
         } catch (\Throwable) {
             return ['error' => 'DECISION_STORAGE_UNAVAILABLE'];
         }
+    }
+
+    private function crmAgentPlan(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        if (!empty($actor['is_external']) || (int)($actor['id'] ?? 0) < 1 || (int)($actor['organization_id'] ?? 0) < 1) {
+            return ['error' => 'PLAN_ACCESS_DENIED'];
+        }
+        return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handlePlan($arguments);
     }
 
     private function crmBatch(array $arguments): array
