@@ -20,6 +20,7 @@ final class AgentPipelineCapabilityService
     private const MAX_RECORD_BYTES = 16384;
     private const RECORD_KEYS = ['schema_version', 'task_write_fencing', 'parallel_task_writes', 'release_coordinator', 'journal_fencing', 'swarm_coordination'];
     public const SETTING_NAME = 'swarm.capability_verified';
+    private static ?string $cachedCoreVersion = null;
 
     /**
      * Read the owner-managed runtime evidence file without following links or
@@ -210,6 +211,9 @@ final class AgentPipelineCapabilityService
      */
     public function resolveCoreVersion(string $apiRoot = ''): string
     {
+        if ($apiRoot === '' && self::$cachedCoreVersion !== null) {
+            return self::$cachedCoreVersion;
+        }
         try {
             $root = $apiRoot !== '' ? $apiRoot : dirname(__DIR__, 3);
             $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
@@ -217,7 +221,11 @@ final class AgentPipelineCapabilityService
                 (string)($updateConfig['storage_dir'] ?? ''),
                 $root
             ))->current();
-            return trim((string)($runtime['version'] ?? ''));
+            $ver = trim((string)($runtime['version'] ?? ''));
+            if ($apiRoot === '') {
+                self::$cachedCoreVersion = $ver;
+            }
+            return $ver;
         } catch (Throwable) {
             return '';
         }
