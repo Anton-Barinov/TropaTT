@@ -115,7 +115,8 @@ window.CRM.api = (function () {
     'admin-modules-install': ['module.install'],
     'admin-module-detail': ['settings.manage', 'module.install'],
     'admin-jobs': ['import.manage', 'export.manage', 'ai.admin', 'ai.view_cron_results', 'ai.manage_cron_jobs'],
-    'admin-ai': ['ai.admin']
+    'admin-ai': ['ai.admin'],
+    'swarm-monitor': ['task.manage']
   };
 
   function getOrganizationContext() {

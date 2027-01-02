@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\System\Library\Service;
 
+use Api\System\Library\Support\AppLog;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -17,6 +18,9 @@ final class AgentQueueService
     public const DEFAULT_TTL_SECONDS = 300;
     public const MIN_TTL_SECONDS = 30;
     public const MAX_TTL_SECONDS = 1800;
+
+    private ?bool $hasNeedsHumanTriage = null;
+    private ?bool $skipLockedSupported = null;
 
     public function __construct(private readonly PDO $pdo) {}
 
@@ -141,9 +145,10 @@ final class AgentQueueService
                     'res' => $resourceKey,
                 ]);
 
-                // Assign task to the claiming worker so downstream permissions match.
+                // Assign task to the claiming worker so downstream permissions match and bump row_version.
+                $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
                 $this->pdo->prepare(
-                    'UPDATE tasks SET assignee_user_id = :actor WHERE id = :id AND organization_id = :org'
+                    "UPDATE tasks SET assignee_user_id = :actor, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :id AND organization_id = :org"
                 )->execute(['actor' => $actorId, 'id' => $taskId, 'org' => $organizationId]);
 
                 if ($ownTx && $this->pdo->inTransaction()) {
@@ -163,13 +168,14 @@ final class AgentQueueService
                         'expires_at' => $expiresAt,
                     ],
                 ];
-            } catch (Throwable) {
+            } catch (Throwable $e) {
                 try {
                     if ($ownTx && $this->pdo->inTransaction()) {
                         $this->pdo->rollBack();
                     }
                 } catch (Throwable) {
                 }
+                AppLog::error('[AgentQueue] claimNext failed: ' . $e->getMessage());
                 return ['ok' => false, 'error' => 'QUEUE_CLAIM_FAILED'];
             }
         }
@@ -233,13 +239,14 @@ final class AgentQueueService
                 $this->pdo->commit();
             }
             return ['ok' => true, 'released' => true];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
             try {
                 if ($ownTx && $this->pdo->inTransaction()) {
                     $this->pdo->rollBack();
                 }
             } catch (Throwable) {
             }
+            AppLog::error('[AgentQueue] releaseAndRequeue failed: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'QUEUE_RELEASE_FAILED'];
         }
     }
@@ -324,7 +331,7 @@ final class AgentQueueService
                        t.status_code, t.priority_code, pr.weight AS priority_weight,
                        t.assignee_user_id, t.row_version
                 FROM tasks t
-                LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
+                LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id AND p.deleted_at IS NULL
                 LEFT JOIN priorities pr ON pr.code = t.priority_code
                 WHERE ' . implode(' AND ', $where) . '
                 ORDER BY COALESCE(pr.weight, 0) DESC, t.id ASC
@@ -341,40 +348,46 @@ final class AgentQueueService
 
     private function hasNeedsHumanTriageColumn(): bool
     {
+        if ($this->hasNeedsHumanTriage !== null) {
+            return $this->hasNeedsHumanTriage;
+        }
         try {
             $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'mysql') {
                 $stmt = $this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND COLUMN_NAME = 'needs_human_triage'");
-                return (int)($stmt?->fetchColumn() ?? 0) > 0;
+                return $this->hasNeedsHumanTriage = ((int)($stmt?->fetchColumn() ?? 0) > 0);
             }
             $stmt = $this->pdo->query('PRAGMA table_info(tasks)');
             foreach ($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $col) {
                 if (($col['name'] ?? '') === 'needs_human_triage') {
-                    return true;
+                    return $this->hasNeedsHumanTriage = true;
                 }
             }
-            return false;
+            return $this->hasNeedsHumanTriage = false;
         } catch (Throwable) {
-            return false;
+            return $this->hasNeedsHumanTriage = false;
         }
     }
 
     private function supportsSkipLocked(): bool
     {
+        if ($this->skipLockedSupported !== null) {
+            return $this->skipLockedSupported;
+        }
         try {
             $version = (string)$this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
             if (stripos($version, 'mariadb') !== false) {
                 if (preg_match('/(\d+\.\d+)/', $version, $m)) {
-                    return version_compare($m[1], '10.6', '>=');
+                    return $this->skipLockedSupported = version_compare($m[1], '10.6', '>=');
                 }
-                return false;
+                return $this->skipLockedSupported = false;
             }
             if (preg_match('/(\d+\.\d+)/', $version, $m)) {
-                return version_compare($m[1], '8.0', '>=');
+                return $this->skipLockedSupported = version_compare($m[1], '8.0', '>=');
             }
-            return false;
+            return $this->skipLockedSupported = false;
         } catch (Throwable) {
-            return false;
+            return $this->skipLockedSupported = false;
         }
     }
 

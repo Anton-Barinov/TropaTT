@@ -38,6 +38,80 @@ final class GitWebhookService
         return false;
     }
 
+    /**
+     * Builds a deterministic replay-protection key from provider delivery headers
+     * or falls back to a SHA-256 hash of provider + raw payload body.
+     *
+     * @param array<string,string> $headers
+     */
+    public function resolveDeliveryKey(string $provider, string $rawBody, array $headers): string
+    {
+        $deliveryId = trim((string)(
+            $headers['x-github-delivery']
+            ?? $headers['x-gitea-delivery']
+            ?? $headers['x-gitlab-event-uuid']
+            ?? ''
+        ));
+        if ($deliveryId !== '') {
+            return hash('sha256', strtolower(trim($provider)) . ':id:' . $deliveryId);
+        }
+        return hash('sha256', strtolower(trim($provider)) . ':body:' . $rawBody);
+    }
+
+    /**
+     * Claims a webhook delivery key for replay protection (TTL 24h, bounded ring).
+     * Returns false if this delivery was already processed.
+     */
+    public function claimDelivery(int $organizationId, string $provider, string $deliveryKey, int $ttlSeconds = 86400): bool
+    {
+        if ($organizationId < 1 || !preg_match('/\A[a-f0-9]{64}\z/D', $deliveryKey)) {
+            return false;
+        }
+        $storageDir = dirname(__DIR__, 3) . '/storage/webhook_dedup';
+        if (!is_dir($storageDir) && !@mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
+            return true;
+        }
+        $safeProvider = preg_replace('/[^a-z0-9_-]/', '', strtolower($provider)) ?: 'git';
+        $filePath = $storageDir . '/org_' . $organizationId . '_' . $safeProvider . '.json';
+        $fp = @fopen($filePath, 'c+');
+        if (!is_resource($fp)) {
+            return true;
+        }
+        try {
+            if (!flock($fp, LOCK_EX)) {
+                return true;
+            }
+            $raw = stream_get_contents($fp);
+            $entries = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+            if (!is_array($entries)) {
+                $entries = [];
+            }
+            $now = time();
+            $pruned = [];
+            foreach ($entries as $key => $expiresAt) {
+                if (is_string($key) && is_int($expiresAt) && $expiresAt > $now) {
+                    $pruned[$key] = $expiresAt;
+                }
+            }
+            if (isset($pruned[$deliveryKey])) {
+                return false;
+            }
+            $pruned[$deliveryKey] = $now + max(60, $ttlSeconds);
+            if (count($pruned) > 1000) {
+                asort($pruned);
+                $pruned = array_slice($pruned, -1000, null, true);
+            }
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, (string)json_encode($pruned, JSON_UNESCAPED_SLASHES));
+            fflush($fp);
+            return true;
+        } finally {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
+    }
+
     public function extractTaskKey(string ...$sources): ?string
     {
         foreach ($sources as $src) {
@@ -60,6 +134,12 @@ final class GitWebhookService
         $title = trim((string)($payload['pull_request']['title'] ?? $payload['object_attributes']['title'] ?? ''));
         $prNumber = isset($payload['pull_request']['number']) ? (int)$payload['pull_request']['number'] : (isset($payload['object_attributes']['iid']) ? (int)$payload['object_attributes']['iid'] : 0);
         $prUrl = trim((string)($payload['pull_request']['html_url'] ?? $payload['object_attributes']['url'] ?? ''));
+        if ($prUrl !== '') {
+            $scheme = strtolower((string)(parse_url($prUrl, PHP_URL_SCHEME) ?? ''));
+            if (!in_array($scheme, ['http', 'https'], true)) {
+                $prUrl = '';
+            }
+        }
         $headSha = trim((string)($payload['pull_request']['head']['sha'] ?? $payload['after'] ?? $payload['commit']['id'] ?? ''));
         $ciStatus = strtolower(trim((string)($payload['check_run']['conclusion'] ?? $payload['state'] ?? $payload['object_attributes']['status'] ?? 'unknown')));
         if (!in_array($ciStatus, ['pending', 'success', 'failure', 'error', 'unknown'], true)) {
@@ -103,7 +183,8 @@ final class GitWebhookService
                  VALUES (:org, :tid, :repo, :branch, :pr, :url, :sha, :status, :summary, :now)
                  ON CONFLICT(organization_id, task_id, repo_full_name, pr_number) DO UPDATE SET
                      branch_name = excluded.branch_name,
-                     head_sha = excluded.head_sha,
+                     pr_url = COALESCE(NULLIF(excluded.pr_url, \'\'), pr_url),
+                     head_sha = COALESCE(NULLIF(excluded.head_sha, \'\'), head_sha),
                      ci_status = excluded.ci_status,
                      ci_summary = excluded.ci_summary,
                      updated_at = excluded.updated_at'

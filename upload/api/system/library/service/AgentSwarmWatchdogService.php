@@ -16,6 +16,8 @@ final class AgentSwarmWatchdogService
 {
     public const MAX_REASSIGNMENTS = 2;
 
+    private ?bool $hasAgentReassignmentCount = null;
+
     public function __construct(private readonly PDO $pdo) {}
 
     /**
@@ -123,20 +125,28 @@ final class AgentSwarmWatchdogService
                 $taskRow = $taskStmt->fetch(PDO::FETCH_ASSOC);
                 if (is_array($taskRow)) {
                     $nextCount = (int)$taskRow['rc'] + 1;
+                    $hasAgentRc = $this->hasAgentReassignmentCountColumn();
+                    $agentRcClause = $hasAgentRc ? ', agent_reassignment_count = :arc' : '';
                     if ($nextCount <= self::MAX_REASSIGNMENTS) {
                         $updTask = $this->pdo->prepare(
-                            'UPDATE tasks SET reassignment_count = :rc, assignee_user_id = NULL WHERE id = :id AND organization_id = :org'
+                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, assignee_user_id = NULL WHERE id = :id AND organization_id = :org"
                         );
                         $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
+                        if ($hasAgentRc) {
+                            $updTask->bindValue(':arc', $nextCount, PDO::PARAM_INT);
+                        }
                         $updTask->bindValue(':id', (int)$taskRow['id'], PDO::PARAM_INT);
                         $updTask->bindValue(':org', $orgId, PDO::PARAM_INT);
                         $updTask->execute();
                         $stats['requeued']++;
                     } else {
                         $updTask = $this->pdo->prepare(
-                            "UPDATE tasks SET reassignment_count = :rc, needs_human_triage = 1, triage_reason = 'lease_reassignment_limit_reached' WHERE id = :id AND organization_id = :org"
+                            "UPDATE tasks SET reassignment_count = :rc{$agentRcClause}, needs_human_triage = 1, triage_reason = 'lease_reassignment_limit_reached' WHERE id = :id AND organization_id = :org"
                         );
                         $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
+                        if ($hasAgentRc) {
+                            $updTask->bindValue(':arc', $nextCount, PDO::PARAM_INT);
+                        }
                         $updTask->bindValue(':id', (int)$taskRow['id'], PDO::PARAM_INT);
                         $updTask->bindValue(':org', $orgId, PDO::PARAM_INT);
                         $updTask->execute();
@@ -158,6 +168,29 @@ final class AgentSwarmWatchdogService
         }
 
         return $stats;
+    }
+
+    private function hasAgentReassignmentCountColumn(): bool
+    {
+        if ($this->hasAgentReassignmentCount !== null) {
+            return $this->hasAgentReassignmentCount;
+        }
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'mysql') {
+                $stmt = $this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND COLUMN_NAME = 'agent_reassignment_count'");
+                return $this->hasAgentReassignmentCount = ((int)($stmt?->fetchColumn() ?? 0) > 0);
+            }
+            $stmt = $this->pdo->query('PRAGMA table_info(tasks)');
+            foreach ($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $col) {
+                if (($col['name'] ?? '') === 'agent_reassignment_count') {
+                    return $this->hasAgentReassignmentCount = true;
+                }
+            }
+            return $this->hasAgentReassignmentCount = false;
+        } catch (Throwable) {
+            return $this->hasAgentReassignmentCount = false;
+        }
     }
 
     private function bumpWatermark(int $orgId, string $runId): void

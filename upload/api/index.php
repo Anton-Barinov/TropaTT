@@ -223,10 +223,9 @@ try {
 }
 
 try {
-    $traceCandidate = trim((string)($_SERVER['HTTP_X_TRACE_ID'] ?? ''));
-    $traceId = preg_match('/\A[a-f0-9]{32}\z/iD', $traceCandidate) === 1
-        ? strtolower($traceCandidate)
-        : bin2hex(random_bytes(16));
+    $traceId = \Api\System\Library\Service\TraceContext::resolve(
+        isset($_SERVER['HTTP_X_TRACE_ID']) ? (string)$_SERVER['HTTP_X_TRACE_ID'] : null
+    );
     header('X-Trace-Id: ' . $traceId);
 
     $app = new App(__DIR__);

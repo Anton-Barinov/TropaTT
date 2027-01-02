@@ -124,19 +124,24 @@ final class SwarmDecisionService
             return ['error' => 'DECISION_INVALID_OPTION'];
         }
 
-        $this->pdo->prepare(
+        $upd = $this->pdo->prepare(
             "UPDATE swarm_decisions
              SET status = 'resolved', chosen_option_key = :opt, resolution_note = :note,
                  resolved_by_user_id = :uid, resolved_at = :now, updated_at = :now2, row_version = row_version + 1
-             WHERE id = :id"
-        )->execute([
+             WHERE id = :id AND organization_id = :org AND status = 'open'"
+        );
+        $upd->execute([
             'opt' => mb_substr($chosenOptionKey, 0, 32),
             'note' => $note !== null ? mb_substr(trim($note), 0, 4000) : null,
             'uid' => $actorId,
             'now' => $now,
             'now2' => $now,
             'id' => (int)$row['id'],
+            'org' => $organizationId,
         ]);
+        if ($upd->rowCount() !== 1) {
+            return ['ok' => true, 'replayed' => true, 'public_id' => $decisionPublicId];
+        }
 
         $runId = isset($row['swarm_run_id']) && is_string($row['swarm_run_id']) ? $row['swarm_run_id'] : null;
         if ($runId !== null && $runId !== '') {

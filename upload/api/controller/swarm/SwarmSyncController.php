@@ -31,7 +31,7 @@ final class SwarmSyncController extends BaseController
         $actorId = (int)($actor['id'] ?? 0);
         $organizationId = (int)($actor['organization_id'] ?? 0);
         if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
-            return $this->error('FORBIDDEN', 'SWARM_ACCESS_DENIED', 403);
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
         }
 
         $pdo = $this->container->get('db.pdo');
@@ -53,15 +53,14 @@ final class SwarmSyncController extends BaseController
             $service = new SwarmSyncService($pdo);
             $result = $service->sync($organizationId, $actorId, $runId, $afterEventId, $ifNoneMatch, $limit);
             if (!empty($result['not_modified'])) {
-                header('ETag: ' . $result['etag']);
-                header('Cache-Control: no-cache, must-revalidate');
-                http_response_code(304);
-                exit(0);
+                return JsonResponse::notModified([
+                    'ETag' => (string)$result['etag'],
+                    'Cache-Control' => 'no-cache, must-revalidate',
+                ]);
             }
-            $response = $this->success('SWARM_SYNC', $this->t('swarm/messages.sync_ok'), $result['payload'] ?? []);
-            header('ETag: ' . $result['etag']);
-            header('Cache-Control: no-cache, must-revalidate');
-            return $response;
+            return $this->success('SWARM_SYNC', $this->t('swarm/messages.sync_ok'), $result['payload'] ?? [])
+                ->withHeader('ETag', (string)$result['etag'])
+                ->withHeader('Cache-Control', 'no-cache, must-revalidate');
         } catch (RuntimeException $e) {
             $code = $e->getMessage();
             if ($code === 'SWARM_RUN_NOT_FOUND') {
