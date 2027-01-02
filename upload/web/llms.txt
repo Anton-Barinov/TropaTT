@@ -1,0 +1,21 @@
+# TropaTT CRM
+
+> Self-hosted CRM for teams, clients, projects, tasks, knowledge, and multi-agent coordination on PHP 8.1+ and MySQL/MariaDB (InnoDB).
+
+## Public API & MCP Documentation
+
+- REST API overview: https://github.com/Anton-Barinov/TropaTT/blob/main/docs_api/contracts.md
+- OpenAPI specification: https://github.com/Anton-Barinov/TropaTT/blob/main/upload/api/docs/openapi/openapi.v1.json
+- MCP overview & contracts: https://github.com/Anton-Barinov/TropaTT/blob/main/docs_mcp/contracts.md
+- MCP reference (EN): https://github.com/Anton-Barinov/TropaTT/blob/main/docs_mcp/mcp_en.md
+- MCP reference (RU): https://github.com/Anton-Barinov/TropaTT/blob/main/docs_mcp/mcp_ru.md
+- MCP reference (ZH): https://github.com/Anton-Barinov/TropaTT/blob/main/docs_mcp/mcp_zh.md
+
+## Connecting an MCP Client
+
+- Endpoint: `/api/index.php?route=api/v1/mcp`
+- Auth: `Authorization: Bearer <API_KEY>` (issued in Admin -> API Clients; least-privilege scopes recommended)
+- Recommended starter toolset profiles:
+  - `?toolset=focus` — compact task session (`crm_agent_whoami`, `crm_context_pack`, `crm_discover_tools`, `crm_whats_changed`, task tools)
+  - `?toolset=core` — default cross-domain mega-tools and agent coordination tools
+- Lightweight swarm sync: `GET /api/index.php?route=api/v1/swarm/{run_id}/sync&after_event_id=0` with `If-None-Match` (`304 Not Modified`)
