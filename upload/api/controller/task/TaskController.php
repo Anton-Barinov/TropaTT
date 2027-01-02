@@ -1057,6 +1057,79 @@ final class TaskController extends BaseController
      * the page payloads (kanban board, dashboard) that render task lists and
      * per-status counters — so the UI never stays stale after a mutation.
      */
+    /**
+     * Atomic patch or safe section append for tasks.description to avoid full-body
+     * 409 rewrite loops when multiple workers update separate sections.
+     */
+    public function patchDescription(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $authUser = $this->user();
+        if (!$authUser) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $actor = $this->organizationScopedActor((array)$authUser['user']);
+        $publicId = (string)($params['public_id'] ?? '');
+
+        /** @var TaskService $service */
+        $service = $this->container->get('service.task');
+        $existing = $service->get($publicId, $actor);
+        if (!$existing) {
+            return $this->error('TASK_NOT_FOUND', $this->t('task/messages.not_found', 'Task not found'), 404);
+        }
+
+        $input = $this->request()->allInput();
+        $mode = trim((string)($input['mode'] ?? 'patch'));
+        $current = (string)($existing['description'] ?? '');
+
+        if ($mode === 'append_section') {
+            $heading = trim((string)($input['heading'] ?? ''));
+            $body = trim((string)($input['body'] ?? ''));
+            if ($heading === '' || mb_strlen($heading, 'UTF-8') > 160 || $body === '') {
+                return $this->error('VALIDATION_ERROR', 'heading (1..160 chars) and non-empty body are required', 422);
+            }
+            $section = '## ' . strip_tags($heading) . "\n" . $body;
+            $nextDescription = trim($current) === '' ? $section : (rtrim($current) . "\n\n" . $section);
+        } elseif ($mode === 'patch') {
+            $patches = $input['patches'] ?? null;
+            if (!is_array($patches) || !array_is_list($patches)) {
+                return $this->error('VALIDATION_ERROR', 'patches must be a non-empty list of {search, replace} objects', 422);
+            }
+            $patchResult = (new \Api\System\Library\Service\DocumentPatchService())->applyPatches($current, $patches);
+            if (empty($patchResult['ok'])) {
+                return $this->error(
+                    (string)($patchResult['error'] ?? 'PATCH_FAILED'),
+                    'Description patch could not be applied',
+                    422,
+                    isset($patchResult['patch_index']) ? ['patch_index' => [(string)$patchResult['patch_index']]] : []
+                );
+            }
+            $nextDescription = (string)($patchResult['content'] ?? $current);
+        } else {
+            return $this->error('VALIDATION_ERROR', 'mode must be patch or append_section', 422);
+        }
+
+        if (strlen($nextDescription) > 102400) {
+            return $this->error('DESCRIPTION_TOO_LARGE', 'Description exceeds 100 KiB limit', 422);
+        }
+
+        $updated = $service->update($publicId, ['description' => $nextDescription], (int)($actor['id'] ?? 0), $actor);
+        if (!is_array($updated)) {
+            return $this->error('TASK_UPDATE_FAILED', 'Unable to update task description', 422, ['reason' => [(string)$updated]]);
+        }
+        $this->invalidateTaskCaches();
+
+        return $this->success('TASK_DESCRIPTION_PATCHED', 'Task description updated', [
+            'public_id' => $publicId,
+            'mode' => $mode,
+            'description' => (string)($updated['description'] ?? $nextDescription),
+            'row_version' => (int)($updated['row_version'] ?? 1),
+        ]);
+    }
+
     private function invalidateTaskCaches(): void
     {
         $this->invalidateCache('task');

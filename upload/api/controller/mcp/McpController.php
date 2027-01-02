@@ -10138,28 +10138,17 @@ $tools[] = $this->tool(
     {
         $auth = $this->user();
         $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
-        $service = new \Api\System\Library\Service\AgentWhoamiService($this->pdo());
-        return $service->build($actor, ['toolset' => (string)($this->request()->input('toolset') ?? 'core')]);
+        return (new \Api\Controller\Mcp\Handler\DiscoveryHandler($this->pdo()))->handleWhoami(
+            $actor,
+            (string)($this->request()->input('toolset') ?? 'core')
+        );
     }
 
     private function crmContextPack(array $arguments): array
     {
         $auth = $this->user();
         $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
-        $actorId = (int)($actor['id'] ?? 0);
-        $organizationId = (int)($actor['organization_id'] ?? 0);
-        if ($actorId < 1 || $organizationId < 1) {
-            return ['error' => 'CONTEXT_PACK_ACCESS_DENIED'];
-        }
-        $service = new \Api\System\Library\Service\AgentContextPackService($this->pdo());
-        return $service->pack(
-            $organizationId,
-            $actorId,
-            trim((string)($arguments['task_public_id'] ?? '')),
-            (string)($arguments['role'] ?? 'coder'),
-            (int)($arguments['max_tokens'] ?? \Api\System\Library\Service\AgentContextPackService::DEFAULT_TOKENS),
-            is_array($arguments['include'] ?? null) ? $arguments['include'] : null
-        );
+        return (new \Api\Controller\Mcp\Handler\DiscoveryHandler($this->pdo()))->handleContextPack($actor, $arguments);
     }
 
     private function crmDiscoverTools(array $arguments): array
