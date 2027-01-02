@@ -616,6 +616,27 @@ if (!$cronHasBudget(2.0)) {
     }
 }
 
+if (isset($pdo) && $pdo instanceof \PDO) {
+    try {
+        $dispatchTs = gmdate('Y-m-d H:i:s');
+        $dispatchVal = json_encode([
+            'ts' => $dispatchTs,
+            'elapsed_ms' => $cronTracker->elapsedMs(),
+            'rotation_offset' => $cronTracker->rotationOffset(),
+            'budget_seconds' => $cronTracker->budgetSeconds(),
+            'skipped_budget' => $cronSkippedBudget,
+        ], JSON_UNESCAPED_SLASHES);
+        $dUpd = $pdo->prepare("UPDATE settings SET value = :value, updated_at = :now WHERE scope = 'system' AND name = 'cron.last_dispatch_summary'");
+        $dUpd->execute(['value' => $dispatchVal, 'now' => $dispatchTs]);
+        if ($dUpd->rowCount() === 0) {
+            $dIns = $pdo->prepare("INSERT INTO settings (public_id, scope, name, value, created_at, updated_at) VALUES (:pid, 'system', 'cron.last_dispatch_summary', :value, :created_at, :updated_at)");
+            $dIns->execute(['pid' => 'set_' . bin2hex(random_bytes(12)), 'value' => $dispatchVal, 'created_at' => $dispatchTs, 'updated_at' => $dispatchTs]);
+        }
+    } catch (\Throwable $e) {
+        \Api\System\Library\Support\AppLog::error('[Cron] Dispatch summary persist failed: ' . $e->getMessage());
+    }
+}
+
 $response = [
     'ok' => true,
     'processed' => $result['processed'],
