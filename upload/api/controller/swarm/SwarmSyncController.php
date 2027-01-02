@@ -36,7 +36,7 @@ final class SwarmSyncController extends BaseController
 
         $pdo = $this->container->get('db.pdo');
         $capService = new AgentPipelineCapabilityService();
-        if (!$capService->isSwarmEnabledViaRuntime($pdo)) {
+        if (!$capService->isSwarmEnabledViaRuntime($pdo, $capService->resolveCoreVersion())) {
             return $this->error('SWARM_CAPABILITY_NOT_ACCEPTED', $this->t('swarm/messages.capability_not_accepted'), 403);
         }
 

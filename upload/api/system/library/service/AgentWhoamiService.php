@@ -79,7 +79,7 @@ final class AgentWhoamiService
                 'read_credential_concurrency_max' => $concurrency->readCredentialLimit(),
             ],
             'capabilities' => [
-                'swarm_enabled' => $capService->isSwarmEnabledViaRuntime($this->pdo),
+                'swarm_enabled' => $capService->isSwarmEnabledViaRuntime($this->pdo, $capService->resolveCoreVersion()),
                 'toolset_active' => isset($extra['toolset']) ? (string)$extra['toolset'] : 'core',
             ],
             'active_work' => [

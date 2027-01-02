@@ -625,6 +625,11 @@ final class ApiClientService
             'api_client_public_id' => (string)($key['client_public_id'] ?? ''),
             'bound_resource_type' => $bindingCheck['type'],
             'bound_resource_public_id' => $bindingCheck['public_id'],
+            'proposal_only' => !empty($key['proposal_only']),
+            'default_agent_id' => isset($key['default_agent_id']) && trim((string)$key['default_agent_id']) !== ''
+                ? trim((string)$key['default_agent_id']) : null,
+            'default_role' => isset($key['default_role']) && trim((string)$key['default_role']) !== ''
+                ? trim((string)$key['default_role']) : null,
         ];
 
         return [
