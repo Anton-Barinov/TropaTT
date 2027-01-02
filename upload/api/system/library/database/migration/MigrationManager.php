@@ -176,6 +176,7 @@ final class MigrationManager
             new SwarmEnterpriseP3Migration(),
             new AgentErgonomicsMigration(),
             new AgentPlatformHardeningMigration(),
+            new SwarmFinalPolishMigration(),
         ];
     }
 

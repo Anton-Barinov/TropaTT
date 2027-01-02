@@ -24,6 +24,8 @@ final class McpErrorFormatter
         $recovery = match ($code) {
             'ROW_VERSION_CONFLICT' => [
                 'retryable' => true,
+                'idempotent_safe' => true,
+                'backoff' => 'none',
                 'retry_after_ms' => 0,
                 'current_row_version' => isset($context['current_row_version']) ? (int)$context['current_row_version'] : null,
                 'changed_fields' => self::sanitizeDiff($context['changed_fields'] ?? []),
@@ -33,6 +35,8 @@ final class McpErrorFormatter
             ],
             'TASK_LEASED' => [
                 'retryable' => true,
+                'idempotent_safe' => true,
+                'backoff' => 'fixed',
                 'retry_after_ms' => max(1000, ((int)($context['expires_in_seconds'] ?? 30)) * 1000),
                 'holder_agent_id' => $context['holder_agent_id'] ?? null,
                 'expires_in_seconds' => isset($context['expires_in_seconds']) ? (int)$context['expires_in_seconds'] : null,
@@ -40,13 +44,25 @@ final class McpErrorFormatter
             ],
             'SWARM_PATH_OVERLAP' => [
                 'retryable' => false,
+                'idempotent_safe' => false,
+                'backoff' => 'after_human',
                 'conflicting_paths' => array_values(array_map('strval', (array)($context['conflicting_paths'] ?? []))),
                 'holder_agent_id' => $context['holder_agent_id'] ?? null,
                 'holder_task_public_id' => $context['holder_task_public_id'] ?? null,
                 'suggested_action' => 'Coordinate via crm_agent_swarm(action="append_event", event_kind="conflict") or wait until holder releases paths.',
             ],
-            'CONCURRENCY_LIMITED', 'RATE_LIMITED' => [
+            'SWARM_PATH_PROTECTED' => [
+                'retryable' => false,
+                'idempotent_safe' => false,
+                'backoff' => 'after_human',
+                'suggested_tool' => 'crm_action_approval',
+                'protected_paths' => array_values(array_map('strval', (array)($context['protected_paths'] ?? []))),
+                'suggested_action' => 'Protected path prefix requires role authorization or human approval.',
+            ],
+            'CONCURRENCY_LIMITED', 'RATE_LIMITED', 'AGENT_COOLDOWN', 'DB_BUSY' => [
                 'retryable' => true,
+                'idempotent_safe' => true,
+                'backoff' => 'exponential_jitter',
                 'retry_after_ms' => max(250, ((int)($context['retry_after'] ?? 1)) * 1000),
                 'scope' => $context['scope'] ?? null,
                 'in_flight' => isset($context['in_flight']) ? (int)$context['in_flight'] : null,
@@ -55,17 +71,23 @@ final class McpErrorFormatter
             ],
             'APPROVAL_REQUIRED', 'TAINT_APPROVAL_REQUIRED' => [
                 'retryable' => false,
+                'idempotent_safe' => false,
+                'backoff' => 'after_human',
                 'suggested_tool' => 'crm_action_approval',
                 'arguments_hash' => isset($context['arguments_hash']) ? (string)$context['arguments_hash'] : null,
                 'suggested_action' => 'Request human approval via crm_action_approval before retrying this action.',
             ],
             'VERIFICATION_EVIDENCE_REQUIRED' => [
                 'retryable' => false,
+                'idempotent_safe' => false,
+                'backoff' => 'none',
                 'missing_checks' => array_values(array_map('strval', (array)($context['missing_checks'] ?? []))),
                 'suggested_action' => 'Complete the missing checks and attach verification_evidence before changing status.',
             ],
             default => [
                 'retryable' => false,
+                'idempotent_safe' => false,
+                'backoff' => 'none',
             ],
         };
 

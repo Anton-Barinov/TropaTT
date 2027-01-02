@@ -87,7 +87,32 @@ final class AgentWhoamiService
                 'open_decisions_count' => $openDecisions,
                 'triage_blocked_count' => $triageBlocked,
             ],
+            'status_semantics' => $this->loadStatusSemantics($orgId),
             'server_now' => gmdate('c'),
         ];
+    }
+
+    /** @return list<array{code:string,is_closed:bool}> */
+    private function loadStatusSemantics(int $orgId): array
+    {
+        if ($orgId < 1) {
+            return [];
+        }
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT code, is_closed FROM statuses
+                 WHERE organization_id = :org OR organization_id IS NULL
+                 ORDER BY sort_order ASC, id ASC
+                 LIMIT 30'
+            );
+            $stmt->execute(['org' => $orgId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            return array_map(static fn(array $r): array => [
+                'code' => (string)($r['code'] ?? ''),
+                'is_closed' => !empty($r['is_closed']),
+            ], $rows);
+        } catch (Throwable) {
+            return [];
+        }
     }
 }

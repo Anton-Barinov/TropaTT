@@ -67,6 +67,34 @@ foreach ($serviceFiles as $file) {
             }
         }
     }
+    // 4. Verify alias.column references against schema_summary.json when available
+    if (preg_match_all('/->prepare\(\s*([\'"])((?:\\\\.|(?!\1).)*)\1/s', $src, $pm2, PREG_SET_ORDER)) {
+        foreach ($pm2 as $p) {
+            $query = $p[2];
+            $aliasMap = [];
+            if (preg_match_all('/\b(?:FROM|JOIN)\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?\s+(?:AS\s+)?([a-zA-Z][a-zA-Z0-9_]{0,15})\b/i', $query, $am, PREG_SET_ORDER)) {
+                foreach ($am as $a) {
+                    $tbl = strtolower($a[1]);
+                    $al = strtolower($a[2]);
+                    if (in_array($al, ['where', 'join', 'left', 'right', 'inner', 'on', 'set', 'values', 'order', 'group', 'limit', 'union'], true)) {
+                        continue;
+                    }
+                    if (isset($tables[$tbl])) {
+                        $aliasMap[$al] = $tbl;
+                    }
+                }
+            }
+            if ($aliasMap !== [] && preg_match_all('/\b([a-zA-Z][a-zA-Z0-9_]{0,15})\.([a-zA-Z_][a-zA-Z0-9_]*)\b/', $query, $cm2, PREG_SET_ORDER)) {
+                foreach ($cm2 as $c) {
+                    $al = strtolower($c[1]);
+                    $col = strtolower($c[2]);
+                    if (isset($aliasMap[$al]) && !isset($tables[$aliasMap[$al]][$col])) {
+                        $errors[] = "{$rel}: unknown column {$c[1]}.{$c[2]} (table `{$aliasMap[$al]}`)";
+                    }
+                }
+            }
+        }
+    }
 }
 
 if ($errors !== []) {

@@ -1244,6 +1244,10 @@ return [
 
     // ── Swarm coordination sync (304 Not Modified watermark polling) ──
     ['methods' => ['GET'], 'pattern' => '/api/v1/swarm/{run_id}/sync', 'controller' => Api\Controller\Swarm\SwarmSyncController::class, 'action' => 'sync', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'scoped to organization and run creator or participant'],
+    ['methods' => ['GET'], 'pattern' => '/api/v1/swarm/overview', 'controller' => Api\Controller\Swarm\SwarmMonitorController::class, 'action' => 'overview', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'internal org-scoped swarm monitor overview'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/swarm/runs/{run_id}/cancel', 'controller' => Api\Controller\Swarm\SwarmMonitorController::class, 'action' => 'cancelRun', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'kill switch scoped to run owner in organization'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/swarm/decisions/{public_id}/resolve', 'controller' => Api\Controller\Swarm\SwarmMonitorController::class, 'action' => 'resolveDecision', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'resolve arbitration decision in organization'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/swarm/tasks/{public_id}/reset-triage', 'controller' => Api\Controller\Swarm\SwarmMonitorController::class, 'action' => 'resetTriage', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'reset anti-loop triage flag in organization'],
 
     // ── Inbound Git/CI webhook (HMAC-SHA256 / token verified) ──
     ['methods' => ['POST'], 'pattern' => '/api/v1/integrations/git/webhook/{provider}', 'controller' => Api\Controller\Integration\GitWebhookController::class, 'action' => 'handle', 'auth' => false, 'csrf' => false, 'authz_note' => 'authenticated strictly by provider HMAC-SHA256 or constant-time webhook token'],

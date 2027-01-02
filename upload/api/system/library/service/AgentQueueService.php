@@ -65,7 +65,7 @@ final class AgentQueueService
                     if ($ownTx && $this->pdo->inTransaction()) {
                         $this->pdo->commit();
                     }
-                    return ['ok' => true, 'empty' => true];
+                    return ['ok' => true, 'empty' => true, 'poll_after_ms' => 30000];
                 }
                 $task = $candidates[0];
                 $taskId = (int)$task['id'];

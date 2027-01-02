@@ -4386,7 +4386,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000004_swarm_fulltext_search', 'Add InnoDB FULLTEXT indexes on tasks, knowledge_pages, agent_experience, and project_lessons', NOW()),
 ('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW()),
 ('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW()),
-('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW());
+('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW()),
+('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW());
 
 
 -- Baseline core permissions
@@ -4832,4 +4833,15 @@ CREATE TABLE IF NOT EXISTS `mcp_idempotency_keys` (
   `expires_at` DATETIME NOT NULL,
   PRIMARY KEY (`organization_id`, `actor_user_id`, `idempotency_key`),
   KEY `idx_mik_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `repo_path_policies` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `repo_scope` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+  `path_prefix` VARCHAR(255) NOT NULL,
+  `required_role` VARCHAR(64) NULL DEFAULT NULL,
+  `require_human_approval` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` DATETIME NOT NULL,
+  UNIQUE KEY `uq_rpp_org_scope_prefix` (`organization_id`, `repo_scope`, `path_prefix`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
