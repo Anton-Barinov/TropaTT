@@ -4226,7 +4226,8 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_agent_swarm_event` (`organization_id`,`swarm_run_id`,`event_id`),
   KEY `idx_agent_swarm_event_cursor` (`organization_id`,`swarm_run_id`,`id`),
-  KEY `idx_agent_swarm_event_task` (`organization_id`,`swarm_run_id`,`task_public_id`,`id`)
+  KEY `idx_agent_swarm_event_task` (`organization_id`,`swarm_run_id`,`task_public_id`,`id`),
+  KEY `idx_agent_swarm_event_kind_created` (`event_kind`,`created_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Baseline migrations state
@@ -4387,7 +4388,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW()),
 ('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW()),
 ('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW()),
-('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW());
+('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW()),
+('20270102_000009_swarm_performance_indexes', 'Add composite indexes for agent_swarm_events compaction and swarm_decisions project bundle queries', NOW());
 
 
 -- Baseline core permissions
@@ -4802,7 +4804,8 @@ CREATE TABLE IF NOT EXISTS `swarm_decisions` (
   `updated_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_sd_public_id` (`public_id`),
   KEY `idx_sd_org_status` (`organization_id`, `status`, `id`),
-  KEY `idx_sd_run` (`organization_id`, `swarm_run_id`, `status`)
+  KEY `idx_sd_run` (`organization_id`, `swarm_run_id`, `status`),
+  KEY `idx_sd_org_project` (`organization_id`, `project_public_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `task_git_links` (
