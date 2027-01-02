@@ -70,6 +70,21 @@ final class AgentQueueService
                 }
                 $candidates = $this->findCandidates($organizationId, $filters, 1, $useSkipLocked);
                 if ($candidates === []) {
+                    if ($useSkipLocked) {
+                        $unlocked = $this->findCandidates($organizationId, $filters, 1, false);
+                        if ($unlocked !== []) {
+                            if ($ownTx && $this->pdo->inTransaction()) {
+                                $this->pdo->commit();
+                            }
+                            return [
+                                'ok' => true,
+                                'empty' => false,
+                                'busy' => true,
+                                'reason' => 'contention',
+                                'poll_after_ms' => random_int(1200, 3000),
+                            ];
+                        }
+                    }
                     if ($ownTx && $this->pdo->inTransaction()) {
                         $this->pdo->commit();
                     }
@@ -170,6 +185,7 @@ final class AgentQueueService
                         'token' => $token,
                         'generation' => $nextGeneration,
                         'expires_at' => $expiresAt,
+                        'ttl_seconds' => $ttlSeconds,
                     ],
                 ];
             } catch (Throwable $e) {

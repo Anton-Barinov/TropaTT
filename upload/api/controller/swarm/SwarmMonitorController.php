@@ -46,14 +46,43 @@ final class SwarmMonitorController extends BaseController
 
         $roster = (new AgentRosterService($pdo))->list($orgId, 50);
         $decisions = (new SwarmDecisionService($pdo))->list($orgId, null, 'open', 50);
-        $triageCount = 0;
+        $counts = [
+            'runs_total' => count($runs),
+            'active_runs_total' => count(array_filter($runs, static fn(array $r): bool => in_array((string)($r['status'] ?? ''), ['active', 'paused'], true))),
+            'roster_total' => count($roster),
+            'decisions_open_total' => count($decisions),
+            'triage_blocked_count' => 0,
+        ];
         try {
-            $stmt = $pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
-            $stmt->execute(['org' => $orgId]);
-            $triageCount = (int)$stmt->fetchColumn();
+            $cStmt = $pdo->prepare(
+                "SELECT
+                    (SELECT COUNT(*) FROM agent_swarm_runs WHERE organization_id = :org1) AS runs_total,
+                    (SELECT COUNT(*) FROM agent_swarm_runs WHERE organization_id = :org2 AND status IN ('active', 'paused')) AS active_runs_total,
+                    (SELECT COUNT(*) FROM agent_roster WHERE organization_id = :org3) AS roster_total,
+                    (SELECT COUNT(*) FROM swarm_decisions WHERE organization_id = :org4 AND status = 'open') AS decisions_open_total,
+                    (SELECT COUNT(*) FROM tasks WHERE organization_id = :org5 AND needs_human_triage = 1 AND deleted_at IS NULL) AS triage_blocked_count"
+            );
+            $cStmt->execute(['org1' => $orgId, 'org2' => $orgId, 'org3' => $orgId, 'org4' => $orgId, 'org5' => $orgId]);
+            $row = $cStmt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($row)) {
+                $counts = [
+                    'runs_total' => (int)($row['runs_total'] ?? 0),
+                    'active_runs_total' => (int)($row['active_runs_total'] ?? 0),
+                    'roster_total' => (int)($row['roster_total'] ?? 0),
+                    'decisions_open_total' => (int)($row['decisions_open_total'] ?? 0),
+                    'triage_blocked_count' => (int)($row['triage_blocked_count'] ?? 0),
+                ];
+            }
         } catch (Throwable $e) {
-            AppLog::error('[SwarmMonitor] Failed to load triage count: ' . $e->getMessage());
+            AppLog::error('[SwarmMonitor] Failed to load counts: ' . $e->getMessage());
+            try {
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
+                $stmt->execute(['org' => $orgId]);
+                $counts['triage_blocked_count'] = (int)$stmt->fetchColumn();
+            } catch (Throwable) {
+            }
         }
+        $triageCount = $counts['triage_blocked_count'];
         $legacyAudit = $this->isRoot()
             ? (new LegacyUnscopedDataAuditService($pdo))->countUnscoped()
             : null;
@@ -62,6 +91,7 @@ final class SwarmMonitorController extends BaseController
             'runs' => $runs,
             'roster' => $roster,
             'decisions' => $decisions,
+            'counts' => $counts,
             'triage_blocked_count' => $triageCount,
             'legacy_unscoped_audit' => $legacyAudit,
         ]);
