@@ -601,6 +601,11 @@ if (!$cronHasBudget(2.0)) {
                 $ledgerPrune = $pdo->prepare("DELETE FROM mcp_action_ledger WHERE status = 'ok' AND created_at < :cutoff LIMIT 200");
                 $ledgerPrune->execute(['cutoff' => $ledgerCutoff]);
                 $mcpLedgerPruned = $ledgerPrune->rowCount();
+
+                // Prune stale offline agent_roster rows older than 14 days (bounded LIMIT 200).
+                $rosterCutoff = gmdate('Y-m-d H:i:s', $compactNow - (14 * 86400));
+                $rosterPrune = $pdo->prepare("DELETE FROM agent_roster WHERE last_heartbeat_at < :cutoff LIMIT 200");
+                $rosterPrune->execute(['cutoff' => $rosterCutoff]);
             }
             $stampNow = gmdate('Y-m-d H:i:s', $compactNow);
             $stampVal = json_encode(['ts' => $stampNow, 'ts_utc' => $compactNow], JSON_UNESCAPED_SLASHES);

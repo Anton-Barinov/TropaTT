@@ -23055,11 +23055,13 @@ $tools[] = $this->tool(
                 $etag = 'W/"' . substr(hash('sha256', $encodedResult), 0, 24) . '"';
                 $headers['ETag'] = $etag;
                 $headers['Cache-Control'] = 'private, max-age=60';
+                $headers['Vary'] = 'Accept-Encoding, Authorization';
                 $ifNoneMatch = trim((string)$this->request()->header('If-None-Match', ''));
                 if ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === substr($etag, 2))) {
                     return JsonResponse::notModified([
                         'ETag' => $etag,
                         'Cache-Control' => 'private, max-age=60',
+                        'Vary' => 'Accept-Encoding, Authorization',
                         'MCP-Protocol-Version' => $protocolVersion,
                     ]);
                 }
