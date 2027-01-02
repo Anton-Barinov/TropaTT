@@ -1169,6 +1169,14 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_whats_changed` | any task.manage, task.view, project.manage, project.view | — | — | dccf11cfdf25ea6de53edbb9 | Lightweight digest of significant changes (task updates, human comments, resolved decisions) since an ISO timestamp. |
 | `crm_agent_handoff/create` | all task.manage | — | — | 66a707ac61945e5c758be881 | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. |
 | `crm_agent_handoff/list` | all task.manage | — | — | 66a707ac61945e5c758be881 |  |
+| `crm_agent_roster/heartbeat` | all task.manage | — | — | 193bd1ff5b443fe052426228 | Lightweight registry and heartbeat tracker for swarm workers in the current organization. |
+| `crm_agent_roster/list` | all task.manage | — | — | 193bd1ff5b443fe052426228 |  |
+| `crm_agent_snapshot/update` | all task.manage | — | — | cd3dd4c702fb881b9819cbde | Persist a bounded rolling state snapshot on a task with optimistic row_version checking. |
+| `crm_agent_blackboard/put` | all task.manage | — | — | de9f9d0cba99d4a2a81f47e2 | Scoped shared blackboard memory for swarm runs (mandatory TTL) and organization projects. |
+| `crm_agent_blackboard/list` | all task.manage | — | — | de9f9d0cba99d4a2a81f47e2 |  |
+| `crm_agent_decision/create` | all task.manage | — | — | 05628fa68eefa6b785c6065b | Structured arbitration and decision cards for swarm coordination conflicts. |
+| `crm_agent_decision/list` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
+| `crm_agent_decision/resolve` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
 | `crm_agent_bundle` | all task.manage | — | — | 04e1a319059479f3f628c170 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
 | `crm_agent_journal/append` | all task.manage | — | — | 64c4417189c1f2c86ecc680e | Fenced idempotent internal work journal in native task comments. Persist event_id before append. Get reconciles lost responses. Pipeline log entries do not send subscriber notifications or trigger comment automations. |
 | `crm_agent_journal/get` | all task.manage | — | — | 64c4417189c1f2c86ecc680e |  |

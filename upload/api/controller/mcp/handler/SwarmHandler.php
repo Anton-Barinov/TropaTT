@@ -3,9 +3,12 @@ declare(strict_types=1);
 
 namespace Api\Controller\Mcp\Handler;
 
+use Api\System\Library\Service\AgentBlackboardService;
 use Api\System\Library\Service\AgentHandoffService;
 use Api\System\Library\Service\AgentQueueService;
 use Api\System\Library\Service\AgentRosterService;
+use Api\System\Library\Service\AgentStateSnapshotService;
+use Api\System\Library\Service\SwarmDecisionService;
 use PDO;
 
 /**
@@ -52,6 +55,78 @@ final class SwarmHandler
             return ['agents' => $service->list($organizationId, (int)($arguments['limit'] ?? 100))];
         }
         return ['error' => 'ROSTER_INVALID_ACTION'];
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    public function handleSnapshot(int $organizationId, int $actorId, array $arguments): array
+    {
+        $action = (string)($arguments['action'] ?? 'update');
+        if ($action !== 'update') {
+            return ['error' => 'SNAPSHOT_INVALID_ACTION'];
+        }
+        $taskPublicId = trim((string)($arguments['task_public_id'] ?? ''));
+        if (!preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $taskPublicId)) {
+            return ['error' => 'SNAPSHOT_INVALID_TASK'];
+        }
+        $snapshot = is_array($arguments['snapshot'] ?? null) ? $arguments['snapshot'] : [];
+        $checkpointId = max(0, (int)($arguments['checkpoint_comment_id'] ?? 0));
+        $expectedRowVersion = isset($arguments['expected_row_version']) && is_int($arguments['expected_row_version'])
+            ? $arguments['expected_row_version']
+            : null;
+        return (new AgentStateSnapshotService($this->pdo))->updateTaskSnapshot(
+            $organizationId,
+            $actorId,
+            $taskPublicId,
+            $snapshot,
+            $checkpointId,
+            $expectedRowVersion
+        );
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    public function handleBlackboard(int $organizationId, int $actorId, array $arguments): array
+    {
+        $action = (string)($arguments['action'] ?? 'list');
+        $service = new AgentBlackboardService($this->pdo);
+        $visibility = (string)($arguments['visibility'] ?? 'swarm_run');
+        $targetId = trim((string)($arguments['target_id'] ?? ''));
+        $scope = isset($arguments['scope']) && is_string($arguments['scope']) ? $arguments['scope'] : 'blackboard';
+        if ($action === 'list') {
+            $limit = max(1, min(100, (int)($arguments['limit'] ?? 50)));
+            return $service->list($organizationId, $actorId, $visibility, $targetId, $scope !== '' ? $scope : null, $limit);
+        }
+        if ($action === 'put') {
+            $key = (string)($arguments['key'] ?? '');
+            $ttl = isset($arguments['ttl_seconds']) && is_int($arguments['ttl_seconds']) ? $arguments['ttl_seconds'] : null;
+            return $service->put($organizationId, $actorId, $visibility, $targetId, $scope, $key, $arguments['value'] ?? '', $ttl);
+        }
+        return ['error' => 'BLACKBOARD_INVALID_ACTION'];
+    }
+
+    /** @param array<string,mixed> $arguments @return array<string,mixed> */
+    public function handleDecision(int $organizationId, int $actorId, array $arguments): array
+    {
+        $action = (string)($arguments['action'] ?? 'list');
+        $service = new SwarmDecisionService($this->pdo);
+        if ($action === 'create') {
+            return $service->create($organizationId, $actorId, $arguments);
+        }
+        if ($action === 'list') {
+            $runId = isset($arguments['swarm_run_id']) && is_string($arguments['swarm_run_id']) ? trim($arguments['swarm_run_id']) : null;
+            $status = isset($arguments['status']) && is_string($arguments['status']) ? trim($arguments['status']) : null;
+            $limit = max(1, min(100, (int)($arguments['limit'] ?? 50)));
+            return ['decisions' => $service->list($organizationId, $runId !== '' ? $runId : null, $status !== '' ? $status : null, $limit)];
+        }
+        if ($action === 'resolve') {
+            return $service->resolve(
+                $organizationId,
+                $actorId,
+                trim((string)($arguments['decision_public_id'] ?? '')),
+                (string)($arguments['chosen_option_key'] ?? ''),
+                isset($arguments['note']) && is_string($arguments['note']) ? $arguments['note'] : null
+            );
+        }
+        return ['error' => 'DECISION_INVALID_ACTION'];
     }
 
     /** @param array<string,mixed> $filters @return array<string,mixed> */
