@@ -57,7 +57,7 @@ final class AgentWhatsChangedService
             $stmt = $this->pdo->prepare(
                 "SELECT t.public_id, t.title, t.updated_at, t.status_code AS status
                  FROM tasks t
-                 LEFT JOIN projects p ON p.id = t.project_id
+                 LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id
                  WHERE t.organization_id = :org AND t.deleted_at IS NULL AND t.updated_at > :since{$filterSql}
                  ORDER BY t.updated_at DESC
                  LIMIT {$maxItems}"
@@ -126,7 +126,7 @@ final class AgentWhatsChangedService
                 "SELECT t.public_id, c.body, c.created_at
                  FROM comments c
                  JOIN tasks t ON t.id = c.task_id
-                 LEFT JOIN projects p ON p.id = t.project_id
+                 LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id
                  WHERE c.organization_id = :corg AND t.organization_id = :torg
                    AND c.deleted_at IS NULL AND t.deleted_at IS NULL
                    AND c.created_at > :since{$cFilter}
@@ -140,7 +140,7 @@ final class AgentWhatsChangedService
                     'ts' => (string)$row['created_at'],
                     'kind' => 'human_comment',
                     'entity_public_id' => (string)$row['public_id'],
-                    'excerpt' => mb_substr((string)$row['body'], 0, 160),
+                    'excerpt' => SecretOutputRedactor::redactString(mb_substr((string)$row['body'], 0, 160)),
                 ];
             }
         } catch (Throwable) {
@@ -148,10 +148,16 @@ final class AgentWhatsChangedService
 
         usort($items, static fn(array $a, array $b): int => strcmp($b['ts'], $a['ts']));
         $items = array_slice($items, 0, $maxItems);
+        $nextCursor = null;
+        if ($items !== []) {
+            $latestTs = (string)$items[0]['ts'];
+            $nextCursor = rtrim(strtr(base64_encode((string)json_encode(['ts' => $latestTs], JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
+        }
 
         return [
             'server_now' => gmdate('c'),
             'since' => gmdate('c', strtotime($since . ' UTC') ?: time()),
+            'next_cursor' => $nextCursor,
             'summary' => $summary,
             'items' => $items,
         ];

@@ -107,6 +107,11 @@ final class PurgeService
             $this->deleteWhereIn($removed, 'milestones', 'project_id', [(int)$project['id']]);
             $this->deleteWhereIn($removed, 'work_cycles', 'project_id', [(int)$project['id']]);
             $this->deleteEntityLinks($removed, 'project', (string)$project['public_id']);
+            foreach (['project_lessons', 'agent_memory', 'swarm_decisions'] as $swarmTable) {
+                if ($this->exists($swarmTable)) {
+                    $this->deleteWhereIn($removed, $swarmTable, 'project_public_id', [(string)$project['public_id']]);
+                }
+            }
             $this->purgeProjectChats((int)$project['id'], $removed);
             $this->purgeProjectModules((int)$project['id'], $removed);
             $this->deleteWhereIn($removed, 'projects', 'id', [(int)$project['id']]);
