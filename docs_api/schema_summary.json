@@ -1,0 +1,4169 @@
+{
+    "generated_from": "upload/web/install/mysql-schema.snapshot.sql",
+    "table_count": 212,
+    "tables": {
+        "activity_feed": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "action",
+                "actor_public_id",
+                "payload",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "agent_experience": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "owner_user_id",
+                "context_type",
+                "transfer_key",
+                "outcome",
+                "confidence",
+                "situation",
+                "action_taken",
+                "expected_result",
+                "actual_result",
+                "lesson",
+                "tags_json",
+                "project_public_id",
+                "task_public_id",
+                "metadata_json",
+                "superseded_by_public_id",
+                "superseded_at",
+                "row_version",
+                "applications_success",
+                "applications_failure",
+                "last_feedback_at",
+                "last_feedback_note",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "agent_handoffs": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "task_public_id",
+                "from_agent",
+                "target_role",
+                "summary",
+                "git_branch",
+                "commit_sha",
+                "changed_files_json",
+                "verification_commands_json",
+                "open_questions_json",
+                "created_by_user_id",
+                "trace_id",
+                "created_at"
+            ]
+        },
+        "agent_journal": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "task_public_id",
+                "event_id",
+                "operation_id",
+                "event_kind",
+                "stage",
+                "owner_user_id",
+                "agent_id",
+                "run_id",
+                "generation",
+                "comment_public_id",
+                "payload_hash",
+                "created_at"
+            ]
+        },
+        "agent_lease_runs": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "resource_key",
+                "owner_user_id",
+                "agent_id",
+                "run_id",
+                "generation",
+                "claimed_at"
+            ]
+        },
+        "agent_leases": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "resource_key",
+                "owner_user_id",
+                "agent_id",
+                "run_id",
+                "token_hash",
+                "generation",
+                "expires_at",
+                "heartbeat_at",
+                "watchdog_handled_generation"
+            ]
+        },
+        "agent_memory": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "owner_user_id",
+                "scope",
+                "visibility",
+                "swarm_run_id",
+                "project_public_id",
+                "key_name",
+                "value_text",
+                "value_type",
+                "metadata_json",
+                "expires_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "agent_playbook_versions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "playbook_id",
+                "organization_id",
+                "version",
+                "name",
+                "title",
+                "description",
+                "body_markdown",
+                "is_enabled",
+                "change_note",
+                "created_by_user_id",
+                "created_at"
+            ]
+        },
+        "agent_playbooks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "name",
+                "title",
+                "description",
+                "body_markdown",
+                "is_enabled",
+                "row_version",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "agent_roster": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "user_id",
+                "agent_id",
+                "model",
+                "capabilities_json",
+                "max_parallel_tasks",
+                "last_heartbeat_at",
+                "status"
+            ]
+        },
+        "agent_run_steps": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "run_id",
+                "run_public_id",
+                "organization_id",
+                "step_index",
+                "title",
+                "tool",
+                "action",
+                "arguments_payload",
+                "result_payload",
+                "error_code",
+                "error_message",
+                "status",
+                "attempts",
+                "max_attempts",
+                "retry_delay_seconds",
+                "requires_approval",
+                "approval_public_id",
+                "next_attempt_at",
+                "started_at",
+                "finished_at",
+                "row_version",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "agent_runs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "organization_public_id",
+                "actor_user_id",
+                "actor_public_id",
+                "title",
+                "status",
+                "current_step",
+                "total_steps",
+                "cancel_requested",
+                "attempts",
+                "claim_token",
+                "lease_expires_at",
+                "approval_reviewers_json",
+                "credential_payload",
+                "status_message",
+                "last_error_code",
+                "last_error",
+                "row_version",
+                "started_at",
+                "finished_at",
+                "expires_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "agent_source_claim_scopes": {
+            "primary_key": [
+                "organization_id",
+                "repo_scope"
+            ],
+            "columns": [
+                "organization_id",
+                "repo_scope",
+                "created_at"
+            ]
+        },
+        "agent_source_path_claims": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "repo_scope",
+                "path_hash",
+                "normalized_path",
+                "swarm_run_id",
+                "base_sha",
+                "task_public_id",
+                "agent_id",
+                "lease_run_id",
+                "lease_generation",
+                "owner_user_id",
+                "created_at"
+            ]
+        },
+        "agent_swarm_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "swarm_run_id",
+                "event_id",
+                "operation_id",
+                "event_kind",
+                "stage",
+                "owner_user_id",
+                "agent_id",
+                "task_public_id",
+                "lease_run_id",
+                "lease_generation",
+                "body",
+                "payload_hash",
+                "trace_id",
+                "created_at"
+            ]
+        },
+        "agent_swarm_participants": {
+            "primary_key": [
+                "organization_id",
+                "swarm_run_id",
+                "task_public_id"
+            ],
+            "columns": [
+                "organization_id",
+                "swarm_run_id",
+                "task_public_id",
+                "agent_id",
+                "participant_user_id",
+                "registered_by_user_id",
+                "created_at"
+            ]
+        },
+        "agent_swarm_runs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "swarm_run_id",
+                "parent_task_public_id",
+                "project_public_id",
+                "repo_scope",
+                "base_sha",
+                "created_by_user_id",
+                "parent_agent_id",
+                "parent_lease_run_id",
+                "parent_generation",
+                "payload_hash",
+                "trace_id",
+                "status",
+                "created_at",
+                "finished_at",
+                "summary",
+                "tokens_in",
+                "tokens_out",
+                "cost_usd",
+                "budget_limit_usd",
+                "max_events_without_progress",
+                "state_snapshot_json",
+                "state_snapshot_checkpoint_event_id",
+                "state_snapshot_updated_at"
+            ]
+        },
+        "ai_chat_budget_locks": {
+            "primary_key": [],
+            "columns": [
+                "user_id"
+            ]
+        },
+        "ai_chat_budget_reservations": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "run_public_id",
+                "reserved_tokens",
+                "charged_tokens",
+                "status",
+                "created_at",
+                "expires_at",
+                "finished_at"
+            ]
+        },
+        "ai_chat_runs": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "chat_id",
+                "actor_user_id",
+                "message_public_id",
+                "status",
+                "state_json",
+                "step_count",
+                "lock_token",
+                "locked_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "ai_intent_settings": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "intent_code",
+                "provider_id",
+                "model",
+                "feature_flag",
+                "required_permission",
+                "allow_sensitive_context",
+                "max_tokens",
+                "temperature",
+                "is_enabled",
+                "intent_payload",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "ai_jobs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "job_type",
+                "action_type",
+                "intent_code",
+                "status",
+                "requested_by_user_id",
+                "scope_type",
+                "scope_public_id",
+                "idempotency_key_hash",
+                "payload_json",
+                "result_json",
+                "error_code",
+                "error_message",
+                "created_at",
+                "started_at",
+                "finished_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "ai_json_schemas": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "intent_code",
+                "schema_version",
+                "schema_json",
+                "is_active",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "ai_prompt_templates": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "intent_code",
+                "locale",
+                "version",
+                "template_text",
+                "is_active",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "ai_provider_secrets": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "provider_id",
+                "secret_encrypted",
+                "key_hint",
+                "rotated_at",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "ai_providers": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "provider_code",
+                "title",
+                "base_url",
+                "api_path",
+                "default_model",
+                "timeout_ms",
+                "max_tokens",
+                "temperature",
+                "extra_headers",
+                "provider_payload",
+                "is_active",
+                "is_default",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at"
+            ]
+        },
+        "ai_suggestions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "intent_code",
+                "entity_type",
+                "entity_public_id",
+                "summary",
+                "suggestion_json",
+                "status",
+                "created_by_user_id",
+                "confirmed_by_user_id",
+                "created_at",
+                "updated_at",
+                "expires_at",
+                "input_hash",
+                "cache_key",
+                "dependency_fingerprint",
+                "cache_status",
+                "stale_reason",
+                "date_bucket",
+                "provider_public_id",
+                "provider_code",
+                "model",
+                "last_used_at",
+                "usage_count",
+                "request_id",
+                "invalidated_at",
+                "result_meta_json",
+                "organization_id"
+            ]
+        },
+        "ai_usage_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "provider_public_id",
+                "action_type",
+                "intent_code",
+                "status",
+                "error_code",
+                "request_tokens",
+                "response_tokens",
+                "total_tokens",
+                "latency_ms",
+                "is_sensitive_context",
+                "request_meta",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "api_clients": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "scopes",
+                "is_active",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "api_keys": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "client_id",
+                "user_id",
+                "name",
+                "key_hash",
+                "scopes",
+                "expires_at",
+                "revoked_at",
+                "created_at",
+                "key_preview",
+                "organization_id",
+                "bound_resource_type",
+                "bound_resource_public_id",
+                "proposal_only",
+                "default_agent_id",
+                "default_role"
+            ]
+        },
+        "approval_requests": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "title",
+                "requester_user_id",
+                "status",
+                "comment",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "action_tool",
+                "action_hash",
+                "action_preview_json",
+                "action_credential_hash",
+                "expires_at",
+                "used_at"
+            ]
+        },
+        "approval_steps": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "request_id",
+                "reviewer_user_id",
+                "status",
+                "comment",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "audit_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "actor_public_id",
+                "entity_type",
+                "entity_public_id",
+                "action",
+                "details",
+                "created_at"
+            ]
+        },
+        "automation_rules": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "trigger_code",
+                "action_code",
+                "payload",
+                "is_enabled",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "automation_runs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "rule_id",
+                "status",
+                "error",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "business_calendars": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "timezone",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "calendar_event_attendees": {
+            "primary_key": [
+                "event_id",
+                "user_id"
+            ],
+            "columns": [
+                "event_id",
+                "user_id",
+                "status",
+                "created_at"
+            ]
+        },
+        "calendar_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "description",
+                "starts_at",
+                "ends_at",
+                "owner_user_id",
+                "project_id",
+                "task_id",
+                "created_at",
+                "updated_at",
+                "source_type",
+                "source_owner_user_id",
+                "source_external_id",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "chat_message_audit_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "message_id",
+                "chat_id",
+                "actor_user_id",
+                "action",
+                "before_text",
+                "after_text",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "chat_messages": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "chat_id",
+                "sender_user_id",
+                "reply_to_message_id",
+                "message_type",
+                "text",
+                "created_at",
+                "edited_at",
+                "deleted_at",
+                "deleted_by_user_id",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "chat_participants": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "chat_id",
+                "user_id",
+                "role",
+                "is_favorite",
+                "muted_until",
+                "joined_at",
+                "organization_id"
+            ]
+        },
+        "chat_read_markers": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "chat_id",
+                "user_id",
+                "last_read_message_id",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "chats": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "type",
+                "project_id",
+                "team_id",
+                "last_message_at",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "archived_at",
+                "archived_by_user_id",
+                "archived_participant_ids",
+                "organization_id"
+            ]
+        },
+        "checklist_items": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "checklist_id",
+                "title",
+                "is_done",
+                "sort_order",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "checklists": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "title",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "clients": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "company_id",
+                "title",
+                "client_type",
+                "legal_name",
+                "person_last_name",
+                "person_first_name",
+                "person_middle_name",
+                "person_birth_date",
+                "tax_inn",
+                "tax_kpp",
+                "tax_ogrn",
+                "tax_ogrnip",
+                "bank_account",
+                "bank_name",
+                "bank_bik",
+                "bank_corr_account",
+                "website",
+                "messenger",
+                "address_legal",
+                "address_postal",
+                "notes",
+                "extra_attributes",
+                "email",
+                "phone",
+                "status",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "comment_drafts": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "task_id",
+                "body",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "comments": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "project_id",
+                "entity_type",
+                "entity_public_id",
+                "author_user_id",
+                "body",
+                "visibility",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "companies": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "connector_credentials": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "organization_id",
+                "key_name",
+                "encrypted_value",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "connector_idempotency": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "organization_id",
+                "source",
+                "idempotency_key",
+                "status",
+                "request_hash",
+                "response_code",
+                "response_payload",
+                "resource_type",
+                "resource_public_id",
+                "created_at",
+                "updated_at",
+                "expires_at"
+            ]
+        },
+        "contacts": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "company_id",
+                "client_id",
+                "counterparty_id",
+                "role",
+                "is_primary",
+                "full_name",
+                "email",
+                "phone",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "user_id",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "core_update_history": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "job_id",
+                "from_version",
+                "from_build",
+                "from_sha",
+                "to_version",
+                "to_build",
+                "to_sha",
+                "channel",
+                "status",
+                "risk_level",
+                "package_type",
+                "backup_id",
+                "started_at",
+                "finished_at",
+                "error_message",
+                "created_by_user_id"
+            ]
+        },
+        "core_update_log": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "job_id",
+                "level",
+                "step",
+                "message",
+                "context",
+                "created_at"
+            ]
+        },
+        "counterparties": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "created_by_user_id",
+                "title",
+                "counterparty_type",
+                "status",
+                "legal_name",
+                "person_last_name",
+                "person_first_name",
+                "person_middle_name",
+                "person_birth_date",
+                "tax_inn",
+                "tax_kpp",
+                "tax_ogrn",
+                "tax_ogrnip",
+                "bank_account",
+                "bank_name",
+                "bank_bik",
+                "bank_corr_account",
+                "website",
+                "messenger",
+                "address_legal",
+                "address_postal",
+                "notes",
+                "extra_attributes",
+                "email",
+                "phone",
+                "created_at",
+                "updated_at",
+                "address_actual",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "crm_wip_limits": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "user_id",
+                "max_tasks",
+                "is_active",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "crm_wip_scope_limits": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "scope_type",
+                "scope_id",
+                "max_tasks",
+                "is_active",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "custom_field_values": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "field_id",
+                "entity_type",
+                "entity_public_id",
+                "value",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "custom_fields": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "scope",
+                "code",
+                "title",
+                "type",
+                "options",
+                "is_required",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "cycle_snapshots": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "cycle_id",
+                "snapshot_date",
+                "total_tasks",
+                "completed_tasks",
+                "open_tasks",
+                "overdue_tasks",
+                "unassigned_tasks",
+                "payload_json",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "cycle_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "cycle_id",
+                "task_id",
+                "active_key",
+                "added_by_user_id",
+                "added_at",
+                "removed_by_user_id",
+                "removed_at",
+                "sort_order",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "departments": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "manager_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "entity_tags": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "entity_type",
+                "entity_public_id",
+                "tag_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "estimate_options": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "estimate_set_id",
+                "label",
+                "code",
+                "numeric_value",
+                "color",
+                "description",
+                "is_default",
+                "is_active",
+                "active_key",
+                "sort_order",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "row_version",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "estimate_sets": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "scope_type",
+                "project_id",
+                "name",
+                "code",
+                "estimate_type",
+                "unit_label",
+                "currency_code",
+                "description",
+                "is_default",
+                "is_active",
+                "is_locked",
+                "active_key",
+                "sort_order",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "row_version",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "export_jobs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "type",
+                "status",
+                "payload",
+                "result",
+                "created_at",
+                "updated_at",
+                "attempts",
+                "next_run_at",
+                "locked_at",
+                "started_at",
+                "finished_at",
+                "last_error",
+                "dead_letter",
+                "organization_id"
+            ]
+        },
+        "external_user_project_access": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "user_id",
+                "project_id",
+                "granted_by_user_id",
+                "created_at"
+            ]
+        },
+        "favorites": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "entity_type",
+                "entity_public_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "feature_flags": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code",
+                "is_enabled",
+                "payload",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "files": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "uploader_user_id",
+                "original_name",
+                "storage_path",
+                "mime_type",
+                "size_bytes",
+                "is_deleted",
+                "created_at",
+                "source_type",
+                "source_id",
+                "source_url",
+                "checksum",
+                "source_payload_json",
+                "deleted_at",
+                "is_internal",
+                "organization_id"
+            ]
+        },
+        "google_calendar_connections": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "google_account_email",
+                "refresh_token_encrypted",
+                "access_token_encrypted",
+                "access_token_expires_at",
+                "status",
+                "last_error",
+                "last_sync_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "google_calendar_credentials": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "client_id_encrypted",
+                "client_secret_encrypted",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "google_calendar_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "source_id",
+                "google_event_id",
+                "crm_event_public_id",
+                "recurring_event_id",
+                "etag",
+                "google_updated_at",
+                "is_all_day",
+                "all_day_start",
+                "all_day_end",
+                "last_synced_at",
+                "status",
+                "last_error",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "google_calendar_sources": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "connection_id",
+                "calendar_id",
+                "summary",
+                "timezone",
+                "direction",
+                "is_enabled",
+                "is_primary",
+                "sync_token",
+                "watch_channel_id",
+                "watch_resource_id",
+                "watch_expiration",
+                "last_sync_at",
+                "last_error",
+                "created_at",
+                "updated_at",
+                "watch_token_encrypted"
+            ]
+        },
+        "holidays": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "calendar_id",
+                "holiday_date",
+                "title",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_ai_iterations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "idea_id",
+                "iteration",
+                "type",
+                "request_payload",
+                "response_payload",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_analyses": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "idea_id",
+                "analysis_type",
+                "status",
+                "input_snapshot_json",
+                "result_json",
+                "input_hash",
+                "prompt_version",
+                "schema_version",
+                "result_text",
+                "confidence",
+                "error_message",
+                "attempts",
+                "started_at",
+                "completed_at",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_analysis_steps": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "step_key",
+                "step_order",
+                "status",
+                "input_snapshot_json",
+                "result_json",
+                "result_text",
+                "error_message",
+                "attempts",
+                "started_at",
+                "completed_at",
+                "created_at",
+                "updated_at",
+                "pipeline"
+            ]
+        },
+        "idea_answers": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "question_id",
+                "answer_text",
+                "selected_option_key",
+                "selected_option_label",
+                "selected_options_json",
+                "is_custom",
+                "is_unknown",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_final_recommendations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "status",
+                "status_label",
+                "recommendation_score",
+                "ai_recommendation_score",
+                "calculated_recommendation_score",
+                "potential_score",
+                "feasibility_score",
+                "risk_score",
+                "data_completeness_score",
+                "plan_quality_score",
+                "blocker_score",
+                "confidence_score",
+                "recommendation_json",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_implementation_plans": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "plan_json",
+                "summary",
+                "planning_horizon",
+                "plan_type",
+                "confidence_score",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_pitfalls_reports": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "overall_hidden_complexity",
+                "overall_summary",
+                "pitfalls_json",
+                "data_confidence",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_potential_scores": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "potential_json",
+                "potential_score",
+                "potential_level",
+                "confidence_score",
+                "completeness_score",
+                "calculation_type",
+                "verdict",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_question_cycles": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "cycle_number",
+                "status",
+                "input_snapshot_json",
+                "ai_response_json",
+                "summary_for_user",
+                "created_at",
+                "completed_at"
+            ]
+        },
+        "idea_questions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "idea_id",
+                "cycle_id",
+                "question_text",
+                "reason",
+                "question_type",
+                "options_json",
+                "allow_custom",
+                "allow_unknown",
+                "required",
+                "dimension",
+                "impact",
+                "sort_order",
+                "is_active",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_refined_cards": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "profile_json",
+                "summary",
+                "idea_type",
+                "specificity_level",
+                "completeness_score",
+                "confidence_score",
+                "next_action",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_risk_reports": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "risk_report_json",
+                "overall_risk_score",
+                "overall_risk_level",
+                "critical_risks_count",
+                "high_risks_count",
+                "medium_risks_count",
+                "low_risks_count",
+                "confidence_score",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_suggested_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "tasks_json",
+                "summary",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_task_drafts": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "idea_id",
+                "parent_id",
+                "crm_task_id",
+                "title",
+                "description",
+                "type",
+                "stage",
+                "priority",
+                "acceptance_criteria_json",
+                "dependencies_json",
+                "estimated_duration",
+                "sort_order",
+                "is_selected",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "idea_understanding_cards": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "profile_json",
+                "summary",
+                "idea_type",
+                "specificity_level",
+                "completeness_score",
+                "confidence_score",
+                "next_action",
+                "ai_request_json",
+                "ai_response_json",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "idea_votes": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "idea_id",
+                "user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "ideas": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "description",
+                "goal",
+                "author_user_id",
+                "status",
+                "category",
+                "region",
+                "visibility",
+                "target_date",
+                "type",
+                "domain",
+                "maturity",
+                "known_facts_json",
+                "unknowns_json",
+                "assumptions_json",
+                "coverage_json",
+                "vote_count",
+                "comment_count",
+                "ai_analysis",
+                "ai_analysis_at",
+                "created_at",
+                "updated_at",
+                "prompt_version",
+                "schema_version",
+                "source_context_json",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "idempotency_keys": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "key_hash",
+                "route",
+                "response_payload",
+                "actor_public_id",
+                "organization_public_id",
+                "request_hash",
+                "status",
+                "completed_at",
+                "created_at"
+            ]
+        },
+        "impersonation_audit": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "admin_user_id",
+                "target_user_id",
+                "reason",
+                "started_at",
+                "ended_at"
+            ]
+        },
+        "import_jobs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "type",
+                "status",
+                "payload",
+                "result",
+                "created_at",
+                "updated_at",
+                "attempts",
+                "next_run_at",
+                "locked_at",
+                "started_at",
+                "finished_at",
+                "last_error",
+                "dead_letter",
+                "organization_id"
+            ]
+        },
+        "install_state": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "installed_at",
+                "version",
+                "payload"
+            ]
+        },
+        "intake_item_activities": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "intake_item_id",
+                "actor_user_id",
+                "event_type",
+                "field_name",
+                "old_value",
+                "new_value",
+                "comment",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "intake_items": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "project_id",
+                "client_id",
+                "contact_id",
+                "title",
+                "description",
+                "status",
+                "priority_code",
+                "source_type",
+                "source_ref",
+                "source_email",
+                "external_source",
+                "external_id",
+                "extra_json",
+                "due_at",
+                "snoozed_until",
+                "assignee_user_id",
+                "creator_user_id",
+                "accepted_task_id",
+                "duplicate_intake_item_id",
+                "duplicate_task_id",
+                "resolution_note",
+                "resolved_by_user_id",
+                "resolved_at",
+                "row_version",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "invitations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "email",
+                "invited_by_user_id",
+                "token_hash",
+                "expires_at",
+                "accepted_at",
+                "created_at",
+                "organization_id",
+                "role_code",
+                "revoked_at"
+            ]
+        },
+        "knowledge_comment_sources": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "page_id",
+                "source_type",
+                "source_id",
+                "comment_id",
+                "created_at"
+            ]
+        },
+        "knowledge_comments": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "page_id",
+                "parent_id",
+                "user_id",
+                "body",
+                "resolved_at",
+                "created_at",
+                "updated_at",
+                "source_type",
+                "source_id",
+                "source_author_name",
+                "source_created_at",
+                "anchor_text",
+                "anchor_path",
+                "is_inline",
+                "organization_id"
+            ]
+        },
+        "knowledge_drafts": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "page_id",
+                "user_id",
+                "title",
+                "content_html",
+                "content_text",
+                "content_json",
+                "base_row_version",
+                "autosaved_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_entity_links": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "page_id",
+                "entity_type",
+                "entity_public_id",
+                "relation_type",
+                "created_by_user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_page_permissions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "page_id",
+                "subject_type",
+                "subject_id",
+                "access_level",
+                "created_by_user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_page_properties": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "page_id",
+                "property_key",
+                "property_value",
+                "property_type",
+                "source_type",
+                "source_id",
+                "sort_order",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_page_versions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "page_id",
+                "page_public_id",
+                "version_number",
+                "title",
+                "content",
+                "content_text",
+                "summary",
+                "visibility",
+                "status",
+                "tags_json",
+                "links_json",
+                "meta_json",
+                "change_type",
+                "change_note",
+                "restored_from_version_number",
+                "restored_from_version_public_id",
+                "created_by_user_id",
+                "created_by_actor_type",
+                "created_by_display_name",
+                "request_id",
+                "source_type",
+                "source_ref",
+                "content_hash",
+                "created_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_page_views": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "page_id",
+                "user_id",
+                "source",
+                "viewed_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_pages": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "space_id",
+                "parent_id",
+                "title",
+                "slug",
+                "page_type",
+                "status",
+                "content_html",
+                "content_text",
+                "content_json",
+                "excerpt",
+                "owner_user_id",
+                "last_editor_user_id",
+                "published_by_user_id",
+                "published_at",
+                "review_due_at",
+                "reviewed_at",
+                "review_status",
+                "reviewer_user_id",
+                "sort_order",
+                "path",
+                "depth",
+                "children_count",
+                "comments_count",
+                "attachments_count",
+                "views_count",
+                "client_visible",
+                "likes_count",
+                "row_version",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "source_type",
+                "source_id",
+                "source_url",
+                "source_payload_json",
+                "locked_at",
+                "locked_by_user_id",
+                "lock_reason",
+                "last_version_number",
+                "organization_id"
+            ]
+        },
+        "knowledge_search_index": {
+            "primary_key": [
+                "page_id"
+            ],
+            "columns": [
+                "page_id",
+                "space_id",
+                "title",
+                "content_text",
+                "tags_text",
+                "entity_text",
+                "status",
+                "page_type",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_search_queries": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "query",
+                "user_id",
+                "results_count",
+                "clicked_page_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_space_permissions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "space_id",
+                "subject_type",
+                "subject_id",
+                "access_level",
+                "created_by_user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_spaces": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "slug",
+                "description",
+                "icon",
+                "color",
+                "owner_user_id",
+                "visibility",
+                "default_access_level",
+                "tree_version",
+                "content_version",
+                "permissions_version",
+                "sort_order",
+                "is_system",
+                "is_archived",
+                "row_version",
+                "created_at",
+                "updated_at",
+                "source_type",
+                "source_id",
+                "source_url",
+                "source_payload_json",
+                "parent_id",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "knowledge_templates": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "page_type",
+                "description",
+                "content_html",
+                "content_json",
+                "is_system",
+                "is_active",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "space_id",
+                "organization_id"
+            ]
+        },
+        "mcp_action_ledger": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "request_id",
+                "correlation_id",
+                "actor_public_id",
+                "credential_public_id",
+                "organization_public_id",
+                "oauth_client_id",
+                "transport",
+                "tool",
+                "action",
+                "method",
+                "arguments_sha256",
+                "status",
+                "is_error",
+                "result_code",
+                "error_code",
+                "dry_run",
+                "approval_public_id",
+                "duration_ms",
+                "created_at"
+            ]
+        },
+        "mcp_concurrency_leases": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "scope_key",
+                "actor_public_id",
+                "tool",
+                "expires_at",
+                "created_at"
+            ]
+        },
+        "mcp_concurrency_scopes": {
+            "primary_key": [
+                "scope_key"
+            ],
+            "columns": [
+                "scope_key",
+                "updated_at"
+            ]
+        },
+        "mcp_idempotency_keys": {
+            "primary_key": [
+                "organization_id",
+                "actor_user_id",
+                "idempotency_key"
+            ],
+            "columns": [
+                "organization_id",
+                "actor_user_id",
+                "idempotency_key",
+                "tool_name",
+                "request_hash",
+                "response_json",
+                "status",
+                "created_at",
+                "expires_at"
+            ]
+        },
+        "mcp_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "task_id",
+                "tool",
+                "arguments_payload",
+                "result_payload",
+                "error_payload",
+                "status",
+                "status_message",
+                "progress_current",
+                "progress_total",
+                "credential_payload",
+                "actor_user_id",
+                "actor_public_id",
+                "organization_id",
+                "organization_public_id",
+                "cancel_requested",
+                "attempts",
+                "claim_token",
+                "created_at",
+                "updated_at",
+                "started_at",
+                "finished_at",
+                "expires_at"
+            ]
+        },
+        "mentions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "mentioned_user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "migrations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "migration_key",
+                "description",
+                "applied_at"
+            ]
+        },
+        "milestones": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "project_id",
+                "title",
+                "due_at",
+                "status",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "module_api_quota_usage": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "account_key",
+                "scope_key",
+                "bucket",
+                "used_at"
+            ]
+        },
+        "module_audit_log": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "event_type",
+                "event_name",
+                "details",
+                "ip_address",
+                "user_id",
+                "created_at"
+            ]
+        },
+        "module_deprecations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "message",
+                "since_version",
+                "replacement",
+                "created_at"
+            ]
+        },
+        "module_errors": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "context",
+                "error_code",
+                "error_message",
+                "stack_trace",
+                "request_id",
+                "created_at"
+            ]
+        },
+        "module_event_journal": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "organization_id",
+                "operation_id",
+                "entity_type",
+                "entity_public_id",
+                "kind",
+                "action_key",
+                "old_assignee_id",
+                "new_assignee_id",
+                "assignment_version",
+                "actor_id",
+                "author_id",
+                "comment_public_id",
+                "changed_fields",
+                "role_snapshot",
+                "origin",
+                "occurred_at",
+                "state",
+                "transferred_at",
+                "created_at"
+            ]
+        },
+        "module_job_contexts": {
+            "primary_key": [
+                "job_id"
+            ],
+            "columns": [
+                "job_id",
+                "module_name",
+                "organization_id",
+                "organization_public_id",
+                "actor_public_id",
+                "source",
+                "correlation_id",
+                "idempotency_key",
+                "payload_json",
+                "last_error",
+                "claimed_at",
+                "created_at"
+            ]
+        },
+        "module_jobs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "job_name",
+                "payload",
+                "status",
+                "attempts",
+                "max_attempts",
+                "delay_until",
+                "created_at",
+                "completed_at"
+            ]
+        },
+        "module_migrations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "migration_name",
+                "applied_at",
+                "batch"
+            ]
+        },
+        "module_registry": {
+            "primary_key": [
+                "module_name"
+            ],
+            "columns": [
+                "module_name",
+                "vendor",
+                "version",
+                "is_active",
+                "installed_at",
+                "activated_at",
+                "config"
+            ]
+        },
+        "module_role_versions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "scope",
+                "scope_key",
+                "role",
+                "user_id",
+                "version",
+                "updated_at"
+            ]
+        },
+        "module_scheduled_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "task_name",
+                "description",
+                "schedule",
+                "handler_class",
+                "handler_method",
+                "enabled",
+                "timeout",
+                "overlap_allowed",
+                "last_run_at",
+                "next_run_at",
+                "last_status",
+                "last_error",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "module_task_executions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "task_name",
+                "started_at",
+                "finished_at",
+                "duration_ms",
+                "status",
+                "output",
+                "error_message",
+                "error_trace",
+                "memory_peak_mb",
+                "pid",
+                "created_at"
+            ]
+        },
+        "module_webhooks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "module_name",
+                "event_name",
+                "url",
+                "secret",
+                "is_active",
+                "headers",
+                "retry_count",
+                "timeout",
+                "created_at"
+            ]
+        },
+        "notification_push_queue": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "notification_public_id",
+                "payload_json",
+                "status",
+                "attempts",
+                "next_run_at",
+                "locked_at",
+                "last_error",
+                "dead_letter",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "notification_push_subscriptions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "endpoint",
+                "p256dh",
+                "auth",
+                "user_agent",
+                "device_label",
+                "is_active",
+                "last_error",
+                "last_seen_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "notifications": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "category",
+                "title",
+                "body",
+                "entity_type",
+                "entity_public_id",
+                "action_code",
+                "actor_user_id",
+                "actor_public_id",
+                "actor_name",
+                "link",
+                "payload_json",
+                "is_read",
+                "created_at",
+                "read_at",
+                "organization_id"
+            ]
+        },
+        "oauth_authorization_codes": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code_hash",
+                "client_id",
+                "user_id",
+                "redirect_uri",
+                "scope",
+                "code_challenge",
+                "code_challenge_method",
+                "resource",
+                "expires_at",
+                "consumed_at",
+                "created_at"
+            ]
+        },
+        "oauth_clients": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "client_id",
+                "client_name",
+                "redirect_uris",
+                "grant_types",
+                "scopes",
+                "token_endpoint_auth_method",
+                "is_active",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "oauth_tokens": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "client_id",
+                "user_id",
+                "access_token_hash",
+                "refresh_token_hash",
+                "scope",
+                "resource",
+                "access_expires_at",
+                "refresh_expires_at",
+                "revoked_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "organization_memberships": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "user_id",
+                "role_code",
+                "created_at"
+            ]
+        },
+        "organizations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "slug",
+                "created_at",
+                "updated_at",
+                "row_version"
+            ]
+        },
+        "password_reset_tokens": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "token_hash",
+                "expires_at",
+                "used_at",
+                "created_at"
+            ]
+        },
+        "permissions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code",
+                "title",
+                "created_at"
+            ]
+        },
+        "priorities": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code",
+                "title",
+                "weight",
+                "color",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "project_lessons": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "project_public_id",
+                "title",
+                "situation",
+                "lesson",
+                "tags_json",
+                "transfer_key",
+                "source_experience_public_id",
+                "status",
+                "proposed_by_user_id",
+                "reviewed_by_user_id",
+                "reviewed_at",
+                "review_note",
+                "task_public_id",
+                "superseded_by_public_id",
+                "superseded_at",
+                "row_version",
+                "deleted_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "project_module_links": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "module_id",
+                "title",
+                "url",
+                "link_type",
+                "created_by_user_id",
+                "sort_order",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "project_module_members": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "module_id",
+                "user_id",
+                "role_code",
+                "added_by_user_id",
+                "added_at",
+                "removed_by_user_id",
+                "removed_at",
+                "active_key",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "project_module_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "module_id",
+                "task_id",
+                "added_by_user_id",
+                "added_at",
+                "removed_by_user_id",
+                "removed_at",
+                "sort_order",
+                "active_key",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "project_modules": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "project_id",
+                "title",
+                "description",
+                "status",
+                "lead_user_id",
+                "start_at",
+                "target_at",
+                "completed_at",
+                "color",
+                "icon",
+                "sort_order",
+                "meta_json",
+                "progress_snapshot_json",
+                "row_version",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "project_statuses": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "project_id",
+                "status_code",
+                "title_override",
+                "color_override",
+                "sort_order",
+                "is_active",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "project_templates": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "payload",
+                "is_active",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "projects": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "description",
+                "verification_policy_json",
+                "status_code",
+                "priority_code",
+                "planned_start_date",
+                "planned_end_date",
+                "client_public_id",
+                "manager_user_id",
+                "team_public_id",
+                "task_key_prefix",
+                "task_key_prefix_locked",
+                "archived_at",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "row_version",
+                "organization_id"
+            ]
+        },
+        "rate_card_assignments": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "rate_card_id",
+                "scope_type",
+                "scope_ref",
+                "priority",
+                "effective_from",
+                "effective_to",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "rate_card_lines": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "rate_card_id",
+                "user_id",
+                "role_code",
+                "activity_code",
+                "cost_rate",
+                "bill_rate",
+                "payout_rate",
+                "currency_code",
+                "effective_from",
+                "effective_to",
+                "note",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "row_version",
+                "organization_id"
+            ]
+        },
+        "rate_cards": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "description",
+                "currency_code",
+                "is_default",
+                "is_archived",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "row_version",
+                "organization_id"
+            ]
+        },
+        "rate_limits": {
+            "primary_key": [
+                "key"
+            ],
+            "columns": [
+                "key",
+                "attempts",
+                "blocked_until",
+                "updated_at",
+                "attempts_count",
+                "window_start",
+                "expires_at"
+            ]
+        },
+        "reactions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "user_id",
+                "reaction",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "recurring_instances": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "rule_id",
+                "entity_public_id",
+                "generated_at",
+                "created_at",
+                "next_occurrence",
+                "processed_at",
+                "organization_id"
+            ]
+        },
+        "recurring_rules": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "rrule",
+                "is_active",
+                "created_at",
+                "updated_at",
+                "last_processed_at",
+                "title",
+                "organization_id",
+                "generated_count",
+                "row_version"
+            ]
+        },
+        "recycle_bin": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "payload",
+                "deleted_by_user_id",
+                "deleted_at",
+                "restored_at",
+                "organization_id"
+            ]
+        },
+        "reminders": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "task_id",
+                "remind_at",
+                "status",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "request_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "request_id",
+                "correlation_id",
+                "user_public_id",
+                "route",
+                "method",
+                "status_code",
+                "result_code",
+                "duration_ms",
+                "payload",
+                "created_at"
+            ]
+        },
+        "role_permissions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "role_id",
+                "permission_id",
+                "created_at"
+            ]
+        },
+        "roles": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code",
+                "title",
+                "is_system",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "saved_view_user_preferences": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "saved_view_id",
+                "user_id",
+                "is_pinned",
+                "sort_order",
+                "last_used_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "saved_views": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "updated_by_user_id",
+                "entity_type",
+                "title",
+                "description",
+                "filters",
+                "access_level",
+                "display_filters",
+                "display_properties",
+                "rich_filters",
+                "layout",
+                "group_by",
+                "order_by",
+                "order_dir",
+                "is_locked",
+                "is_system",
+                "sort_order",
+                "archived_at",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "security_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "actor_public_id",
+                "event_type",
+                "ip",
+                "user_agent",
+                "details",
+                "created_at"
+            ]
+        },
+        "settings": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "scope",
+                "name",
+                "value",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "sla_policies": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "response_minutes",
+                "resolve_minutes",
+                "escalation_payload",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "spec_change_deltas": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "change_id",
+                "target_id",
+                "op",
+                "requirement_key",
+                "title",
+                "strength",
+                "statement_markdown",
+                "scenarios_json",
+                "base_requirement_id",
+                "base_requirement_revision",
+                "sort_order",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "spec_change_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "change_id",
+                "spec_id",
+                "actor_user_id",
+                "event_type",
+                "payload_json",
+                "created_at"
+            ]
+        },
+        "spec_change_targets": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "change_id",
+                "spec_id",
+                "target_slug",
+                "title",
+                "purpose_markdown",
+                "sort_order",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "spec_change_tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "change_id",
+                "title",
+                "details",
+                "is_done",
+                "linked_task_id",
+                "sort_order",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "spec_changes": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "project_id",
+                "slug",
+                "title",
+                "summary",
+                "intent",
+                "scope_in",
+                "scope_out",
+                "approach",
+                "design_markdown",
+                "labels_json",
+                "status",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "archived_by_user_id",
+                "archived_at",
+                "archive_json",
+                "archive_markdown",
+                "created_at",
+                "updated_at",
+                "row_version"
+            ]
+        },
+        "spec_requirements": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "spec_id",
+                "requirement_key",
+                "title",
+                "strength",
+                "statement_markdown",
+                "scenarios_json",
+                "position",
+                "revision",
+                "source_change_id",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "specifications": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "project_id",
+                "slug",
+                "title",
+                "purpose_markdown",
+                "status",
+                "revision",
+                "requirement_count",
+                "created_by_user_id",
+                "updated_by_user_id",
+                "created_at",
+                "updated_at",
+                "row_version"
+            ]
+        },
+        "statuses": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "scope",
+                "code",
+                "title",
+                "color",
+                "sort_order",
+                "is_active",
+                "created_at",
+                "updated_at",
+                "wip_limit",
+                "is_closed",
+                "organization_id",
+                "project_id",
+                "progress_percent"
+            ]
+        },
+        "sticky_notes": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "owner_user_id",
+                "context_type",
+                "context_public_id",
+                "title",
+                "body",
+                "color",
+                "background_color",
+                "visibility",
+                "is_pinned",
+                "sort_order",
+                "converted_to_entity_type",
+                "converted_to_entity_public_id",
+                "converted_at",
+                "converted_by_user_id",
+                "meta_json",
+                "row_version",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "subscriptions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "entity_type",
+                "entity_public_id",
+                "user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "subtasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "title",
+                "status_code",
+                "assignee_user_id",
+                "sort_order",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "swarm_decisions": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "swarm_run_id",
+                "project_public_id",
+                "created_by_user_id",
+                "created_by_agent_id",
+                "title",
+                "context",
+                "options_json",
+                "recommended_option_key",
+                "blocking_task_ids_json",
+                "status",
+                "chosen_option_key",
+                "resolution_note",
+                "resolved_by_user_id",
+                "resolved_at",
+                "row_version",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "swarm_watermarks": {
+            "primary_key": [
+                "organization_id",
+                "swarm_run_id"
+            ],
+            "columns": [
+                "organization_id",
+                "swarm_run_id",
+                "last_event_id",
+                "state_version",
+                "updated_at"
+            ]
+        },
+        "sync_state": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "scope",
+                "cursor_value",
+                "updated_at"
+            ]
+        },
+        "tags": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "code",
+                "title",
+                "color",
+                "created_at",
+                "description",
+                "organization_id"
+            ]
+        },
+        "task_activity_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "task_public_id",
+                "actor_user_id",
+                "actor_type",
+                "actor_public_id",
+                "actor_display_name",
+                "event_type",
+                "field_name",
+                "old_value",
+                "new_value",
+                "old_label",
+                "new_label",
+                "related_entity_type",
+                "related_entity_id",
+                "related_entity_public_id",
+                "related_entity_label",
+                "message_key",
+                "message_text",
+                "payload_json",
+                "visibility",
+                "request_id",
+                "source_type",
+                "source_ref",
+                "created_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "task_assignees": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "task_id",
+                "user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "task_assignment_versions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "organization_id",
+                "task_public_id",
+                "version",
+                "updated_at"
+            ]
+        },
+        "task_dependencies": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "depends_on_task_id",
+                "dependency_type",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "task_estimates": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "task_public_id",
+                "estimate_set_id",
+                "estimate_option_id",
+                "numeric_value",
+                "text_value",
+                "currency_code",
+                "note",
+                "assigned_by_user_id",
+                "assigned_at",
+                "updated_by_user_id",
+                "row_version",
+                "active_key",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "task_git_links": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "task_id",
+                "repo_full_name",
+                "branch_name",
+                "pr_number",
+                "pr_url",
+                "head_sha",
+                "ci_status",
+                "ci_summary",
+                "updated_at"
+            ]
+        },
+        "task_key_counters": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "scope_key",
+                "scope_type",
+                "project_id",
+                "prefix",
+                "current_value",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "task_relations": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "parent_task_id",
+                "child_task_id",
+                "relation_type",
+                "sort_order",
+                "legacy_subtask_public_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "task_relations_v2": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "source_task_id",
+                "target_task_id",
+                "relation_type",
+                "active_key",
+                "note",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "row_version",
+                "organization_id"
+            ]
+        },
+        "task_status_history": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "task_id",
+                "old_status",
+                "new_status",
+                "changed_by_user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "task_templates": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "payload",
+                "is_active",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "task_verification_evidences": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "public_id",
+                "organization_id",
+                "task_id",
+                "actor_user_id",
+                "agent_id",
+                "target_status",
+                "commit_sha",
+                "branch_name",
+                "commands_json",
+                "exit_code",
+                "summary",
+                "artifacts_json",
+                "trace_id",
+                "created_at"
+            ]
+        },
+        "task_watchers": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "task_id",
+                "user_id",
+                "created_at",
+                "organization_id"
+            ]
+        },
+        "tasks": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "project_id",
+                "parent_task_id",
+                "title",
+                "description",
+                "status_code",
+                "sla_policy_id",
+                "sla_response_deadline",
+                "sla_resolve_deadline",
+                "sla_breached",
+                "priority_code",
+                "task_key",
+                "task_key_prefix",
+                "task_sequence_number",
+                "due_at",
+                "start_at",
+                "end_at",
+                "assignee_user_id",
+                "creator_user_id",
+                "archived_at",
+                "deleted_at",
+                "created_at",
+                "updated_at",
+                "source_type",
+                "source_id",
+                "source_url",
+                "source_payload_json",
+                "row_version",
+                "client_public_id",
+                "activity_code",
+                "override_cost_rate",
+                "override_bill_rate",
+                "override_payout_rate",
+                "organization_id",
+                "reassignment_count",
+                "state_snapshot_json",
+                "state_snapshot_checkpoint_id",
+                "state_snapshot_updated_at",
+                "state_snapshot_updated_by",
+                "agent_bounce_count",
+                "agent_reassignment_count",
+                "agent_consecutive_failures",
+                "agent_last_failure_hash",
+                "needs_human_triage",
+                "triage_reason",
+                "origin_trust"
+            ]
+        },
+        "teams": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "team_type",
+                "parent_id",
+                "code",
+                "title",
+                "manager_user_id",
+                "created_by_user_id",
+                "member_user_ids",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "two_factor_secrets": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "secret_hash",
+                "backup_codes",
+                "created_at",
+                "updated_at",
+                "last_totp_step",
+                "last_login_nonce_hash"
+            ]
+        },
+        "user_roles": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "user_id",
+                "role_id",
+                "created_at"
+            ]
+        },
+        "user_sessions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "token_hash",
+                "ip",
+                "user_agent",
+                "device_fingerprint",
+                "device_name",
+                "expires_at",
+                "revoked_at",
+                "created_at"
+            ]
+        },
+        "users": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "login",
+                "email",
+                "password_hash",
+                "auth_token_hash",
+                "full_name",
+                "locale",
+                "is_active",
+                "is_root",
+                "created_by_user_id",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "cost_rate",
+                "bill_rate",
+                "is_external",
+                "external_invitation_expires_at",
+                "external_role",
+                "payout_rate",
+                "avatar_path",
+                "avatar_mime",
+                "avatar_updated_at",
+                "row_version"
+            ]
+        },
+        "webhook_deliveries": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "webhook_id",
+                "event_code",
+                "status",
+                "response_code",
+                "created_at",
+                "payload_json",
+                "signature",
+                "attempts",
+                "next_run_at",
+                "locked_at",
+                "last_error",
+                "dead_letter",
+                "updated_at",
+                "organization_id",
+                "source_event_id"
+            ]
+        },
+        "webhook_subscriptions": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "title",
+                "endpoint",
+                "secret_hash",
+                "events",
+                "is_active",
+                "created_at",
+                "updated_at",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "work_cycles": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "project_id",
+                "title",
+                "description",
+                "goal",
+                "status",
+                "start_at",
+                "end_at",
+                "timezone",
+                "owner_user_id",
+                "created_by_user_id",
+                "completed_by_user_id",
+                "completed_at",
+                "archived_at",
+                "progress_snapshot_json",
+                "meta_json",
+                "sort_order",
+                "row_version",
+                "created_at",
+                "updated_at",
+                "deleted_at",
+                "organization_id"
+            ]
+        },
+        "work_logs": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "task_id",
+                "minutes_spent",
+                "note",
+                "logged_at",
+                "started_at",
+                "ended_at",
+                "created_at",
+                "activity_code",
+                "cost_rate_snapshot",
+                "bill_rate_snapshot",
+                "payout_rate_snapshot",
+                "currency_code",
+                "cost_source_type",
+                "cost_source_ref",
+                "bill_source_type",
+                "bill_source_ref",
+                "payout_source_type",
+                "payout_source_ref",
+                "rate_resolved_at",
+                "rate_ambiguous",
+                "rate_locked_at",
+                "client_public_id",
+                "project_public_id",
+                "organization_id",
+                "row_version"
+            ]
+        },
+        "working_hours": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "calendar_id",
+                "weekday",
+                "start_time",
+                "end_time",
+                "created_at",
+                "updated_at",
+                "organization_id"
+            ]
+        },
+        "yandex_calendar_connections": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "user_id",
+                "account_email",
+                "caldav_username",
+                "credential_encrypted",
+                "auth_mode",
+                "status",
+                "last_error",
+                "last_sync_at",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "yandex_calendar_events": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "source_id",
+                "external_uid",
+                "recurrence_id",
+                "event_href",
+                "etag",
+                "recurrence_rule",
+                "event_start",
+                "event_end",
+                "is_all_day",
+                "all_day_start",
+                "all_day_end",
+                "crm_event_public_id",
+                "last_synced_at",
+                "status",
+                "last_error",
+                "created_at",
+                "updated_at"
+            ]
+        },
+        "yandex_calendar_sources": {
+            "primary_key": [
+                "id"
+            ],
+            "columns": [
+                "id",
+                "public_id",
+                "connection_id",
+                "calendar_href",
+                "display_name",
+                "timezone",
+                "direction",
+                "is_enabled",
+                "is_primary",
+                "ctag",
+                "last_sync_at",
+                "last_error",
+                "created_at",
+                "updated_at"
+            ]
+        }
+    }
+}

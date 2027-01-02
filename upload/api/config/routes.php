@@ -1247,4 +1247,5 @@ return [
 
     // ── Inbound Git/CI webhook (HMAC-SHA256 / token verified) ──
     ['methods' => ['POST'], 'pattern' => '/api/v1/integrations/git/webhook/{provider}', 'controller' => Api\Controller\Integration\GitWebhookController::class, 'action' => 'handle', 'auth' => false, 'csrf' => false, 'authz_note' => 'authenticated strictly by provider HMAC-SHA256 or constant-time webhook token'],
+    ['methods' => ['POST'], 'pattern' => '/api/v1/integrations/git/webhook/{org_public_id}/{provider}', 'controller' => Api\Controller\Integration\GitWebhookController::class, 'action' => 'handle', 'auth' => false, 'csrf' => false, 'authz_note' => 'per-org authenticated strictly by provider HMAC-SHA256 or constant-time webhook token'],
 ];

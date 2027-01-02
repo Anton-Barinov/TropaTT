@@ -175,6 +175,7 @@ final class MigrationManager
             new SwarmFulltextSearchMigration(),
             new SwarmEnterpriseP3Migration(),
             new AgentErgonomicsMigration(),
+            new AgentPlatformHardeningMigration(),
         ];
     }
 

@@ -19,8 +19,29 @@ final class GitWebhookController extends BaseController
         if (!in_array($provider, ['github', 'gitlab', 'gitea'], true)) {
             return $this->error('INVALID_PROVIDER', $this->t('git_webhook/messages.invalid_provider'), 400);
         }
-        $secret = trim((string)(getenv('CRM_GIT_WEBHOOK_SECRET') ?: ''));
-        $orgId = (int)(getenv('CRM_GIT_WEBHOOK_ORG_ID') ?: 0);
+
+        $pdo = $this->container->get('db.pdo');
+        $orgPublicId = trim((string)($params['org_public_id'] ?? ''));
+        $secret = '';
+        $orgId = 0;
+        if ($orgPublicId !== '') {
+            $orgStmt = $pdo->prepare('SELECT id FROM organizations WHERE public_id = :pid LIMIT 1');
+            $orgStmt->execute(['pid' => $orgPublicId]);
+            $orgRow = $orgStmt->fetch(\PDO::FETCH_ASSOC);
+            if (is_array($orgRow)) {
+                $orgId = (int)$orgRow['id'];
+                $secStmt = $pdo->prepare("SELECT value FROM settings WHERE scope = 'organization' AND name = :name LIMIT 1");
+                $secStmt->execute(['name' => 'git_webhook.' . $orgId . '.' . $provider . '.secret']);
+                $rawSec = $secStmt->fetchColumn();
+                if (is_string($rawSec) && trim($rawSec) !== '') {
+                    $secret = trim($rawSec);
+                }
+            }
+        }
+        if ($secret === '' && $orgPublicId === '') {
+            $secret = trim((string)(getenv('CRM_GIT_WEBHOOK_SECRET') ?: ''));
+            $orgId = (int)(getenv('CRM_GIT_WEBHOOK_ORG_ID') ?: 0);
+        }
         if ($secret === '' || $orgId < 1) {
             return $this->error('WEBHOOK_NOT_CONFIGURED', $this->t('git_webhook/messages.not_configured'), 503);
         }
@@ -36,7 +57,7 @@ final class GitWebhookController extends BaseController
             'x-gitea-signature' => (string)($this->request()->header('X-Gitea-Signature') ?? ''),
         ];
 
-        $service = new GitWebhookService($this->container->get('db.pdo'));
+        $service = new GitWebhookService($pdo);
         if (!$service->verifySignature($provider, $rawBody, $secret, $headers)) {
             return $this->error('INVALID_SIGNATURE', $this->t('git_webhook/messages.invalid_signature'), 401);
         }

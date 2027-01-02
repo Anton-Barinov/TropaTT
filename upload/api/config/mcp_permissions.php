@@ -12,6 +12,7 @@ return [
     'crm_agent_swarm' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_queue' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_agent_handoff' => ['mode' => 'all', 'permissions' => ['task.manage']],
+    'crm_agent_whoami' => ['mode' => 'self', 'permissions' => []],
     'crm_context_pack' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_discover_tools' => ['mode' => 'self', 'permissions' => []],
     'crm_whats_changed' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view', 'project.manage', 'project.view']],

@@ -1,0 +1,93 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use PDO;
+use Throwable;
+
+/**
+ * Single-call session passport for AI agents (`crm_agent_whoami`).
+ * Replaces 4-5 startup calls with one compact (<400 token) summary.
+ */
+final class AgentWhoamiService
+{
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * @param array<string,mixed> $actor
+     * @param array<string,mixed> $extra
+     * @return array<string,mixed>
+     */
+    public function build(array $actor, array $extra = []): array
+    {
+        $userId = (int)($actor['id'] ?? 0);
+        $orgId = (int)($actor['organization_id'] ?? 0);
+        $activeLeases = 0;
+        $openDecisions = 0;
+        $triageBlocked = 0;
+
+        if ($orgId > 0) {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+            try {
+                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM agent_leases WHERE organization_id = :org AND owner_user_id = :uid AND expires_at > {$nowExpr}");
+                $stmt->execute(['org' => $orgId, 'uid' => $userId]);
+                $activeLeases = (int)$stmt->fetchColumn();
+            } catch (Throwable) {
+            }
+            try {
+                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM swarm_decisions WHERE organization_id = :org AND status = 'open'");
+                $stmt->execute(['org' => $orgId]);
+                $openDecisions = (int)$stmt->fetchColumn();
+            } catch (Throwable) {
+            }
+            try {
+                $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
+                $stmt->execute(['org' => $orgId]);
+                $triageBlocked = (int)$stmt->fetchColumn();
+            } catch (Throwable) {
+            }
+        }
+
+        $capService = new AgentPipelineCapabilityService();
+        $concurrency = new McpConcurrencyService($this->pdo);
+
+        return [
+            'user' => [
+                'public_id' => (string)($actor['public_id'] ?? ''),
+                'full_name' => (string)($actor['full_name'] ?? ''),
+                'is_external' => !empty($actor['is_external']),
+                'is_root' => !empty($actor['is_root']),
+            ],
+            'organization' => [
+                'public_id' => (string)($actor['organization_public_id'] ?? ''),
+                'id_scoped' => $orgId > 0,
+            ],
+            'credential' => [
+                'api_key_public_id' => (string)($actor['api_key_public_id'] ?? ''),
+                'default_agent_id' => isset($actor['default_agent_id']) ? (string)$actor['default_agent_id'] : null,
+                'default_role' => isset($actor['default_role']) ? (string)$actor['default_role'] : null,
+                'proposal_only' => !empty($actor['proposal_only']),
+                'bound_resource_type' => isset($actor['bound_resource_type']) ? (string)$actor['bound_resource_type'] : null,
+                'bound_resource_public_id' => isset($actor['bound_resource_public_id']) ? (string)$actor['bound_resource_public_id'] : null,
+            ],
+            'limits' => [
+                'workspace_concurrency_max' => $concurrency->workspaceLimit(),
+                'credential_concurrency_max' => $concurrency->credentialLimit(),
+                'read_workspace_concurrency_max' => $concurrency->readWorkspaceLimit(),
+                'read_credential_concurrency_max' => $concurrency->readCredentialLimit(),
+            ],
+            'capabilities' => [
+                'swarm_enabled' => $capService->isSwarmEnabledViaRuntime($this->pdo),
+                'toolset_active' => isset($extra['toolset']) ? (string)$extra['toolset'] : 'core',
+            ],
+            'active_work' => [
+                'active_leases_count' => $activeLeases,
+                'open_decisions_count' => $openDecisions,
+                'triage_blocked_count' => $triageBlocked,
+            ],
+            'server_now' => gmdate('c'),
+        ];
+    }
+}
