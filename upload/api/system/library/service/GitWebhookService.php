@@ -198,6 +198,96 @@ final class GitWebhookService
             ]);
         }
 
-        return ['ok' => true, 'matched' => true, 'task_key' => $taskKey, 'ci_status' => $ciStatus, 'provider' => $provider];
+        $eventsEmitted = 0;
+        if (in_array($ciStatus, ['failure', 'error'], true)) {
+            $eventsEmitted = $this->emitSwarmCiBlocker(
+                $organizationId,
+                (string)$task['public_id'],
+                $provider,
+                $repo,
+                $branch,
+                $headSha,
+                $ciStatus,
+                $ciSummary
+            );
+        }
+
+        return [
+            'ok' => true,
+            'matched' => true,
+            'task_key' => $taskKey,
+            'ci_status' => $ciStatus,
+            'provider' => $provider,
+            'swarm_events_emitted' => $eventsEmitted,
+        ];
+    }
+
+    private function emitSwarmCiBlocker(
+        int $orgId,
+        string $taskPublicId,
+        string $provider,
+        string $repo,
+        string $branch,
+        string $headSha,
+        string $ciStatus,
+        string $ciSummary
+    ): int {
+        $emitted = 0;
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT p.swarm_run_id, r.created_by_user_id
+                 FROM agent_swarm_participants p
+                 JOIN agent_swarm_runs r ON r.organization_id = p.organization_id AND r.swarm_run_id = p.swarm_run_id
+                 WHERE p.organization_id = :org AND p.task_public_id = :task AND r.status IN ('active', 'paused')"
+            );
+            $stmt->execute(['org' => $orgId, 'task' => $taskPublicId]);
+            $runs = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if ($runs === []) {
+                return 0;
+            }
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+            $agentId = 'ci-' . (preg_replace('/[^a-z0-9_-]/', '', strtolower($provider)) ?: 'git');
+            $body = 'CI ' . $ciStatus . ' on ' . $repo . ($branch !== '' ? ' (' . $branch . ')' : '')
+                . ($headSha !== '' ? ' @ ' . substr($headSha, 0, 12) : '')
+                . ($ciSummary !== '' ? ': ' . mb_substr($ciSummary, 0, 500) : '');
+            foreach ($runs as $run) {
+                $srun = (string)$run['swarm_run_id'];
+                $eid = bin2hex(random_bytes(16));
+                $hash = hash('sha256', $eid . $body);
+                $this->pdo->prepare(
+                    "INSERT INTO agent_swarm_events
+                        (organization_id, swarm_run_id, event_id, operation_id, event_kind, stage, owner_user_id, agent_id, task_public_id, lease_run_id, lease_generation, body, payload_hash, created_at)
+                     VALUES (:org, :srun, :eid, :op, 'blocker', 'ci', :owner, :agent, :task, :lrun, 1, :body, :hash, {$nowSql})"
+                )->execute([
+                    'org' => $orgId,
+                    'srun' => $srun,
+                    'eid' => $eid,
+                    'op' => 'ci_' . substr(hash('sha256', $headSha . $ciStatus . $srun), 0, 16),
+                    'owner' => (int)$run['created_by_user_id'],
+                    'agent' => $agentId,
+                    'task' => $taskPublicId,
+                    'lrun' => $agentId,
+                    'body' => $body,
+                    'hash' => $hash,
+                ]);
+                if ($driver === 'sqlite') {
+                    $this->pdo->prepare(
+                        'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                         VALUES (:org, :run, 0, 1, CURRENT_TIMESTAMP)
+                         ON CONFLICT(organization_id, swarm_run_id) DO UPDATE SET state_version = state_version + 1, updated_at = CURRENT_TIMESTAMP'
+                    )->execute(['org' => $orgId, 'run' => $srun]);
+                } else {
+                    $this->pdo->prepare(
+                        'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                         VALUES (:org, :run, 0, 1, UTC_TIMESTAMP())
+                         ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = UTC_TIMESTAMP()'
+                    )->execute(['org' => $orgId, 'run' => $srun]);
+                }
+                $emitted++;
+            }
+        } catch (Throwable) {
+        }
+        return $emitted;
     }
 }
