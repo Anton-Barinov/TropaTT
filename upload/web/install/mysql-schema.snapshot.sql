@@ -2156,7 +2156,8 @@ CREATE TABLE IF NOT EXISTS `knowledge_pages` (
   KEY `idx_knowledge_pages_source` (`source_type`,`source_id`),
   KEY `idx_knowledge_pages_organization` (`organization_id`),
   FULLTEXT KEY `ft_knowledge_pages_title_text` (`title`,`content_text`),
-  FULLTEXT KEY `ft_search` (`title`,`content_text`)
+  FULLTEXT KEY `ft_search` (`title`,`content_text`),
+  FULLTEXT KEY `ft_knowledge_pages_search` (`title`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3655,7 +3656,8 @@ CREATE TABLE IF NOT EXISTS `tasks` (
   KEY `idx_tasks_client_public_id` (`client_public_id`),
   KEY `idx_tasks_source` (`source_type`,`source_id`),
   KEY `idx_tasks_activity_code` (`activity_code`),
-  KEY `idx_tasks_organization` (`organization_id`)
+  KEY `idx_tasks_organization` (`organization_id`),
+  FULLTEXT KEY `ft_tasks_search` (`title`,`description`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4128,7 +4130,8 @@ CREATE TABLE IF NOT EXISTS `project_lessons` (
   KEY `idx_project_lessons_project_updated` (`organization_id`,`project_public_id`,`updated_at`),
   KEY `idx_project_lessons_author` (`organization_id`,`proposed_by_user_id`),
   KEY `idx_project_lessons_transfer` (`organization_id`,`project_public_id`,`transfer_key`),
-  KEY `idx_project_lessons_task` (`organization_id`,`project_public_id`,`task_public_id`)
+  KEY `idx_project_lessons_task` (`organization_id`,`project_public_id`,`task_public_id`),
+  FULLTEXT KEY `ft_project_lessons_search` (`title`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
