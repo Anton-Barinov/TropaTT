@@ -9,7 +9,9 @@ use Api\System\Library\Service\AgentQueueService;
 use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentStateSnapshotService;
 use Api\System\Library\Service\SwarmDecisionService;
+use Api\System\Library\Service\SwarmFanInService;
 use Api\System\Library\Service\SwarmParallelismPlannerService;
+use Api\System\Library\Service\SwarmResultCardService;
 use Api\System\Library\Service\SwarmSemanticConflictService;
 use PDO;
 
@@ -150,6 +152,17 @@ final class SwarmHandler
                 ? $arguments['base_version']
                 : null;
             return (new SwarmSemanticConflictService())->check($baseState, $patches, $baseVersion);
+        }
+        if ($action === 'evaluate_fan_in') {
+            $rule = is_array($arguments['rule'] ?? null) ? $arguments['rule'] : [];
+            $expected = is_array($arguments['expected_branches'] ?? null) ? $arguments['expected_branches'] : [];
+            $submissions = is_array($arguments['submissions'] ?? null) ? $arguments['submissions'] : [];
+            return (new SwarmFanInService())->evaluate($rule, $expected, $submissions);
+        }
+        if ($action === 'format_result_card') {
+            $card = is_array($arguments['card'] ?? null) ? $arguments['card'] : [];
+            $format = isset($arguments['format']) && is_string($arguments['format']) ? $arguments['format'] : 'json';
+            return (new SwarmResultCardService())->format($card, $format);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }

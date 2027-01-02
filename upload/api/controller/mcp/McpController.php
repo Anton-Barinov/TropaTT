@@ -5058,15 +5058,20 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_plan',
-            'Read-only swarm planning helpers: estimate slot-constrained DAG parallelism (N13) and check cross-field semantic patch conflicts (N12).',
+            'Read-only swarm planning helpers: estimate slot-constrained DAG parallelism (N13), check cross-field semantic patch conflicts (N12), evaluate fan-in quorum rules (N04), and format portable result cards (N06).',
             [
-                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts']],
+                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card']],
                 'branches' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'object']],
                 'max_slots' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
                 'budget_usd' => ['type' => ['number', 'null'], 'minimum' => 0],
                 'base_state' => ['type' => 'object'],
                 'patches' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'object']],
                 'base_version' => ['type' => ['integer', 'string', 'null']],
+                'rule' => ['type' => 'object'],
+                'expected_branches' => ['type' => 'array', 'maxItems' => 64, 'items' => ['type' => 'object']],
+                'submissions' => ['type' => 'array', 'maxItems' => 128, 'items' => ['type' => 'object']],
+                'card' => ['type' => 'object'],
+                'format' => ['type' => 'string', 'enum' => ['json', 'compact', 'markdown']],
             ],
             ['action']
         );
