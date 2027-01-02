@@ -75,6 +75,15 @@ final class AgentWhoamiService
         $permsMtime = is_file($permsFile) ? (int)@filemtime($permsFile) : 0;
         $capabilitiesHash = substr(hash('sha256', json_encode([$coreVersion, $swarmEnabled, $toolsetActive, $permsMtime], JSON_UNESCAPED_SLASHES) ?: ''), 0, 16);
         $concurrency = new McpConcurrencyService($this->pdo);
+        $migrationHead = null;
+        try {
+            $mStmt = $this->pdo->query('SELECT migration_key FROM migrations ORDER BY id DESC LIMIT 1');
+            $rawHead = $mStmt ? $mStmt->fetchColumn() : false;
+            if (is_string($rawHead) && $rawHead !== '') {
+                $migrationHead = $rawHead;
+            }
+        } catch (Throwable) {
+        }
 
         return [
             'user' => [
@@ -106,6 +115,7 @@ final class AgentWhoamiService
             'capabilities' => [
                 'core_version' => $coreVersion,
                 'capabilities_hash' => $capabilitiesHash,
+                'migration_head' => $migrationHead,
                 'swarm_enabled' => $swarmEnabled,
                 'toolset_active' => $toolsetActive,
             ],
