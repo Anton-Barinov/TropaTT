@@ -3210,7 +3210,8 @@ CREATE TABLE IF NOT EXISTS `settings` (
   `created_at` datetime DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `public_id` (`public_id`)
+  UNIQUE KEY `public_id` (`public_id`),
+  KEY `idx_settings_scope_name` (`scope`,`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3660,6 +3661,7 @@ CREATE TABLE IF NOT EXISTS `tasks` (
   KEY `idx_tasks_source` (`source_type`,`source_id`),
   KEY `idx_tasks_activity_code` (`activity_code`),
   KEY `idx_tasks_organization` (`organization_id`),
+  KEY `idx_tasks_org_triage_deleted` (`organization_id`,`needs_human_triage`,`deleted_at`),
   FULLTEXT KEY `ft_tasks_search` (`title`,`description`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -4397,7 +4399,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW()),
 ('20270102_000008_swarm_final_polish', 'Add repo_path_policies table for protected path prefixes in swarm coordination', NOW()),
 ('20270102_000009_swarm_performance_indexes', 'Add composite indexes for agent_swarm_events compaction and swarm_decisions project bundle queries', NOW()),
-('20270102_000010_auth_hot_path_indexes', 'Add lookup indexes for api_keys.key_hash, api_keys(client_id, revoked_at), user_roles(user_id, role_id), and role_permissions(role_id, permission_id)', NOW());
+('20270102_000010_auth_hot_path_indexes', 'Add lookup indexes for api_keys.key_hash, api_keys(client_id, revoked_at), user_roles(user_id, role_id), and role_permissions(role_id, permission_id)', NOW()),
+('20270102_000011_core_hot_path_indexes', 'Add lookup indexes for settings(scope, name) and tasks(organization_id, needs_human_triage, deleted_at)', NOW());
 
 
 -- Baseline core permissions
