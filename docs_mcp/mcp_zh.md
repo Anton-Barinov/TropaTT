@@ -426,6 +426,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_move_task` | 移动任务 | task.manage | 更新 |
 | `crm_get_task_board` | 看板 | task.manage | 无 |
 | `crm_get_task_by_key` | 按编号获取任务（TASK-123） | task.manage | 无 |
+| `crm_get_tasks_by_ids` | 按 `public_id` 批量读取最多 25 个任务（逐项校验 RBAC 与组织范围） | any: task.manage, task.view | 无 |
 | `crm_bulk_update_tasks` | 批量更新 | task.manage | 更新 |
 | `crm_list_task_activity` | 任务变更历史 | task.manage | 无 |
 | `crm_list_task_comments` | 列出任务评论 | task.manage | 无 |
@@ -1179,6 +1180,11 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_agent_queue` | Dependency-aware pull queue for multi-agent swarms: `claim_next`, `peek`, and `release_and_requeue`. | all: task.manage | none |
 | `crm_agent_handoff` | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. | all: task.manage | none |
+| `crm_agent_roster` | Register, heartbeat, list, and deregister active swarm worker roster entries scoped to the organization. | all: task.manage | none |
+| `crm_agent_snapshot` | Create, list, and inspect resumable swarm execution snapshots scoped to the organization. | all: task.manage | none |
+| `crm_agent_blackboard` | Read and write shared key/value blackboard entries for coordinated multi-agent runs. | all: task.manage | none |
+| `crm_agent_decision` | Open, list, and resolve swarm decision records scoped to the organization. | all: task.manage | none |
+| `crm_agent_plan` | Read-only planning and diagnostics helpers for swarm coordination (parallelism, fan-in, conflicts, readiness, autonomy, drills). | any: task.manage, task.view | none |
 | `crm_agent_whoami` | Single-call session passport returning current user, organization, credential restrictions, limits, swarm capability, and active work counters. | self | none |
 | `crm_context_pack` | Pack task context (core, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation. | any: task.manage, task.view | none |
 | `crm_discover_tools` | Progressive RBAC-filtered search across the full MCP tool catalog returning schemas only for top matches. | self | none |

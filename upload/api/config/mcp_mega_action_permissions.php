@@ -444,6 +444,7 @@ return [
         'delete_subtask' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'detach_tag' => ['mode' => 'all', 'permissions' => ['task.manage']],
         'get' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
+        'get_by_ids' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
         'get_by_key' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
         'get_comment_draft' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
         'get_saved_view' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],

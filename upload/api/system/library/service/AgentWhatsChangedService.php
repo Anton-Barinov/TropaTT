@@ -15,6 +15,7 @@ final class AgentWhatsChangedService
 
     /**
      * @param list<string>|null $taskPublicIds
+     * @param list<string>|null $accessibleProjectPublicIds null = unrestricted (root/manager); [] = none (fail-closed)
      * @return array<string,mixed>
      */
     public function digest(
@@ -23,8 +24,13 @@ final class AgentWhatsChangedService
         ?string $projectPublicId = null,
         ?array $taskPublicIds = null,
         int $maxItems = 30,
-        ?string $cursor = null
+        ?string $cursor = null,
+        ?array $accessibleProjectPublicIds = null,
+        bool $isExternal = false
     ): array {
+        if ($isExternal || $organizationId < 1) {
+            return ['error' => 'WHATS_CHANGED_ACCESS_DENIED'];
+        }
         $maxItems = max(1, min(100, $maxItems));
         $effectiveSince = $sinceIso;
         $cursorCommentId = 0;
@@ -47,12 +53,48 @@ final class AgentWhatsChangedService
             'decisions_resolved' => 0,
             'spec_changes' => 0,
         ];
+        if ($accessibleProjectPublicIds !== null) {
+            $allowedProjects = array_values(array_unique(array_filter(
+                array_map(static fn($v): string => trim((string)$v), $accessibleProjectPublicIds),
+                static fn(string $v): bool => $v !== ''
+            )));
+            if ($allowedProjects === []) {
+                return [
+                    'server_now' => gmdate('c'),
+                    'since' => gmdate('c', strtotime($since . ' UTC') ?: time()),
+                    'next_cursor' => null,
+                    'has_more' => false,
+                    'summary' => $summary,
+                    'items' => [],
+                ];
+            }
+            if ($projectPublicId !== null && trim($projectPublicId) !== '' && !in_array(trim($projectPublicId), $allowedProjects, true)) {
+                return [
+                    'server_now' => gmdate('c'),
+                    'since' => gmdate('c', strtotime($since . ' UTC') ?: time()),
+                    'next_cursor' => null,
+                    'has_more' => false,
+                    'summary' => $summary,
+                    'items' => [],
+                ];
+            }
+        } else {
+            $allowedProjects = null;
+        }
         $items = [];
 
         // Task updates
         try {
             $params = ['org' => $organizationId, 'since' => $since];
             $filterSql = '';
+            if ($allowedProjects !== null) {
+                $ap = [];
+                foreach ($allowedProjects as $i => $pid) {
+                    $ap[] = ':ap_' . $i;
+                    $params['ap_' . $i] = $pid;
+                }
+                $filterSql .= ' AND p.public_id IN (' . implode(',', $ap) . ')';
+            }
             if ($projectPublicId !== null && trim($projectPublicId) !== '') {
                 $filterSql .= ' AND p.public_id = :proj';
                 $params['proj'] = trim($projectPublicId);
@@ -93,6 +135,14 @@ final class AgentWhatsChangedService
         try {
             $dParams = ['org' => $organizationId, 'since' => $since];
             $dFilter = '';
+            if ($allowedProjects !== null) {
+                $dap = [];
+                foreach ($allowedProjects as $i => $pid) {
+                    $dap[] = ':dap_' . $i;
+                    $dParams['dap_' . $i] = $pid;
+                }
+                $dFilter .= ' AND project_public_id IN (' . implode(',', $dap) . ')';
+            }
             if ($projectPublicId !== null && trim($projectPublicId) !== '') {
                 $dFilter .= ' AND project_public_id = :proj';
                 $dParams['proj'] = trim($projectPublicId);
@@ -124,6 +174,14 @@ final class AgentWhatsChangedService
         try {
             $cParams = ['corg' => $organizationId, 'torg' => $organizationId, 'since' => $since, 'since_eq' => $since, 'cid' => $cursorCommentId];
             $cFilter = '';
+            if ($allowedProjects !== null) {
+                $cap = [];
+                foreach ($allowedProjects as $i => $pid) {
+                    $cap[] = ':cap_' . $i;
+                    $cParams['cap_' . $i] = $pid;
+                }
+                $cFilter .= ' AND p.public_id IN (' . implode(',', $cap) . ')';
+            }
             if ($projectPublicId !== null && trim($projectPublicId) !== '') {
                 $cFilter .= ' AND p.public_id = :proj';
                 $cParams['proj'] = trim($projectPublicId);

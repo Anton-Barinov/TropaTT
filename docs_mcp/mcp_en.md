@@ -439,6 +439,7 @@ Invalid input and unknown mega-tool `action` values are returned **inside the ca
 | `crm_move_task` | Move task | task.manage | update |
 | `crm_get_task_board` | Kanban board | task.manage | none |
 | `crm_get_task_by_key` | Get task by key (TASK-123) | task.manage | none |
+| `crm_get_tasks_by_ids` | Batch-fetch up to 25 tasks by `public_id` with per-item RBAC and organization checks | any: task.manage, task.view | none |
 | `crm_bulk_update_tasks` | Bulk update | task.manage | update |
 | `crm_list_task_activity` | Task change history | task.manage | none |
 | `crm_list_task_comments` | List task comments | task.manage | none |
@@ -1192,6 +1193,11 @@ This table lists every registered tool that is not already described above (incl
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_agent_queue` | Dependency-aware pull queue for multi-agent swarms: `claim_next`, `peek`, and `release_and_requeue`. | all: task.manage | none |
 | `crm_agent_handoff` | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. | all: task.manage | none |
+| `crm_agent_roster` | Register, heartbeat, list, and deregister active swarm worker roster entries scoped to the organization. | all: task.manage | none |
+| `crm_agent_snapshot` | Create, list, and inspect resumable swarm execution snapshots scoped to the organization. | all: task.manage | none |
+| `crm_agent_blackboard` | Read and write shared key/value blackboard entries for coordinated multi-agent runs. | all: task.manage | none |
+| `crm_agent_decision` | Open, list, and resolve swarm decision records scoped to the organization. | all: task.manage | none |
+| `crm_agent_plan` | Read-only planning and diagnostics helpers for swarm coordination (parallelism, fan-in, conflicts, readiness, autonomy, drills). | any: task.manage, task.view | none |
 | `crm_agent_whoami` | Single-call session passport returning current user, organization, credential restrictions, limits, swarm capability, and active work counters. | self | none |
 | `crm_context_pack` | Pack task context (core, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation. | any: task.manage, task.view | none |
 | `crm_discover_tools` | Progressive RBAC-filtered search across the full MCP tool catalog returning schemas only for top matches. | self | none |

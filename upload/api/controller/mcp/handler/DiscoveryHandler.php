@@ -30,7 +30,7 @@ final class DiscoveryHandler
     {
         $actorId = (int)($actor['id'] ?? 0);
         $organizationId = (int)($actor['organization_id'] ?? 0);
-        if ($actorId < 1 || $organizationId < 1) {
+        if (!empty((int)($actor['is_external'] ?? 0)) || $actorId < 1 || $organizationId < 1) {
             return ['error' => 'CONTEXT_PACK_ACCESS_DENIED'];
         }
         return (new AgentContextPackService($this->pdo))->pack(
