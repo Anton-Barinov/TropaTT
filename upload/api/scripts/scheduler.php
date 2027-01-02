@@ -206,13 +206,21 @@ switch ($command) {
         try {
             if (isset($container) && $container instanceof \Api\System\Library\Container) {
                 $queueLimit = max(1, min(20, (int)(getenv('CRM_CRON_QUEUE_LIMIT') ?: 5)));
-                $queueSummaries = [];
-                foreach ([
+                $queueStorageBase = rtrim((string)(getenv('CRM_STORAGE_BASE') ?: $projectRoot . '/storage_api'), '/\\');
+                $queueTracker = new \Api\System\Library\Support\CronDispatchTracker(
+                    min(60.0, max(8.0, (float)(getenv('CRM_SCHEDULER_BUDGET_SEC') ?: 30.0))),
+                    $queueStorageBase . '/locks/scheduler_rotation.json'
+                );
+                $queueDefs = [
                     'import' => 'service.import',
                     'export' => 'service.export',
                     'push' => 'service.notification_push',
                     'webhook' => 'service.webhook',
-                ] as $queueName => $queueServiceKey) {
+                ];
+                $rotatedQueues = $queueTracker->rotate(array_keys($queueDefs));
+                $queueSummaries = [];
+                foreach ($rotatedQueues as $queueName) {
+                    $queueServiceKey = $queueDefs[$queueName];
                     if (!$container->has($queueServiceKey)) {
                         $queueSummaries[] = $queueName . '=unavailable';
                         continue;
@@ -233,6 +241,7 @@ switch ($command) {
                         AppLog::error('[scheduler] Queue ' . $queueName . ' failed: ' . $e->getMessage());
                     }
                 }
+                $queueTracker->advanceRotation(count($rotatedQueues));
                 out('Background queues: ' . implode(', ', $queueSummaries));
             }
         } catch (\Throwable $e) {
