@@ -109,12 +109,13 @@ if (is_file($rateLimitFile) && !is_link($rateLimitFile)) {
     @unlink($rateLimitFile);
 }
 
-$cronStartedAt = microtime(true);
 $cronBudgetSeconds = min(20.0, max(8.0, (float)(getenv('CRM_CRON_BUDGET_SEC') ?: 20.0)));
+$cronTracker = new \Api\System\Library\Support\CronDispatchTracker($cronBudgetSeconds, $cronLockDir . '/cron_rotation.json');
+$cronStartedAt = microtime(true);
 $cronDeadline = $cronStartedAt + $cronBudgetSeconds;
 $cronSkippedBudget = [];
-$cronHasBudget = static function (float $minRemaining = 1.5) use ($cronDeadline): bool {
-    return ($cronDeadline - microtime(true)) >= $minRemaining;
+$cronHasBudget = static function (float $minRemaining = 1.5) use ($cronTracker): bool {
+    return $cronTracker->hasBudget($minRemaining);
 };
 
 $cronLockHandle = null;
@@ -641,9 +642,11 @@ $response = [
     'agent_leases_pruned' => $agentLeasesPruned,
     'mcp_ledger_pruned' => $mcpLedgerPruned,
     'lock_acquired' => is_resource($cronLockHandle),
-    'budget_seconds' => $cronBudgetSeconds,
+    'budget_seconds' => $cronTracker->budgetSeconds(),
+    'rotation_offset' => $cronTracker->rotationOffset(),
+    'job_timings' => $cronTracker->timings(),
     'skipped_budget' => $cronSkippedBudget,
-    'elapsed_ms' => (int)round((microtime(true) - $cronStartedAt) * 1000),
+    'elapsed_ms' => $cronTracker->elapsedMs(),
     'generated_at' => gmdate('c'),
 ];
 

@@ -60,6 +60,44 @@ final class AgentAntiLoopService
         return ['tripped' => $tripped, 'count' => $nextCount, 'reason' => $reason];
     }
 
+    /** @return array<string,mixed> */
+    public function getState(int $organizationId, string $taskPublicId): array
+    {
+        $taskPublicId = trim($taskPublicId);
+        if ($organizationId < 1 || !preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $taskPublicId)) {
+            return ['ok' => false, 'error' => 'ANTILOOP_INVALID_TASK'];
+        }
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT public_id,
+                        COALESCE(agent_bounce_count, 0) AS bounce_count,
+                        COALESCE(agent_reassignment_count, 0) AS reassignment_count,
+                        COALESCE(agent_consecutive_failures, 0) AS consecutive_failures,
+                        COALESCE(needs_human_triage, 0) AS needs_human_triage,
+                        triage_reason
+                 FROM tasks
+                 WHERE organization_id = :org AND public_id = :pid AND deleted_at IS NULL
+                 LIMIT 1'
+            );
+            $stmt->execute(['org' => $organizationId, 'pid' => $taskPublicId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return ['ok' => false, 'error' => 'TASK_NOT_FOUND'];
+            }
+            return [
+                'ok' => true,
+                'task_public_id' => (string)$row['public_id'],
+                'bounce_count' => (int)$row['bounce_count'],
+                'reassignment_count' => (int)$row['reassignment_count'],
+                'consecutive_failures' => (int)$row['consecutive_failures'],
+                'needs_human_triage' => ((int)$row['needs_human_triage']) === 1,
+                'triage_reason' => $row['triage_reason'] ?? null,
+            ];
+        } catch (Throwable) {
+            return ['ok' => false, 'error' => 'ANTILOOP_UNAVAILABLE'];
+        }
+    }
+
     public function resetTriage(int $organizationId, int $taskId): bool
     {
         try {
