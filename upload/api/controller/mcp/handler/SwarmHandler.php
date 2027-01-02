@@ -70,6 +70,9 @@ final class SwarmHandler
         if ($action === 'list') {
             return ['agents' => $service->list($organizationId, (int)($arguments['limit'] ?? 100))];
         }
+        if ($action === 'deregister') {
+            return ['ok' => $service->deregister($organizationId, $actorId, trim((string)($arguments['agent_id'] ?? '')))];
+        }
         return ['error' => 'ROSTER_INVALID_ACTION'];
     }
 
