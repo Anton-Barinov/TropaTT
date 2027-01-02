@@ -305,8 +305,13 @@ try {
 
 $mcpIdempotencyPruned = 0;
 try {
-    $idempotencyService = new \Api\System\Library\Service\McpIdempotencyService($pdo);
-    $mcpIdempotencyPruned = $idempotencyService->pruneExpired(100);
+    $idempotencyRepo = new \Api\Model\Common\IdempotencyRepository($pdo);
+    $nowTs = time();
+    $mcpIdempotencyPruned = $idempotencyRepo->purgeExpired(
+        gmdate('Y-m-d H:i:s', $nowTs - 86400),
+        gmdate('Y-m-d H:i:s', $nowTs - 600),
+        100
+    );
 } catch (\Throwable $e) {
     \Api\System\Library\Support\AppLog::error('[Cron] MCP idempotency prune failed: ' . $e->getMessage());
 }
