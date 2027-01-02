@@ -97,7 +97,11 @@ final class VerificationEvidenceService
             if (trim((string)($latest['summary'] ?? '')) === '') {
                 $missing[] = 'evidence_summary';
             }
-            if (!empty($policy['require_commit_sha']) && trim((string)($latest['commit_sha'] ?? '')) === '') {
+            $rawSha = isset($latest['commit_sha']) && is_string($latest['commit_sha']) ? strtolower(trim($latest['commit_sha'])) : '';
+            if ($rawSha !== '' && !preg_match('/\A[a-f0-9]{7,64}\z/D', $rawSha)) {
+                $missing[] = 'invalid_commit_sha';
+            }
+            if (!empty($policy['require_commit_sha']) && $rawSha === '') {
                 $missing[] = 'commit_sha';
             }
             if (!empty($policy['require_zero_exit_code']) && (!isset($latest['exit_code']) || (int)$latest['exit_code'] !== 0)) {

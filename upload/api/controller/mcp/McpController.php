@@ -10373,16 +10373,11 @@ $tools[] = $this->tool(
                 return ['error' => 'LEASE_ACCESS_DENIED'];
             }
             $assigneeId = (int)($task['assignee_user_id'] ?? 0);
+            $claimIfUnassigned = false;
             if ($action !== 'status' && $assigneeId !== $actorId) {
                 if ($action === 'claim' && $assigneeId === 0 && !empty($arguments['claim_if_unassigned']) && $this->can('task.manage')) {
-                    $assignStmt = $this->pdo()->prepare(
-                        'UPDATE tasks SET assignee_user_id = :actor, row_version = COALESCE(row_version, 1) + 1
-                         WHERE organization_id = :org AND public_id = :pid AND assignee_user_id IS NULL AND deleted_at IS NULL'
-                    );
-                    $assignStmt->execute(['actor' => $actorId, 'org' => $organizationId, 'pid' => $taskPublicId]);
-                    if ($assignStmt->rowCount() !== 1) {
-                        return ['error' => 'LEASE_ACCESS_DENIED'];
-                    }
+                    // Defer conditional task assignment into AgentLeaseService transaction (A27).
+                    $claimIfUnassigned = true;
                 } else {
                     return ['error' => 'LEASE_ACCESS_DENIED'];
                 }
@@ -10395,7 +10390,8 @@ $tools[] = $this->tool(
                 $action, $organizationId, $actorId, $resource,
                 (string)($arguments['agent_id'] ?? ''), (string)($arguments['run_id'] ?? ''),
                 (string)($arguments['token'] ?? ''), (int)($arguments['generation'] ?? 0),
-                (int)($arguments['ttl'] ?? 300)
+                (int)($arguments['ttl'] ?? 300),
+                $claimIfUnassigned ?? false
             );
         } catch (\RuntimeException $error) {
             $code = $error->getMessage();

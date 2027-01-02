@@ -754,10 +754,18 @@ final class AgentSwarmCoordinationService
             $normalized[] = $this->normalizePath($rawPath);
         }
         $normalized = array_values(array_unique($normalized));
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+        $resExpr = $driver === 'sqlite' ? "'task:' || c.task_public_id" : "CONCAT('task:', c.task_public_id)";
         $claims = $this->all(
-            'SELECT normalized_path, swarm_run_id, task_public_id, agent_id, lease_generation, created_at
-             FROM agent_source_path_claims
-             WHERE organization_id = :org AND repo_scope = :scope',
+            "SELECT c.normalized_path, c.swarm_run_id, c.task_public_id, c.agent_id, c.lease_generation, c.created_at
+             FROM agent_source_path_claims c
+             JOIN agent_leases l
+               ON l.organization_id = c.organization_id
+              AND l.resource_key = {$resExpr}
+              AND l.generation = c.lease_generation
+              AND l.expires_at > {$nowExpr}
+             WHERE c.organization_id = :org AND c.repo_scope = :scope",
             ['org' => $organizationId, 'scope' => $repoScope]
         );
         $conflicts = [];
