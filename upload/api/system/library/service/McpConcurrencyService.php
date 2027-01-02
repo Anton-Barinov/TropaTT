@@ -208,6 +208,9 @@ final class McpConcurrencyService
                             $retryAfter = max(1, min(30, $minTs - $nowTs));
                         }
                     }
+                    // Add 10%-35% randomized jitter to prevent thundering-herd wakeups.
+                    $jitterMs = random_int(100, 350);
+                    $retryAfterMs = ($retryAfter * 1000) + (int)round($retryAfter * $jitterMs);
                     if ($ownTransaction && $this->pdo->inTransaction()) {
                         $this->pdo->rollBack();
                     }
@@ -221,6 +224,7 @@ final class McpConcurrencyService
                             'limit' => $scope['limit'],
                             'in_flight' => $inFlight,
                             'retry_after' => $retryAfter,
+                            'retry_after_ms' => $retryAfterMs,
                             'tool' => $toolName !== '' ? $toolName : null,
                         ],
                     ];

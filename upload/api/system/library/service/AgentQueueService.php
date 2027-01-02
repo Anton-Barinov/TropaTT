@@ -18,8 +18,11 @@ final class AgentQueueService
     public const DEFAULT_TTL_SECONDS = 300;
     public const MIN_TTL_SECONDS = 30;
     public const MAX_TTL_SECONDS = 1800;
+    public const MAX_REASSIGNMENTS = 3;
 
     private ?bool $hasNeedsHumanTriage = null;
+    private ?bool $hasReassignmentCount = null;
+    private ?bool $hasTaskDependencies = null;
     private ?bool $skipLockedSupported = null;
 
     public function __construct(private readonly PDO $pdo) {}
@@ -267,6 +270,9 @@ final class AgentQueueService
         if ($this->hasNeedsHumanTriageColumn()) {
             $where[] = 'COALESCE(t.needs_human_triage, 0) = 0';
         }
+        if ($this->hasReassignmentCountColumn()) {
+            $where[] = 'COALESCE(t.agent_reassignment_count, 0) < ' . self::MAX_REASSIGNMENTS;
+        }
 
         $statusCode = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
             ? trim($filters['status'])
@@ -318,6 +324,19 @@ final class AgentQueueService
               AND COALESCE(bs.is_closed, 0) = 0
         )";
 
+        // Also exclude tasks blocked by any unfinished row in task_dependencies.
+        if ($this->hasTaskDependenciesTable()) {
+            $where[] = "NOT EXISTS (
+                SELECT 1 FROM task_dependencies td
+                JOIN tasks dep ON dep.id = td.depends_on_task_id
+                LEFT JOIN statuses ds ON ds.code = dep.status_code AND (ds.organization_id = dep.organization_id OR ds.organization_id IS NULL)
+                WHERE td.task_id = t.id
+                  AND td.organization_id = t.organization_id
+                  AND dep.deleted_at IS NULL
+                  AND COALESCE(ds.is_closed, 0) = 0
+            )";
+        }
+
         // Exclude tasks with an active unexpired lease.
         $resExpr = $driver === 'sqlite' ? "'task:' || t.public_id" : "CONCAT('task:', t.public_id)";
         $where[] = "NOT EXISTS (
@@ -351,21 +370,53 @@ final class AgentQueueService
         if ($this->hasNeedsHumanTriage !== null) {
             return $this->hasNeedsHumanTriage;
         }
+        return $this->hasNeedsHumanTriage = $this->hasTaskColumn('needs_human_triage');
+    }
+
+    private function hasReassignmentCountColumn(): bool
+    {
+        if ($this->hasReassignmentCount !== null) {
+            return $this->hasReassignmentCount;
+        }
+        return $this->hasReassignmentCount = $this->hasTaskColumn('agent_reassignment_count');
+    }
+
+    private function hasTaskColumn(string $column): bool
+    {
         try {
             $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'mysql') {
-                $stmt = $this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND COLUMN_NAME = 'needs_human_triage'");
-                return $this->hasNeedsHumanTriage = ((int)($stmt?->fetchColumn() ?? 0) > 0);
+                $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'tasks\' AND COLUMN_NAME = :col');
+                $stmt->execute(['col' => $column]);
+                return (int)($stmt->fetchColumn() ?? 0) > 0;
             }
             $stmt = $this->pdo->query('PRAGMA table_info(tasks)');
             foreach ($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $col) {
-                if (($col['name'] ?? '') === 'needs_human_triage') {
-                    return $this->hasNeedsHumanTriage = true;
+                if (($col['name'] ?? '') === $column) {
+                    return true;
                 }
             }
-            return $this->hasNeedsHumanTriage = false;
+            return false;
         } catch (Throwable) {
-            return $this->hasNeedsHumanTriage = false;
+            return false;
+        }
+    }
+
+    private function hasTaskDependenciesTable(): bool
+    {
+        if ($this->hasTaskDependencies !== null) {
+            return $this->hasTaskDependencies;
+        }
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'mysql') {
+                $stmt = $this->pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_dependencies'");
+                return $this->hasTaskDependencies = ((int)($stmt?->fetchColumn() ?? 0) > 0);
+            }
+            $stmt = $this->pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_dependencies'");
+            return $this->hasTaskDependencies = ($stmt && $stmt->fetchColumn() !== false);
+        } catch (Throwable) {
+            return $this->hasTaskDependencies = false;
         }
     }
 
