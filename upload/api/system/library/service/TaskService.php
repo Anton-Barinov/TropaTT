@@ -860,6 +860,7 @@ final class TaskService
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
         $oldStatus = (string)$task['status_code'];
+        $inlineEvidence = null;
         if (isset($set['status_code']) && $set['status_code'] !== $oldStatus
             && $this->pdo !== null && $organizationId !== null && $organizationId > 0) {
             $inlineEvidence = isset($input['verification_evidence']) && is_array($input['verification_evidence'])
@@ -878,9 +879,6 @@ final class TaskService
             );
             if (!$evCheck['ok']) {
                 return 'VERIFICATION_EVIDENCE_REQUIRED';
-            }
-            if ($inlineEvidence !== null) {
-                $evService->record($organizationId, (int)$task['id'], $actorUserId, (string)$set['status_code'], $inlineEvidence);
             }
         }
         $assignmentChanged = array_key_exists('assignee_user_id', $set)
@@ -934,6 +932,18 @@ final class TaskService
                 'changed_by_user_id' => $actorUserId,
                 'created_at' => gmdate('Y-m-d H:i:s'),
             ]);
+            if ($inlineEvidence !== null && $this->pdo !== null && $organizationId !== null && $organizationId > 0) {
+                try {
+                    (new VerificationEvidenceService($this->pdo))->record(
+                        $organizationId,
+                        (int)$task['id'],
+                        $actorUserId,
+                        (string)$set['status_code'],
+                        $inlineEvidence
+                    );
+                } catch (\Throwable) {
+                }
+            }
             if (strtolower($oldStatus) === 'review'
                 && strtolower((string)$set['status_code']) === 'in_progress'
                 && $this->pdo !== null
