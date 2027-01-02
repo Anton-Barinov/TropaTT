@@ -31,22 +31,39 @@ final class AgentWhoamiService
             $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
             try {
-                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM agent_leases WHERE organization_id = :org AND owner_user_id = :uid AND expires_at > {$nowExpr}");
-                $stmt->execute(['org' => $orgId, 'uid' => $userId]);
-                $activeLeases = (int)$stmt->fetchColumn();
+                $stmt = $this->pdo->prepare(
+                    "SELECT
+                        (SELECT COUNT(*) FROM agent_leases WHERE organization_id = :org1 AND owner_user_id = :uid AND expires_at > {$nowExpr}) AS active_leases,
+                        (SELECT COUNT(*) FROM swarm_decisions WHERE organization_id = :org2 AND status = 'open') AS open_decisions,
+                        (SELECT COUNT(*) FROM tasks WHERE organization_id = :org3 AND needs_human_triage = 1 AND deleted_at IS NULL) AS triage_blocked"
+                );
+                $stmt->execute(['org1' => $orgId, 'uid' => $userId, 'org2' => $orgId, 'org3' => $orgId]);
+                $counts = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($counts)) {
+                    $activeLeases = (int)($counts['active_leases'] ?? 0);
+                    $openDecisions = (int)($counts['open_decisions'] ?? 0);
+                    $triageBlocked = (int)($counts['triage_blocked'] ?? 0);
+                }
             } catch (Throwable) {
-            }
-            try {
-                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM swarm_decisions WHERE organization_id = :org AND status = 'open'");
-                $stmt->execute(['org' => $orgId]);
-                $openDecisions = (int)$stmt->fetchColumn();
-            } catch (Throwable) {
-            }
-            try {
-                $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
-                $stmt->execute(['org' => $orgId]);
-                $triageBlocked = (int)$stmt->fetchColumn();
-            } catch (Throwable) {
+                // Legacy schema fallback when one of the optional tables is absent.
+                try {
+                    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM agent_leases WHERE organization_id = :org AND owner_user_id = :uid AND expires_at > {$nowExpr}");
+                    $stmt->execute(['org' => $orgId, 'uid' => $userId]);
+                    $activeLeases = (int)$stmt->fetchColumn();
+                } catch (Throwable) {
+                }
+                try {
+                    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM swarm_decisions WHERE organization_id = :org AND status = 'open'");
+                    $stmt->execute(['org' => $orgId]);
+                    $openDecisions = (int)$stmt->fetchColumn();
+                } catch (Throwable) {
+                }
+                try {
+                    $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
+                    $stmt->execute(['org' => $orgId]);
+                    $triageBlocked = (int)$stmt->fetchColumn();
+                } catch (Throwable) {
+                }
             }
         }
 

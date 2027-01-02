@@ -338,9 +338,12 @@ final class DatabaseRateLimiter implements RateLimiterInterface
         return (int)($row['attempts_count'] ?? 0);
     }
 
+    private static bool $mysqlSchemaVerified = false;
+
     private function ensureSchema(): bool
     {
-        if ($this->schemaReady) {
+        if ($this->schemaReady || ($this->driver === 'mysql' && self::$mysqlSchemaVerified)) {
+            $this->schemaReady = true;
             return true;
         }
 
@@ -353,11 +356,17 @@ final class DatabaseRateLimiter implements RateLimiterInterface
             // legacy installation that genuinely needs an upgrade.
             if ($this->hasExpectedColumns()) {
                 $this->schemaReady = true;
+                if ($this->driver === 'mysql') {
+                    self::$mysqlSchemaVerified = true;
+                }
                 return true;
             }
 
             $this->migrateSchema();
             $this->schemaReady = true;
+            if ($this->driver === 'mysql') {
+                self::$mysqlSchemaVerified = true;
+            }
             return true;
         } catch (\Throwable $e) {
             AppLog::error('[DatabaseRateLimiter::ensureSchema] ' . $e->getMessage());
