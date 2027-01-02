@@ -1,112 +1,316 @@
 (function () {
   'use strict';
 
-  function esc(val) {
-    return String(val == null ? '' : val)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  var pollTimer = null;
+  var initialized = false;
+  var loading = false;
+
+  function t(key, fallback) {
+    if (window.CRM && window.CRM.i18n && typeof window.CRM.i18n.t === 'function') {
+      return window.CRM.i18n.t('swarm.monitor.' + key, fallback || key);
+    }
+    return fallback || key;
+  }
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function clear(el) {
+    while (el && el.firstChild) {
+      el.removeChild(el.firstChild);
+    }
+  }
+
+  function setText(id, val) {
+    var el = byId(id);
+    if (el) {
+      el.textContent = String(val == null ? '' : val);
+    }
+  }
+
+  function setNotice(message, variant) {
+    var el = byId('swarmMonitorNotice');
+    if (!el) return;
+    if (!message) {
+      el.classList.add('d-none');
+      el.textContent = '';
+      return;
+    }
+    el.className = 'alert py-2 px-3 small mb-3 alert-' + (variant || 'secondary');
+    el.textContent = String(message);
+  }
+
+  function apiRequest(route, options) {
+    var api = window.CRM && window.CRM.api;
+    if (!api || typeof api.request !== 'function') {
+      return Promise.reject(new Error(t('error_load', 'Failed to load swarm monitor data.')));
+    }
+    return api.request(route, options || {});
+  }
+
+  function emptyTableRow(tbody, colspan, text) {
+    clear(tbody);
+    var tr = document.createElement('tr');
+    var td = document.createElement('td');
+    td.colSpan = colspan;
+    td.className = 'text-muted small text-center py-3';
+    td.textContent = text;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  function renderRuns(runs) {
+    var runsBody = byId('swarmMonitorRunsBody');
+    if (!runsBody) return;
+    if (!runs.length) {
+      emptyTableRow(runsBody, 5, t('runs_empty', 'No swarm runs.'));
+      return;
+    }
+    clear(runsBody);
+    runs.forEach(function (r) {
+      var tr = document.createElement('tr');
+
+      var tdId = document.createElement('td');
+      tdId.className = 'font-monospace small';
+      tdId.textContent = String(r.swarm_run_id || '').slice(0, 12);
+      tr.appendChild(tdId);
+
+      var tdRepo = document.createElement('td');
+      tdRepo.textContent = String(r.repo_scope || '');
+      tr.appendChild(tdRepo);
+
+      var tdStatus = document.createElement('td');
+      var badge = document.createElement('span');
+      var status = String(r.status || '');
+      var badgeClass = status === 'active' ? 'bg-success' : (status === 'paused' ? 'bg-warning text-dark' : 'bg-secondary');
+      badge.className = 'badge ' + badgeClass;
+      badge.textContent = status;
+      tdStatus.appendChild(badge);
+      tr.appendChild(tdStatus);
+
+      var tdCost = document.createElement('td');
+      tdCost.textContent = String(r.cost_usd || '0');
+      tr.appendChild(tdCost);
+
+      var tdAct = document.createElement('td');
+      tdAct.className = 'text-end';
+      if (status === 'active' || status === 'paused') {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-outline-danger';
+        btn.setAttribute('data-kill-run', String(r.swarm_run_id || ''));
+        btn.textContent = t('kill_btn', 'Stop');
+        tdAct.appendChild(btn);
+      }
+      tr.appendChild(tdAct);
+
+      runsBody.appendChild(tr);
+    });
+  }
+
+  function renderDecisions(decisions) {
+    var decBody = byId('swarmMonitorDecisionsBody');
+    if (!decBody) return;
+    clear(decBody);
+    if (!decisions.length) {
+      var empty = document.createElement('div');
+      empty.className = 'text-muted small';
+      empty.textContent = t('decisions_empty', 'No open decisions.');
+      decBody.appendChild(empty);
+      return;
+    }
+    decisions.forEach(function (d) {
+      var wrap = document.createElement('div');
+      wrap.className = 'border-bottom pb-2 mb-2';
+
+      var title = document.createElement('div');
+      title.className = 'fw-semibold small';
+      title.textContent = String(d.title || '');
+      wrap.appendChild(title);
+
+      var ctx = document.createElement('div');
+      ctx.className = 'text-muted small';
+      ctx.textContent = String(d.context || '');
+      wrap.appendChild(ctx);
+
+      var actions = document.createElement('div');
+      var opts = [];
+      try {
+        opts = JSON.parse(d.options_json || '[]');
+      } catch (e) {
+        opts = [];
+      }
+      if (Array.isArray(opts)) {
+        opts.forEach(function (o) {
+          if (!o || !o.key) return;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm btn-outline-primary me-1 mt-1';
+          btn.setAttribute('data-resolve-decision', String(d.public_id || ''));
+          btn.setAttribute('data-option-key', String(o.key));
+          btn.textContent = String(o.label || o.key);
+          actions.appendChild(btn);
+        });
+      }
+      wrap.appendChild(actions);
+      decBody.appendChild(wrap);
+    });
+  }
+
+  function renderRoster(roster) {
+    var rosterBody = byId('swarmMonitorRosterBody');
+    if (!rosterBody) return;
+    clear(rosterBody);
+    if (!roster.length) {
+      var empty = document.createElement('div');
+      empty.className = 'text-muted small';
+      empty.textContent = t('roster_empty', 'No registered workers.');
+      rosterBody.appendChild(empty);
+      return;
+    }
+    roster.forEach(function (w) {
+      var row = document.createElement('div');
+      row.className = 'd-flex justify-content-between align-items-center border-bottom py-1 small';
+
+      var left = document.createElement('span');
+      var dot = document.createElement('span');
+      dot.className = 'badge me-2 ' + (w.is_online ? 'bg-success' : 'bg-secondary');
+      dot.textContent = w.is_online ? t('status_online', 'online') : t('status_offline', 'offline');
+      left.appendChild(dot);
+      left.appendChild(document.createTextNode(String(w.agent_id || '')));
+      row.appendChild(left);
+
+      var right = document.createElement('span');
+      right.className = 'text-muted';
+      right.textContent = String(w.model || '');
+      row.appendChild(right);
+
+      rosterBody.appendChild(row);
+    });
   }
 
   function loadOverview() {
-    if (!window.Api || typeof window.Api.get !== 'function') {
-      return;
-    }
-    window.Api.get('/api/v1/swarm/overview').then(function (resp) {
+    if (loading) return;
+    loading = true;
+    var refreshBtn = byId('swarmMonitorRefreshBtn');
+    if (refreshBtn) refreshBtn.disabled = true;
+
+    apiRequest('api/v1/swarm/overview', { timeoutMs: 15000 }).then(function (resp) {
       var data = (resp && resp.data) || {};
       var runs = Array.isArray(data.runs) ? data.runs : [];
       var roster = Array.isArray(data.roster) ? data.roster : [];
       var decisions = Array.isArray(data.decisions) ? data.decisions : [];
-      var legacy = data.legacy_unscoped_audit || {};
+      var legacy = data.legacy_unscoped_audit && typeof data.legacy_unscoped_audit === 'object'
+        ? data.legacy_unscoped_audit
+        : null;
 
-      var set = function (id, val) {
-        var el = document.getElementById(id);
-        if (el) el.textContent = String(val);
-      };
-      set('swarmStatActiveRuns', runs.filter(function (r) { return r.status === 'active'; }).length);
-      set('swarmStatOnlineWorkers', roster.filter(function (w) { return w.is_online; }).length);
-      set('swarmStatOpenDecisions', decisions.length);
-      set('swarmStatTriageQueue', Number(data.triage_blocked_count || 0));
+      setText('swarmStatActiveRuns', runs.filter(function (r) { return r.status === 'active'; }).length);
+      setText('swarmStatOnlineWorkers', roster.filter(function (w) { return !!w.is_online; }).length);
+      setText('swarmStatOpenDecisions', decisions.length);
+      setText('swarmStatTriageQueue', Number(data.triage_blocked_count || 0));
 
-      var banner = document.getElementById('swarmLegacyAuditBanner');
+      var banner = byId('swarmLegacyAuditBanner');
       if (banner) {
-        var totalUnscoped = Number(legacy.total_unscoped || 0);
+        var totalUnscoped = legacy ? Number(legacy.total_unscoped || 0) : 0;
         if (totalUnscoped > 0) {
           banner.classList.remove('d-none');
-          banner.textContent = 'Unscoped legacy records (organization_id IS NULL): ' + totalUnscoped;
+          banner.textContent = t('legacy_unscoped_warning', 'Unscoped legacy records (organization_id IS NULL): {count}')
+            .replace('{count}', String(totalUnscoped));
         } else {
           banner.classList.add('d-none');
+          banner.textContent = '';
         }
       }
 
-      var runsBody = document.getElementById('swarmMonitorRunsBody');
-      if (runsBody) {
-        runsBody.innerHTML = runs.length === 0
-          ? '<tr><td colspan="5" class="text-muted small text-center py-3">No swarm runs.</td></tr>'
-          : runs.map(function (r) {
-              var btn = (r.status === 'active' || r.status === 'paused')
-                ? '<button type="button" class="btn btn-sm btn-outline-danger" data-kill-run="' + esc(r.swarm_run_id) + '">Kill</button>'
-                : '';
-              return '<tr><td class="font-monospace small">' + esc(String(r.swarm_run_id || '').slice(0, 12)) + '</td>' +
-                '<td>' + esc(r.repo_scope || '') + '</td>' +
-                '<td><span class="badge bg-secondary">' + esc(r.status || '') + '</span></td>' +
-                '<td>' + esc(r.cost_usd || '0') + '</td>' +
-                '<td class="text-end">' + btn + '</td></tr>';
-            }).join('');
+      setNotice('', '');
+      renderRuns(runs);
+      renderDecisions(decisions);
+      renderRoster(roster);
+    }).catch(function (err) {
+      var status = err && err.status ? Number(err.status) : 0;
+      if (status === 403) {
+        setNotice(t('error_forbidden', 'Access denied. Permission task.manage is required.'), 'warning');
+      } else {
+        setNotice(t('error_load', 'Failed to load swarm monitor data.'), 'danger');
       }
-
-      var decBody = document.getElementById('swarmMonitorDecisionsBody');
-      if (decBody) {
-        decBody.innerHTML = decisions.length === 0
-          ? '<div class="text-muted small">No open decisions.</div>'
-          : decisions.map(function (d) {
-              var opts = [];
-              try { opts = JSON.parse(d.options_json || '[]'); } catch (e) { opts = []; }
-              var btns = Array.isArray(opts) ? opts.map(function (o) {
-                return '<button type="button" class="btn btn-sm btn-outline-primary me-1 mt-1" data-resolve-decision="' + esc(d.public_id) + '" data-option-key="' + esc(o.key) + '">' + esc(o.label || o.key) + '</button>';
-              }).join('') : '';
-              return '<div class="border-bottom pb-2 mb-2"><div class="fw-semibold small">' + esc(d.title) + '</div><div class="text-muted small">' + esc(d.context || '') + '</div><div>' + btns + '</div></div>';
-            }).join('');
-      }
-
-      var rosterBody = document.getElementById('swarmMonitorRosterBody');
-      if (rosterBody) {
-        rosterBody.innerHTML = roster.length === 0
-          ? '<div class="text-muted small">No registered workers.</div>'
-          : roster.map(function (w) {
-              var dot = w.is_online ? 'bg-success' : 'bg-secondary';
-              return '<div class="d-flex justify-content-between align-items-center border-bottom py-1 small"><span><span class="badge ' + dot + ' me-2">' + (w.is_online ? 'online' : 'offline') + '</span>' + esc(w.agent_id) + '</span><span class="text-muted">' + esc(w.model || '') + '</span></div>';
-            }).join('');
-      }
-    }).catch(function () {});
+    }).finally(function () {
+      loading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+    });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    var root = document.getElementById('swarmMonitorRoot');
-    if (!root) return;
-    var refresh = document.getElementById('swarmMonitorRefreshBtn');
-    if (refresh) refresh.addEventListener('click', loadOverview);
+  function stopPolling() {
+    if (pollTimer !== null) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function init() {
+    var root = byId('swarmMonitorRoot');
+    if (!root || initialized) return;
+    initialized = true;
+
+    var refresh = byId('swarmMonitorRefreshBtn');
+    if (refresh) {
+      refresh.addEventListener('click', loadOverview);
+    }
+
     root.addEventListener('click', function (ev) {
-      if (!window.Api || typeof window.Api.post !== 'function') return;
-      var killBtn = ev.target && ev.target.closest ? ev.target.closest('[data-kill-run]') : null;
+      var target = ev.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      var killBtn = target.closest('[data-kill-run]');
       if (killBtn) {
         var runId = killBtn.getAttribute('data-kill-run');
         if (!runId) return;
         killBtn.disabled = true;
-        window.Api.post('/api/v1/swarm/runs/' + encodeURIComponent(runId) + '/cancel', {}).then(loadOverview).catch(function () { killBtn.disabled = false; });
+        apiRequest('api/v1/swarm/runs/' + encodeURIComponent(runId) + '/cancel', { method: 'POST', body: {} })
+          .then(function () {
+            setNotice(t('run_stopped', 'Swarm run stopped.'), 'info');
+            loadOverview();
+          })
+          .catch(function () {
+            killBtn.disabled = false;
+            setNotice(t('error_action', 'Failed to complete action.'), 'danger');
+          });
         return;
       }
-      var resBtn = ev.target && ev.target.closest ? ev.target.closest('[data-resolve-decision]') : null;
+
+      var resBtn = target.closest('[data-resolve-decision]');
       if (resBtn) {
         var decId = resBtn.getAttribute('data-resolve-decision');
         var optKey = resBtn.getAttribute('data-option-key');
         if (!decId || !optKey) return;
         resBtn.disabled = true;
-        window.Api.post('/api/v1/swarm/decisions/' + encodeURIComponent(decId) + '/resolve', { chosen_option_key: optKey }).then(loadOverview).catch(function () { resBtn.disabled = false; });
+        apiRequest('api/v1/swarm/decisions/' + encodeURIComponent(decId) + '/resolve', {
+          method: 'POST',
+          body: { chosen_option_key: optKey }
+        }).then(function () {
+          setNotice(t('decision_resolved', 'Decision resolved.'), 'info');
+          loadOverview();
+        }).catch(function () {
+          resBtn.disabled = false;
+          setNotice(t('error_action', 'Failed to complete action.'), 'danger');
+        });
       }
     });
+
+    window.addEventListener('pagehide', stopPolling);
+    window.addEventListener('beforeunload', stopPolling);
+
     loadOverview();
-    setInterval(function () { if (!document.hidden) loadOverview(); }, 10000);
-  });
+    pollTimer = setInterval(function () {
+      if (!document.hidden && byId('swarmMonitorRoot')) {
+        loadOverview();
+      }
+    }, 10000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

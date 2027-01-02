@@ -46,6 +46,11 @@ final class GitWebhookController extends BaseController
             return $this->error('WEBHOOK_NOT_CONFIGURED', $this->t('git_webhook/messages.not_configured'), 503);
         }
 
+        $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength > 1048576) {
+            return $this->error('PAYLOAD_TOO_LARGE', $this->t('git_webhook/messages.payload_too_large'), 413);
+        }
+
         $rawBody = $this->request()->rawBody;
         if (strlen($rawBody) > 1048576) {
             return $this->error('PAYLOAD_TOO_LARGE', $this->t('git_webhook/messages.payload_too_large'), 413);
@@ -55,11 +60,22 @@ final class GitWebhookController extends BaseController
             'x-hub-signature-256' => (string)($this->request()->header('X-Hub-Signature-256') ?? ''),
             'x-gitlab-token' => (string)($this->request()->header('X-Gitlab-Token') ?? ''),
             'x-gitea-signature' => (string)($this->request()->header('X-Gitea-Signature') ?? ''),
+            'x-github-delivery' => (string)($this->request()->header('X-GitHub-Delivery') ?? ''),
+            'x-gitea-delivery' => (string)($this->request()->header('X-Gitea-Delivery') ?? ''),
+            'x-gitlab-event-uuid' => (string)($this->request()->header('X-Gitlab-Event-UUID') ?? ''),
         ];
 
         $service = new GitWebhookService($pdo);
         if (!$service->verifySignature($provider, $rawBody, $secret, $headers)) {
             return $this->error('INVALID_SIGNATURE', $this->t('git_webhook/messages.invalid_signature'), 401);
+        }
+
+        $deliveryKey = $service->resolveDeliveryKey($provider, $rawBody, $headers);
+        if (!$service->claimDelivery($orgId, $provider, $deliveryKey)) {
+            return $this->success('GIT_WEBHOOK_DUPLICATE', $this->t('git_webhook/messages.processed'), [
+                'ok' => true,
+                'duplicate' => true,
+            ]);
         }
 
         $payload = json_decode($rawBody, true);

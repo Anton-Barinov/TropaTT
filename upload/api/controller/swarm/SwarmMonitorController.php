@@ -10,6 +10,7 @@ use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentSwarmCoordinationService;
 use Api\System\Library\Service\LegacyUnscopedDataAuditService;
 use Api\System\Library\Service\SwarmDecisionService;
+use Api\System\Library\Support\AppLog;
 use PDO;
 use Throwable;
 
@@ -38,7 +39,8 @@ final class SwarmMonitorController extends BaseController
             );
             $stmt->execute(['org' => $orgId]);
             $runs = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            AppLog::error('[SwarmMonitor] Failed to load runs: ' . $e->getMessage());
         }
 
         $roster = (new AgentRosterService($pdo))->list($orgId, 50);
@@ -48,9 +50,12 @@ final class SwarmMonitorController extends BaseController
             $stmt = $pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
             $stmt->execute(['org' => $orgId]);
             $triageCount = (int)$stmt->fetchColumn();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            AppLog::error('[SwarmMonitor] Failed to load triage count: ' . $e->getMessage());
         }
-        $legacyAudit = (new LegacyUnscopedDataAuditService($pdo))->countUnscoped();
+        $legacyAudit = $this->isRoot()
+            ? (new LegacyUnscopedDataAuditService($pdo))->countUnscoped()
+            : null;
 
         return $this->success('SWARM_OVERVIEW', $this->t('swarm/messages.sync_ok'), [
             'runs' => $runs,
@@ -121,7 +126,34 @@ final class SwarmMonitorController extends BaseController
             return $this->error('TASK_NOT_FOUND', $this->t('common/messages.not_found'), 404);
         }
         $ok = (new AgentAntiLoopService($pdo))->resetTriage($orgId, (int)$taskId);
-        return $this->success('SWARM_TRIAGE_RESET', $this->t('swarm/messages.sync_ok'), ['ok' => $ok, 'task_public_id' => $publicId]);
+        if (!$ok) {
+            return $this->error('SWARM_TRIAGE_RESET_FAILED', $this->t('swarm/messages.invalid_argument'), 422);
+        }
+        return $this->success('SWARM_TRIAGE_RESET', $this->t('swarm/messages.sync_ok'), ['ok' => true, 'task_public_id' => $publicId]);
+    }
+
+    private function isRoot(): bool
+    {
+        $auth = $this->user();
+        if (!$auth || !isset($auth['user']) || !is_array($auth['user'])) {
+            return false;
+        }
+        $rawUser = $auth['user'];
+        if (!empty($rawUser['is_root'])) {
+            return true;
+        }
+        $actor = $this->organizationScopedActor($rawUser);
+        if (!empty($actor['is_root'])) {
+            return true;
+        }
+        $roles = is_array($actor['roles'] ?? null) ? $actor['roles'] : [];
+        foreach ($roles as $role) {
+            $name = is_array($role) ? ($role['code'] ?? $role['name'] ?? '') : (string)$role;
+            if (strtolower(trim((string)$name)) === 'root') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return array<string,mixed>|null */

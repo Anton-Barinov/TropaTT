@@ -21,6 +21,7 @@
       </div>
 
       <div class="alert alert-warning py-2 px-3 small d-none mb-3" id="swarmLegacyAuditBanner"></div>
+      <div class="alert alert-secondary py-2 px-3 small d-none mb-3" id="swarmMonitorNotice" role="status" aria-live="polite"></div>
 
       <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3">

@@ -10,6 +10,7 @@ final class JsonResponse
     /** @param array<string,mixed>|null $data */
     /** @param array<string,mixed>|array<int,mixed> $errors */
     /** @param array<string,mixed> $meta */
+    /** @param array<string,string> $extraHeaders */
     public function __construct(
         private readonly int $status,
         private readonly bool $success,
@@ -17,8 +18,48 @@ final class JsonResponse
         private readonly string $message,
         private readonly array|null $data,
         private readonly array $errors,
-        private readonly array $meta
+        private readonly array $meta,
+        private readonly array $extraHeaders = [],
+        private readonly bool $emptyBody = false
     ) {
+    }
+
+    /** @param array<string,string> $headers */
+    public static function notModified(array $headers = []): self
+    {
+        return new self(
+            status: 304,
+            success: true,
+            code: 'NOT_MODIFIED',
+            message: '',
+            data: null,
+            errors: [],
+            meta: [],
+            extraHeaders: $headers,
+            emptyBody: true
+        );
+    }
+
+    public function withHeader(string $name, string $value): self
+    {
+        $cleanName = trim($name);
+        $cleanValue = str_replace(["\r", "\n"], '', $value);
+        if ($cleanName === '') {
+            return $this;
+        }
+        $headers = $this->extraHeaders;
+        $headers[$cleanName] = $cleanValue;
+        return new self(
+            status: $this->status,
+            success: $this->success,
+            code: $this->code,
+            message: $this->message,
+            data: $this->data,
+            errors: $this->errors,
+            meta: $this->meta,
+            extraHeaders: $headers,
+            emptyBody: $this->emptyBody
+        );
     }
 
     public static function success(
@@ -141,19 +182,29 @@ final class JsonResponse
     {
         if (headers_sent($file, $line)) {
             error_log('JsonResponse::send skipped — headers already sent in ' . $file . ':' . $line);
-            echo json_encode($this->payload(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (!$this->emptyBody) {
+                echo json_encode($this->payload(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
             return;
         }
 
         http_response_code($this->status);
+        foreach ($this->extraHeaders as $headerName => $headerValue) {
+            header($headerName . ': ' . $headerValue);
+        }
+        if ($this->emptyBody) {
+            return;
+        }
         header('Content-Type: application/json; charset=utf-8');
         // API responses may contain session-, user- or update-state data. Never
         // allow a browser, proxy or service worker to replay an old snapshot;
         // callers that need application-level caching use their explicit cache
         // layer rather than HTTP freshness headers.
-        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-        header('Pragma: no-cache');
-        header('Expires: 0');
+        if (!isset($this->extraHeaders['Cache-Control'])) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: 0');
+        }
 
         // RFC 8288 discovery: any HTTP client can find the authoritative REST
         // and MCP documentation from any response, without a prior out-of-band
