@@ -354,6 +354,10 @@ final class AgentSwarmCoordinationService
                     throw new RuntimeException('SWARM_PATH_OVERLAP');
                 }
             }
+            $policyCheck = (new RepoPathPolicyService($this->pdo))->checkPaths($organizationId, $repoScope, $normalized);
+            if (!$policyCheck['allowed']) {
+                throw new RuntimeException('SWARM_PATH_PROTECTED');
+            }
             $insert = $this->pdo->prepare($this->dialectSql(
                 'INSERT INTO agent_source_path_claims (organization_id, repo_scope, path_hash, normalized_path, swarm_run_id, base_sha, task_public_id, agent_id, lease_run_id, lease_generation, owner_user_id, created_at)
                  VALUES (:org, :repo_scope, :hash, :path, :run, :sha, :task, :agent, :lease_run, :generation, :actor, UTC_TIMESTAMP())'

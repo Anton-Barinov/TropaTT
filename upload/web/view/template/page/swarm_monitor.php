@@ -10,6 +10,8 @@ declare(strict_types=1);
         <button type="button" class="btn btn-sm btn-outline-secondary" id="swarmMonitorRefreshBtn" data-i18n="common.refresh">Refresh</button>
     </div>
 
+    <div class="alert alert-warning py-2 px-3 small d-none mb-3" id="swarmLegacyAuditBanner"></div>
+
     <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3">
             <div class="card border h-100">

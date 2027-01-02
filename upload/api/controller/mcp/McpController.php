@@ -6115,7 +6115,15 @@ $tools[] = $this->tool(
             }
         }
         $toolArguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
-        return $this->validateToolOutputContract((string)($params['name'] ?? ''), $toolArguments, $result);
+        $validated = $this->validateToolOutputContract((string)($params['name'] ?? ''), $toolArguments, $result);
+        if (isset($validated['structuredContent']) && is_array($validated['structuredContent'])) {
+            $meter = (new \Api\System\Library\Service\McpResponseBudgetService())->meter($validated['structuredContent']);
+            if ($meter['compact_hint'] !== null) {
+                $validated['_meta']['estimated_tokens'] = $meter['estimated_tokens'];
+                $validated['_meta']['compact_hint'] = $meter['compact_hint'];
+            }
+        }
+        return $validated;
     }
 
     /**
@@ -10056,7 +10064,7 @@ $tools[] = $this->tool(
                 'SWARM_EVENT_CONFLICT', 'SWARM_INVALID_ARGUMENT', 'SWARM_INVALID_CURSOR',
                 'SWARM_INVALID_EVENT', 'SWARM_INVALID_PARTICIPANT', 'SWARM_INVALID_PATH',
                 'SWARM_MYSQL_TRANSACTION_REQUIRED', 'SWARM_PARTICIPANT_DENIED',
-                'SWARM_PARTICIPANT_SCOPE_MISMATCH', 'SWARM_PATH_OVERLAP',
+                'SWARM_PARTICIPANT_SCOPE_MISMATCH', 'SWARM_PATH_OVERLAP', 'SWARM_PATH_PROTECTED',
                 'SWARM_PROJECT_SCOPE_MISMATCH', 'SWARM_RUN_CONFLICT', 'SWARM_RUN_NOT_ACTIVE',
                 'SWARM_RUN_NOT_FOUND', 'SWARM_TASK_ACCESS_DENIED',
             ];
@@ -10221,11 +10229,12 @@ $tools[] = $this->tool(
             return ['error' => 'BATCH_INVALID_ARGUMENT'];
         }
         $concurrency = new \Api\System\Library\Service\McpConcurrencyService($this->pdo());
-        $startedAt = microtime(true);
-        $budgetSeconds = 5.0;
+        $deadlineHeader = $this->request()->header('X-Request-Deadline-Ms');
+        $deadlineMs = ($deadlineHeader !== null && ctype_digit(trim($deadlineHeader))) ? (int)trim($deadlineHeader) : null;
+        $deadline = new \Api\System\Library\Service\RequestDeadlineGuard($deadlineMs, 5.0);
         $results = [];
         foreach ($calls as $idx => $call) {
-            if ((microtime(true) - $startedAt) >= $budgetSeconds) {
+            if (!$deadline->hasBudget(250)) {
                 $results[] = [
                     'id' => is_array($call) ? (string)($call['id'] ?? (string)$idx) : (string)$idx,
                     'ok' => false,
