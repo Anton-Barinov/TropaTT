@@ -178,6 +178,7 @@ final class MigrationManager
             new AgentPlatformHardeningMigration(),
             new SwarmFinalPolishMigration(),
             new SwarmPerformanceIndexesMigration(),
+            new AuthHotPathIndexesMigration(),
         ];
     }
 
