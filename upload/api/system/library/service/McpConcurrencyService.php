@@ -102,13 +102,33 @@ final class McpConcurrencyService
         return $this->ttlSeconds;
     }
 
-    public function isReadOnlyTool(string $toolName): bool
+    /**
+     * Single source of truth for read-only tool classification (used by
+     * concurrency pools, crm_batch, and MCP tool annotations).
+     *
+     * @param array<string,mixed> $arguments
+     */
+    public function isReadOnlyTool(string $toolName, array $arguments = []): bool
     {
         $name = strtolower(trim($toolName));
         if ($name === '') {
             return false;
         }
-        foreach (['crm_get_', 'crm_list_', 'crm_search_', 'crm_find_', 'crm_overview', 'crm_status'] as $prefix) {
+        if ($name === 'crm_get_core_update_session') {
+            return false;
+        }
+        if (in_array($name, ['crm_task', 'crm_project', 'crm_people', 'crm_crm', 'crm_time', 'crm_knowledge', 'crm_admin', 'crm_ai'], true)) {
+            $action = strtolower(trim((string)($arguments['action'] ?? '')));
+            if ($action === '') {
+                return false;
+            }
+            return in_array($action, [
+                'get', 'list', 'get_by_key', 'get_by_ids', 'summary', 'board', 'activity',
+                'risks', 'timeline', 'workload', 'estimate_summary', 'milestones_summary',
+                'get_cycle_summary', 'list_cycle_tasks', 'search', 'overview', 'status',
+            ], true) || str_starts_with($action, 'get_') || str_starts_with($action, 'list_');
+        }
+        foreach (['crm_get_', 'crm_list_', 'crm_search', 'crm_find_', 'crm_overview', 'crm_status', 'crm_export_', 'crm_preview_', 'crm_download_', 'crm_check_', 'crm_verify_', 'crm_validate_'] as $prefix) {
             if (str_starts_with($name, $prefix)) {
                 return true;
             }
@@ -118,6 +138,8 @@ final class McpConcurrencyService
             'crm_agent_observability',
             'crm_agent_whats_new',
             'crm_agent_whoami',
+            'crm_agent_plan',
+            'crm_batch',
             'crm_context_pack',
             'crm_discover_tools',
             'crm_whats_changed',

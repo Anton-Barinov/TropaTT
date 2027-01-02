@@ -490,6 +490,42 @@ final class TaskService
         return $this->sanitizeTask($task, $actor);
     }
 
+    /**
+     * Batch task read with single SQL query and per-item RBAC/tenant checks.
+     *
+     * @param list<string> $publicIds
+     * @return array{items:list<array<string,mixed>>,missing:list<string>}
+     */
+    public function getManyByPublicIds(array $publicIds, array $actor): array
+    {
+        $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;
+        $ordered = [];
+        $seen = [];
+        foreach ($publicIds as $rawId) {
+            $pid = trim((string)$rawId);
+            if ($pid === '' || isset($seen[$pid])) {
+                continue;
+            }
+            $seen[$pid] = true;
+            $ordered[] = $pid;
+        }
+        if ($ordered === []) {
+            return ['items' => [], 'missing' => []];
+        }
+        $rowsById = $this->tasks->findManyByPublicIds($ordered, $organizationId);
+        $items = [];
+        $missing = [];
+        foreach ($ordered as $pid) {
+            $task = $rowsById[$pid] ?? null;
+            if (!is_array($task) || (string)($task['deleted_at'] ?? '') !== '' || !$this->canAccess($task, $actor)) {
+                $missing[] = $pid;
+                continue;
+            }
+            $items[] = $this->sanitizeTask($task, $actor);
+        }
+        return ['items' => $items, 'missing' => $missing];
+    }
+
     public function getByTaskKey(string $taskKey, array $actor): ?array
     {
         $organizationId = isset($actor['organization_id']) ? (int)$actor['organization_id'] : null;

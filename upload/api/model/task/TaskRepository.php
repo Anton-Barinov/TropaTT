@@ -438,6 +438,67 @@ final class TaskRepository
         return $this->buildTaskLookupByPublicId($publicId, $organizationId, false);
     }
 
+    /**
+     * Batch task lookup by public IDs in a single SQL query (eliminates N+1).
+     *
+     * @param list<string> $publicIds
+     * @return array<string,array<string,mixed>> keyed by public_id
+     */
+    public function findManyByPublicIds(array $publicIds, ?int $organizationId = null): array
+    {
+        $clean = array_values(array_unique(array_filter(
+            array_map(static fn($id): string => trim((string)$id), $publicIds),
+            static fn(string $id): bool => $id !== ''
+        )));
+        if ($clean === []) {
+            return [];
+        }
+        $qb = (new QueryBuilder($this->pdo))
+            ->from('tasks t')
+            ->leftJoin('projects p', 'p.id', '=', 't.project_id')
+            ->leftJoin('counterparties c', 'c.public_id', '=', 'p.client_public_id')
+            ->leftJoin('counterparties tc', 'tc.public_id', '=', 't.client_public_id')
+            ->leftJoin('users cu', 'cu.id', '=', 't.creator_user_id')
+            ->leftJoin('users au', 'au.id', '=', 't.assignee_user_id')
+            ->leftJoin('users pm', 'pm.id', '=', 'p.manager_user_id')
+            ->leftJoin('teams pt', 'pt.public_id', '=', 'p.team_public_id')
+            ->select([
+                't.*',
+                'p.organization_id AS project_organization_id',
+                'p.public_id AS project_public_id',
+                'p.title AS project_title',
+                'p.client_public_id AS client_public_id',
+                'c.title AS client_title',
+                'tc.public_id AS task_client_public_id',
+                'tc.title AS task_client_title',
+                'p.created_by_user_id AS project_creator_user_id',
+                'p.manager_user_id AS project_manager_user_id',
+                'p.team_public_id AS project_team_public_id',
+                'pt.title AS project_team_title',
+                'pt.manager_user_id AS project_team_manager_user_id',
+                'pt.member_user_ids AS project_team_member_user_ids',
+                'cu.public_id AS creator_user_public_id',
+                'au.public_id AS assignee_user_public_id',
+                'au.full_name AS assignee_name',
+                'pm.public_id AS project_manager_user_public_id',
+                'pm.full_name AS project_manager_name',
+            ])
+            ->whereIn('t.public_id', $clean);
+        $this->applyOrganizationScope($qb, $organizationId, 't', 'p');
+        $rows = $qb->get();
+        $map = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $pid = (string)($row['public_id'] ?? '');
+            if ($pid !== '') {
+                $map[$pid] = $row;
+            }
+        }
+        return $map;
+    }
+
     /** Current locking read; requires an active MySQL transaction. */
     public function findByPublicIdForUpdate(string $publicId, ?int $organizationId = null): ?array
     {
@@ -1548,6 +1609,29 @@ final class TaskRepository
         }
 
         $cursor = $this->cursorCodec->decode((string)($filters['cursor'] ?? ''));
+        if (!is_array($cursor) && !empty($filters['after_id'])) {
+            $afterPublicId = trim((string)$filters['after_id']);
+            if ($afterPublicId !== '') {
+                $afterSql = 'SELECT updated_at, public_id FROM tasks WHERE public_id = ? AND deleted_at IS NULL';
+                $afterParams = [$afterPublicId];
+                if ($organizationId !== null && $organizationId > 0) {
+                    $afterSql .= ' AND organization_id = ?';
+                    $afterParams[] = $organizationId;
+                }
+                $afterSql .= ' LIMIT 1';
+                $afterStmt = $this->pdo->prepare($afterSql);
+                $afterStmt->execute($afterParams);
+                $afterRow = $afterStmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($afterRow)) {
+                    $cursor = [
+                        'updated_at' => (string)($afterRow['updated_at'] ?? ''),
+                        'public_id' => (string)($afterRow['public_id'] ?? ''),
+                    ];
+                } else {
+                    $qb->whereRaw('1 = 0');
+                }
+            }
+        }
         if (is_array($cursor)) {
             $cursorUpdatedAt = (string)($cursor['updated_at'] ?? '');
             $cursorPublicId = (string)($cursor['public_id'] ?? '');

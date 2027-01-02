@@ -377,6 +377,29 @@ final class ProjectRepository
         }
 
         $cursor = $this->cursorCodec->decode((string)($filters['cursor'] ?? ''));
+        if (!is_array($cursor) && !empty($filters['after_id'])) {
+            $afterPublicId = trim((string)$filters['after_id']);
+            if ($afterPublicId !== '') {
+                $afterSql = 'SELECT updated_at, public_id FROM projects WHERE public_id = ?';
+                $afterParams = [$afterPublicId];
+                if ($organizationId !== null && $organizationId > 0) {
+                    $afterSql .= ' AND organization_id = ?';
+                    $afterParams[] = $organizationId;
+                }
+                $afterSql .= ' LIMIT 1';
+                $afterStmt = $this->pdo->prepare($afterSql);
+                $afterStmt->execute($afterParams);
+                $afterRow = $afterStmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($afterRow)) {
+                    $cursor = [
+                        'updated_at' => (string)($afterRow['updated_at'] ?? ''),
+                        'public_id' => (string)($afterRow['public_id'] ?? ''),
+                    ];
+                } else {
+                    $qb->whereRaw('1 = 0');
+                }
+            }
+        }
         if (is_array($cursor)) {
             $cursorUpdatedAt = (string)($cursor['updated_at'] ?? '');
             $cursorPublicId = (string)($cursor['public_id'] ?? '');

@@ -441,6 +441,7 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_move_task` | Переместить задачу | task.manage | изменение |
 | `crm_get_task_board` | Kanban доска | task.manage | нет |
 | `crm_get_task_by_key` | Задача по ключу (TASK-123) | task.manage | нет |
+| `crm_get_tasks_by_ids` | Пакетное чтение до 25 задач по `public_id` с проверкой RBAC и организации | any: task.manage, task.view | нет |
 | `crm_bulk_update_tasks` | Массовое обновление | task.manage | изменение |
 | `crm_list_task_activity` | История изменений задачи | task.manage | нет |
 | `crm_list_task_comments` | Комментарии к задаче | task.manage | нет |
@@ -1196,6 +1197,11 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_agent_queue` | Pull-очередь задач с учётом блокирующих зависимостей: `claim_next`, `peek`, `release_and_requeue`. | all: task.manage | none |
 | `crm_agent_handoff` | Атомарная передача эстафеты: сохранение карточки handoff, снятие lease/claims и перевод задачи в `review`. | all: task.manage | none |
+| `crm_agent_roster` | Регистрация, heartbeat, список и дерегистрация активных участников роя в рамках организации. | all: task.manage | none |
+| `crm_agent_snapshot` | Создание, список и чтение снимков состояния выполнения роя в рамках организации. | all: task.manage | none |
+| `crm_agent_blackboard` | Чтение и запись общих записей key/value blackboard для координации роя. | all: task.manage | none |
+| `crm_agent_decision` | Создание, список и разрешение решений роя в рамках организации. | all: task.manage | none |
+| `crm_agent_plan` | Read-only планирование и диагностика координации роя (параллелизм, fan-in, конфликты, готовность, автономия, учения). | any: task.manage, task.view | none |
 | `crm_agent_whoami` | Единый паспорт сессии за один вызов: пользователь, организация, ограничения ключа, лимиты, статус роя и счётчики активной работы. | self | none |
 | `crm_context_pack` | Упаковка контекста задачи (ядро, lease, блокеры, snapshot, уроки, git-связи, доказательства, комментарии) в бюджет токенов с разделением trusted/untrusted. | any: task.manage, task.view | none |
 | `crm_discover_tools` | Прогрессивный поиск по всему каталогу MCP-инструментов с жёсткой RBAC-фильтрацией. | self | none |
