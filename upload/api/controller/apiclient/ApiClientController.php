@@ -117,6 +117,131 @@ final class ApiClientController extends BaseController
         return $this->success('API_CLIENT_GET', $this->t('api_client/messages.detail'), ['api_client' => $client]);
     }
 
+    /**
+     * Read-only effective-access preview for an API client ("what can this key see/do?").
+     * Strictly scoped to the actor's organization and never exposes secrets or key hashes.
+     */
+    public function effectiveAccess(array $params): \Api\System\Library\Http\JsonResponse
+    {
+        $auth = $this->user();
+        if (!$auth) {
+            return $this->error('UNAUTHORIZED', $this->t('common/messages.unauthorized'), 401);
+        }
+        $contextError = $this->rejectInvalidOrganizationContext();
+        if ($contextError !== null) {
+            return $contextError;
+        }
+        $auth['user'] = $this->organizationScopedActor((array)$auth['user']);
+
+        /** @var ApiClientService $service */
+        $service = $this->container->get('service.api_client');
+        $client = $service->getClient((string)$params['public_id'], $auth['user']);
+        if (!$client) {
+            return $this->error('API_CLIENT_NOT_FOUND', $this->t('api_client/messages.not_found'), 404, [
+                'api_client' => [$this->t('api_client/messages.not_found')],
+            ]);
+        }
+
+        $rawScopes = $client['scopes'] ?? [];
+        if (is_string($rawScopes)) {
+            $decoded = json_decode($rawScopes, true);
+            $rawScopes = is_array($decoded) ? $decoded : [];
+        }
+        $scopes = array_values(array_unique(array_filter(array_map(
+            static fn($s): string => is_string($s) ? trim($s) : '',
+            is_array($rawScopes) ? $rawScopes : []
+        ), static fn(string $s): bool => $s !== '')));
+        sort($scopes);
+        $scopeSet = array_fill_keys($scopes, true);
+
+        $hasWildcard = isset($scopeSet['*']);
+        $hasScope = static fn(string $perm): bool => $hasWildcard || isset($scopeSet[$perm]);
+
+        $canDelete = false;
+        $canManageRoles = $hasScope('role.manage') || $hasScope('user.manage');
+        $canReadFinance = false;
+        $isWriteScope = false;
+        foreach ($scopes as $sc) {
+            if ($sc === '*' || str_ends_with($sc, '.delete')) {
+                $canDelete = true;
+            }
+            if ($sc === '*' || str_starts_with($sc, 'finance.') || str_contains($sc, 'cost_rate') || str_contains($sc, 'bill_rate')) {
+                $canReadFinance = true;
+            }
+            if ($sc === '*' || preg_match('/\.(create|update|delete|manage|write|coordinate)$/', $sc) === 1) {
+                $isWriteScope = true;
+            }
+        }
+
+        $apiConfigDir = dirname(__DIR__, 2) . '/config';
+        $mcpPerms = is_file($apiConfigDir . '/mcp_permissions.php') ? require $apiConfigDir . '/mcp_permissions.php' : [];
+        $mcpToolsets = is_file($apiConfigDir . '/mcp_toolsets.php') ? require $apiConfigDir . '/mcp_toolsets.php' : [];
+        $toolsetSummary = [];
+        if (is_array($mcpPerms) && is_array($mcpToolsets)) {
+            foreach ($mcpToolsets as $profile => $meta) {
+                $tools = is_array($meta['tools'] ?? null) ? $meta['tools'] : [];
+                $allowed = 0;
+                foreach ($tools as $toolName) {
+                    if (!is_string($toolName) || !isset($mcpPerms[$toolName])) {
+                        continue;
+                    }
+                    $entry = $mcpPerms[$toolName];
+                    if (!empty($entry['root_only'])) {
+                        continue;
+                    }
+                    $reqPerms = is_array($entry['permissions'] ?? null) ? $entry['permissions'] : [];
+                    if ($reqPerms === []) {
+                        continue;
+                    }
+                    $mode = (string)($entry['mode'] ?? 'all');
+                    if ($mode === 'any') {
+                        foreach ($reqPerms as $rp) {
+                            if ($hasScope((string)$rp)) {
+                                $allowed++;
+                                break;
+                            }
+                        }
+                    } else {
+                        $allOk = true;
+                        foreach ($reqPerms as $rp) {
+                            if (!$hasScope((string)$rp)) {
+                                $allOk = false;
+                                break;
+                            }
+                        }
+                        if ($allOk) {
+                            $allowed++;
+                        }
+                    }
+                }
+                $toolsetSummary[(string)$profile] = [
+                    'available_tools' => $allowed,
+                    'total_tools' => count($tools),
+                ];
+            }
+        }
+
+        return $this->success('API_CLIENT_EFFECTIVE_ACCESS', $this->t('api_client/messages.detail'), [
+            'api_client' => [
+                'public_id' => (string)($client['public_id'] ?? ''),
+                'title' => (string)($client['title'] ?? ''),
+                'is_active' => (int)($client['is_active'] ?? 0) === 1,
+                'proposal_only' => !empty($client['proposal_only']),
+                'bound_resource_type' => $client['bound_resource_type'] ?? null,
+                'bound_resource_id' => $client['bound_resource_id'] ?? null,
+            ],
+            'scopes' => $scopes,
+            'capabilities' => [
+                'can_delete' => $canDelete,
+                'can_manage_roles' => $canManageRoles,
+                'can_read_finance' => $canReadFinance,
+                'can_coordinate_swarm' => $hasScope('swarm.coordinate'),
+                'is_read_only' => !$isWriteScope,
+            ],
+            'toolsets' => $toolsetSummary,
+        ]);
+    }
+
     public function update(array $params): \Api\System\Library\Http\JsonResponse
     {
         $auth = $this->user();
