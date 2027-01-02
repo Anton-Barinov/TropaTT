@@ -761,9 +761,8 @@ final class AgentSwarmCoordinationService
         if (!preg_match('/\A[a-f0-9]{32}\z/D', $runId)) {
             throw new RuntimeException('SWARM_INVALID_ARGUMENT');
         }
-        $row = $this->one(
-            'SELECT r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.base_sha, r.created_by_user_id, r.status, r.created_at, r.finished_at, r.summary, r.trace_id
-             FROM agent_swarm_runs r
+        $baseSelect = 'r.swarm_run_id, r.parent_task_public_id, r.project_public_id, r.repo_scope, r.base_sha, r.created_by_user_id, r.status, r.created_at, r.finished_at, r.summary';
+        $whereSql = ' FROM agent_swarm_runs r
              WHERE r.organization_id = :org AND r.swarm_run_id = :run
                AND (r.created_by_user_id = :actor
                     OR EXISTS (
@@ -772,9 +771,20 @@ final class AgentSwarmCoordinationService
                         WHERE p.organization_id = r.organization_id AND p.swarm_run_id = r.swarm_run_id
                           AND t.deleted_at IS NULL
                           AND (t.assignee_user_id = :participant_actor OR p.participant_user_id = :direct_actor)
-                    ))',
-            ['org' => $org, 'run' => $runId, 'actor' => $actor, 'participant_actor' => $actor, 'direct_actor' => $actor]
-        );
+                    ))';
+        $params = ['org' => $org, 'run' => $runId, 'actor' => $actor, 'participant_actor' => $actor, 'direct_actor' => $actor];
+        try {
+            $row = $this->one('SELECT ' . $baseSelect . ', r.trace_id' . $whereSql, $params);
+        } catch (\PDOException $e) {
+            $msg = $e->getMessage();
+            if ($e->getCode() !== '42S22' && !str_contains($msg, 'no such column') && !str_contains($msg, 'Unknown column')) {
+                throw $e;
+            }
+            $row = $this->one('SELECT ' . $baseSelect . $whereSql, $params);
+            if ($row !== null) {
+                $row['trace_id'] = null;
+            }
+        }
         if (!$row) {
             throw new RuntimeException('SWARM_RUN_NOT_FOUND');
         }
