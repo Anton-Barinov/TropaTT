@@ -342,6 +342,7 @@ window.CRM.adminApiClients = (function () {
       + '</div>'
       + '<div class="d-flex gap-2 flex-wrap">'
       + '<button class="btn crm-btn-primary" id="apcIssueKeyBtn" type="button">' + esc(t('admin_api_clients.new_key_btn', 'Новый ключ')) + '</button>'
+      + '<button class="btn crm-btn-secondary" id="apcCheckAccessBtn" type="button">' + esc(t('admin_api_clients.check_access_btn', 'Проверить доступ')) + '</button>'
       + '<button class="btn crm-btn-secondary" id="apcEditClientBtn" type="button">' + esc(t('common.edit', 'Изменить')) + '</button>'
       + '<button class="btn crm-btn-danger-soft" id="apcDeleteClientBtn" type="button">' + esc(t('common.delete', 'Удалить')) + '</button>'
       + '</div>'
@@ -358,6 +359,7 @@ window.CRM.adminApiClients = (function () {
       + '<div class="h6 mb-0">' + esc(String(activeKeyCount()) + ' ' + String(t('admin_api_clients.active_keys_of', 'active of ')).trim() + ' ' + String(state.keys.length)) + '</div>'
       + '</div>'
       + '</div>'
+      + '<div id="apcEffectiveAccessPanel" class="mt-3 d-none border rounded p-3 bg-light-subtle"></div>'
       + '</div>'
       + '<div class="crm-card crm-section-card p-0 table-responsive">'
       + '<table class="table crm-table mb-0"><thead><tr>'
@@ -370,9 +372,55 @@ window.CRM.adminApiClients = (function () {
       + '</div>';
 
     document.getElementById('apcIssueKeyBtn').addEventListener('click', openKeyModal);
+    document.getElementById('apcCheckAccessBtn').addEventListener('click', checkEffectiveAccess);
     document.getElementById('apcEditClientBtn').addEventListener('click', openEditClientModal);
     document.getElementById('apcDeleteClientBtn').addEventListener('click', confirmDeleteClient);
     bindKeyActions();
+  }
+
+  function checkEffectiveAccess() {
+    var panel = document.getElementById('apcEffectiveAccessPanel');
+    var client = state.selectedClient;
+    if (!panel || !client || !client.public_id) return;
+    panel.classList.remove('d-none');
+    panel.textContent = t('admin_api_clients.effective_access_loading', 'Проверка эффективных прав...');
+    req('api/v1/api-clients/' + encodeURIComponent(String(client.public_id)) + '/effective-access', { noCache: true })
+      .then(function (envelope) {
+        var d = envelope && envelope.data ? envelope.data : {};
+        var caps = d.capabilities || {};
+        var ts = d.toolsets || {};
+        panel.textContent = '';
+
+        var heading = document.createElement('div');
+        heading.className = 'small fw-semibold mb-2';
+        heading.textContent = t('admin_api_clients.effective_access_title', 'Эффективный доступ');
+        panel.appendChild(heading);
+
+        var capLine = document.createElement('div');
+        capLine.className = 'small mb-2';
+        var flags = [
+          (caps.is_read_only ? t('admin_api_clients.cap_read_only', 'Только чтение') : t('admin_api_clients.cap_write', 'Есть запись')),
+          (caps.can_delete ? t('admin_api_clients.cap_delete_yes', 'Удаление: да') : t('admin_api_clients.cap_delete_no', 'Удаление: нет')),
+          (caps.can_manage_roles ? t('admin_api_clients.cap_roles_yes', 'Роли: да') : t('admin_api_clients.cap_roles_no', 'Роли: нет')),
+          (caps.can_read_finance ? t('admin_api_clients.cap_finance_yes', 'Финансы: да') : t('admin_api_clients.cap_finance_no', 'Финансы: нет')),
+          (caps.can_coordinate_swarm ? t('admin_api_clients.cap_swarm_yes', 'Координация роя: да') : t('admin_api_clients.cap_swarm_no', 'Координация роя: нет'))
+        ];
+        capLine.textContent = flags.join(' · ');
+        panel.appendChild(capLine);
+
+        var tsLine = document.createElement('div');
+        tsLine.className = 'small text-muted';
+        var parts = Object.keys(ts).map(function (k) {
+          var item = ts[k] || {};
+          return k + ': ' + String(item.available_tools || 0) + '/' + String(item.total_tools || 0);
+        });
+        tsLine.textContent = (t('admin_api_clients.effective_toolsets_prefix', 'MCP-профили: ') + parts.join(', '));
+        panel.appendChild(tsLine);
+      })
+      .catch(function (err) {
+        var msg = (err && err.message) ? err.message : t('admin_api_clients.effective_access_error', 'Не удалось проверить доступ.');
+        panel.textContent = msg;
+      });
   }
 
   function renderDetailEmpty() {
