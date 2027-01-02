@@ -562,8 +562,19 @@ if (!$cronHasBudget(2.0)) {
                     $delStmt->execute($staleIds);
                     $swarmEventsCompacted = $delStmt->rowCount();
                 }
-                // Prune expired agent_leases older than 24h (bounded LIMIT 200).
-                $leasePrune = $pdo->prepare('DELETE FROM agent_leases WHERE expires_at > 0 AND expires_at < :cutoff LIMIT 200');
+                // Prune expired agent_leases older than 24h (bounded LIMIT 200), skipping tasks still in active/paused swarm runs (A07).
+                $leasePrune = $pdo->prepare(
+                    "DELETE FROM agent_leases
+                     WHERE expires_at > 0 AND expires_at < :cutoff
+                       AND NOT EXISTS (
+                           SELECT 1 FROM agent_swarm_participants p
+                           JOIN agent_swarm_runs r ON r.organization_id = p.organization_id AND r.swarm_run_id = p.swarm_run_id
+                           WHERE p.organization_id = agent_leases.organization_id
+                             AND CONCAT('task:', p.task_public_id) = agent_leases.resource_key
+                             AND r.status IN ('active', 'paused')
+                       )
+                     LIMIT 200"
+                );
                 $leasePrune->execute(['cutoff' => $compactNow - 86400]);
                 $agentLeasesPruned = $leasePrune->rowCount();
 
