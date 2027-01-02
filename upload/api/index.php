@@ -223,10 +223,31 @@ try {
 }
 
 try {
+    $traceCandidate = trim((string)($_SERVER['HTTP_X_TRACE_ID'] ?? ''));
+    $traceId = preg_match('/\A[a-f0-9]{32}\z/iD', $traceCandidate) === 1
+        ? strtolower($traceCandidate)
+        : bin2hex(random_bytes(16));
+    header('X-Trace-Id: ' . $traceId);
+
     $app = new App(__DIR__);
     $response = $app->run();
     $response->send();
 } catch (Throwable $e) {
+    if (class_exists(\Api\System\Library\Service\DbBusyResponseHelper::class)
+        && \Api\System\Library\Service\DbBusyResponseHelper::isConnectionExhausted($e)) {
+        $busy = \Api\System\Library\Service\DbBusyResponseHelper::responseMeta();
+        header('Retry-After: ' . $busy['retry_after']);
+        $requestId = bin2hex(random_bytes(8));
+        JsonResponse::error(
+            code: $busy['code'],
+            message: 'Database is temporarily busy; please retry shortly.',
+            status: $busy['status'],
+            errors: ['retry_after' => [$busy['retry_after']]],
+            requestId: $requestId,
+            correlationId: $requestId
+        )->send();
+        exit;
+    }
     $requestId = bin2hex(random_bytes(8));
     $isDev = defined('APP_ENV') && APP_ENV === 'dev';
     $exceptionMessage = $e->getMessage();
