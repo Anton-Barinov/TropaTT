@@ -1239,6 +1239,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/rates/locks` | RateController::listLocks | finance.rate.manage | — | acd0818fff9932d96fb4284e |
 | `GET /api/v1/swarm/{run_id}/sync` | SwarmSyncController::sync | task.manage | — | 4843d595f6026d12e0d8ba29 |
 | `GET /api/v1/swarm/overview` | SwarmMonitorController::overview | task.manage | — | 0fe089c3ffb05d3b4e7b23bc |
+| `GET /api/v1/swarm/runs/{run_id}` | SwarmMonitorController::runDetail | task.manage | — | 11bb5ad1f5c1f9ebba02b982 |
 | `POST /api/v1/swarm/runs/{run_id}/cancel` | SwarmMonitorController::cancelRun | task.manage | — | aa1fe1f0f1e3888e88df42ad |
 | `POST /api/v1/swarm/decisions/{public_id}/resolve` | SwarmMonitorController::resolveDecision | task.manage | — | 71dbd73f5387678b95b92a60 |
 | `POST /api/v1/swarm/tasks/{public_id}/reset-triage` | SwarmMonitorController::resetTriage | task.manage | — | 133112d84f93302169a7cc28 |

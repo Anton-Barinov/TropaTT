@@ -94,7 +94,13 @@
       tr.appendChild(tdCost);
 
       var tdAct = document.createElement('td');
-      tdAct.className = 'text-end pe-3';
+      tdAct.className = 'text-end pe-3 text-nowrap';
+      var detailBtn = document.createElement('button');
+      detailBtn.type = 'button';
+      detailBtn.className = 'btn btn-sm btn-outline-secondary me-1';
+      detailBtn.setAttribute('data-detail-run', String(r.swarm_run_id || ''));
+      detailBtn.textContent = t('detail_btn', 'Details');
+      tdAct.appendChild(detailBtn);
       if (status === 'active' || status === 'paused') {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -247,10 +253,73 @@
     }
   }
 
+  function renderRunDetail(data) {
+    var card = byId('swarmRunDetailCard');
+    var titleEl = byId('swarmRunDetailTitle');
+    var bodyEl = byId('swarmRunDetailBody');
+    if (!card || !bodyEl) return;
+    var run = data && data.run ? data.run : {};
+    var participants = Array.isArray(data && data.participants) ? data.participants : [];
+    var claims = Array.isArray(data && data.path_claims) ? data.path_claims : [];
+    var events = Array.isArray(data && data.recent_events) ? data.recent_events : [];
+
+    card.classList.remove('d-none');
+    if (titleEl) {
+      titleEl.textContent = t('run_detail_heading', 'Run details') + ': ' + String(run.swarm_run_id || '').slice(0, 12);
+    }
+    clear(bodyEl);
+
+    var meta = document.createElement('div');
+    meta.className = 'mb-2 text-muted';
+    meta.textContent = String(run.repo_scope || '') + ' · ' + String(run.status || '') + ' · $' + String(run.cost_usd || '0')
+      + (run.budget_limit_usd != null ? (' / $' + String(run.budget_limit_usd)) : '')
+      + (run.summary ? (' — ' + String(run.summary)) : '');
+    bodyEl.appendChild(meta);
+
+    var stats = document.createElement('div');
+    stats.className = 'mb-2';
+    stats.textContent = t('detail_counts', 'Participants') + ': ' + String(participants.length)
+      + ' · ' + t('detail_claims', 'Path claims') + ': ' + String(claims.length)
+      + ' · ' + t('detail_events', 'Recent events') + ': ' + String(events.length);
+    bodyEl.appendChild(stats);
+
+    if (claims.length) {
+      var claimsWrap = document.createElement('div');
+      claimsWrap.className = 'mb-2 font-monospace';
+      claimsWrap.textContent = claims.map(function (c) {
+        return String(c.normalized_path || '') + ' (' + String(c.agent_id || '') + ')';
+      }).join(', ');
+      bodyEl.appendChild(claimsWrap);
+    }
+
+    if (events.length) {
+      var list = document.createElement('div');
+      list.className = 'border-top pt-2';
+      events.slice(0, 10).forEach(function (ev) {
+        var row = document.createElement('div');
+        row.className = 'mb-1';
+        row.textContent = '[' + String(ev.event_kind || '') + '/' + String(ev.stage || '') + '] '
+          + String(ev.agent_id || '') + ': ' + String(ev.body || '');
+        list.appendChild(row);
+      });
+      bodyEl.appendChild(list);
+    }
+  }
+
   function init() {
     var root = byId('swarmMonitorRoot');
     if (!root || initialized) return;
     initialized = true;
+
+    var detailClose = byId('swarmRunDetailCloseBtn');
+    if (detailClose) {
+      detailClose.addEventListener('click', function () {
+        var card = byId('swarmRunDetailCard');
+        var bodyEl = byId('swarmRunDetailBody');
+        if (card) card.classList.add('d-none');
+        if (bodyEl) clear(bodyEl);
+      });
+    }
 
     var refresh = byId('swarmMonitorRefreshBtn');
     if (refresh) {
@@ -260,6 +329,24 @@
     root.addEventListener('click', function (ev) {
       var target = ev.target;
       if (!target || typeof target.closest !== 'function') return;
+
+      var detailBtn = target.closest('[data-detail-run]');
+      if (detailBtn) {
+        var dRunId = detailBtn.getAttribute('data-detail-run');
+        if (!dRunId) return;
+        detailBtn.disabled = true;
+        apiRequest('api/v1/swarm/runs/' + encodeURIComponent(dRunId), { method: 'GET' })
+          .then(function (resp) {
+            renderRunDetail(resp && resp.data ? resp.data : {});
+          })
+          .catch(function () {
+            setNotice(t('error_load', 'Failed to load swarm run details.'), 'danger');
+          })
+          .finally(function () {
+            detailBtn.disabled = false;
+          });
+        return;
+      }
 
       var killBtn = target.closest('[data-kill-run]');
       if (killBtn) {
