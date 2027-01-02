@@ -68,6 +68,12 @@ final class AgentWhoamiService
         }
 
         $capService = new AgentPipelineCapabilityService();
+        $coreVersion = $capService->resolveCoreVersion();
+        $swarmEnabled = $capService->isSwarmEnabledViaRuntime($this->pdo, $coreVersion);
+        $toolsetActive = isset($extra['toolset']) ? (string)$extra['toolset'] : 'core';
+        $permsFile = dirname(__DIR__, 3) . '/config/mcp_permissions.php';
+        $permsMtime = is_file($permsFile) ? (int)@filemtime($permsFile) : 0;
+        $capabilitiesHash = substr(hash('sha256', json_encode([$coreVersion, $swarmEnabled, $toolsetActive, $permsMtime], JSON_UNESCAPED_SLASHES) ?: ''), 0, 16);
         $concurrency = new McpConcurrencyService($this->pdo);
 
         return [
@@ -98,8 +104,10 @@ final class AgentWhoamiService
                 'retry_backoff_max_ms' => 15000,
             ],
             'capabilities' => [
-                'swarm_enabled' => $capService->isSwarmEnabledViaRuntime($this->pdo, $capService->resolveCoreVersion()),
-                'toolset_active' => isset($extra['toolset']) ? (string)$extra['toolset'] : 'core',
+                'core_version' => $coreVersion,
+                'capabilities_hash' => $capabilitiesHash,
+                'swarm_enabled' => $swarmEnabled,
+                'toolset_active' => $toolsetActive,
             ],
             'active_work' => [
                 'active_leases_count' => $activeLeases,
