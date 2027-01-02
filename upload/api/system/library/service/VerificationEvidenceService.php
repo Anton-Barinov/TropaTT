@@ -94,6 +94,9 @@ final class VerificationEvidenceService
         if ($latest === null) {
             $missing[] = 'verification_evidence';
         } else {
+            if (trim((string)($latest['summary'] ?? '')) === '') {
+                $missing[] = 'evidence_summary';
+            }
             if (!empty($policy['require_commit_sha']) && trim((string)($latest['commit_sha'] ?? '')) === '') {
                 $missing[] = 'commit_sha';
             }

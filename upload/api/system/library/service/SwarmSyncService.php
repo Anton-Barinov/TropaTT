@@ -59,24 +59,29 @@ final class SwarmSyncService
         $wmStmt->execute(['org' => $organizationId, 'run' => $runId]);
         $wm = $wmStmt->fetch(PDO::FETCH_ASSOC);
         $stateVersion = is_array($wm) ? (int)$wm['state_version'] : 1;
-        $etag = '"' . $stateVersion . '"';
+        $etag = '"' . $stateVersion . ':' . $afterEventId . ':' . $limit . '"';
 
         if ($ifNoneMatch !== null && trim($ifNoneMatch) !== '') {
             $normalized = trim($ifNoneMatch);
-            if ($normalized === $etag || $normalized === 'W/' . $etag || trim($normalized, '"') === (string)$stateVersion) {
+            if ($normalized === $etag || $normalized === 'W/' . $etag || ($afterEventId === 0 && trim($normalized, '"') === (string)$stateVersion)) {
                 return ['not_modified' => true, 'state_version' => $stateVersion, 'etag' => $etag];
             }
         }
 
+        $fetchLimit = $limit + 1;
         $eventsStmt = $this->pdo->prepare(
             'SELECT id, event_id, operation_id, event_kind, stage, owner_user_id, agent_id, task_public_id, lease_run_id, lease_generation, body, created_at
              FROM agent_swarm_events
              WHERE organization_id = :org AND swarm_run_id = :run AND id > :after_id
              ORDER BY id ASC
-             LIMIT ' . $limit
+             LIMIT ' . $fetchLimit
         );
         $eventsStmt->execute(['org' => $organizationId, 'run' => $runId, 'after_id' => $afterEventId]);
         $events = $eventsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $hasMore = count($events) > $limit;
+        if ($hasMore) {
+            $events = array_slice($events, 0, $limit);
+        }
 
         $claimsStmt = $this->pdo->prepare(
             'SELECT repo_scope, normalized_path, task_public_id, agent_id, lease_generation, created_at
@@ -100,7 +105,8 @@ final class SwarmSyncService
         $nextCursor = $events !== [] ? (int)end($events)['id'] : $afterEventId;
         $status = (string)($run['status'] ?? 'active');
         $terminal = in_array($status, ['completed', 'cancelled'], true);
-        $pollAfterMs = $terminal ? null : ($status === 'paused' ? 30000 : ($events !== [] ? 2000 : 10000));
+        $stopPolling = $terminal && !$hasMore;
+        $pollAfterMs = $stopPolling ? null : ($hasMore ? 0 : ($status === 'paused' ? 30000 : ($events !== [] ? 2000 : 10000)));
 
         return [
             'not_modified' => false,
@@ -110,8 +116,9 @@ final class SwarmSyncService
                 'run' => $run,
                 'state_version' => $stateVersion,
                 'next_cursor' => $nextCursor,
+                'has_more' => $hasMore,
                 'poll_after_ms' => $pollAfterMs,
-                'stop_polling' => $terminal,
+                'stop_polling' => $stopPolling,
                 'events' => $events,
                 'path_claims' => $claims,
                 'tasks' => $tasks,

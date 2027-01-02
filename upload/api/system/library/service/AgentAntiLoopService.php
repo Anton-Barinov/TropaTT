@@ -67,6 +67,7 @@ final class AgentAntiLoopService
                 'UPDATE tasks
                  SET agent_bounce_count = 0,
                      agent_reassignment_count = 0,
+                     reassignment_count = 0,
                      agent_consecutive_failures = 0,
                      agent_last_failure_hash = NULL,
                      needs_human_triage = 0,
@@ -76,7 +77,22 @@ final class AgentAntiLoopService
             $stmt->execute(['id' => $taskId, 'org' => $organizationId]);
             return $stmt->rowCount() > 0;
         } catch (Throwable) {
-            return false;
+            try {
+                $stmt = $this->pdo->prepare(
+                    'UPDATE tasks
+                     SET agent_bounce_count = 0,
+                         agent_reassignment_count = 0,
+                         agent_consecutive_failures = 0,
+                         agent_last_failure_hash = NULL,
+                         needs_human_triage = 0,
+                         triage_reason = NULL
+                     WHERE id = :id AND organization_id = :org'
+                );
+                $stmt->execute(['id' => $taskId, 'org' => $organizationId]);
+                return $stmt->rowCount() > 0;
+            } catch (Throwable) {
+                return false;
+            }
         }
     }
 

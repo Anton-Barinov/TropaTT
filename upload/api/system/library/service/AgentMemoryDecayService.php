@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\System\Library\Service;
 
+use Api\System\Library\Support\AppLog;
 use PDO;
 use Throwable;
 
@@ -37,16 +38,27 @@ final class AgentMemoryDecayService
 
         try {
             if ($driver === 'mysql') {
-                $stmt = $this->pdo->prepare(
-                    "DELETE e FROM agent_swarm_events e
+                // MySQL/MariaDB disallow LIMIT in multi-table DELETE ... JOIN (error 1064).
+                // Select bounded IDs first, then delete by primary key.
+                $sel = $this->pdo->prepare(
+                    "SELECT e.id
+                     FROM agent_swarm_events e
                      JOIN agent_swarm_runs r ON r.organization_id = e.organization_id AND r.swarm_run_id = e.swarm_run_id
                      WHERE r.status IN ('completed', 'cancelled') AND e.created_at < :cutoff
+                     ORDER BY e.id ASC
                      LIMIT " . $limit
                 );
-                $stmt->execute(['cutoff' => $eventCutoff]);
-                $stats['pruned_events'] = $stmt->rowCount();
+                $sel->execute(['cutoff' => $eventCutoff]);
+                $ids = array_map('intval', $sel->fetchAll(PDO::FETCH_COLUMN) ?: []);
+                if ($ids !== []) {
+                    $ph = implode(',', array_fill(0, count($ids), '?'));
+                    $del = $this->pdo->prepare("DELETE FROM agent_swarm_events WHERE id IN ({$ph})");
+                    $del->execute($ids);
+                    $stats['pruned_events'] = $del->rowCount();
+                }
             }
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            AppLog::error('[AgentMemoryDecay] prune events failed: ' . $e->getMessage());
         }
 
         return $stats;

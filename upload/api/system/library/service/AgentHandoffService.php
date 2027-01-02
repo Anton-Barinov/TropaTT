@@ -83,28 +83,39 @@ final class AgentHandoffService
                 'created' => $now,
             ]);
 
-            // Fail closed if another user holds an active unexpired lease on this task.
+            // Fail closed if another user or another active agent/run/generation holds the lease.
             $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
             $leaseCheck = $this->pdo->prepare(
-                "SELECT owner_user_id FROM agent_leases
+                "SELECT owner_user_id, agent_id, run_id, generation FROM agent_leases
                  WHERE organization_id = :org AND resource_key = :res AND expires_at > {$nowExpr}
                  LIMIT 1"
             );
             $leaseCheck->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId]);
-            $leaseOwner = $leaseCheck->fetchColumn();
-            if ($leaseOwner !== false && (int)$leaseOwner !== $actorId) {
-                if ($ownTx && $this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
+            $activeLease = $leaseCheck->fetch(PDO::FETCH_ASSOC);
+            if (is_array($activeLease)) {
+                $leaseOwner = (int)($activeLease['owner_user_id'] ?? 0);
+                $leaseAgent = (string)($activeLease['agent_id'] ?? '');
+                $leaseRun = (string)($activeLease['run_id'] ?? '');
+                $leaseGen = (int)($activeLease['generation'] ?? 0);
+                $expectedRun = isset($input['from_run_id']) && is_string($input['from_run_id']) ? trim($input['from_run_id']) : '';
+                $expectedGen = isset($input['from_generation']) ? (int)$input['from_generation'] : 0;
+                if ($leaseOwner !== $actorId
+                    || ($leaseAgent !== '' && $leaseAgent !== $fromAgent)
+                    || ($expectedRun !== '' && $leaseRun !== $expectedRun)
+                    || ($expectedGen > 0 && $leaseGen !== $expectedGen)) {
+                    if ($ownTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    return ['error' => 'LEASE_OWNERSHIP_LOST'];
                 }
-                return ['error' => 'LEASE_OWNERSHIP_LOST'];
             }
 
-            // Release caller's active lease and path claims atomically.
-            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res AND owner_user_id = :actor')
-                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId, 'actor' => $actorId]);
-            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor')
-                ->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId]);
+            // Release caller's matching lease and path claims atomically.
+            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res AND owner_user_id = :actor AND (agent_id = :agent OR agent_id = \'\')')
+                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId, 'actor' => $actorId, 'agent' => $fromAgent]);
+            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor AND agent_id = :agent')
+                ->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId, 'agent' => $fromAgent]);
 
             // Move task status to `review` if that status exists in the organization/global scope.
             $reviewStmt = $this->pdo->prepare("SELECT code FROM statuses WHERE code = 'review' AND (organization_id = :org OR organization_id IS NULL) LIMIT 1");

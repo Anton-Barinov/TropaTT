@@ -179,7 +179,7 @@ final class AgentSwarmCoordinationService
 
     public function completeRun(int $organizationId, int $actorId, string $runId, ?string $summary = null): array
     {
-        return $this->transitionRun($organizationId, $actorId, $runId, 'completed', ['active', 'paused'], $summary, false);
+        return $this->transitionRun($organizationId, $actorId, $runId, 'completed', ['active', 'paused'], $summary, true);
     }
 
     public function cancelRun(int $organizationId, int $actorId, string $runId, ?string $summary = null): array
