@@ -452,7 +452,18 @@ final class AgentSwarmCoordinationService
     /** Append run-visible coordination event, fenced by the participant's task lease. */
     public function appendEvent(int $organizationId, int $actorId, array $input, array $lease): array
     {
-        $this->assertInputKeys($input, ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body']);
+        $this->assertInputKeys($input, ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body', 'usage']);
+        $usage = null;
+        if (array_key_exists('usage', $input) && $input['usage'] !== null) {
+            if (!is_array($input['usage']) || array_is_list($input['usage'])) {
+                throw new RuntimeException('SWARM_INVALID_EVENT');
+            }
+            $usage = [
+                'tokens_in' => max(0, (int)($input['usage']['tokens_in'] ?? 0)),
+                'tokens_out' => max(0, (int)($input['usage']['tokens_out'] ?? 0)),
+                'cost_usd' => max(0.0, (float)($input['usage']['cost_usd'] ?? 0.0)),
+            ];
+        }
         foreach (['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body'] as $key) {
             if (!isset($input[$key]) || !is_string($input[$key])) {
                 throw new RuntimeException('SWARM_INVALID_EVENT');
@@ -496,8 +507,22 @@ final class AgentSwarmCoordinationService
             $id = (int)$this->pdo->lastInsertId();
             $row = $this->one('SELECT * FROM agent_swarm_events WHERE id=:id', ['id' => $id]);
             $this->touchWatermark($organizationId, $runId, $id);
+            $finops = null;
+            if ($usage !== null) {
+                $finops = (new AgentFinopsService($this->pdo))->recordUsage(
+                    $organizationId,
+                    $runId,
+                    $usage['tokens_in'],
+                    $usage['tokens_out'],
+                    $usage['cost_usd']
+                );
+            }
             $this->pdo->commit();
-            return ['event' => $this->publicEvent($row ?? []), 'replayed' => false];
+            $out = ['event' => $this->publicEvent($row ?? []), 'replayed' => false];
+            if ($finops !== null) {
+                $out['finops'] = $finops;
+            }
+            return $out;
         } catch (Throwable $e) {
             $this->rollback();
             throw $e;

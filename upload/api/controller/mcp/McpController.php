@@ -4846,6 +4846,15 @@ $tools[] = $this->tool(
                 'event_kind' => ['type' => 'string', 'enum' => ['intent', 'result', 'checkpoint', 'blocker', 'message', 'decision', 'question', 'conflict', 'qa_result', 'lease_expired']],
                 'stage' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,31}$'],
                 'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 16000],
+                'usage' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'tokens_in' => ['type' => 'integer', 'minimum' => 0],
+                        'tokens_out' => ['type' => 'integer', 'minimum' => 0],
+                        'cost_usd' => ['type' => 'number', 'minimum' => 0],
+                    ],
+                    'additionalProperties' => false,
+                ],
                 'after_id' => ['type' => 'integer', 'minimum' => 0],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
                 'lease_context' => [
@@ -10004,7 +10013,7 @@ $tools[] = $this->tool(
             'get_run' => ['swarm_run_id'],
             'claim_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'base_sha', 'paths'],
             'release_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'paths'],
-            'append_event' => ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body'],
+            'append_event' => ['swarm_run_id', 'event_id', 'task_public_id', 'agent_id', 'operation_id', 'event_kind', 'stage', 'body', 'usage'],
             'list_events' => ['swarm_run_id', 'after_id', 'limit'],
             'complete_run', 'cancel_run', 'pause_run' => ['swarm_run_id', 'summary'],
             'resume_run' => ['swarm_run_id'],
