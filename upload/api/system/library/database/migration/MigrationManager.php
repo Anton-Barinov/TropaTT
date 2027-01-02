@@ -177,6 +177,7 @@ final class MigrationManager
             new AgentErgonomicsMigration(),
             new AgentPlatformHardeningMigration(),
             new SwarmFinalPolishMigration(),
+            new SwarmPerformanceIndexesMigration(),
         ];
     }
 

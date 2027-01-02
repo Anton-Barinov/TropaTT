@@ -519,8 +519,10 @@ try {
 }
 
 // Bounded hourly compaction of stale swarm heartbeat events (> 24h old),
-// keeping the latest heartbeat per (organization_id, swarm_run_id, agent_id).
+// expired agent_leases (> 24h past expiry), and old ok mcp_action_ledger rows.
 $swarmEventsCompacted = 0;
+$agentLeasesPruned = 0;
+$mcpLedgerPruned = 0;
 if (!$cronHasBudget(2.0)) {
     $cronSkippedBudget[] = 'swarm_event_compact';
 } else {
@@ -559,6 +561,17 @@ if (!$cronHasBudget(2.0)) {
                     $delStmt->execute($staleIds);
                     $swarmEventsCompacted = $delStmt->rowCount();
                 }
+                // Prune expired agent_leases older than 24h (bounded LIMIT 200).
+                $leasePrune = $pdo->prepare('DELETE FROM agent_leases WHERE expires_at > 0 AND expires_at < :cutoff LIMIT 200');
+                $leasePrune->execute(['cutoff' => $compactNow - 86400]);
+                $agentLeasesPruned = $leasePrune->rowCount();
+
+                // Prune old non-error mcp_action_ledger rows (security/error rows retained longer).
+                $ledgerDays = max(7, min(365, (int)(getenv('CRM_MCP_LEDGER_RETENTION_DAYS') ?: 30)));
+                $ledgerCutoff = gmdate('Y-m-d H:i:s', $compactNow - ($ledgerDays * 86400));
+                $ledgerPrune = $pdo->prepare("DELETE FROM mcp_action_ledger WHERE status = 'ok' AND created_at < :cutoff LIMIT 200");
+                $ledgerPrune->execute(['cutoff' => $ledgerCutoff]);
+                $mcpLedgerPruned = $ledgerPrune->rowCount();
             }
             $stampNow = gmdate('Y-m-d H:i:s', $compactNow);
             $stampVal = json_encode(['ts' => $stampNow, 'ts_utc' => $compactNow], JSON_UNESCAPED_SLASHES);
@@ -597,6 +610,8 @@ $response = [
     'upcoming_calendar_reminders' => $upcomingCreated,
     'runtime_gc_pruned' => $runtimeGcPruned,
     'swarm_events_compacted' => $swarmEventsCompacted,
+    'agent_leases_pruned' => $agentLeasesPruned,
+    'mcp_ledger_pruned' => $mcpLedgerPruned,
     'skipped_budget' => $cronSkippedBudget,
     'elapsed_ms' => (int)round((microtime(true) - $cronStartedAt) * 1000),
     'generated_at' => gmdate('c'),
