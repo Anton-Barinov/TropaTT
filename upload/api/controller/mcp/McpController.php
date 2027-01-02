@@ -4992,6 +4992,71 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_agent_roster',
+            'Lightweight registry and heartbeat tracker for swarm workers in the current organization.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['heartbeat', 'list']],
+                'agent_id' => ['type' => 'string', 'maxLength' => 96],
+                'model' => ['type' => ['string', 'null'], 'maxLength' => 96],
+                'capabilities' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'string', 'maxLength' => 64]],
+                'max_parallel_tasks' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
+            'crm_agent_snapshot',
+            'Persist a bounded rolling state snapshot on a task with optimistic row_version checking.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['update']],
+                'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
+                'snapshot' => ['type' => 'object'],
+                'checkpoint_comment_id' => ['type' => 'integer', 'minimum' => 0],
+                'expected_row_version' => ['type' => ['integer', 'null'], 'minimum' => 1],
+            ],
+            ['action', 'task_public_id', 'snapshot']
+        );
+
+        $tools[] = $this->tool(
+            'crm_agent_blackboard',
+            'Scoped shared blackboard memory for swarm runs (mandatory TTL) and organization projects.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['put', 'list']],
+                'visibility' => ['type' => 'string', 'enum' => ['swarm_run', 'project']],
+                'target_id' => ['type' => 'string', 'maxLength' => 64],
+                'scope' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'key' => ['type' => ['string', 'null'], 'maxLength' => 190],
+                'value' => ['type' => ['string', 'number', 'boolean', 'object', 'array', 'null']],
+                'ttl_seconds' => ['type' => ['integer', 'null'], 'minimum' => 60, 'maximum' => 2592000],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            ],
+            ['action', 'visibility', 'target_id']
+        );
+
+        $tools[] = $this->tool(
+            'crm_agent_decision',
+            'Structured arbitration and decision cards for swarm coordination conflicts.',
+            [
+                'action' => ['type' => 'string', 'enum' => ['create', 'list', 'resolve']],
+                'decision_public_id' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'swarm_run_id' => ['type' => ['string', 'null'], 'pattern' => '^[a-f0-9]{32}$'],
+                'project_public_id' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'agent_id' => ['type' => ['string', 'null'], 'maxLength' => 96],
+                'title' => ['type' => ['string', 'null'], 'maxLength' => 200],
+                'context' => ['type' => ['string', 'null'], 'maxLength' => 8000],
+                'options' => ['type' => 'array', 'maxItems' => 10, 'items' => ['type' => 'object']],
+                'recommended_option_key' => ['type' => ['string', 'null'], 'maxLength' => 32],
+                'blocking_task_ids' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 64]],
+                'chosen_option_key' => ['type' => ['string', 'null'], 'maxLength' => 32],
+                'note' => ['type' => ['string', 'null'], 'maxLength' => 4000],
+                'status' => ['type' => ['string', 'null'], 'enum' => ['open', 'resolved', null]],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            ],
+            ['action']
+        );
+
+        $tools[] = $this->tool(
             'crm_agent_bundle',
             'Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" | "compact".',
             [
@@ -7008,6 +7073,10 @@ $tools[] = $this->tool(
             'crm_agent_swarm' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSwarm($arguments))),
             'crm_agent_queue' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentQueue($arguments))),
             'crm_agent_handoff' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentHandoff($arguments))),
+            'crm_agent_roster' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentRoster($arguments))),
+            'crm_agent_snapshot' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSnapshot($arguments))),
+            'crm_agent_blackboard' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentBlackboard($arguments))),
+            'crm_agent_decision' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentDecision($arguments))),
             'crm_agent_whoami' => $this->toolResult($this->crmAgentWhoami()),
             'crm_context_pack' => $this->withPermissionAny(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
             'crm_discover_tools' => $this->toolResult($this->crmDiscoverTools($arguments)),
@@ -10263,6 +10332,70 @@ $tools[] = $this->tool(
             return $handler->handleHandoff($organizationId, $actorId, $arguments);
         } catch (\Throwable) {
             return ['error' => 'HANDOFF_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmAgentRoster(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'ROSTER_ACCESS_DENIED'];
+        }
+        try {
+            return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handleRoster($organizationId, $actorId, $arguments);
+        } catch (\Throwable) {
+            return ['error' => 'ROSTER_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmAgentSnapshot(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'SNAPSHOT_ACCESS_DENIED'];
+        }
+        try {
+            return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handleSnapshot($organizationId, $actorId, $arguments);
+        } catch (\Throwable) {
+            return ['error' => 'SNAPSHOT_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmAgentBlackboard(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'BLACKBOARD_ACCESS_DENIED'];
+        }
+        try {
+            return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handleBlackboard($organizationId, $actorId, $arguments);
+        } catch (\Throwable) {
+            return ['error' => 'BLACKBOARD_STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function crmAgentDecision(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || $actorId < 1 || $organizationId < 1) {
+            return ['error' => 'DECISION_ACCESS_DENIED'];
+        }
+        try {
+            return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handleDecision($organizationId, $actorId, $arguments);
+        } catch (\Throwable) {
+            return ['error' => 'DECISION_STORAGE_UNAVAILABLE'];
         }
     }
 
