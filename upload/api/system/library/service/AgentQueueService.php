@@ -231,11 +231,37 @@ final class AgentQueueService
 
             $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res')
                 ->execute(['org' => $organizationId, 'res' => $resourceKey]);
-            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task')
-                ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+            $delClaims = $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor');
+            $delClaims->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId]);
+
+            // Bump swarm_watermarks for every run containing this task so conditional ETags invalidate (A09).
+            if ($delClaims->rowCount() > 0 || $requeue) {
+                try {
+                    $rStmt = $this->pdo->prepare('SELECT DISTINCT swarm_run_id FROM agent_swarm_participants WHERE organization_id = :org AND task_public_id = :task');
+                    $rStmt->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+                    $nowExpr = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+                    foreach (($rStmt->fetchAll(PDO::FETCH_COLUMN) ?: []) as $srunId) {
+                        if ($driver === 'sqlite') {
+                            $this->pdo->prepare(
+                                "INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                                 VALUES (:org, :run, 0, 1, {$nowExpr})
+                                 ON CONFLICT(organization_id, swarm_run_id) DO UPDATE SET state_version = state_version + 1, updated_at = {$nowExpr}"
+                            )->execute(['org' => $organizationId, 'run' => (string)$srunId]);
+                        } else {
+                            $this->pdo->prepare(
+                                "INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                                 VALUES (:org, :run, 0, 1, {$nowExpr})
+                                 ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = {$nowExpr}"
+                            )->execute(['org' => $organizationId, 'run' => (string)$srunId]);
+                        }
+                    }
+                } catch (Throwable) {
+                }
+            }
 
             if ($requeue) {
-                $this->pdo->prepare('UPDATE tasks SET assignee_user_id = NULL WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL')
+                $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+                $this->pdo->prepare("UPDATE tasks SET assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL")
                     ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
             }
 

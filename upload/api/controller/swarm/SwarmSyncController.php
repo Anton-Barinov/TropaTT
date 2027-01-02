@@ -53,14 +53,22 @@ final class SwarmSyncController extends BaseController
             $service = new SwarmSyncService($pdo);
             $result = $service->sync($organizationId, $actorId, $runId, $afterEventId, $ifNoneMatch, $limit);
             if (!empty($result['not_modified'])) {
-                return JsonResponse::notModified([
+                $headers = [
                     'ETag' => (string)$result['etag'],
                     'Cache-Control' => 'no-cache, must-revalidate',
-                ]);
+                ];
+                if (isset($result['poll_after_ms']) && is_int($result['poll_after_ms'])) {
+                    $headers['X-Poll-After-Ms'] = (string)$result['poll_after_ms'];
+                }
+                return JsonResponse::notModified($headers);
             }
-            return $this->success('SWARM_SYNC', $this->t('swarm/messages.sync_ok'), $result['payload'] ?? [])
+            $resp = $this->success('SWARM_SYNC', $this->t('swarm/messages.sync_ok'), $result['payload'] ?? [])
                 ->withHeader('ETag', (string)$result['etag'])
                 ->withHeader('Cache-Control', 'no-cache, must-revalidate');
+            if (isset($result['payload']['poll_after_ms']) && is_int($result['payload']['poll_after_ms'])) {
+                $resp = $resp->withHeader('X-Poll-After-Ms', (string)$result['payload']['poll_after_ms']);
+            }
+            return $resp;
         } catch (RuntimeException $e) {
             $code = $e->getMessage();
             if ($code === 'SWARM_RUN_NOT_FOUND') {

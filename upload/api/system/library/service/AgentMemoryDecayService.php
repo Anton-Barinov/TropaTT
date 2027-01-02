@@ -41,7 +41,7 @@ final class AgentMemoryDecayService
                 // MySQL/MariaDB disallow LIMIT in multi-table DELETE ... JOIN (error 1064).
                 // Select bounded IDs first, then delete by primary key.
                 $sel = $this->pdo->prepare(
-                    "SELECT e.id
+                    "SELECT e.id, e.organization_id, e.swarm_run_id
                      FROM agent_swarm_events e
                      JOIN agent_swarm_runs r ON r.organization_id = e.organization_id AND r.swarm_run_id = e.swarm_run_id
                      WHERE r.status IN ('completed', 'cancelled') AND e.created_at < :cutoff
@@ -49,12 +49,28 @@ final class AgentMemoryDecayService
                      LIMIT " . $limit
                 );
                 $sel->execute(['cutoff' => $eventCutoff]);
-                $ids = array_map('intval', $sel->fetchAll(PDO::FETCH_COLUMN) ?: []);
+                $rows = $sel->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $ids = array_map(static fn(array $r): int => (int)($r['id'] ?? 0), $rows);
                 if ($ids !== []) {
                     $ph = implode(',', array_fill(0, count($ids), '?'));
                     $del = $this->pdo->prepare("DELETE FROM agent_swarm_events WHERE id IN ({$ph})");
                     $del->execute($ids);
                     $stats['pruned_events'] = $del->rowCount();
+                    // Invalidate ETags for affected runs after pruning history (A09).
+                    $affected = [];
+                    foreach ($rows as $r) {
+                        $affected[(int)$r['organization_id'] . '|' . (string)$r['swarm_run_id']] = [(int)$r['organization_id'], (string)$r['swarm_run_id']];
+                    }
+                    foreach ($affected as [$aOrg, $aRun]) {
+                        try {
+                            $this->pdo->prepare(
+                                'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                                 VALUES (:org, :run, 0, 1, UTC_TIMESTAMP())
+                                 ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = UTC_TIMESTAMP()'
+                            )->execute(['org' => $aOrg, 'run' => $aRun]);
+                        } catch (Throwable) {
+                        }
+                    }
                 }
             }
         } catch (Throwable $e) {
