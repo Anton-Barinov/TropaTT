@@ -83,18 +83,36 @@ final class AgentHandoffService
                 'created' => $now,
             ]);
 
-            // Release active lease and path claims atomically.
-            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res')
-                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId]);
-            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task')
-                ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
+            // Fail closed if another user holds an active unexpired lease on this task.
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+            $leaseCheck = $this->pdo->prepare(
+                "SELECT owner_user_id FROM agent_leases
+                 WHERE organization_id = :org AND resource_key = :res AND expires_at > {$nowExpr}
+                 LIMIT 1"
+            );
+            $leaseCheck->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId]);
+            $leaseOwner = $leaseCheck->fetchColumn();
+            if ($leaseOwner !== false && (int)$leaseOwner !== $actorId) {
+                if ($ownTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return ['error' => 'LEASE_OWNERSHIP_LOST'];
+            }
+
+            // Release caller's active lease and path claims atomically.
+            $this->pdo->prepare('UPDATE agent_leases SET expires_at = 0, heartbeat_at = 0 WHERE organization_id = :org AND resource_key = :res AND owner_user_id = :actor')
+                ->execute(['org' => $organizationId, 'res' => 'task:' . $taskPublicId, 'actor' => $actorId]);
+            $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task AND owner_user_id = :actor')
+                ->execute(['org' => $organizationId, 'task' => $taskPublicId, 'actor' => $actorId]);
 
             // Move task status to `review` if that status exists in the organization/global scope.
             $reviewStmt = $this->pdo->prepare("SELECT code FROM statuses WHERE code = 'review' AND (organization_id = :org OR organization_id IS NULL) LIMIT 1");
             $reviewStmt->execute(['org' => $organizationId]);
             $reviewCode = $reviewStmt->fetchColumn();
             if ($reviewCode !== false) {
-                $this->pdo->prepare('UPDATE tasks SET status_code = :scode, assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1 WHERE id = :tid AND organization_id = :org')
+                $nowSql = $driver === 'sqlite' ? 'CURRENT_TIMESTAMP' : 'UTC_TIMESTAMP()';
+                $this->pdo->prepare("UPDATE tasks SET status_code = :scode, assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1, updated_at = {$nowSql} WHERE id = :tid AND organization_id = :org")
                     ->execute(['scode' => (string)$reviewCode, 'tid' => (int)$taskId, 'org' => $organizationId]);
             }
 
@@ -132,6 +150,9 @@ final class AgentHandoffService
     /** @return list<array<string,mixed>> */
     public function listForTask(int $organizationId, string $taskPublicId, int $limit = 20): array
     {
+        if ($organizationId < 1 || !preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $taskPublicId)) {
+            return [];
+        }
         $limit = max(1, min(100, $limit));
         try {
             $stmt = $this->pdo->prepare(
