@@ -6465,6 +6465,9 @@ $tools[] = $this->tool(
             $arguments = $concurrency['arguments'];
             $this->activeMcpArguments = $arguments;
         }
+        if ($dryRun && in_array($name, ['crm_update_task', 'crm_delete_task'], true)) {
+            $arguments['dry_run'] = true;
+        }
 
         // Destructive actions: dry-run preview or a single-use human approval
         // bound to actor + workspace + tool + canonical arguments hash + TTL.
