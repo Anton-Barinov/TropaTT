@@ -16,6 +16,7 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `POST /internal/migration/up` | MigrationController::up | settings.manage | — | a9ed623b7239419b4f67de31 |
 | `GET /internal/migration/dry-run` | MigrationController::dryRun | settings.manage | — | 0112376f27a38fc5382cbe72 |
 | `GET /internal/migration/rollback-check` | MigrationController::rollbackCheck | settings.manage | — | 3adac964b72cc6e13151617b |
+| `GET /api/v1/health` | HealthController::live | public | — | e5332b304054820486a2693a |
 | `GET /api/v1/health/status` | HealthController::status | self-service: any authenticated user | — | ee9de217a11274b2816bfb8f |
 | `GET /api/v1/health/deep` | HealthController::deep | root-only: checks is_root in controller (DB, cache, AI diagnostics) | — | 5a675059372590ddfe1ae732 |
 | `GET /api/v1/health/agent-config` | HealthController::agentConfig | settings.manage | — | 41f3c347e99958cc06079d25 |

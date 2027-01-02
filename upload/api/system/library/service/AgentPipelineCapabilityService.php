@@ -334,7 +334,7 @@ final class AgentPipelineCapabilityService
             'complete_run', 'cancel_run', 'pause_run', 'resume_run',
             'add_participant', 'remove_participant',
         ];
-        $readActions = ['get_run', 'list_events', 'stale_summary', 'check_paths'];
+        $readActions = ['get_run', 'list_events', 'stale_summary', 'check_paths', 'export_summary'];
         if (in_array($action, $mutatingActions, true) || in_array($action, $readActions, true)) {
             return ($capabilities['swarm_coordination_accepted'] ?? false) === true
                 ? null : 'SWARM_CAPABILITY_NOT_ACCEPTED';

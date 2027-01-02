@@ -177,6 +177,80 @@ final class AgentSwarmCoordinationService
         return ['run' => $run];
     }
 
+    /**
+     * Compact, redacted Markdown + JSON summary of a swarm run for task comments or PRs.
+     *
+     * @return array<string,mixed>
+     */
+    public function exportSummary(int $organizationId, int $actorId, string $runId): array
+    {
+        $data = $this->getRun($organizationId, $actorId, $runId);
+        $run = is_array($data['run'] ?? null) ? $data['run'] : [];
+        $participants = is_array($run['participants'] ?? null) ? $run['participants'] : [];
+
+        $claimsCount = 0;
+        try {
+            $cStmt = $this->pdo->prepare('SELECT COUNT(*) FROM agent_source_path_claims WHERE organization_id = :org AND swarm_run_id = :run');
+            $cStmt->execute(['org' => $organizationId, 'run' => $runId]);
+            $claimsCount = (int)$cStmt->fetchColumn();
+        } catch (Throwable) {
+        }
+
+        $keyEvents = [];
+        try {
+            $eStmt = $this->pdo->prepare(
+                "SELECT event_kind, stage, agent_id, task_public_id, body, created_at
+                 FROM agent_swarm_events
+                 WHERE organization_id = :org AND swarm_run_id = :run
+                   AND event_kind IN ('result', 'decision', 'qa_result', 'blocker', 'conflict')
+                 ORDER BY id DESC
+                 LIMIT 15"
+            );
+            $eStmt->execute(['org' => $organizationId, 'run' => $runId]);
+            $rows = array_reverse($eStmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
+            foreach ($rows as $row) {
+                $keyEvents[] = [
+                    'event_kind' => (string)($row['event_kind'] ?? ''),
+                    'stage' => (string)($row['stage'] ?? ''),
+                    'agent_id' => (string)($row['agent_id'] ?? ''),
+                    'task_public_id' => (string)($row['task_public_id'] ?? ''),
+                    'body' => SecretOutputRedactor::redactString(mb_substr((string)($row['body'] ?? ''), 0, 240)),
+                    'created_at' => (string)($row['created_at'] ?? ''),
+                ];
+            }
+        } catch (Throwable) {
+        }
+
+        $lines = [
+            '### Swarm Run Summary: `' . substr($runId, 0, 12) . '`',
+            '- **Status:** `' . (string)($run['status'] ?? '') . '`',
+            '- **Repo:** `' . (string)($run['repo_scope'] ?? '') . '`',
+            '- **Participants:** ' . count($participants) . ' · **Active claims:** ' . $claimsCount,
+        ];
+        if (!empty($run['trace_id'])) {
+            $lines[] = '- **Trace ID:** `' . (string)$run['trace_id'] . '`';
+        }
+        if (!empty($run['summary'])) {
+            $lines[] = '- **Summary:** ' . SecretOutputRedactor::redactString((string)$run['summary']);
+        }
+        if ($keyEvents !== []) {
+            $lines[] = '';
+            $lines[] = '#### Key events';
+            foreach ($keyEvents as $ev) {
+                $lines[] = '- `[' . $ev['event_kind'] . '/' . $ev['stage'] . ']` **' . $ev['agent_id'] . '**: ' . $ev['body'];
+            }
+        }
+
+        return [
+            'swarm_run_id' => $runId,
+            'status' => (string)($run['status'] ?? ''),
+            'participants_count' => count($participants),
+            'active_claims_count' => $claimsCount,
+            'key_events_count' => count($keyEvents),
+            'markdown' => implode("\n", $lines),
+        ];
+    }
+
     public function completeRun(int $organizationId, int $actorId, string $runId, ?string $summary = null): array
     {
         return $this->transitionRun($organizationId, $actorId, $runId, 'completed', ['active', 'paused'], $summary, true);
