@@ -11,6 +11,8 @@ use Api\System\Library\Service\AgentStateSnapshotService;
 use Api\System\Library\Service\SwarmAutonomyPolicyService;
 use Api\System\Library\Service\SwarmBlindReviewService;
 use Api\System\Library\Service\SwarmDecisionService;
+use Api\System\Library\Service\SwarmDuplicateIntentService;
+use Api\System\Library\Service\SwarmFactFreshnessService;
 use Api\System\Library\Service\SwarmFanInService;
 use Api\System\Library\Service\SwarmOperationPreviewService;
 use Api\System\Library\Service\SwarmOutcomeMetricsService;
@@ -202,6 +204,16 @@ final class SwarmHandler
             $expectedFp = isset($arguments['expected_fingerprint']) && is_string($arguments['expected_fingerprint']) ? $arguments['expected_fingerprint'] : null;
             $governed = array_key_exists('governed_mode', $arguments) ? (bool)$arguments['governed_mode'] : true;
             return (new SwarmOperationPreviewService())->preview($steps, $expectedFp, $governed);
+        }
+        if ($action === 'detect_duplicate_intents') {
+            $candidate = is_array($arguments['candidate'] ?? null) ? $arguments['candidate'] : [];
+            $existing = is_array($arguments['existing_items'] ?? null) ? $arguments['existing_items'] : [];
+            return (new SwarmDuplicateIntentService())->detect($candidate, $existing);
+        }
+        if ($action === 'check_fact_freshness') {
+            $refs = is_array($arguments['claim_refs'] ?? null) ? $arguments['claim_refs'] : [];
+            $sources = is_array($arguments['current_sources'] ?? null) ? $arguments['current_sources'] : [];
+            return (new SwarmFactFreshnessService())->check($refs, $sources);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }
