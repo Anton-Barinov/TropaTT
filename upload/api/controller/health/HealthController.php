@@ -11,6 +11,11 @@ use Throwable;
 
 final class HealthController extends BaseController
 {
+    public function live(): \Api\System\Library\Http\JsonResponse
+    {
+        return $this->success('HEALTH_OK', 'ok', ['ok' => true]);
+    }
+
     public function status(): \Api\System\Library\Http\JsonResponse
     {
         return $this->success('HEALTH_OK', $this->t('health/messages.status'), [

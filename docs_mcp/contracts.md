@@ -1144,20 +1144,21 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_admin/get_admin_system_widget` | all logs.view | — | — | 8b7c4879108f7cdd5c573071 |  |
 | `crm_agent_capabilities/status` | all task.manage | — | — | 62c1dc0bc9a30b47d2a1144a | Read-only status of server-accepted task, journal, parallel-write and release pipeline capabilities. Missing, invalid, or source-mismatched runtime evidence is reported as not verified. |
 | `crm_agent_capabilities/self_check` | all task.manage | — | — | 62c1dc0bc9a30b47d2a1144a |  |
-| `crm_agent_swarm/create_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b | Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event. |
-| `crm_agent_swarm/get_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/claim_paths` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/release_paths` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/append_event` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/list_events` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/complete_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/cancel_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/pause_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/resume_run` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/add_participant` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/remove_participant` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/stale_summary` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
-| `crm_agent_swarm/check_paths` | all task.manage | — | — | 1192e00f50cb86a33d8db50b |  |
+| `crm_agent_swarm/create_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 | Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event. |
+| `crm_agent_swarm/get_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/claim_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/release_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/append_event` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/list_events` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/complete_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/cancel_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/pause_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/resume_run` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/add_participant` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/remove_participant` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/stale_summary` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/check_paths` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
+| `crm_agent_swarm/export_summary` | all task.manage | — | — | 0c23e0d7fe5518d03a970360 |  |
 | `crm_agent_queue/claim_next` | all task.manage | — | — | 85c724f78cf450b4cf291591 | Dependency-aware pull queue for multi-agent swarms. Lets workers atomically claim the next unblocked task (FOR UPDATE SKIP LOCKED on MySQL 8+ / MariaDB 10.6+ with optimistic fallback), peek available tasks, or release and requeue a claimed task. |
 | `crm_agent_queue/peek` | all task.manage | — | — | 85c724f78cf450b4cf291591 |  |
 | `crm_agent_queue/release_and_requeue` | all task.manage | — | — | 85c724f78cf450b4cf291591 |  |
@@ -1171,10 +1172,10 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_agent_bundle` | all task.manage | — | — | 04e1a319059479f3f628c170 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
 | `crm_agent_journal/append` | all task.manage | — | — | 64c4417189c1f2c86ecc680e | Fenced idempotent internal work journal in native task comments. Persist event_id before append. Get reconciles lost responses. Pipeline log entries do not send subscriber notifications or trigger comment automations. |
 | `crm_agent_journal/get` | all task.manage | — | — | 64c4417189c1f2c86ecc680e |  |
-| `crm_agent_lease/claim` | all task.manage | — | — | bb914233266430191262e31e | Atomic agent task leases and root-only global release resource leases. Generate a private 64-hex token before claim; retain it for lost-response reconciliation. Tokens are never returned. An expired run must use a new run id and token. |
-| `crm_agent_lease/renew` | all task.manage | — | — | bb914233266430191262e31e |  |
-| `crm_agent_lease/release` | all task.manage | — | — | bb914233266430191262e31e |  |
-| `crm_agent_lease/status` | all task.manage | — | — | bb914233266430191262e31e |  |
+| `crm_agent_lease/claim` | all task.manage | — | — | cbfb907bde332f6cfb842777 | Atomic agent task leases and root-only global release resource leases. Generate a private 64-hex token before claim; retain it for lost-response reconciliation. Tokens are never returned. An expired run must use a new run id and token. Pass claim_if_unassigned: true when claiming an unassigned task (requires task.manage). |
+| `crm_agent_lease/renew` | all task.manage | — | — | cbfb907bde332f6cfb842777 |  |
+| `crm_agent_lease/release` | all task.manage | — | — | cbfb907bde332f6cfb842777 |  |
+| `crm_agent_lease/status` | all task.manage | — | — | cbfb907bde332f6cfb842777 |  |
 | `crm_agent_memory/get` | self | — | — | 7c4d069516d9b56b230ef99b | Persistent governed memory store for AI agents across sessions, isolated to the authenticated user and active workspace. Supports get, set, list, delete, search (across the caller's own keys/values/entity links), and export_graph actions. Values are limited to 1 MiB; keys to 190 characters. set accepts optional ttl_seconds (1-2592000, max 30 days); expired entries are hidden and lazily purged. |
 | `crm_agent_memory/set` | self | — | — | 7c4d069516d9b56b230ef99b |  |
 | `crm_agent_memory/list` | self | — | — | 7c4d069516d9b56b230ef99b |  |

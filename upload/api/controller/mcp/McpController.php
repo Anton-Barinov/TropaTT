@@ -4816,7 +4816,7 @@ $tools[] = $this->tool(
             'crm_agent_swarm',
             'Fenced coordination for a multi-agent source run: register workers, claim disjoint paths isolated by repo_scope, exchange idempotent run events, and manage run lifecycle. Workspace and actor identity come only from authenticated request context. lease_context is required for create_run, claim_paths, release_paths, and append_event.',
             [
-                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant', 'stale_summary', 'check_paths']],
+                'action' => ['type' => 'string', 'enum' => ['create_run', 'get_run', 'claim_paths', 'release_paths', 'append_event', 'list_events', 'complete_run', 'cancel_run', 'pause_run', 'resume_run', 'add_participant', 'remove_participant', 'stale_summary', 'check_paths', 'export_summary']],
                 'run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'swarm_run_id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$'],
                 'parent_task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
@@ -5078,7 +5078,7 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_lease',
-            'Atomic agent task leases and root-only global release resource leases. Generate a private 64-hex token before claim; retain it for lost-response reconciliation. Tokens are never returned. An expired run must use a new run id and token.',
+            'Atomic agent task leases and root-only global release resource leases. Generate a private 64-hex token before claim; retain it for lost-response reconciliation. Tokens are never returned. An expired run must use a new run id and token. Pass claim_if_unassigned: true when claiming an unassigned task (requires task.manage).',
             [
                 'action' => ['type' => 'string', 'enum' => ['claim', 'renew', 'release', 'status']],
                 'resource' => ['type' => 'string', 'description' => 'task:tsk_PUBLIC_ID or release:RESOURCE_NAME (root only).'],
@@ -10039,12 +10039,16 @@ $tools[] = $this->tool(
             'add_participant' => ['swarm_run_id', 'task_public_id', 'agent_id', 'participant_user_public_id'],
             'remove_participant' => ['swarm_run_id', 'task_public_id'],
             'stale_summary' => ['limit'],
+            'export_summary' => ['swarm_run_id'],
         };
         $input = $this->pick($arguments, $inputKeys);
         try {
             $service = new \Api\System\Library\Service\AgentSwarmCoordinationService($this->pdo());
             if ($action === 'stale_summary') {
                 return $service->staleSummary($organizationId, (int)($input['limit'] ?? 20));
+            }
+            if ($action === 'export_summary') {
+                return $service->exportSummary($organizationId, $actorId, (string)($input['swarm_run_id'] ?? ''));
             }
             if ($action === 'check_paths') {
                 return $service->checkPaths(

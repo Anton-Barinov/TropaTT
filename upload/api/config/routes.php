@@ -19,6 +19,7 @@ return [
     ['methods' => ['GET'], 'pattern' => '/internal/migration/rollback-check', 'controller' => Api\Controller\Install\MigrationController::class, 'action' => 'rollbackCheck', 'auth' => true, 'required_permissions' => ['settings.manage']],
 
     // health
+    ['methods' => ['GET'], 'pattern' => '/api/v1/health', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'live', 'auth' => false, 'csrf' => false, 'authz_note' => 'intentional public liveness probe returning only {ok:true}'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/status', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'status', 'auth' => true, 'authz_note' => 'self-service: any authenticated user'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/deep', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'deep', 'auth' => true, 'authz_note' => 'root-only: checks is_root in controller (DB, cache, AI diagnostics)'],
     ['methods' => ['GET'], 'pattern' => '/api/v1/health/agent-config', 'controller' => Api\Controller\Health\HealthController::class, 'action' => 'agentConfig', 'auth' => true, 'required_permissions' => ['settings.manage'], 'authz_note' => 'admin/root-only configuration health report (no secrets)'],
