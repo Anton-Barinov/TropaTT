@@ -4916,6 +4916,42 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_context_pack',
+            'Pack task context (core card, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation and truncated_refs.',
+            [
+                'task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
+                'role' => ['type' => 'string', 'enum' => ['coder', 'reviewer', 'qa', 'coordinator']],
+                'max_tokens' => ['type' => 'integer', 'minimum' => 500, 'maximum' => 16000],
+                'include' => ['type' => 'array', 'maxItems' => 8, 'items' => ['type' => 'string', 'enum' => ['spec', 'subtasks', 'comments', 'lessons', 'swarm', 'dependencies', 'git', 'evidence']]],
+            ],
+            ['task_public_id']
+        );
+
+        $tools[] = $this->tool(
+            'crm_discover_tools',
+            'Progressive RBAC-filtered search across the full MCP tool catalog. Returns only tools the caller is authorized to execute.',
+            [
+                'query' => ['type' => 'string', 'maxLength' => 256],
+                'domain' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10],
+                'include_schema' => ['type' => 'boolean'],
+            ],
+            ['query']
+        );
+
+        $tools[] = $this->tool(
+            'crm_whats_changed',
+            'Lightweight digest of significant changes (task updates, human comments, resolved decisions) since an ISO timestamp.',
+            [
+                'since' => ['type' => 'string', 'maxLength' => 64],
+                'project_public_id' => ['type' => ['string', 'null'], 'maxLength' => 64],
+                'task_public_ids' => ['type' => 'array', 'maxItems' => 50, 'items' => ['type' => 'string', 'maxLength' => 64]],
+                'max_items' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            ],
+            ['since']
+        );
+
+        $tools[] = $this->tool(
             'crm_agent_handoff',
             'Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review.',
             [
@@ -6920,6 +6956,9 @@ $tools[] = $this->tool(
             'crm_agent_swarm' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSwarm($arguments))),
             'crm_agent_queue' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentQueue($arguments))),
             'crm_agent_handoff' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentHandoff($arguments))),
+            'crm_context_pack' => $this->withAnyPermission(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
+            'crm_discover_tools' => $this->toolResult($this->crmDiscoverTools($arguments)),
+            'crm_whats_changed' => $this->withAnyPermission(['task.manage', 'task.view', 'project.manage', 'project.view'], fn() => $this->toolResult($this->crmWhatsChanged($arguments))),
             'crm_batch' => $this->toolResult($this->crmBatch($arguments)),
             'crm_agent_bundle' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentBundle($arguments))),
             'crm_agent_lease' => $this->toolResult($this->crmAgentLease($arguments)),
@@ -10055,6 +10094,91 @@ $tools[] = $this->tool(
         } catch (\Throwable) {
             return ['error' => 'QUEUE_STORAGE_UNAVAILABLE'];
         }
+    }
+
+    private function crmContextPack(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $actorId = (int)($actor['id'] ?? 0);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if ($actorId < 1 || $organizationId < 1) {
+            return ['error' => 'CONTEXT_PACK_ACCESS_DENIED'];
+        }
+        $service = new \Api\System\Library\Service\AgentContextPackService($this->pdo());
+        return $service->pack(
+            $organizationId,
+            $actorId,
+            trim((string)($arguments['task_public_id'] ?? '')),
+            (string)($arguments['role'] ?? 'coder'),
+            (int)($arguments['max_tokens'] ?? \Api\System\Library\Service\AgentContextPackService::DEFAULT_TOKENS),
+            is_array($arguments['include'] ?? null) ? $arguments['include'] : null
+        );
+    }
+
+    private function crmDiscoverTools(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = is_array($auth['user'] ?? null) ? $auth['user'] : [];
+        $permRegistry = require dirname(__DIR__, 2) . '/config/mcp_permissions.php';
+        $toolsets = require dirname(__DIR__, 2) . '/config/mcp_toolsets.php';
+        $canCall = function (string $toolName) use ($permRegistry, $actor): bool {
+            $meta = $permRegistry[$toolName] ?? null;
+            if (!is_array($meta)) {
+                return false;
+            }
+            if (!empty($meta['root_only']) && empty($actor['is_root'])) {
+                return false;
+            }
+            $perms = (array)($meta['permissions'] ?? []);
+            if ($perms === [] || ($meta['mode'] ?? '') === 'self' || !empty($actor['is_root'])) {
+                return true;
+            }
+            if (($meta['mode'] ?? 'all') === 'any') {
+                foreach ($perms as $p) {
+                    if ($this->actorHasPermission($actor, (string)$p)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            foreach ($perms as $p) {
+                if (!$this->actorHasPermission($actor, (string)$p)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        $service = new \Api\System\Library\Service\McpToolDiscoveryService();
+        $tools = $service->discover(
+            $this->toolDefinitions(),
+            $permRegistry,
+            $canCall,
+            $toolsets,
+            (string)($arguments['query'] ?? ''),
+            isset($arguments['domain']) && is_string($arguments['domain']) ? $arguments['domain'] : null,
+            (int)($arguments['limit'] ?? 5),
+            !array_key_exists('include_schema', $arguments) || (bool)$arguments['include_schema']
+        );
+        return ['tools' => $tools, 'count' => count($tools)];
+    }
+
+    private function crmWhatsChanged(array $arguments): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $organizationId = (int)($actor['organization_id'] ?? 0);
+        if ($organizationId < 1) {
+            return ['error' => 'WHATS_CHANGED_ACCESS_DENIED'];
+        }
+        $service = new \Api\System\Library\Service\AgentWhatsChangedService($this->pdo());
+        return $service->digest(
+            $organizationId,
+            (string)($arguments['since'] ?? ''),
+            isset($arguments['project_public_id']) && is_string($arguments['project_public_id']) ? $arguments['project_public_id'] : null,
+            is_array($arguments['task_public_ids'] ?? null) ? $arguments['task_public_ids'] : null,
+            (int)($arguments['max_items'] ?? 30)
+        );
     }
 
     private function crmAgentHandoff(array $arguments): array

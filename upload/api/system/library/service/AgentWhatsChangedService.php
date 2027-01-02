@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\System\Library\Service;
+
+use PDO;
+use Throwable;
+
+/**
+ * Lightweight "what changed while I slept" digest for agents resuming work.
+ */
+final class AgentWhatsChangedService
+{
+    public function __construct(private readonly PDO $pdo) {}
+
+    /**
+     * @param list<string>|null $taskPublicIds
+     * @return array<string,mixed>
+     */
+    public function digest(
+        int $organizationId,
+        string $sinceIso,
+        ?string $projectPublicId = null,
+        ?array $taskPublicIds = null,
+        int $maxItems = 30
+    ): array {
+        $maxItems = max(1, min(100, $maxItems));
+        $sinceTs = strtotime($sinceIso);
+        $since = gmdate('Y-m-d H:i:s', $sinceTs !== false ? $sinceTs : (time() - 3600));
+        $summary = [
+            'task_updates' => 0,
+            'human_comments' => 0,
+            'decisions_resolved' => 0,
+            'spec_changes' => 0,
+        ];
+        $items = [];
+
+        // Task updates
+        try {
+            $params = ['org' => $organizationId, 'since' => $since];
+            $filterSql = '';
+            if ($projectPublicId !== null && trim($projectPublicId) !== '') {
+                $filterSql .= ' AND p.public_id = :proj';
+                $params['proj'] = trim($projectPublicId);
+            }
+            if ($taskPublicIds !== null && $taskPublicIds !== []) {
+                $clean = array_values(array_slice(array_filter($taskPublicIds, 'is_string'), 0, 50));
+                if ($clean !== []) {
+                    $ph = [];
+                    foreach ($clean as $i => $id) {
+                        $ph[] = ':tid_' . $i;
+                        $params['tid_' . $i] = $id;
+                    }
+                    $filterSql .= ' AND t.public_id IN (' . implode(',', $ph) . ')';
+                }
+            }
+            $stmt = $this->pdo->prepare(
+                "SELECT t.public_id, t.title, t.updated_at, s.code AS status
+                 FROM tasks t
+                 LEFT JOIN projects p ON p.id = t.project_id
+                 LEFT JOIN statuses s ON s.id = t.status_id
+                 WHERE t.organization_id = :org AND t.deleted_at IS NULL AND t.updated_at > :since{$filterSql}
+                 ORDER BY t.updated_at DESC
+                 LIMIT {$maxItems}"
+            );
+            $stmt->execute($params);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $summary['task_updates']++;
+                $items[] = [
+                    'ts' => (string)$row['updated_at'],
+                    'kind' => 'task_update',
+                    'entity_public_id' => (string)$row['public_id'],
+                    'excerpt' => (string)$row['title'] . ' (' . (string)($row['status'] ?? '') . ')',
+                ];
+            }
+        } catch (Throwable) {
+        }
+
+        // Resolved swarm decisions
+        try {
+            $dStmt = $this->pdo->prepare(
+                "SELECT public_id, title, chosen_option_key, resolved_at
+                 FROM swarm_decisions
+                 WHERE organization_id = :org AND status = 'resolved' AND resolved_at > :since
+                 ORDER BY resolved_at DESC
+                 LIMIT {$maxItems}"
+            );
+            $dStmt->execute(['org' => $organizationId, 'since' => $since]);
+            foreach ($dStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $summary['decisions_resolved']++;
+                $items[] = [
+                    'ts' => (string)$row['resolved_at'],
+                    'kind' => 'decision_resolved',
+                    'entity_public_id' => (string)$row['public_id'],
+                    'excerpt' => (string)$row['title'] . ' -> ' . (string)($row['chosen_option_key'] ?? ''),
+                ];
+            }
+        } catch (Throwable) {
+        }
+
+        // Human comments (non-empty)
+        try {
+            $cStmt = $this->pdo->prepare(
+                'SELECT t.public_id, c.body, c.created_at
+                 FROM task_comments c
+                 JOIN tasks t ON t.id = c.task_id
+                 WHERE t.organization_id = :org AND c.deleted_at IS NULL AND c.created_at > :since
+                 ORDER BY c.created_at DESC
+                 LIMIT ' . $maxItems
+            );
+            $cStmt->execute(['org' => $organizationId, 'since' => $since]);
+            foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $summary['human_comments']++;
+                $items[] = [
+                    'ts' => (string)$row['created_at'],
+                    'kind' => 'human_comment',
+                    'entity_public_id' => (string)$row['public_id'],
+                    'excerpt' => mb_substr((string)$row['body'], 0, 160),
+                ];
+            }
+        } catch (Throwable) {
+        }
+
+        usort($items, static fn(array $a, array $b): int => strcmp($b['ts'], $a['ts']));
+        $items = array_slice($items, 0, $maxItems);
+
+        return [
+            'server_now' => gmdate('c'),
+            'since' => gmdate('c', strtotime($since . ' UTC') ?: time()),
+            'summary' => $summary,
+            'items' => $items,
+        ];
+    }
+}

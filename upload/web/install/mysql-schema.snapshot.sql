@@ -2867,6 +2867,7 @@ CREATE TABLE IF NOT EXISTS `projects` (
   `public_id` varchar(64) DEFAULT NULL,
   `title` varchar(255) DEFAULT NULL,
   `description` text DEFAULT NULL,
+  `verification_policy_json` text DEFAULT NULL,
   `status_code` varchar(64) DEFAULT NULL,
   `priority_code` varchar(64) DEFAULT NULL,
   `planned_start_date` date DEFAULT NULL,
@@ -3622,6 +3623,17 @@ CREATE TABLE IF NOT EXISTS `tasks` (
   `override_payout_rate` decimal(12,2) DEFAULT NULL,
   `organization_id` int(11) DEFAULT NULL,
   `reassignment_count` int(10) unsigned NOT NULL DEFAULT 0,
+  `state_snapshot_json` mediumtext DEFAULT NULL,
+  `state_snapshot_checkpoint_id` bigint(20) unsigned DEFAULT NULL,
+  `state_snapshot_updated_at` datetime DEFAULT NULL,
+  `state_snapshot_updated_by` bigint(20) unsigned DEFAULT NULL,
+  `agent_bounce_count` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `agent_reassignment_count` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `agent_consecutive_failures` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `agent_last_failure_hash` char(64) DEFAULT NULL,
+  `needs_human_triage` tinyint(1) NOT NULL DEFAULT 0,
+  `triage_reason` varchar(255) DEFAULT NULL,
+  `origin_trust` varchar(16) NOT NULL DEFAULT 'trusted',
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   UNIQUE KEY `uq_tasks_task_key` (`task_key`),
@@ -4141,6 +4153,9 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `cost_usd` decimal(12,6) NOT NULL DEFAULT 0.000000,
   `budget_limit_usd` decimal(12,6) DEFAULT NULL,
   `max_events_without_progress` int(10) unsigned NOT NULL DEFAULT 20,
+  `state_snapshot_json` mediumtext DEFAULT NULL,
+  `state_snapshot_checkpoint_event_id` bigint(20) unsigned DEFAULT NULL,
+  `state_snapshot_updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_agent_swarm_run` (`organization_id`,`swarm_run_id`),
   KEY `idx_agent_swarm_parent` (`organization_id`,`parent_task_public_id`,`created_at`)
@@ -4365,7 +4380,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000002_agent_swarm_evolution', 'Add repo_scope, lifecycle columns, participant_user_id, and swarm.coordinate permission', NOW()),
 ('20270102_000003_swarm_coordination_p1', 'Add swarm_watermarks, agent_memory blackboard columns, and dead-agent recovery columns', NOW()),
 ('20270102_000004_swarm_fulltext_search', 'Add InnoDB FULLTEXT indexes on tasks, knowledge_pages, agent_experience, and project_lessons', NOW()),
-('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW());
+('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW()),
+('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW());
 
 
 -- Baseline core permissions
@@ -4734,4 +4750,65 @@ CREATE TABLE IF NOT EXISTS `agent_handoffs` (
   `created_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_agent_handoff_public_id` (`public_id`),
   KEY `idx_agent_handoff_task` (`organization_id`, `task_public_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `task_verification_evidences` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `task_id` BIGINT UNSIGNED NOT NULL,
+  `actor_user_id` BIGINT UNSIGNED NOT NULL,
+  `agent_id` VARCHAR(96) NULL DEFAULT NULL,
+  `target_status` VARCHAR(32) NOT NULL,
+  `commit_sha` VARCHAR(64) NULL DEFAULT NULL,
+  `branch_name` VARCHAR(128) NULL DEFAULT NULL,
+  `commands_json` TEXT NULL,
+  `exit_code` INT NULL DEFAULT NULL,
+  `summary` TEXT NOT NULL,
+  `artifacts_json` TEXT NULL,
+  `created_at` DATETIME NOT NULL,
+  UNIQUE KEY `uq_tve_public_id` (`public_id`),
+  KEY `idx_tve_org_task` (`organization_id`, `task_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `swarm_decisions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `public_id` VARCHAR(64) NOT NULL,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `swarm_run_id` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+  `project_public_id` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+  `created_by_user_id` BIGINT UNSIGNED NOT NULL,
+  `created_by_agent_id` VARCHAR(96) NULL DEFAULT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `context` TEXT NOT NULL,
+  `options_json` TEXT NOT NULL,
+  `recommended_option_key` VARCHAR(32) NULL DEFAULT NULL,
+  `blocking_task_ids_json` TEXT NULL,
+  `status` VARCHAR(24) NOT NULL DEFAULT 'open',
+  `chosen_option_key` VARCHAR(32) NULL DEFAULT NULL,
+  `resolution_note` TEXT NULL,
+  `resolved_by_user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `resolved_at` DATETIME NULL DEFAULT NULL,
+  `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  UNIQUE KEY `uq_sd_public_id` (`public_id`),
+  KEY `idx_sd_org_status` (`organization_id`, `status`, `id`),
+  KEY `idx_sd_run` (`organization_id`, `swarm_run_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `task_git_links` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `task_id` BIGINT UNSIGNED NOT NULL,
+  `repo_full_name` VARCHAR(160) NOT NULL,
+  `branch_name` VARCHAR(160) NULL DEFAULT NULL,
+  `pr_number` INT UNSIGNED NULL DEFAULT NULL,
+  `pr_url` VARCHAR(512) NULL DEFAULT NULL,
+  `head_sha` VARCHAR(64) NULL DEFAULT NULL,
+  `ci_status` VARCHAR(24) NOT NULL DEFAULT 'unknown',
+  `ci_summary` TEXT NULL,
+  `updated_at` DATETIME NOT NULL,
+  UNIQUE KEY `uq_tgl_org_task_repo_pr` (`organization_id`, `task_id`, `repo_full_name`, `pr_number`),
+  KEY `idx_tgl_org_branch` (`organization_id`, `repo_full_name`, `branch_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
