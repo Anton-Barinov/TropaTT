@@ -167,11 +167,13 @@ final class McpConcurrencyService
         $tool = $toolName !== '' ? mb_substr($toolName, 0, 128) : null;
         $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
 
-        try {
+        $maxAttempts = 3;
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             $ownTransaction = !$this->pdo->inTransaction();
-            if ($ownTransaction) {
-                $this->pdo->beginTransaction();
-            }
+            try {
+                if ($ownTransaction) {
+                    $this->pdo->beginTransaction();
+                }
 
             $upsertScopeSql = $driver === 'sqlite'
                 ? 'INSERT OR IGNORE INTO mcp_concurrency_scopes (scope_key, updated_at) VALUES (:scope_key, :updated_at)'
@@ -251,18 +253,31 @@ final class McpConcurrencyService
                 $this->pruneExpired(self::PRUNE_BATCH_LIMIT);
             }
 
-            return ['ok' => true, 'leases' => $leases];
-        } catch (Throwable) {
-            try {
-                if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
+                return ['ok' => true, 'leases' => $leases];
+            } catch (Throwable $e) {
+                try {
+                    if ($ownTransaction && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                } catch (Throwable) {
                 }
-            } catch (Throwable) {
-            }
-            return [
-                'ok' => false,
-                'error' => [
-                    'error' => 'CONCURRENCY_UNAVAILABLE',
+                $msg = $e->getMessage();
+                $code = (string)$e->getCode();
+                $isTransientDeadlock = $ownTransaction && $attempt < $maxAttempts && (
+                    $code === '40001'
+                    || str_contains($msg, '1213')
+                    || str_contains($msg, '1205')
+                    || stripos($msg, 'Deadlock found') !== false
+                    || stripos($msg, 'Lock wait timeout') !== false
+                );
+                if ($isTransientDeadlock) {
+                    usleep(random_int(5000, 15000) * $attempt);
+                    continue;
+                }
+                return [
+                    'ok' => false,
+                    'error' => [
+                        'error' => 'CONCURRENCY_UNAVAILABLE',
                     'message' => 'Concurrency quota storage is unavailable; retry shortly.',
                     'code' => 'CONCURRENCY_UNAVAILABLE',
                     'scope' => 'concurrency_budget',
@@ -270,7 +285,19 @@ final class McpConcurrencyService
                     'tool' => $toolName !== '' ? $toolName : null,
                 ],
             ];
+            }
         }
+        return [
+            'ok' => false,
+            'error' => [
+                'error' => 'CONCURRENCY_UNAVAILABLE',
+                'message' => 'Concurrency quota storage is unavailable; retry shortly.',
+                'code' => 'CONCURRENCY_UNAVAILABLE',
+                'scope' => 'concurrency_budget',
+                'retry_after' => 5,
+                'tool' => $toolName !== '' ? $toolName : null,
+            ],
+        ];
     }
 
     /** @param list<string> $leases */
