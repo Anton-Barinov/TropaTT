@@ -2289,3 +2289,15 @@ Web cron (`web/cron.php?key=<CRON_SECRET_KEY>`) 每分钟由主机面板或外�
 | POST | `/api/v1/ideas/queue/run-worker` | — | Yes | idea.manage | Run queued idea analysis worker |
 | POST | `/api/v1/ideas/{public_id}/analysis/run-async` | — | Yes | idea.manage | Start asynchronous idea analysis |
 | POST | `/api/v1/ideas/{public_id}/analysis/run-worker` | — | Yes | idea.manage | Run idea analysis worker |
+
+## 集群协作、安全与诊断接口
+
+| 方法 | 路径 | Auth | 权限 | 说明 |
+|---|---|---|---|---|
+| GET | `/api/v1/api-clients/{public_id}/effective-access` | Yes | `api_client.view` | 在当前组织范围内只读返回 API 客户端的 `scopes`、`capabilities`（`is_read_only`、`can_delete`、`can_manage_roles`、`can_read_finance`、`can_coordinate_swarm`）及各 MCP 配置集可用工具数；不返回 `plain_key` 或 `key_hash`。 |
+| POST | `/api/v1/tasks/{public_id}/description-patch` | Yes | `task.manage` | 原子更新任务描述（`mode: "patch"` 精确一次 `{search, replace}` 或 `mode: "append_section"` 追加 `{heading, body}`），上限 100 KiB。目标缺失或有歧义时返回 `422`。 |
+| GET | `/api/v1/projects/{public_id}/knowledge-bundle` | Yes | `project.manage`, `project.view` | 导出脱敏的项目知识 JSON 包（`bundle_version: 1`），包含 `project_lessons`、项目级 `agent_memory` 与 `swarm_decisions`（每类最多 100 条）。 |
+| POST | `/api/v1/projects/{public_id}/knowledge-bundle/import` | Yes | `project.manage` | 幂等导入知识包（上限 512 KiB、每类最多 100 条），按组织与标题/键去重。 |
+
+- `GET /api/v1/ops/system`（仅 root）新增 `storage_health`（`locks`、`webhook_dedup`、`temp`、`logs` 的可写布尔值，不泄露路径）与 `swarm_table_health`。
+- `GET /api/v1/swarm/{run_id}/sync` 支持 `ETag` / `If-None-Match` → `304 Not Modified`。

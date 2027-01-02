@@ -2609,3 +2609,15 @@ Chat list and details include `ai_assistant` (availability and bot identity). In
 AI requests are queued sequentially per invoking actor. Another participant’s unfinished run does not block that actor; other actors cannot access its private status or tool context.
 
 AI transport shares a wall-clock budget across retries and fallback attempts (at most 110 seconds, reduced for a configured PHP execution limit). `AI_PROVIDER_OUTPUT_TRUNCATED` denotes an incomplete generation: partial text and tools are not accepted as a completed action; chat retries with a bounded larger output budget. Health probes budget for reasoning tokens. Base URLs ending in `/v1` are accepted without duplicating the version path.
+
+## Swarm Ergonomics, Security & Ops Endpoints
+
+| Method | Endpoint | Auth | Permissions | Description |
+|---|---|---|---|---|
+| GET | `/api/v1/api-clients/{public_id}/effective-access` | Yes | `api_client.view` | Organization-scoped read-only summary of stored `scopes`, derived `capabilities` (`is_read_only`, `can_delete`, `can_manage_roles`, `can_read_finance`, `can_coordinate_swarm`), and per-profile MCP tool counts. Never returns `plain_key` or `key_hash`. |
+| POST | `/api/v1/tasks/{public_id}/description-patch` | Yes | `task.manage` | Atomic task description update (`mode: "patch"` with exact-once `{search, replace}` list or `mode: "append_section"` with `{heading, body}`), max 100 KiB. Returns `422` on missing/ambiguous patch target. |
+| GET | `/api/v1/projects/{public_id}/knowledge-bundle` | Yes | `project.manage`, `project.view` | Export sanitized JSON bundle (`bundle_version: 1`) of `project_lessons`, project-scoped `agent_memory`, and `swarm_decisions` (up to 100 items per section; redacted via `SecretOutputRedactor`). |
+| POST | `/api/v1/projects/{public_id}/knowledge-bundle/import` | Yes | `project.manage` | Idempotent import of a sanitized knowledge bundle (max 512 KiB, max 100 items per section). Deduplicates by title/scope+key within the actor organization. |
+
+- `GET /api/v1/ops/system` (root-only) also reports `storage_health` (zero-path-leak writability booleans for `locks`, `webhook_dedup`, `temp`, `logs`) and `swarm_table_health` (approximate row counts and sizes for swarm/MCP tables on MySQL).
+- `GET /api/v1/swarm/{run_id}/sync` supports `ETag` and `If-None-Match` → `304 Not Modified`.

@@ -2684,3 +2684,15 @@ TropaTT реализует унифицированный протокол ве�
 Очередь AI-запросов последовательна для каждого вызывающего пользователя. Незавершённый запрос другого участника не блокирует его обращения; приватный статус и инструменты чужого запуска недоступны.
 
 AI-транспорт использует общий временной бюджет для повторов и fallback (не более 110 секунд, меньше при установленном лимите PHP). `AI_PROVIDER_OUTPUT_TRUNCATED` означает неполную генерацию: обрезанный текст и инструменты не считаются выполненным действием; чат повторяет запрос с ограниченным увеличенным бюджетом токенов. Проверка шлюза учитывает токены рассуждений. Base URL с `/v1` не дублирует путь версии.
+
+## Эндпоинты роя, безопасности и диагностики
+
+| Метод | Endpoint | Auth | Права | Описание |
+|---|---|---|---|---|
+| GET | `/api/v1/api-clients/{public_id}/effective-access` | Yes | `api_client.view` | Read-only сводка эффективного доступа клиента в рамках организации: `scopes`, флаги `capabilities` (`is_read_only`, `can_delete`, `can_manage_roles`, `can_read_finance`, `can_coordinate_swarm`) и число доступных инструментов по MCP-профилям. Никогда не возвращает `plain_key` и `key_hash`. |
+| POST | `/api/v1/tasks/{public_id}/description-patch` | Yes | `task.manage` | Атомарное обновление описания задачи (`mode: "patch"` со списком exact-once `{search, replace}` или `mode: "append_section"` с `{heading, body}`), лимит 100 KiB. Возвращает `422` при отсутствующей или неоднозначной цели патча. |
+| GET | `/api/v1/projects/{public_id}/knowledge-bundle` | Yes | `project.manage`, `project.view` | Экспорт очищенного JSON-пакета (`bundle_version: 1`) из `project_lessons`, проектной `agent_memory` и `swarm_decisions` (до 100 записей на секцию; проходит через `SecretOutputRedactor`). |
+| POST | `/api/v1/projects/{public_id}/knowledge-bundle/import` | Yes | `project.manage` | Идемпотентный импорт пакета знаний (до 512 KiB, до 100 записей на секцию) с дедупликацией в рамках организации актора. |
+
+- `GET /api/v1/ops/system` (только root) дополнительно возвращает `storage_health` (boolean-флаги доступности записи для `locks`, `webhook_dedup`, `temp`, `logs` без утечки путей ФС) и `swarm_table_health` (оценку строк и размера таблиц роя/MCP на MySQL).
+- `GET /api/v1/swarm/{run_id}/sync` поддерживает `ETag` и `If-None-Match` → `304 Not Modified`.

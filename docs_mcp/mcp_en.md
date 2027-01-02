@@ -1572,3 +1572,12 @@ Living specifications (`specifications`, requirements, scenarios) and change pro
 | `crm_delete_spec_task` | Delete implementation task | spec.manage |
 
 Agent updates: call `crm_get_agent_updates` (default `core` toolset) or read resource `tropatt://server/whats-new` at the start of a session and after CRM updates for new capabilities, required workflows and permission availability.
+
+## Swarm Worker Profile & Runtime Safety
+
+- **Compact `worker` toolset (`?toolset=worker`):** returns up to 10 worker-scoped tools (`crm_agent_whoami`, `crm_agent_queue`, `crm_agent_lease`, `crm_context_pack`, `crm_agent_swarm`, `crm_agent_handoff`, `crm_add_task_comment`, `crm_update_task`, `crm_project_lesson`, `crm_discover_tools`), filtered by caller permissions.
+- **Outbound secret redaction:** all `tools/call` responses (including nested `crm_batch` outputs) pass through `SecretOutputRedactor` to mask accidental `Bearer`, `apk_`, `ghp_`, `github_pat_`, `glpat-`, `sk-`, `AIza`, `AKIA`, `xox[baprs]-`, and private key blocks. Only `plain_key` on explicit API key issuance tools is preserved.
+- **FinOps pre-flight & circuit breaker:** `crm_agent_swarm` (`append_event` with `usage`) automatically pauses the run when `cost_usd >= budget_limit_usd` and fails closed with `SWARM_BUDGET_EXHAUSTED` on subsequent metered events.
+- **Queue dependencies & quarantine:** `crm_agent_queue` (`peek` / `claim_next`) skips tasks blocked by open `task_relations_v2` (`blocks`) or `task_dependencies` rows and quarantines tasks with `agent_reassignment_count >= 3`.
+- **Concurrency retry jitter:** `CONCURRENCY_LIMITED` responses include randomized `retry_after_ms` (`+10%..+35%`) to avoid synchronized retries.
+- **Change digest cursor:** `crm_whats_changed` redacts comment excerpts and returns an opaque `next_cursor`.

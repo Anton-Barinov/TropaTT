@@ -1595,3 +1595,12 @@ MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 2
 | `crm_delete_spec_task` | Удалить задачу реализации | spec.manage |
 
 Обновления для агентов: вызывайте `crm_get_agent_updates` (профиль `core` по умолчанию) или читайте ресурс `tropatt://server/whats-new` в начале сессии и после обновлений CRM — там новые возможности, обязательные workflow и доступность прав.
+
+## Профиль `worker` и защитные механизмы роя
+
+- **Компактный профиль `?toolset=worker`:** до 10 инструментов исполнителя роя (`crm_agent_whoami`, `crm_agent_queue`, `crm_agent_lease`, `crm_context_pack`, `crm_agent_swarm`, `crm_agent_handoff`, `crm_add_task_comment`, `crm_update_task`, `crm_project_lesson`, `crm_discover_tools`) с фильтрацией по правам ключа.
+- **Сквозная редакция секретов:** все ответы `tools/call` (включая вложенные результаты `crm_batch`) проходят через `SecretOutputRedactor`, маскируя случайные `Bearer`, `apk_`, `ghp_`, `github_pat_`, `glpat-`, `sk-`, `AIza`, `AKIA`, `xox[baprs]-` и блоки приватных ключей. Поле `plain_key` сохраняется только у явных инструментов выпуска API-ключей.
+- **FinOps pre-flight и circuit breaker:** `crm_agent_swarm` (`append_event` с `usage`) автоматически ставит прогон на паузу при `cost_usd >= budget_limit_usd` и отклоняет последующие оплачиваемые события с кодом `SWARM_BUDGET_EXHAUSTED`.
+- **Зависимости и карантин в очереди:** `crm_agent_queue` (`peek` / `claim_next`) исключает задачи с открытыми блокерами из `task_relations_v2` (`blocks`) и `task_dependencies`, а также помещает в карантин задачи с `agent_reassignment_count >= 3`.
+- **Jitter при лимитах параллельности:** ответы `CONCURRENCY_LIMITED` содержат `retry_after_ms` со случайным джиттером `+10%..+35%`.
+- **Курсор изменений:** `crm_whats_changed` редактирует секреты в фрагментах комментариев и возвращает непрозрачный `next_cursor`.
