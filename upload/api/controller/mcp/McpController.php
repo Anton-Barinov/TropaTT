@@ -4916,6 +4916,13 @@ $tools[] = $this->tool(
         );
 
         $tools[] = $this->tool(
+            'crm_agent_whoami',
+            'Single-call session passport returning current user, organization, credential restrictions, concurrency limits, swarm capability, and active work counters.',
+            [],
+            []
+        );
+
+        $tools[] = $this->tool(
             'crm_context_pack',
             'Pack task context (core card, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation and truncated_refs.',
             [
@@ -6956,6 +6963,7 @@ $tools[] = $this->tool(
             'crm_agent_swarm' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentSwarm($arguments))),
             'crm_agent_queue' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentQueue($arguments))),
             'crm_agent_handoff' => $this->withPermission('task.manage', fn() => $this->toolResult($this->crmAgentHandoff($arguments))),
+            'crm_agent_whoami' => $this->toolResult($this->crmAgentWhoami()),
             'crm_context_pack' => $this->withAnyPermission(['task.manage', 'task.view'], fn() => $this->toolResult($this->crmContextPack($arguments))),
             'crm_discover_tools' => $this->toolResult($this->crmDiscoverTools($arguments)),
             'crm_whats_changed' => $this->withAnyPermission(['task.manage', 'task.view', 'project.manage', 'project.view'], fn() => $this->toolResult($this->crmWhatsChanged($arguments))),
@@ -10094,6 +10102,14 @@ $tools[] = $this->tool(
         } catch (\Throwable) {
             return ['error' => 'QUEUE_STORAGE_UNAVAILABLE'];
         }
+    }
+
+    private function crmAgentWhoami(): array
+    {
+        $auth = $this->user();
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        $service = new \Api\System\Library\Service\AgentWhoamiService($this->pdo());
+        return $service->build($actor, ['toolset' => (string)($this->request()->input('toolset') ?? 'core')]);
     }
 
     private function crmContextPack(array $arguments): array

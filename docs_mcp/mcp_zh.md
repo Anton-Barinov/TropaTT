@@ -1179,6 +1179,7 @@ MCP 调用按认证用户和工具、API 密钥以及工作空间执行分层限
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_agent_queue` | Dependency-aware pull queue for multi-agent swarms: `claim_next`, `peek`, and `release_and_requeue`. | all: task.manage | none |
 | `crm_agent_handoff` | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. | all: task.manage | none |
+| `crm_agent_whoami` | Single-call session passport returning current user, organization, credential restrictions, limits, swarm capability, and active work counters. | self | none |
 | `crm_context_pack` | Pack task context (core, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation. | any: task.manage, task.view | none |
 | `crm_discover_tools` | Progressive RBAC-filtered search across the full MCP tool catalog returning schemas only for top matches. | self | none |
 | `crm_whats_changed` | Lightweight digest of significant changes (task updates, human comments, resolved decisions) since an ISO timestamp. | any: task.manage, task.view, project.manage, project.view | none |

@@ -67,6 +67,7 @@ final class McpToolDiscoveryService
             }
             $item = [
                 'name' => $name,
+                'source' => isset($def['source']) ? (string)$def['source'] : 'core',
                 'toolset' => $sets[0] ?? 'all',
                 'toolsets' => $sets,
                 'description' => mb_substr($desc, 0, 260),

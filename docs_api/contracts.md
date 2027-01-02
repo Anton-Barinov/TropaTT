@@ -1235,3 +1235,4 @@ Shared schemas `19a993ba8f1602410a8f5c84`
 | `GET /api/v1/rates/locks` | RateController::listLocks | finance.rate.manage | — | acd0818fff9932d96fb4284e |
 | `GET /api/v1/swarm/{run_id}/sync` | SwarmSyncController::sync | task.manage | — | 4843d595f6026d12e0d8ba29 |
 | `POST /api/v1/integrations/git/webhook/{provider}` | GitWebhookController::handle | public | — | 5b99a00ef9fca99d84206e43 |
+| `POST /api/v1/integrations/git/webhook/{org_public_id}/{provider}` | GitWebhookController::handle | public | — | 8a5b4f999abea31694f74381 |

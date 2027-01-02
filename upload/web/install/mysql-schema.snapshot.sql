@@ -356,6 +356,8 @@ CREATE TABLE IF NOT EXISTS `api_keys` (
   `bound_resource_type` varchar(32) DEFAULT NULL,
   `bound_resource_public_id` varchar(64) DEFAULT NULL,
   `proposal_only` tinyint(1) NOT NULL DEFAULT 0,
+  `default_agent_id` varchar(96) DEFAULT NULL,
+  `default_role` varchar(32) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `public_id` (`public_id`),
   KEY `idx_api_keys_organization` (`organization_id`),
@@ -4144,6 +4146,7 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_runs` (
   `parent_lease_run_id` varchar(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `parent_generation` bigint(20) unsigned NOT NULL,
   `payload_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `trace_id` char(32) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `created_at` datetime NOT NULL,
   `finished_at` datetime DEFAULT NULL,
@@ -4218,6 +4221,7 @@ CREATE TABLE IF NOT EXISTS `agent_swarm_events` (
   `lease_generation` bigint(20) unsigned NOT NULL,
   `body` text NOT NULL,
   `payload_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `trace_id` char(32) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `created_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_agent_swarm_event` (`organization_id`,`swarm_run_id`,`event_id`),
@@ -4381,7 +4385,8 @@ INSERT IGNORE INTO `migrations` (`migration_key`, `description`, `applied_at`) V
 ('20270102_000003_swarm_coordination_p1', 'Add swarm_watermarks, agent_memory blackboard columns, and dead-agent recovery columns', NOW()),
 ('20270102_000004_swarm_fulltext_search', 'Add InnoDB FULLTEXT indexes on tasks, knowledge_pages, agent_experience, and project_lessons', NOW()),
 ('20270102_000005_swarm_enterprise_p3', 'Add FinOps columns, agent_roster, agent_handoffs, and api_keys.proposal_only', NOW()),
-('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW());
+('20270102_000006_agent_ergonomics', 'Add state snapshots, anti-loop counters, verification evidences, swarm decisions, taint trust and git links', NOW()),
+('20270102_000007_agent_platform_hardening', 'Add mcp_idempotency_keys, api_keys agent identity columns, and trace_id correlation columns', NOW());
 
 
 -- Baseline core permissions
@@ -4747,6 +4752,7 @@ CREATE TABLE IF NOT EXISTS `agent_handoffs` (
   `verification_commands_json` TEXT NULL,
   `open_questions_json` TEXT NULL,
   `created_by_user_id` BIGINT UNSIGNED NOT NULL,
+  `trace_id` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_agent_handoff_public_id` (`public_id`),
   KEY `idx_agent_handoff_task` (`organization_id`, `task_public_id`, `created_at`)
@@ -4766,6 +4772,7 @@ CREATE TABLE IF NOT EXISTS `task_verification_evidences` (
   `exit_code` INT NULL DEFAULT NULL,
   `summary` TEXT NOT NULL,
   `artifacts_json` TEXT NULL,
+  `trace_id` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_tve_public_id` (`public_id`),
   KEY `idx_tve_org_task` (`organization_id`, `task_id`, `id`)
@@ -4811,4 +4818,18 @@ CREATE TABLE IF NOT EXISTS `task_git_links` (
   `updated_at` DATETIME NOT NULL,
   UNIQUE KEY `uq_tgl_org_task_repo_pr` (`organization_id`, `task_id`, `repo_full_name`, `pr_number`),
   KEY `idx_tgl_org_branch` (`organization_id`, `repo_full_name`, `branch_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `mcp_idempotency_keys` (
+  `organization_id` BIGINT UNSIGNED NOT NULL,
+  `actor_user_id` BIGINT UNSIGNED NOT NULL,
+  `idempotency_key` VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `tool_name` VARCHAR(96) NOT NULL,
+  `request_hash` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `response_json` MEDIUMTEXT NULL,
+  `status` VARCHAR(16) NOT NULL DEFAULT 'in_progress',
+  `created_at` DATETIME NOT NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`organization_id`, `actor_user_id`, `idempotency_key`),
+  KEY `idx_mik_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -35,7 +35,7 @@ return [
         'tools' => [
             'crm_get_current_user', 'crm_get_agent_updates', 'crm_list_tasks', 'crm_get_task',
             'crm_get_task_by_key', 'crm_list_subtasks', 'crm_add_task_comment', 'crm_update_task',
-            'crm_context_pack', 'crm_discover_tools', 'crm_whats_changed',
+            'crm_context_pack', 'crm_discover_tools', 'crm_whats_changed', 'crm_agent_whoami',
         ],
     ],
     'core' => [
@@ -76,6 +76,7 @@ return [
             'crm_agent_swarm',
             'crm_agent_queue',
             'crm_agent_handoff',
+            'crm_agent_whoami',
             'crm_context_pack',
             'crm_discover_tools',
             'crm_whats_changed',

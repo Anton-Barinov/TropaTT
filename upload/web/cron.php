@@ -303,6 +303,14 @@ try {
     \Api\System\Library\Support\AppLog::error('[Cron] Swarm watchdog sweep failed: ' . $e->getMessage());
 }
 
+$mcpIdempotencyPruned = 0;
+try {
+    $idempotencyService = new \Api\System\Library\Service\McpIdempotencyService($pdo);
+    $mcpIdempotencyPruned = $idempotencyService->pruneExpired(100);
+} catch (\Throwable $e) {
+    \Api\System\Library\Support\AppLog::error('[Cron] MCP idempotency prune failed: ' . $e->getMessage());
+}
+
 $mcpTasksSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
 if (isset($container) && $container instanceof \Api\System\Library\Container
     && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
@@ -457,6 +465,7 @@ $response = [
     'mcp_anomaly' => $mcpAnomalySummary,
     'mcp_concurrency_pruned' => $mcpConcurrencyPruned,
     'swarm_watchdog' => $swarmWatchdogSummary,
+    'mcp_idempotency_pruned' => $mcpIdempotencyPruned,
     'mcp_tasks' => $mcpTasksSummary,
     'agent_runs' => $agentRunsSummary,
     'web_workers' => $webWorkersSummary,
