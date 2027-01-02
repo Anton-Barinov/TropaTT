@@ -257,6 +257,9 @@ final class AgentQueueService
             't.organization_id = :org',
             't.deleted_at IS NULL',
         ];
+        if ($this->hasNeedsHumanTriageColumn()) {
+            $where[] = 'COALESCE(t.needs_human_triage, 0) = 0';
+        }
 
         $statusCode = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
             ? trim($filters['status'])
@@ -324,6 +327,26 @@ final class AgentQueueService
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    private function hasNeedsHumanTriageColumn(): bool
+    {
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'mysql') {
+                $stmt = $this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND COLUMN_NAME = 'needs_human_triage'");
+                return (int)($stmt?->fetchColumn() ?? 0) > 0;
+            }
+            $stmt = $this->pdo->query('PRAGMA table_info(tasks)');
+            foreach ($stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $col) {
+                if (($col['name'] ?? '') === 'needs_human_triage') {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function supportsSkipLocked(): bool

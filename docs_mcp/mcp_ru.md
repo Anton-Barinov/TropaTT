@@ -1196,6 +1196,9 @@ MCP-вызовы ограничиваются многослойными лим�
 | `crm_agent_swarm` | Fenced coordination for a multi-agent source run: register assigned workers, claim disjoint paths, and exchange idempotent run events. Workspace and actor identity come only from authenticated request context. lease_c... | all: task.manage | none |
 | `crm_agent_queue` | Pull-очередь задач с учётом блокирующих зависимостей: `claim_next`, `peek`, `release_and_requeue`. | all: task.manage | none |
 | `crm_agent_handoff` | Атомарная передача эстафеты: сохранение карточки handoff, снятие lease/claims и перевод задачи в `review`. | all: task.manage | none |
+| `crm_context_pack` | Упаковка контекста задачи (ядро, lease, блокеры, snapshot, уроки, git-связи, доказательства, комментарии) в бюджет токенов с разделением trusted/untrusted. | any: task.manage, task.view | none |
+| `crm_discover_tools` | Прогрессивный поиск по всему каталогу MCP-инструментов с жёсткой RBAC-фильтрацией. | self | none |
+| `crm_whats_changed` | Компактный дайджест значимых изменений (обновления задач, комментарии, решения) с указанной отметки времени. | any: task.manage, task.view, project.manage, project.view | none |
 | `crm_batch` | Пакет до 10 read-only MCP-вызовов в одном HTTP-запросе с бюджетом 5 сек и независимым RBAC. | self | none |
 | `crm_archive_rate_card` | Archive a rate card and its assignments. | all: finance.ratecard.manage | data change |
 | `crm_create_ai_admin_log_review` | Generate an AI review of system logs. | all: ai.admin | data change |

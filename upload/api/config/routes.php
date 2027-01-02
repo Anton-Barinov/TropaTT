@@ -1244,4 +1244,7 @@ return [
 
     // ── Swarm coordination sync (304 Not Modified watermark polling) ──
     ['methods' => ['GET'], 'pattern' => '/api/v1/swarm/{run_id}/sync', 'controller' => Api\Controller\Swarm\SwarmSyncController::class, 'action' => 'sync', 'auth' => true, 'required_permissions' => ['task.manage'], 'authz_note' => 'scoped to organization and run creator or participant'],
+
+    // ── Inbound Git/CI webhook (HMAC-SHA256 / token verified) ──
+    ['methods' => ['POST'], 'pattern' => '/api/v1/integrations/git/webhook/{provider}', 'controller' => Api\Controller\Integration\GitWebhookController::class, 'action' => 'handle', 'auth' => false, 'csrf' => false, 'authz_note' => 'authenticated strictly by provider HMAC-SHA256 or constant-time webhook token'],
 ];

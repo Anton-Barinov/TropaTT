@@ -1160,6 +1160,9 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_agent_queue/peek` | all task.manage | — | — | 7817690a7b86d451898980ba |  |
 | `crm_agent_queue/release_and_requeue` | all task.manage | — | — | 7817690a7b86d451898980ba |  |
 | `crm_batch` | self | — | — | 95b46fe3917637291bea6aec | Execute up to 10 read-only MCP tool calls in a single HTTP request (5s wall-clock budget). Each sub-call is authorized independently under the authenticated caller RBAC. |
+| `crm_context_pack` | any task.manage, task.view | — | — | aed4805b3fd15a2c6d394663 | Pack task context (core card, lease, blockers, snapshot, lessons, git links, evidence, comments) into a strict token budget with trusted/untrusted separation and truncated_refs. |
+| `crm_discover_tools` | self | — | — | 1f21c2e655860fcd8e65ba18 | Progressive RBAC-filtered search across the full MCP tool catalog. Returns only tools the caller is authorized to execute. |
+| `crm_whats_changed` | any task.manage, task.view, project.manage, project.view | — | — | f6a252b6328cae4bd9ebb8ad | Lightweight digest of significant changes (task updates, human comments, resolved decisions) since an ISO timestamp. |
 | `crm_agent_handoff/create` | all task.manage | — | — | f4344862a184784d6e0eaeff | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. |
 | `crm_agent_handoff/list` | all task.manage | — | — | f4344862a184784d6e0eaeff |  |
 | `crm_agent_bundle` | all task.manage | — | — | 09a4cd07616f131569e5aff2 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
