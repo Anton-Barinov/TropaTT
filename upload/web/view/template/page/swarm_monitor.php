@@ -57,11 +57,11 @@
             <table class="table table-sm table-hover mb-0 align-middle">
               <thead>
                 <tr>
-                  <th data-i18n="swarm.monitor.col_run">Run</th>
+                  <th class="ps-3" data-i18n="swarm.monitor.col_run">Run</th>
                   <th data-i18n="swarm.monitor.col_repo">Repo scope</th>
                   <th data-i18n="swarm.monitor.col_status">Status</th>
                   <th data-i18n="swarm.monitor.col_cost">Cost (USD)</th>
-                  <th class="text-end" data-i18n="common.actions">Actions</th>
+                  <th class="text-end pe-3" data-i18n="common.actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="swarmMonitorRunsBody">
