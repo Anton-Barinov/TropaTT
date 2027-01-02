@@ -331,6 +331,7 @@ return [
     'crm_get_sticky_note' => ['mode' => 'all', 'permissions' => ['task.manage']],
     'crm_get_tag' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_get_task' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
+    'crm_get_tasks_by_ids' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_get_task_board' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_get_task_by_key' => ['mode' => 'any', 'permissions' => ['task.manage', 'task.view']],
     'crm_get_team' => ['mode' => 'self', 'permissions' => []],
