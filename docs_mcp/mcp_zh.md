@@ -1559,3 +1559,12 @@ MCP `crm_task action=list_comments` honors `page` and `limit` (1–50, default 2
 | `crm_delete_spec_task` | 删除实施任务 | spec.manage |
 
 代理更新：在会话开始时以及 CRM 更新后，调用 `crm_get_agent_updates`（默认 `core` 工具集）或读取资源 `tropatt://server/whats-new`，查看新功能、必需工作流与权限可用性。
+
+## 集群 `worker` 配置集与运行时保护
+
+- **精简 `?toolset=worker` 配置集：** 最多返回 10 个集群执行器工具（`crm_agent_whoami`、`crm_agent_queue`、`crm_agent_lease`、`crm_context_pack`、`crm_agent_swarm`、`crm_agent_handoff`、`crm_add_task_comment`、`crm_update_task`、`crm_project_lesson`、`crm_discover_tools`），并按调用方权限过滤。
+- **出站密钥脱敏：** 所有 `tools/call` 响应（含嵌套 `crm_batch` 结果）均通过 `SecretOutputRedactor` 脱敏，仅对显式签发 API 密钥工具保留 `plain_key`。
+- **FinOps 预检与熔断：** `crm_agent_swarm`（带 `usage` 的 `append_event`）在 `cost_usd >= budget_limit_usd` 时自动暂停运行，后续计费事件返回 `SWARM_BUDGET_EXHAUSTED`。
+- **队列依赖与隔离：** `crm_agent_queue`（`peek` / `claim_next`）会跳过存在未完成 `task_relations_v2`（`blocks`）或 `task_dependencies` 的任务，并隔离 `agent_reassignment_count >= 3` 的任务。
+- **并发重试抖动：** `CONCURRENCY_LIMITED` 响应返回带 `+10%..+35%` 随机抖动的 `retry_after_ms`。
+- **变更游标：** `crm_whats_changed` 对评论摘要脱敏并返回不透明 `next_cursor`。
