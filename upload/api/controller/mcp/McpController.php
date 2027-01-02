@@ -4998,7 +4998,7 @@ $tools[] = $this->tool(
             'crm_agent_roster',
             'Lightweight registry and heartbeat tracker for swarm workers in the current organization.',
             [
-                'action' => ['type' => 'string', 'enum' => ['heartbeat', 'list']],
+                'action' => ['type' => 'string', 'enum' => ['heartbeat', 'list', 'deregister']],
                 'agent_id' => ['type' => 'string', 'maxLength' => 96],
                 'model' => ['type' => ['string', 'null'], 'maxLength' => 96],
                 'capabilities' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'string', 'maxLength' => 64]],
@@ -23009,6 +23009,10 @@ $tools[] = $this->tool(
             'code' => $code,
             'message' => $message,
         ];
+        $reqId = trim((string)($this->request()->requestId ?? ''));
+        if ($reqId !== '' && !array_key_exists('request_id', $data)) {
+            $data['request_id'] = $reqId;
+        }
         if ($data !== []) {
             $error['data'] = $data;
         }

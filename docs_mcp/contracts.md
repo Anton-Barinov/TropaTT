@@ -1169,8 +1169,9 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_whats_changed` | any task.manage, task.view, project.manage, project.view | — | — | dccf11cfdf25ea6de53edbb9 | Lightweight digest of significant changes (task updates, human comments, resolved decisions) since an ISO timestamp. |
 | `crm_agent_handoff/create` | all task.manage | — | — | 66a707ac61945e5c758be881 | Atomic handoff contract between agents: persists handoff card, releases task lease and path claims, and moves task to review. |
 | `crm_agent_handoff/list` | all task.manage | — | — | 66a707ac61945e5c758be881 |  |
-| `crm_agent_roster/heartbeat` | all task.manage | — | — | 193bd1ff5b443fe052426228 | Lightweight registry and heartbeat tracker for swarm workers in the current organization. |
-| `crm_agent_roster/list` | all task.manage | — | — | 193bd1ff5b443fe052426228 |  |
+| `crm_agent_roster/heartbeat` | all task.manage | — | — | c69f5564d34e3bdd7cc18249 | Lightweight registry and heartbeat tracker for swarm workers in the current organization. |
+| `crm_agent_roster/list` | all task.manage | — | — | c69f5564d34e3bdd7cc18249 |  |
+| `crm_agent_roster/deregister` | all task.manage | — | — | c69f5564d34e3bdd7cc18249 |  |
 | `crm_agent_snapshot/update` | all task.manage | — | — | cd3dd4c702fb881b9819cbde | Persist a bounded rolling state snapshot on a task with optimistic row_version checking. |
 | `crm_agent_blackboard/put` | all task.manage | — | — | de9f9d0cba99d4a2a81f47e2 | Scoped shared blackboard memory for swarm runs (mandatory TTL) and organization projects. |
 | `crm_agent_blackboard/list` | all task.manage | — | — | de9f9d0cba99d4a2a81f47e2 |  |

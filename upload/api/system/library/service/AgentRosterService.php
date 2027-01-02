@@ -75,6 +75,24 @@ final class AgentRosterService
         }
     }
 
+    public function deregister(int $organizationId, int $userId, string $agentId): bool
+    {
+        if ($organizationId < 1 || $userId < 1 || !preg_match('/\A[A-Za-z0-9._-]{1,96}\z/D', $agentId)) {
+            return false;
+        }
+        try {
+            $stmt = $this->pdo->prepare(
+                "UPDATE agent_roster
+                 SET status = 'offline'
+                 WHERE organization_id = :org AND user_id = :uid AND agent_id = :agent"
+            );
+            $stmt->execute(['org' => $organizationId, 'uid' => $userId, 'agent' => $agentId]);
+            return $stmt->rowCount() > 0;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** @return list<array<string,mixed>> */
     public function list(int $organizationId, int $limit = 100): array
     {
