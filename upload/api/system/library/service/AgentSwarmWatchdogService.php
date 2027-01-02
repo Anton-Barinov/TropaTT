@@ -109,12 +109,13 @@ final class AgentSwarmWatchdogService
                             'task' => $taskPublicId, 'lrun' => $runId !== '' ? $runId : 'watchdog',
                             'gen' => $gen, 'body' => $body, 'hash' => $hash,
                         ]);
+                        $this->bumpWatermark($orgId, (string)$swarmRunId);
                         $stats['events_recorded']++;
                     } catch (Throwable) {
                     }
                 }
 
-                // Increment reassignment_count: <= 2 requeue, > 2 mark blocked.
+                // Increment reassignment_count and agent_reassignment_count: <= 2 requeue, > 2 mark needs_human_triage.
                 $taskStmt = $this->pdo->prepare(
                     'SELECT id, COALESCE(reassignment_count, 0) AS rc FROM tasks WHERE organization_id = :org AND public_id = :task AND deleted_at IS NULL LIMIT 1'
                 );
@@ -123,14 +124,22 @@ final class AgentSwarmWatchdogService
                 if (is_array($taskRow)) {
                     $nextCount = (int)$taskRow['rc'] + 1;
                     if ($nextCount <= self::MAX_REASSIGNMENTS) {
-                        $this->pdo->prepare(
-                            'UPDATE tasks SET reassignment_count = :rc, assignee_user_id = NULL WHERE id = :id'
-                        )->execute(['rc' => $nextCount, 'id' => (int)$taskRow['id']]);
+                        $updTask = $this->pdo->prepare(
+                            'UPDATE tasks SET reassignment_count = :rc, assignee_user_id = NULL WHERE id = :id AND organization_id = :org'
+                        );
+                        $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
+                        $updTask->bindValue(':id', (int)$taskRow['id'], PDO::PARAM_INT);
+                        $updTask->bindValue(':org', $orgId, PDO::PARAM_INT);
+                        $updTask->execute();
                         $stats['requeued']++;
                     } else {
-                        $this->pdo->prepare(
-                            'UPDATE tasks SET reassignment_count = :rc WHERE id = :id'
-                        )->execute(['rc' => $nextCount, 'id' => (int)$taskRow['id']]);
+                        $updTask = $this->pdo->prepare(
+                            "UPDATE tasks SET reassignment_count = :rc, needs_human_triage = 1, triage_reason = 'lease_reassignment_limit_reached' WHERE id = :id AND organization_id = :org"
+                        );
+                        $updTask->bindValue(':rc', $nextCount, PDO::PARAM_INT);
+                        $updTask->bindValue(':id', (int)$taskRow['id'], PDO::PARAM_INT);
+                        $updTask->bindValue(':org', $orgId, PDO::PARAM_INT);
+                        $updTask->execute();
                         $stats['blocked']++;
                     }
                 }
@@ -149,5 +158,26 @@ final class AgentSwarmWatchdogService
         }
 
         return $stats;
+    }
+
+    private function bumpWatermark(int $orgId, string $runId): void
+    {
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $this->pdo->prepare(
+                    'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                     VALUES (:org, :run, 0, 1, CURRENT_TIMESTAMP)
+                     ON CONFLICT(organization_id, swarm_run_id) DO UPDATE SET state_version = state_version + 1, updated_at = CURRENT_TIMESTAMP'
+                )->execute(['org' => $orgId, 'run' => $runId]);
+            } else {
+                $this->pdo->prepare(
+                    'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                     VALUES (:org, :run, 0, 1, UTC_TIMESTAMP())
+                     ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = UTC_TIMESTAMP()'
+                )->execute(['org' => $orgId, 'run' => $runId]);
+            }
+        } catch (Throwable) {
+        }
     }
 }

@@ -45,13 +45,12 @@ final class AgentContextPackService
         // 1. Core task row (mandatory, never truncated)
         $taskStmt = $this->pdo->prepare(
             'SELECT t.id, t.public_id, t.task_key, t.title, t.description, t.project_id, p.public_id AS project_public_id,
-                    s.code AS status, pr.weight AS priority_weight, t.assignee_user_id, t.row_version,
+                    t.status_code AS status, pr.weight AS priority_weight, t.assignee_user_id, t.row_version,
                     t.state_snapshot_json, t.state_snapshot_checkpoint_id, t.state_snapshot_updated_at,
                     t.origin_trust, t.needs_human_triage, t.triage_reason, t.updated_at
              FROM tasks t
              LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
-             LEFT JOIN statuses s ON s.id = t.status_id
-             LEFT JOIN priorities pr ON pr.id = t.priority_id
+             LEFT JOIN priorities pr ON pr.code = t.priority_code
              WHERE t.organization_id = :org AND t.public_id = :pid AND t.deleted_at IS NULL
              LIMIT 1'
         );
@@ -62,7 +61,7 @@ final class AgentContextPackService
         }
 
         $taskId = (int)$task['id'];
-        $projectId = isset($task['project_id']) ? (int)$task['project_id'] : 0;
+        $projectPublicId = isset($task['project_public_id']) ? (string)$task['project_public_id'] : '';
         $originTrust = strtolower((string)($task['origin_trust'] ?? 'trusted')) === 'untrusted' ? 'untrusted' : 'trusted';
         $checkpointId = isset($task['state_snapshot_checkpoint_id']) && $task['state_snapshot_checkpoint_id'] !== null
             ? (int)$task['state_snapshot_checkpoint_id']
@@ -78,7 +77,7 @@ final class AgentContextPackService
 
         // Active lease info (no secret token ever exposed)
         $lease = $this->fetchLease($organizationId, $taskPublicId);
-        $blockers = in_array('dependencies', $sections, true) ? $this->fetchBlockers($taskId) : [];
+        $blockers = in_array('dependencies', $sections, true) ? $this->fetchBlockers($organizationId, $taskId) : [];
 
         $core = [
             'public_id' => (string)$task['public_id'],
@@ -153,8 +152,8 @@ final class AgentContextPackService
                 $result['truncated_refs'][] = ['section' => $section, 'omitted_reason' => 'budget_exhausted'];
                 continue;
             }
-            if ($section === 'lessons' && $projectId > 0) {
-                $lessons = $this->fetchLessons($organizationId, $projectId, 5);
+            if ($section === 'lessons' && $projectPublicId !== '') {
+                $lessons = $this->fetchLessons($organizationId, $projectPublicId, 5);
                 if ($lessons !== []) {
                     $t = $this->estimateTokens($lessons);
                     if ($t <= $remaining) {
@@ -252,19 +251,20 @@ final class AgentContextPackService
     }
 
     /** @return list<array<string,mixed>> */
-    private function fetchBlockers(int $taskId): array
+    private function fetchBlockers(int $orgId, int $taskId): array
     {
         try {
             $stmt = $this->pdo->prepare(
-                "SELECT blocker.public_id, blocker.title, s.code AS status
-                 FROM task_relations tr
+                "SELECT blocker.public_id, blocker.title, blocker.status_code AS status
+                 FROM task_relations_v2 tr
                  JOIN tasks blocker ON blocker.id = tr.source_task_id
-                 LEFT JOIN statuses s ON s.id = blocker.status_id
-                 WHERE tr.target_task_id = :tid AND tr.relation_type = 'blocks'
-                   AND blocker.deleted_at IS NULL AND COALESCE(s.is_final, 0) = 0
+                 LEFT JOIN statuses s ON s.code = blocker.status_code AND (s.organization_id = blocker.organization_id OR s.organization_id IS NULL)
+                 WHERE tr.target_task_id = :tid AND tr.organization_id = :org
+                   AND LOWER(tr.relation_type) = 'blocks' AND tr.deleted_at IS NULL
+                   AND blocker.deleted_at IS NULL AND COALESCE(s.is_closed, 0) = 0
                  LIMIT 20"
             );
-            $stmt->execute(['tid' => $taskId]);
+            $stmt->execute(['tid' => $taskId, 'org' => $orgId]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable) {
             return [];
@@ -272,15 +272,15 @@ final class AgentContextPackService
     }
 
     /** @return list<array<string,mixed>> */
-    private function fetchLessons(int $orgId, int $projectId, int $limit): array
+    private function fetchLessons(int $orgId, string $projectPublicId, int $limit): array
     {
         try {
             $stmt = $this->pdo->prepare(
-                "SELECT public_id, title, body FROM project_lessons
-                 WHERE organization_id = :org AND project_id = :pid AND status = 'approved'
+                "SELECT public_id, title, situation, lesson FROM project_lessons
+                 WHERE organization_id = :org AND project_public_id = :pid AND status = 'approved' AND deleted_at IS NULL
                  ORDER BY id DESC LIMIT " . (int)$limit
             );
-            $stmt->execute(['org' => $orgId, 'pid' => $projectId]);
+            $stmt->execute(['org' => $orgId, 'pid' => $projectPublicId]);
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable) {
             return [];
@@ -344,13 +344,13 @@ final class AgentContextPackService
         try {
             $stmt = $this->pdo->prepare(
                 'SELECT c.id, c.public_id, c.body, c.created_at, u.public_id AS author_public_id, COALESCE(u.is_external, 0) AS is_external
-                 FROM task_comments c
-                 LEFT JOIN users u ON u.id = c.user_id
-                 WHERE c.task_id = :tid AND c.id > :cp AND c.deleted_at IS NULL
+                 FROM comments c
+                 LEFT JOIN users u ON u.id = c.author_user_id
+                 WHERE c.task_id = :tid AND c.organization_id = :org AND c.id > :cp AND c.deleted_at IS NULL
                  ORDER BY c.id DESC
                  LIMIT 50'
             );
-            $stmt->execute(['tid' => $taskId, 'cp' => $checkpointId]);
+            $stmt->execute(['tid' => $taskId, 'org' => $orgId, 'cp' => $checkpointId]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable) {
             return [[], 0, null];

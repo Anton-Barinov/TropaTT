@@ -89,13 +89,13 @@ final class AgentHandoffService
             $this->pdo->prepare('DELETE FROM agent_source_path_claims WHERE organization_id = :org AND task_public_id = :task')
                 ->execute(['org' => $organizationId, 'task' => $taskPublicId]);
 
-            // Move task status to `review` if that status exists.
-            $reviewStmt = $this->pdo->prepare("SELECT id FROM statuses WHERE code = 'review' LIMIT 1");
-            $reviewStmt->execute();
-            $reviewStatusId = $reviewStmt->fetchColumn();
-            if ($reviewStatusId !== false) {
-                $this->pdo->prepare('UPDATE tasks SET status_id = :sid, assignee_user_id = NULL WHERE id = :tid')
-                    ->execute(['sid' => (int)$reviewStatusId, 'tid' => (int)$taskId]);
+            // Move task status to `review` if that status exists in the organization/global scope.
+            $reviewStmt = $this->pdo->prepare("SELECT code FROM statuses WHERE code = 'review' AND (organization_id = :org OR organization_id IS NULL) LIMIT 1");
+            $reviewStmt->execute(['org' => $organizationId]);
+            $reviewCode = $reviewStmt->fetchColumn();
+            if ($reviewCode !== false) {
+                $this->pdo->prepare('UPDATE tasks SET status_code = :scode, assignee_user_id = NULL, row_version = COALESCE(row_version, 1) + 1 WHERE id = :tid AND organization_id = :org')
+                    ->execute(['scode' => (string)$reviewCode, 'tid' => (int)$taskId, 'org' => $organizationId]);
             }
 
             if ($ownTx && $this->pdo->inTransaction()) {

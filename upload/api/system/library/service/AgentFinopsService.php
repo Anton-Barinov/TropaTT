@@ -78,6 +78,7 @@ final class AgentFinopsService
                     'org' => $organizationId,
                     'run' => $swarmRunId,
                 ]);
+                $this->bumpWatermark($organizationId, $swarmRunId);
                 $tripped = true;
                 $reason = 'BUDGET_LIMIT_EXCEEDED';
             }
@@ -102,6 +103,27 @@ final class AgentFinopsService
             } catch (Throwable) {
             }
             return ['ok' => false, 'reason' => 'STORAGE_UNAVAILABLE'];
+        }
+    }
+
+    private function bumpWatermark(int $orgId, string $runId): void
+    {
+        try {
+            $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $this->pdo->prepare(
+                    'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                     VALUES (:org, :run, 0, 1, CURRENT_TIMESTAMP)
+                     ON CONFLICT(organization_id, swarm_run_id) DO UPDATE SET state_version = state_version + 1, updated_at = CURRENT_TIMESTAMP'
+                )->execute(['org' => $orgId, 'run' => $runId]);
+            } else {
+                $this->pdo->prepare(
+                    'INSERT INTO swarm_watermarks (organization_id, swarm_run_id, last_event_id, state_version, updated_at)
+                     VALUES (:org, :run, 0, 1, UTC_TIMESTAMP())
+                     ON DUPLICATE KEY UPDATE state_version = state_version + 1, updated_at = UTC_TIMESTAMP()'
+                )->execute(['org' => $orgId, 'run' => $runId]);
+            }
+        } catch (Throwable) {
         }
     }
 }
