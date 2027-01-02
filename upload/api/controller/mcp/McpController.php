@@ -10155,7 +10155,14 @@ $tools[] = $this->tool(
         $actor = is_array($auth['user'] ?? null) ? $auth['user'] : [];
         $permRegistry = require dirname(__DIR__, 2) . '/config/mcp_permissions.php';
         $toolsets = require dirname(__DIR__, 2) . '/config/mcp_toolsets.php';
-        $canCall = function (string $toolName) use ($permRegistry, $actor): bool {
+        $permCache = [];
+        $hasPerm = function (string $permission) use (&$permCache): bool {
+            if (!array_key_exists($permission, $permCache)) {
+                $permCache[$permission] = $this->can($permission);
+            }
+            return $permCache[$permission];
+        };
+        $canCall = function (string $toolName) use ($permRegistry, $actor, $hasPerm): bool {
             $meta = $permRegistry[$toolName] ?? null;
             if (!is_array($meta)) {
                 return false;
@@ -10169,14 +10176,14 @@ $tools[] = $this->tool(
             }
             if (($meta['mode'] ?? 'all') === 'any') {
                 foreach ($perms as $p) {
-                    if ($this->can((string)$p)) {
+                    if ($hasPerm((string)$p)) {
                         return true;
                     }
                 }
                 return false;
             }
             foreach ($perms as $p) {
-                if (!$this->can((string)$p)) {
+                if (!$hasPerm((string)$p)) {
                     return false;
                 }
             }
