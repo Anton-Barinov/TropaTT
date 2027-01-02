@@ -477,6 +477,11 @@ final class TaskController extends BaseController
                 'parent_task_public_id' => [$this->t('task/messages.cyclic_dependency')],
             ]);
         }
+        if ($item === 'VERIFICATION_EVIDENCE_REQUIRED') {
+            return $this->error('VERIFICATION_EVIDENCE_REQUIRED', $this->t('common/messages.validation_error'), 422, [
+                'verification_evidence' => [$this->t('common/messages.validation_error')],
+            ]);
+        }
         if ($item === 'TASK_KEY_FIELD_NOT_EDITABLE') {
             return $this->error('TASK_KEY_FIELD_NOT_EDITABLE', $this->t('task/messages.not_editable', 'Task key fields are not editable'), 422, [
                 'task_key' => [$this->t('task/messages.not_editable', 'Task key fields are not editable')],
