@@ -4822,7 +4822,8 @@ $tools[] = $this->tool(
                 'parent_task_public_id' => ['type' => 'string', 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                 'project_public_id' => ['type' => ['string', 'null']],
                 'repo_key' => ['type' => ['string', 'null'], 'maxLength' => 64],
-                'base_sha' => ['type' => 'string', 'pattern' => '^(?:[a-f0-9]{40}|[a-f0-9]{64})$'],
+                'run_kind' => ['type' => 'string', 'enum' => ['code', 'crm', 'research', 'document']],
+                'base_sha' => ['type' => ['string', 'null'], 'pattern' => '^(?:[a-f0-9]{40}|[a-f0-9]{64}|non-git)$'],
                 'summary' => ['type' => ['string', 'null'], 'maxLength' => 4000],
                 'participants' => [
                     'type' => 'array', 'maxItems' => 32,
@@ -10028,7 +10029,7 @@ $tools[] = $this->tool(
             || $this->can('settings.manage');
 
         $inputKeys = match ($action) {
-            'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'participants'],
+            'create_run' => ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'run_kind', 'base_sha', 'participants'],
             'get_run' => ['swarm_run_id'],
             'claim_paths' => ['swarm_run_id', 'task_public_id', 'agent_id', 'base_sha', 'paths'],
             'check_paths' => ['swarm_run_id', 'paths'],

@@ -30,11 +30,27 @@ final class AgentSwarmCoordinationService
      */
     public function createRun(int $organizationId, int $actorId, array $input, array $lease, bool $hasCoordinatePermission = false): array
     {
-        $this->assertInputKeys($input, ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'participants']);
-        foreach (['run_id', 'parent_task_public_id', 'base_sha'] as $key) {
+        $this->assertInputKeys($input, ['run_id', 'parent_task_public_id', 'project_public_id', 'repo_key', 'base_sha', 'run_kind', 'participants']);
+        foreach (['run_id', 'parent_task_public_id'] as $key) {
             if (!isset($input[$key]) || !is_string($input[$key])) {
                 throw new RuntimeException('SWARM_INVALID_ARGUMENT');
             }
+        }
+        $runKind = isset($input['run_kind']) && is_string($input['run_kind']) && trim($input['run_kind']) !== ''
+            ? strtolower(trim($input['run_kind']))
+            : 'code';
+        if (!in_array($runKind, ['code', 'crm', 'research', 'document'], true)) {
+            throw new RuntimeException('SWARM_INVALID_ARGUMENT');
+        }
+        if ($runKind === 'code') {
+            if (!isset($input['base_sha']) || !is_string($input['base_sha'])) {
+                throw new RuntimeException('SWARM_INVALID_ARGUMENT');
+            }
+            $sha = strtolower((string)$input['base_sha']);
+        } else {
+            $sha = isset($input['base_sha']) && is_string($input['base_sha']) && trim($input['base_sha']) !== ''
+                ? strtolower(trim($input['base_sha']))
+                : 'non-git';
         }
         if (array_key_exists('project_public_id', $input) && $input['project_public_id'] !== null && !is_string($input['project_public_id'])) {
             throw new RuntimeException('SWARM_INVALID_ARGUMENT');
@@ -52,9 +68,8 @@ final class AgentSwarmCoordinationService
         if ($explicitRepoKey !== null && !$this->validRepoScope($explicitRepoKey)) {
             throw new RuntimeException('SWARM_INVALID_ARGUMENT');
         }
-        $sha = strtolower((string)$input['base_sha']);
         $participants = $input['participants'];
-        $this->validateRunInput($organizationId, $actorId, $runId, $parentTask, $sha, $participants);
+        $this->validateRunInput($organizationId, $actorId, $runId, $parentTask, $sha, $participants, $runKind);
         $this->validateLeaseShape($lease);
 
         $normalizedParticipants = [];
@@ -91,7 +106,11 @@ final class AgentSwarmCoordinationService
             throw new RuntimeException('SWARM_DUPLICATE_PARTICIPANT');
         }
         ksort($normalizedParticipants, SORT_STRING);
-        $inputHash = hash('sha256', json_encode([$parentTask, $project, $explicitRepoKey, $sha, $normalizedParticipants], JSON_THROW_ON_ERROR));
+        $hashPayload = [$parentTask, $project, $explicitRepoKey, $sha, $normalizedParticipants];
+        if ($runKind !== 'code') {
+            $hashPayload[] = $runKind;
+        }
+        $inputHash = hash('sha256', json_encode($hashPayload, JSON_THROW_ON_ERROR));
 
         $this->requireMysql();
         $this->pdo->beginTransaction();
@@ -1065,11 +1084,14 @@ final class AgentSwarmCoordinationService
         }
     }
 
-    private function validateRunInput(int $org, int $actor, string $run, string $parent, string $sha, mixed $participants): void
+    private function validateRunInput(int $org, int $actor, string $run, string $parent, string $sha, mixed $participants, string $runKind = 'code'): void
     {
+        $validSha = $runKind !== 'code'
+            ? ($sha === 'non-git' || preg_match('/\A(?:[a-f0-9]{7,64})\z/D', $sha) === 1)
+            : preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/D', $sha) === 1;
         if ($org < 1 || $actor < 1 || !preg_match('/\A[a-f0-9]{32}\z/D', $run)
             || !preg_match('/\Atsk_[A-Za-z0-9]{1,60}\z/D', $parent)
-            || !preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/D', $sha)
+            || !$validSha
             || !is_array($participants) || count($participants) < 1 || count($participants) > $this->maxParticipants()) {
             throw new RuntimeException('SWARM_INVALID_ARGUMENT');
         }
