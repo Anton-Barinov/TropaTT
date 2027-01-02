@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 namespace Web\Controller\Page;
 
-use Web\System\Library\Controller;
+use Web\System\Core\Controller;
 
 final class SwarmMonitorController extends Controller
 {
     public function index(): void
     {
         $this->render('page/swarm_monitor', [
-            'title' => 'Swarm Monitor',
+            'title' => 'TropaTT — Swarm Monitor',
             'route' => 'swarm-monitor',
-            'pageScript' => 'page-swarm-monitor.js',
         ]);
     }
 }
