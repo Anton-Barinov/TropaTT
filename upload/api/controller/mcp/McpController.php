@@ -22987,7 +22987,7 @@ $tools[] = $this->tool(
         ];
     }
 
-    private function response(mixed $payload, int $status = 200, ?string $protocolVersion = null): RawJsonResponse
+    private function response(mixed $payload, int $status = 200, ?string $protocolVersion = null): RawJsonResponse|JsonResponse
     {
         if ($protocolVersion === null) {
             $requestedVersion = trim((string)$this->request()->header('MCP-Protocol-Version', ''));
