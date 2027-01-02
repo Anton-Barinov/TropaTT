@@ -535,14 +535,24 @@ final class AgentSwarmCoordinationService
         }
     }
 
-    public function listEvents(int $organizationId, int $actorId, string $runId, int $afterId = 0, int $limit = 50): array
+    public function listEvents(int $organizationId, int $actorId, string $runId, int $afterId = 0, int $limit = 50, bool $compact = false): array
     {
         if ($afterId < 0 || $limit < 1 || $limit > 100) {
             throw new RuntimeException('SWARM_INVALID_CURSOR');
         }
         $this->authorizedRun($organizationId, $actorId, $runId);
-        $rows = $this->all('SELECT id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,body,payload_hash,created_at FROM agent_swarm_events WHERE organization_id=:org AND swarm_run_id=:run AND id>:cursor ORDER BY id LIMIT ' . (int)$limit, ['org' => $organizationId, 'run' => $runId, 'cursor' => $afterId]);
-        return ['events' => array_map(fn(array $r): array => $this->publicEvent($r), $rows), 'next_cursor' => $rows ? (int)end($rows)['id'] : $afterId];
+        $selectCols = $compact
+            ? 'id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,payload_hash,created_at'
+            : 'id,event_id,operation_id,event_kind,stage,owner_user_id,agent_id,task_public_id,lease_run_id,lease_generation,body,payload_hash,created_at';
+        $rows = $this->all('SELECT ' . $selectCols . ' FROM agent_swarm_events WHERE organization_id=:org AND swarm_run_id=:run AND id>:cursor ORDER BY id LIMIT ' . (int)$limit, ['org' => $organizationId, 'run' => $runId, 'cursor' => $afterId]);
+        $events = array_map(function (array $r) use ($compact): array {
+            $item = $this->publicEvent($r);
+            if ($compact) {
+                unset($item['body']);
+            }
+            return $item;
+        }, $rows);
+        return ['events' => $events, 'next_cursor' => $rows ? (int)end($rows)['id'] : $afterId, 'compact' => $compact];
     }
 
     /** @param list<string> $allowedFrom */
