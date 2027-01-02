@@ -860,6 +860,29 @@ final class TaskService
         $set['updated_at'] = gmdate('Y-m-d H:i:s');
 
         $oldStatus = (string)$task['status_code'];
+        if (isset($set['status_code']) && $set['status_code'] !== $oldStatus
+            && $this->pdo !== null && $organizationId !== null && $organizationId > 0) {
+            $inlineEvidence = isset($input['verification_evidence']) && is_array($input['verification_evidence'])
+                ? $input['verification_evidence']
+                : null;
+            $evProjectId = array_key_exists('project_id', $set)
+                ? ($set['project_id'] !== null ? (int)$set['project_id'] : null)
+                : (isset($task['project_id']) ? (int)$task['project_id'] : null);
+            $evService = new VerificationEvidenceService($this->pdo);
+            $evCheck = $evService->checkTransition(
+                $organizationId,
+                (int)$task['id'],
+                $evProjectId,
+                (string)$set['status_code'],
+                $inlineEvidence
+            );
+            if (!$evCheck['ok']) {
+                return 'VERIFICATION_EVIDENCE_REQUIRED';
+            }
+            if ($inlineEvidence !== null) {
+                $evService->record($organizationId, (int)$task['id'], $actorUserId, (string)$set['status_code'], $inlineEvidence);
+            }
+        }
         $assignmentChanged = array_key_exists('assignee_user_id', $set)
             && (int)($task['assignee_user_id'] ?? 0) !== (int)($set['assignee_user_id'] ?? 0);
         $updated = $this->tasks->updateByPublicId($publicId, $set, $expectedRowVersion, $organizationId);

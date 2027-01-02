@@ -57,6 +57,7 @@ final class AgentStateSnapshotService
                  state_snapshot_checkpoint_id = :cp,
                  state_snapshot_updated_at = :now,
                  state_snapshot_updated_by = :actor,
+                 updated_at = :now2,
                  row_version = COALESCE(row_version, 1) + 1
              WHERE id = :id AND organization_id = :org AND COALESCE(row_version, 1) = :ver'
         );
@@ -64,6 +65,7 @@ final class AgentStateSnapshotService
         $upd->bindValue(':cp', $checkpointCommentId, PDO::PARAM_INT);
         $upd->bindValue(':now', $now, PDO::PARAM_STR);
         $upd->bindValue(':actor', $actorId, PDO::PARAM_INT);
+        $upd->bindValue(':now2', $now, PDO::PARAM_STR);
         $upd->bindValue(':id', $taskId, PDO::PARAM_INT);
         $upd->bindValue(':org', $organizationId, PDO::PARAM_INT);
         $upd->bindValue(':ver', $currentVersion, PDO::PARAM_INT);
