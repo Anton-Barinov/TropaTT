@@ -9961,15 +9961,7 @@ $tools[] = $this->tool(
             }
             $pdo = $this->pdo();
             $check = $service->runSelfCheck($pdo);
-            $coreVersion = '';
-            try {
-                $updateConfig = \Api\System\Library\Update\CoreUpdateConfig::load();
-                $runtime = (new \Api\System\Library\Update\CoreVersion(
-                    (string)($updateConfig['storage_dir'] ?? ''), dirname(__DIR__, 3)
-                ))->current();
-                $coreVersion = trim((string)($runtime['version'] ?? ''));
-            } catch (\Throwable) {
-            }
+            $coreVersion = $service->resolveCoreVersion();
             $persisted = !empty($check['ok']) ? $service->persistSelfCheckVerification($pdo, $coreVersion, $check) : false;
             return ['self_check' => $check, 'persisted' => $persisted];
         }
