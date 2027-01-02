@@ -5058,9 +5058,9 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_plan',
-            'Read-only swarm planning helpers: DAG parallelism (N13), semantic patch conflicts (N12), fan-in quorum rules (N04), portable result cards (N06), blind review (N03), outcome metrics (N09), empty-search classification (N11), research stopping (N14), autonomy policy (N01), and operation impact preview (N07).',
+            'Read-only swarm planning helpers: DAG parallelism (N13), semantic patch conflicts (N12), fan-in quorum rules (N04), portable result cards (N06), blind review (N03), outcome metrics (N09), empty-search classification (N11), research stopping (N14), autonomy policy (N01), operation impact preview (N07), duplicate intent detection (N02), and fact freshness (N05).',
             [
-                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact']],
+                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact', 'detect_duplicate_intents', 'check_fact_freshness']],
                 'branches' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'object']],
                 'max_slots' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
                 'budget_usd' => ['type' => ['number', 'null'], 'minimum' => 0],
@@ -5084,6 +5084,10 @@ $tools[] = $this->tool(
                 'steps' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'object']],
                 'expected_fingerprint' => ['type' => ['string', 'null'], 'maxLength' => 128],
                 'governed_mode' => ['type' => 'boolean'],
+                'candidate' => ['type' => 'object'],
+                'existing_items' => ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']],
+                'claim_refs' => ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']],
+                'current_sources' => ['type' => 'object'],
             ],
             ['action']
         );
