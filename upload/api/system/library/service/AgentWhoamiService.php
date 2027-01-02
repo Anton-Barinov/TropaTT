@@ -77,6 +77,8 @@ final class AgentWhoamiService
                 'credential_concurrency_max' => $concurrency->credentialLimit(),
                 'read_workspace_concurrency_max' => $concurrency->readWorkspaceLimit(),
                 'read_credential_concurrency_max' => $concurrency->readCredentialLimit(),
+                'retry_backoff_base_ms' => 500,
+                'retry_backoff_max_ms' => 15000,
             ],
             'capabilities' => [
                 'swarm_enabled' => $capService->isSwarmEnabledViaRuntime($this->pdo, $capService->resolveCoreVersion()),
