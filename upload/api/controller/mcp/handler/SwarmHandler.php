@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Api\Controller\Mcp\Handler;
 
+use Api\System\Library\Service\AgentAntiLoopService;
 use Api\System\Library\Service\AgentBlackboardService;
 use Api\System\Library\Service\AgentHandoffService;
 use Api\System\Library\Service\AgentQueueService;
@@ -145,7 +146,7 @@ final class SwarmHandler
     }
 
     /** @param array<string,mixed> $arguments @return array<string,mixed> */
-    public function handlePlan(array $arguments): array
+    public function handlePlan(array $arguments, int $organizationId = 0): array
     {
         $action = (string)($arguments['action'] ?? '');
         if ($action === 'estimate_parallelism') {
@@ -233,6 +234,10 @@ final class SwarmHandler
             $session = is_array($arguments['drill_session'] ?? null) ? $arguments['drill_session'] : [];
             $steps = is_array($arguments['completed_steps'] ?? null) ? $arguments['completed_steps'] : [];
             return (new SwarmOnboardingDrillService())->evaluate($session, $steps);
+        }
+        if ($action === 'get_antiloop_state') {
+            $taskPublicId = trim((string)($arguments['task_public_id'] ?? ''));
+            return (new AgentAntiLoopService($this->pdo))->getState($organizationId, $taskPublicId);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }

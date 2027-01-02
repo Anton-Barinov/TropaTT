@@ -5060,7 +5060,8 @@ $tools[] = $this->tool(
             'crm_agent_plan',
             'Read-only swarm planning helpers covering N01-N15: autonomy policy, duplicate intents, blind review, fan-in quorum, fact freshness, result cards, operation impact preview, decision grouping, outcome metrics, consultation transitions, empty-search classification, semantic patch conflicts, DAG parallelism, research stopping, and onboarding drills.',
             [
-                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact', 'detect_duplicate_intents', 'check_fact_freshness', 'group_decisions', 'transition_consultation', 'evaluate_onboarding_drill']],
+                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact', 'detect_duplicate_intents', 'check_fact_freshness', 'group_decisions', 'transition_consultation', 'evaluate_onboarding_drill', 'get_antiloop_state']],
+                'task_public_id' => ['type' => ['string', 'null'], 'pattern' => '^tsk_[A-Za-z0-9]{1,60}$'],
                 'branches' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'object']],
                 'max_slots' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
                 'budget_usd' => ['type' => ['number', 'null'], 'minimum' => 0],
@@ -10446,10 +10447,11 @@ $tools[] = $this->tool(
     {
         $auth = $this->user();
         $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
-        if (!empty($actor['is_external']) || (int)($actor['id'] ?? 0) < 1 || (int)($actor['organization_id'] ?? 0) < 1) {
+        $orgId = (int)($actor['organization_id'] ?? 0);
+        if (!empty($actor['is_external']) || (int)($actor['id'] ?? 0) < 1 || $orgId < 1) {
             return ['error' => 'PLAN_ACCESS_DENIED'];
         }
-        return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handlePlan($arguments);
+        return (new \Api\Controller\Mcp\Handler\SwarmHandler($this->pdo()))->handlePlan($arguments, $orgId);
     }
 
     private function crmBatch(array $arguments): array

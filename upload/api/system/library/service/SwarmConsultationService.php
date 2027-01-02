@@ -89,4 +89,41 @@ final class SwarmConsultationService
 
         return ['ok' => false, 'status' => $status, 'error' => 'CONSULTATION_INVALID_EVENT', 'task_lease_transferred' => false];
     }
+
+    /**
+     * Persist consultation state in existing `agent_memory` table (zero new tables).
+     *
+     * @param array<string,mixed> $state
+     * @return array<string,mixed>
+     */
+    public function saveState(\PDO $pdo, int $organizationId, int $actorId, string $projectPublicId, string $consultationId, array $state, int $ttlSeconds = 86400): array
+    {
+        if (!preg_match('/\A[A-Za-z0-9._:-]{1,64}\z/D', $consultationId)) {
+            return ['ok' => false, 'error' => 'CONSULTATION_INVALID_ID'];
+        }
+        return (new AgentBlackboardService($pdo))->put(
+            $organizationId,
+            $actorId,
+            'project',
+            $projectPublicId,
+            'consultations',
+            $consultationId,
+            $state,
+            max(60, min(604800, $ttlSeconds))
+        );
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function loadState(\PDO $pdo, int $organizationId, int $actorId, string $projectPublicId, string $consultationId): ?array
+    {
+        $res = (new AgentBlackboardService($pdo))->list($organizationId, $actorId, 'project', $projectPublicId, 'consultations', 100);
+        foreach ((array)($res['items'] ?? []) as $item) {
+            if (is_array($item) && ($item['key'] ?? '') === $consultationId && is_array($item['value'] ?? null)) {
+                return $item['value'];
+            }
+        }
+        return null;
+    }
 }

@@ -1177,21 +1177,22 @@ One row per built-in tool or enumerated action. `strict` requires a version, `lo
 | `crm_agent_decision/create` | all task.manage | — | — | 05628fa68eefa6b785c6065b | Structured arbitration and decision cards for swarm coordination conflicts. |
 | `crm_agent_decision/list` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
 | `crm_agent_decision/resolve` | all task.manage | — | — | 05628fa68eefa6b785c6065b |  |
-| `crm_agent_plan/estimate_parallelism` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa | Read-only swarm planning helpers covering N01-N15: autonomy policy, duplicate intents, blind review, fan-in quorum, fact freshness, result cards, operation impact preview, decision grouping, outcome metrics, consultation transitions, empty-search classification, semantic patch conflicts, DAG parallelism, research stopping, and onboarding drills. |
-| `crm_agent_plan/check_patch_conflicts` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/evaluate_fan_in` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/format_result_card` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/evaluate_blind_review` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/compute_outcome_metrics` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/classify_search_outcome` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/check_research_stop` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/check_autonomy_policy` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/preview_operation_impact` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/detect_duplicate_intents` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/check_fact_freshness` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/group_decisions` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/transition_consultation` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
-| `crm_agent_plan/evaluate_onboarding_drill` | any task.manage, task.view | — | — | 7cefa49f0fbea392f0be41aa |  |
+| `crm_agent_plan/estimate_parallelism` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 | Read-only swarm planning helpers covering N01-N15: autonomy policy, duplicate intents, blind review, fan-in quorum, fact freshness, result cards, operation impact preview, decision grouping, outcome metrics, consultation transitions, empty-search classification, semantic patch conflicts, DAG parallelism, research stopping, and onboarding drills. |
+| `crm_agent_plan/check_patch_conflicts` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/evaluate_fan_in` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/format_result_card` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/evaluate_blind_review` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/compute_outcome_metrics` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/classify_search_outcome` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/check_research_stop` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/check_autonomy_policy` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/preview_operation_impact` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/detect_duplicate_intents` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/check_fact_freshness` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/group_decisions` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/transition_consultation` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/evaluate_onboarding_drill` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
+| `crm_agent_plan/get_antiloop_state` | any task.manage, task.view | — | — | 0aecf75b2d1f1bc17eb56dd2 |  |
 | `crm_agent_bundle` | all task.manage | — | — | 04e1a319059479f3f628c170 | Sequential task setup for AI agents. Creates a task, knowledge links, checklists/items, subtasks, and an optional QA task. This is not a database transaction: it stops on the first failure and returns completed step IDs for reconciliation before retry. Claim ownership separately with crm_agent_lease. Supports density: "rich" \| "compact". |
 | `crm_agent_journal/append` | all task.manage | — | — | 64c4417189c1f2c86ecc680e | Fenced idempotent internal work journal in native task comments. Persist event_id before append. Get reconciles lost responses. Pipeline log entries do not send subscriber notifications or trigger comment automations. |
 | `crm_agent_journal/get` | all task.manage | — | — | 64c4417189c1f2c86ecc680e |  |
