@@ -13,7 +13,9 @@ use Api\System\Library\Service\SwarmDecisionService;
 use Api\System\Library\Service\SwarmFanInService;
 use Api\System\Library\Service\SwarmOutcomeMetricsService;
 use Api\System\Library\Service\SwarmParallelismPlannerService;
+use Api\System\Library\Service\SwarmResearchStopService;
 use Api\System\Library\Service\SwarmResultCardService;
+use Api\System\Library\Service\SwarmSearchOutcomeService;
 use Api\System\Library\Service\SwarmSemanticConflictService;
 use PDO;
 
@@ -175,6 +177,18 @@ final class SwarmHandler
         if ($action === 'compute_outcome_metrics') {
             $outcomes = is_array($arguments['outcomes'] ?? null) ? $arguments['outcomes'] : [];
             return (new SwarmOutcomeMetricsService())->compute($outcomes);
+        }
+        if ($action === 'classify_search_outcome') {
+            $meta = is_array($arguments['search_meta'] ?? null) ? $arguments['search_meta'] : [];
+            return (new SwarmSearchOutcomeService())->classify($meta);
+        }
+        if ($action === 'check_research_stop') {
+            $rounds = is_array($arguments['rounds'] ?? null) ? $arguments['rounds'] : [];
+            $maxStale = max(1, min(10, (int)($arguments['max_stale_rounds'] ?? 2)));
+            $minNovelty = isset($arguments['min_novelty_ratio']) && (is_int($arguments['min_novelty_ratio']) || is_float($arguments['min_novelty_ratio']))
+                ? (float)$arguments['min_novelty_ratio']
+                : 0.2;
+            return (new SwarmResearchStopService())->evaluate($rounds, $maxStale, $minNovelty);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }
