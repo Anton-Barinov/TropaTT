@@ -205,9 +205,12 @@ final class AgentContextPackService
                 if ($omittedCount > 0) {
                     $result['truncated_refs'][] = [
                         'section' => 'comments',
+                        'has_more' => true,
                         'omitted_count' => $omittedCount,
+                        'included_count' => count($included),
+                        'before_id' => $firstId,
                         'fetch_tool' => 'crm_list_task_comments',
-                        'args' => ['task_public_id' => $taskPublicId, 'page' => 2, 'limit' => 50],
+                        'args' => ['task_public_id' => $taskPublicId, 'page' => 1, 'limit' => 50],
                     ];
                 }
             }
@@ -219,27 +222,46 @@ final class AgentContextPackService
         if ($blockerTotal > 0 && $this->estimateTokens($result) > $maxTokens) {
             $result['task']['open_blockers_total'] = $blockerTotal;
             $compactBlockers = [];
-            foreach ($rawBlockers as $blk) {
-                $compactBlockers[] = [
-                    'public_id' => (string)($blk['public_id'] ?? ''),
-                    'status' => (string)($blk['status'] ?? ''),
-                ];
-                $result['task']['open_blockers'] = $compactBlockers;
-                if ($this->estimateTokens($result) >= $maxTokens) {
-                    break;
-                }
-            }
+            $result['task']['open_blockers'] = [];
             $result['truncated_refs'][] = [
                 'section' => 'open_blockers',
-                'omitted_count' => max(0, $blockerTotal - count($result['task']['open_blockers'])),
+                'has_more' => true,
+                'omitted_count' => $blockerTotal,
                 'fetch_tool' => 'crm_get_task',
                 'args' => ['public_id' => $taskPublicId],
             ];
+            $tRefIdx = count($result['truncated_refs']) - 1;
+            foreach ($rawBlockers as $blk) {
+                $candidate = [
+                    'public_id' => (string)($blk['public_id'] ?? ''),
+                    'status' => (string)($blk['status'] ?? ''),
+                ];
+                $result['task']['open_blockers'][] = $candidate;
+                $result['truncated_refs'][$tRefIdx]['omitted_count'] = max(0, $blockerTotal - count($result['task']['open_blockers']));
+                if ($this->estimateTokens($result) > $maxTokens) {
+                    array_pop($result['task']['open_blockers']);
+                    $result['truncated_refs'][$tRefIdx]['omitted_count'] = max(0, $blockerTotal - count($result['task']['open_blockers']));
+                    break;
+                }
+                $compactBlockers[] = $candidate;
+            }
+            $result['task']['open_blockers'] = $compactBlockers;
         }
 
-        $result['estimated_tokens'] = $this->estimateTokens($result);
+        // Final post-metadata budget enforcement (A14): measure actual redacted payload.
+        $result['estimated_tokens'] = 0;
         /** @var array<string,mixed> $redacted */
         $redacted = SecretOutputRedactor::redactValue($result);
+        while ($this->estimateTokens($redacted) > $maxTokens && !empty($redacted['untrusted_content'])) {
+            array_pop($redacted['untrusted_content']);
+        }
+        while ($this->estimateTokens($redacted) > $maxTokens && !empty($redacted['trusted_instructions']['comments'])) {
+            array_pop($redacted['trusted_instructions']['comments']);
+        }
+        while ($this->estimateTokens($redacted) > $maxTokens && !empty($redacted['task']['open_blockers'])) {
+            array_pop($redacted['task']['open_blockers']);
+        }
+        $redacted['estimated_tokens'] = $this->estimateTokens($redacted);
         return $redacted;
     }
 

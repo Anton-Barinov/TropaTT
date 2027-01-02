@@ -27,6 +27,7 @@ final class AgentWhatsChangedService
     ): array {
         $maxItems = max(1, min(100, $maxItems));
         $effectiveSince = $sinceIso;
+        $cursorCommentId = 0;
         if ($cursor !== null && trim($cursor) !== '') {
             $padded = strtr(trim($cursor), '-_', '+/');
             $decodedRaw = base64_decode($padded . str_repeat('=', (4 - strlen($padded) % 4) % 4), true);
@@ -34,6 +35,7 @@ final class AgentWhatsChangedService
                 $decoded = json_decode($decodedRaw, true);
                 if (is_array($decoded) && is_string($decoded['ts'] ?? null) && trim($decoded['ts']) !== '') {
                     $effectiveSince = trim($decoded['ts']);
+                    $cursorCommentId = max(0, (int)($decoded['id'] ?? 0));
                 }
             }
         }
@@ -115,9 +117,12 @@ final class AgentWhatsChangedService
         } catch (Throwable) {
         }
 
-        // Human comments (non-empty), scoped strictly to the same org/project/task filters
+        // Comments (non-empty), deterministic (created_at, id) keyset pagination (A11)
+        $hasMore = false;
+        $lastCommentTs = null;
+        $lastCommentId = 0;
         try {
-            $cParams = ['corg' => $organizationId, 'torg' => $organizationId, 'since' => $since];
+            $cParams = ['corg' => $organizationId, 'torg' => $organizationId, 'since' => $since, 'since_eq' => $since, 'cid' => $cursorCommentId];
             $cFilter = '';
             if ($projectPublicId !== null && trim($projectPublicId) !== '') {
                 $cFilter .= ' AND p.public_id = :proj';
@@ -134,22 +139,30 @@ final class AgentWhatsChangedService
                     $cFilter .= ' AND t.public_id IN (' . implode(',', $ph) . ')';
                 }
             }
+            $cLimit = $maxItems + 1;
             $cStmt = $this->pdo->prepare(
-                "SELECT t.public_id, c.body, c.created_at
+                "SELECT c.id, t.public_id, c.body, c.created_at
                  FROM comments c
                  JOIN tasks t ON t.id = c.task_id
                  LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id
                  WHERE c.organization_id = :corg AND t.organization_id = :torg
                    AND c.deleted_at IS NULL AND t.deleted_at IS NULL
-                   AND c.created_at > :since{$cFilter}
-                 ORDER BY c.created_at DESC
-                 LIMIT {$maxItems}"
+                   AND (c.created_at > :since OR (c.created_at = :since_eq AND c.id > :cid)){$cFilter}
+                 ORDER BY c.created_at ASC, c.id ASC
+                 LIMIT {$cLimit}"
             );
             $cStmt->execute($cParams);
-            foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $cRows = $cStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if (count($cRows) > $maxItems) {
+                $hasMore = true;
+                $cRows = array_slice($cRows, 0, $maxItems);
+            }
+            foreach ($cRows as $row) {
                 $summary['human_comments']++;
+                $lastCommentTs = (string)$row['created_at'];
+                $lastCommentId = (int)$row['id'];
                 $items[] = [
-                    'ts' => (string)$row['created_at'],
+                    'ts' => $lastCommentTs,
                     'kind' => 'human_comment',
                     'entity_public_id' => (string)$row['public_id'],
                     'excerpt' => SecretOutputRedactor::redactString(mb_substr((string)$row['body'], 0, 160)),
@@ -161,15 +174,18 @@ final class AgentWhatsChangedService
         usort($items, static fn(array $a, array $b): int => strcmp($b['ts'], $a['ts']));
         $items = array_slice($items, 0, $maxItems);
         $nextCursor = null;
-        if ($items !== []) {
+        if ($lastCommentTs !== null && $lastCommentId > 0) {
+            $nextCursor = rtrim(strtr(base64_encode((string)json_encode(['ts' => $lastCommentTs, 'id' => $lastCommentId], JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
+        } elseif ($items !== []) {
             $latestTs = (string)$items[0]['ts'];
-            $nextCursor = rtrim(strtr(base64_encode((string)json_encode(['ts' => $latestTs], JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
+            $nextCursor = rtrim(strtr(base64_encode((string)json_encode(['ts' => $latestTs, 'id' => 0], JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
         }
 
         return [
             'server_now' => gmdate('c'),
             'since' => gmdate('c', strtotime($since . ' UTC') ?: time()),
             'next_cursor' => $nextCursor,
+            'has_more' => $hasMore,
             'summary' => $summary,
             'items' => $items,
         ];
