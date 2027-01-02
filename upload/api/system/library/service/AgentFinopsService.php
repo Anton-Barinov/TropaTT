@@ -15,6 +15,42 @@ final class AgentFinopsService
     public function __construct(private readonly PDO $pdo) {}
 
     /**
+     * Pre-flight budget check before executing new work for a swarm run.
+     *
+     * @return array{ok:bool,exhausted:bool,reason:string,cost_usd:float,budget_limit_usd:?float,status:string}
+     */
+    public function checkBudget(int $organizationId, string $swarmRunId): array
+    {
+        if ($organizationId < 1 || !preg_match('/\A[a-f0-9]{32}\z/D', $swarmRunId)) {
+            return ['ok' => false, 'exhausted' => true, 'reason' => 'INVALID_ARGUMENT', 'cost_usd' => 0.0, 'budget_limit_usd' => null, 'status' => ''];
+        }
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT cost_usd, budget_limit_usd, status FROM agent_swarm_runs WHERE organization_id = :org AND swarm_run_id = :run'
+            );
+            $stmt->execute(['org' => $organizationId, 'run' => $swarmRunId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return ['ok' => false, 'exhausted' => true, 'reason' => 'SWARM_RUN_NOT_FOUND', 'cost_usd' => 0.0, 'budget_limit_usd' => null, 'status' => ''];
+            }
+            $cost = (float)($row['cost_usd'] ?? 0.0);
+            $budget = $row['budget_limit_usd'] !== null ? (float)$row['budget_limit_usd'] : null;
+            $status = (string)($row['status'] ?? '');
+            $exhausted = $budget !== null && $budget > 0 && $cost >= $budget;
+            return [
+                'ok' => !$exhausted,
+                'exhausted' => $exhausted,
+                'reason' => $exhausted ? 'BUDGET_LIMIT_EXCEEDED' : '',
+                'cost_usd' => $cost,
+                'budget_limit_usd' => $budget,
+                'status' => $status,
+            ];
+        } catch (Throwable) {
+            return ['ok' => false, 'exhausted' => true, 'reason' => 'STORAGE_UNAVAILABLE', 'cost_usd' => 0.0, 'budget_limit_usd' => null, 'status' => ''];
+        }
+    }
+
+    /**
      * @return array{ok:bool,tripped?:bool,reason?:string,tokens_in?:int,tokens_out?:int,cost_usd?:float}
      */
     public function recordUsage(

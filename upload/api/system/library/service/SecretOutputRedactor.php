@@ -42,7 +42,10 @@ final class SecretOutputRedactor
         return $out;
     }
 
-    public static function redactValue(mixed $value): mixed
+    /**
+     * @param list<string> $skipKeys
+     */
+    public static function redactValue(mixed $value, array $skipKeys = []): mixed
     {
         if (is_string($value)) {
             return self::redactString($value);
@@ -50,7 +53,11 @@ final class SecretOutputRedactor
         if (is_array($value)) {
             $clean = [];
             foreach ($value as $k => $v) {
-                $clean[$k] = self::redactValue($v);
+                if (is_string($k) && $skipKeys !== [] && in_array($k, $skipKeys, true)) {
+                    $clean[$k] = $v;
+                    continue;
+                }
+                $clean[$k] = self::redactValue($v, $skipKeys);
             }
             return $clean;
         }
