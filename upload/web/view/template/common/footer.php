@@ -119,6 +119,9 @@ $needsAgentPlaybooks = in_array($currentRoute, [
 $needsAgentObservability = in_array($currentRoute, [
   'admin-agent-observability',
 ], true);
+$needsSwarmMonitor = in_array($currentRoute, [
+  'swarm-monitor',
+], true);
 $needsProjectLessons = in_array($currentRoute, [
   'project-lessons',
 ], true);
@@ -143,6 +146,7 @@ $needsPageApiBindings = !in_array($currentRoute, [
   'agent-experience',
   'admin-agent-playbooks',
   'admin-agent-observability',
+  'swarm-monitor',
   'project-lessons',
 ], true);
 // WEB-TM-001: modals.js injects the global #createTaskModal, #createProjectModal,
@@ -254,6 +258,9 @@ $needsPublicAuthForms = in_array($currentRoute, [
 <?php endif; ?>
 <?php if ($needsAgentObservability): ?>
 <script defer src="assets/js/agent-observability.js?v=<?= urlencode($assetsVersion) ?>"></script>
+<?php endif; ?>
+<?php if ($needsSwarmMonitor): ?>
+<script defer src="assets/js/page-swarm-monitor.js?v=<?= urlencode($assetsVersion) ?>"></script>
 <?php endif; ?>
 <?php if ($needsProjectLessons): ?>
 <script defer src="assets/js/project-lessons.js?v=<?= urlencode($assetsVersion) ?>"></script>
