@@ -44,6 +44,34 @@ if ($earlyMcpRequest && Api\System\Library\Http\Request::mcpContentLengthExceeds
     exit;
 }
 
+// Zero-DB liveness fast-path for GET /api/v1/health (uptime probes & swarm monitors).
+$earlyMethod = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$earlyRoute = trim((string)($_GET['route'] ?? $_GET['_route_'] ?? ''), '/');
+if ($earlyMethod === 'GET' && ($earlyRoute === 'api/v1/health' || preg_match('#/api/v1/health/?$#', $earlyRequestPath))) {
+    $fastMaintenanceFlag = dirname(__DIR__) . '/storage_api/maintenance.flag';
+    if (!is_file($fastMaintenanceFlag)) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        $rid = bin2hex(random_bytes(8));
+        echo json_encode([
+            'success' => true,
+            'code' => 'HEALTH_OK',
+            'message' => 'ok',
+            'data' => ['ok' => true],
+            'errors' => [],
+            'meta' => [
+                'request_id' => $rid,
+                'timestamp' => gmdate('c'),
+                'version' => 'v1',
+                'correlation_id' => $rid,
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
 // Remove PHP execution limits for long-running AI operations
 require_once __DIR__ . '/system/library/language/LanguageManager.php';
 
@@ -197,30 +225,53 @@ EnvLoader::loadFiles([
     __DIR__ . '/.env.local',
 ]);
 
-// Register server error logging to database (after autoloader + env).
-// EnvLoader exposes .env values via getenv(), not PHP constants — mirror
-// config/database.php fallbacks exactly.
+// Defer server error DB connection until an actual error occurs so normal
+// API/MCP requests do not open a second MySQL connection or run DDL at bootstrap.
 $errorPdo = null;
-try {
-    $dbConfig = [
-        'host' => (string)(getenv('DB_HOST') ?: getenv('MYSQL_HOST') ?: '127.0.0.1'),
-        'port' => (int)(getenv('DB_PORT') ?: getenv('MYSQL_PORT') ?: 3306),
-        'name' => (string)(getenv('DB_DATABASE') ?: getenv('MYSQL_DATABASE') ?: ''),
-        'user' => (string)(getenv('DB_USERNAME') ?: getenv('MYSQL_USER') ?: ''),
-        'pass' => (string)(getenv('DB_PASSWORD') ?: getenv('MYSQL_PASSWORD') ?: ''),
-    ];
-    if ($dbConfig['name'] !== '' && $dbConfig['user'] !== '') {
-        $errorPdo = new PDO(
-            'mysql:host=' . $dbConfig['host'] . ';port=' . $dbConfig['port'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4',
-            $dbConfig['user'],
-            $dbConfig['pass'],
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
-        );
-        \Api\System\Library\Service\ServerErrorService::register($errorPdo);
+$resolveErrorPdo = static function () use (&$errorPdo): ?PDO {
+    if ($errorPdo instanceof PDO) {
+        return $errorPdo;
     }
-} catch (Throwable $e) {
-    // Silently fail — error logging is best-effort
-}
+    try {
+        $dbConfig = [
+            'host' => (string)(getenv('DB_HOST') ?: getenv('MYSQL_HOST') ?: '127.0.0.1'),
+            'port' => (int)(getenv('DB_PORT') ?: getenv('MYSQL_PORT') ?: 3306),
+            'name' => (string)(getenv('DB_DATABASE') ?: getenv('MYSQL_DATABASE') ?: ''),
+            'user' => (string)(getenv('DB_USERNAME') ?: getenv('MYSQL_USER') ?: ''),
+            'pass' => (string)(getenv('DB_PASSWORD') ?: getenv('MYSQL_PASSWORD') ?: ''),
+        ];
+        if ($dbConfig['name'] !== '' && $dbConfig['user'] !== '') {
+            $errorPdo = new PDO(
+                'mysql:host=' . $dbConfig['host'] . ';port=' . $dbConfig['port'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4',
+                $dbConfig['user'],
+                $dbConfig['pass'],
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+            );
+        }
+    } catch (Throwable) {
+        return null;
+    }
+    return $errorPdo;
+};
+set_error_handler(static function (int $errno, string $errstr, string $errfile, int $errline) use ($resolveErrorPdo): bool {
+    if (!in_array($errno, [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        return false;
+    }
+    $pdo = $resolveErrorPdo();
+    if ($pdo !== null) {
+        \Api\System\Library\Service\ServerErrorService::getInstance($pdo)->logError('error', $errstr, $errfile, $errline, $errno);
+    }
+    return true;
+});
+register_shutdown_function(static function () use ($resolveErrorPdo): void {
+    $error = error_get_last();
+    if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        $pdo = $resolveErrorPdo();
+        if ($pdo !== null) {
+            \Api\System\Library\Service\ServerErrorService::getInstance($pdo)->logError('fatal', $error['message'], $error['file'], $error['line'], $error['type']);
+        }
+    }
+});
 
 try {
     $traceId = \Api\System\Library\Service\TraceContext::resolve(
@@ -264,8 +315,9 @@ try {
     ));
     // Log to database if ServerErrorService is available
     try {
-        if ($errorPdo !== null) {
-            \Api\System\Library\Service\ServerErrorService::getInstance($errorPdo)->logError(
+        $lazyErrorPdo = $resolveErrorPdo();
+        if ($lazyErrorPdo !== null) {
+            \Api\System\Library\Service\ServerErrorService::getInstance($lazyErrorPdo)->logError(
                 'exception',
                 $exceptionMessage,
                 $e->getFile(),

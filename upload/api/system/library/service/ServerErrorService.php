@@ -33,6 +33,8 @@ final class ServerErrorService
         return self::$instance;
     }
 
+    private static bool $indexesChecked = false;
+
     /**
      * Register error/exception handlers. Call once during bootstrap.
      */
@@ -43,7 +45,10 @@ final class ServerErrorService
         // Only register if the table exists
         try {
             $pdo->query('SELECT 1 FROM server_errors LIMIT 1');
-            self::ensureIndexes($pdo);
+            if (!self::$indexesChecked) {
+                self::$indexesChecked = true;
+                self::ensureIndexes($pdo);
+            }
         } catch (\Throwable $e) {
             return; // Table doesn't exist yet, skip
         }
