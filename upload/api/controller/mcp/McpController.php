@@ -5058,9 +5058,9 @@ $tools[] = $this->tool(
 
         $tools[] = $this->tool(
             'crm_agent_plan',
-            'Read-only swarm planning helpers: DAG parallelism (N13), semantic patch conflicts (N12), fan-in quorum rules (N04), portable result cards (N06), blind review (N03), outcome metrics (N09), empty-search classification (N11), research stopping (N14), autonomy policy (N01), operation impact preview (N07), duplicate intent detection (N02), and fact freshness (N05).',
+            'Read-only swarm planning helpers covering N01-N15: autonomy policy, duplicate intents, blind review, fan-in quorum, fact freshness, result cards, operation impact preview, decision grouping, outcome metrics, consultation transitions, empty-search classification, semantic patch conflicts, DAG parallelism, research stopping, and onboarding drills.',
             [
-                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact', 'detect_duplicate_intents', 'check_fact_freshness']],
+                'action' => ['type' => 'string', 'enum' => ['estimate_parallelism', 'check_patch_conflicts', 'evaluate_fan_in', 'format_result_card', 'evaluate_blind_review', 'compute_outcome_metrics', 'classify_search_outcome', 'check_research_stop', 'check_autonomy_policy', 'preview_operation_impact', 'detect_duplicate_intents', 'check_fact_freshness', 'group_decisions', 'transition_consultation', 'evaluate_onboarding_drill']],
                 'branches' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'object']],
                 'max_slots' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 32],
                 'budget_usd' => ['type' => ['number', 'null'], 'minimum' => 0],
@@ -5088,6 +5088,12 @@ $tools[] = $this->tool(
                 'existing_items' => ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']],
                 'claim_refs' => ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']],
                 'current_sources' => ['type' => 'object'],
+                'decision_requests' => ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']],
+                'consultation' => ['type' => 'object'],
+                'event' => ['type' => 'string', 'maxLength' => 32],
+                'event_input' => ['type' => 'object'],
+                'drill_session' => ['type' => 'object'],
+                'completed_steps' => ['type' => 'array', 'maxItems' => 32, 'items' => ['type' => 'string', 'maxLength' => 64]],
             ],
             ['action']
         );
