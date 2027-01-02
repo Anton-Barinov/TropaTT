@@ -49,7 +49,7 @@ final class AgentContextPackService
                     t.state_snapshot_json, t.state_snapshot_checkpoint_id, t.state_snapshot_updated_at,
                     t.origin_trust, t.needs_human_triage, t.triage_reason, t.updated_at
              FROM tasks t
-             LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
+             LEFT JOIN projects p ON p.id = t.project_id AND p.organization_id = t.organization_id AND p.deleted_at IS NULL
              LEFT JOIN priorities pr ON pr.code = t.priority_code
              WHERE t.organization_id = :org AND t.public_id = :pid AND t.deleted_at IS NULL
              LIMIT 1'

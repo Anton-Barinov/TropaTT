@@ -129,19 +129,21 @@ final class GitWebhookService
      */
     public function handleEvent(int $organizationId, string $provider, array $payload): array
     {
-        $repo = trim((string)($payload['repository']['full_name'] ?? $payload['project']['path_with_namespace'] ?? ''));
+        $repo = mb_substr(trim((string)($payload['repository']['full_name'] ?? $payload['project']['path_with_namespace'] ?? '')), 0, 160);
         $branch = trim((string)($payload['pull_request']['head']['ref'] ?? $payload['object_attributes']['source_branch'] ?? $payload['ref'] ?? ''));
-        $branch = (string)preg_replace('#^refs/heads/#', '', $branch);
+        $branch = mb_substr((string)preg_replace('#^refs/heads/#', '', $branch), 0, 160);
         $title = trim((string)($payload['pull_request']['title'] ?? $payload['object_attributes']['title'] ?? ''));
-        $prNumber = isset($payload['pull_request']['number']) ? (int)$payload['pull_request']['number'] : (isset($payload['object_attributes']['iid']) ? (int)$payload['object_attributes']['iid'] : 0);
+        $prNumber = isset($payload['pull_request']['number']) ? max(0, (int)$payload['pull_request']['number']) : (isset($payload['object_attributes']['iid']) ? max(0, (int)$payload['object_attributes']['iid']) : 0);
         $prUrl = trim((string)($payload['pull_request']['html_url'] ?? $payload['object_attributes']['url'] ?? ''));
         if ($prUrl !== '') {
             $scheme = strtolower((string)(parse_url($prUrl, PHP_URL_SCHEME) ?? ''));
             if (!in_array($scheme, ['http', 'https'], true)) {
                 $prUrl = '';
+            } else {
+                $prUrl = mb_substr($prUrl, 0, 512);
             }
         }
-        $headSha = trim((string)($payload['pull_request']['head']['sha'] ?? $payload['after'] ?? $payload['commit']['id'] ?? ''));
+        $headSha = mb_substr(trim((string)($payload['pull_request']['head']['sha'] ?? $payload['after'] ?? $payload['commit']['id'] ?? '')), 0, 64);
         $ciStatus = strtolower(trim((string)($payload['check_run']['conclusion'] ?? $payload['state'] ?? $payload['object_attributes']['status'] ?? 'unknown')));
         if (!in_array($ciStatus, ['pending', 'success', 'failure', 'error', 'unknown'], true)) {
             $ciStatus = 'unknown';
