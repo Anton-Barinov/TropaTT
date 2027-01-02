@@ -10,10 +10,13 @@ use Api\System\Library\Service\AgentRosterService;
 use Api\System\Library\Service\AgentStateSnapshotService;
 use Api\System\Library\Service\SwarmAutonomyPolicyService;
 use Api\System\Library\Service\SwarmBlindReviewService;
+use Api\System\Library\Service\SwarmConsultationService;
+use Api\System\Library\Service\SwarmDecisionGroupingService;
 use Api\System\Library\Service\SwarmDecisionService;
 use Api\System\Library\Service\SwarmDuplicateIntentService;
 use Api\System\Library\Service\SwarmFactFreshnessService;
 use Api\System\Library\Service\SwarmFanInService;
+use Api\System\Library\Service\SwarmOnboardingDrillService;
 use Api\System\Library\Service\SwarmOperationPreviewService;
 use Api\System\Library\Service\SwarmOutcomeMetricsService;
 use Api\System\Library\Service\SwarmParallelismPlannerService;
@@ -214,6 +217,22 @@ final class SwarmHandler
             $refs = is_array($arguments['claim_refs'] ?? null) ? $arguments['claim_refs'] : [];
             $sources = is_array($arguments['current_sources'] ?? null) ? $arguments['current_sources'] : [];
             return (new SwarmFactFreshnessService())->check($refs, $sources);
+        }
+        if ($action === 'group_decisions') {
+            $requests = is_array($arguments['decision_requests'] ?? null) ? $arguments['decision_requests'] : [];
+            return (new SwarmDecisionGroupingService())->group($requests);
+        }
+        if ($action === 'transition_consultation') {
+            $consultation = is_array($arguments['consultation'] ?? null) ? $arguments['consultation'] : [];
+            $event = isset($arguments['event']) && is_string($arguments['event']) ? $arguments['event'] : '';
+            $input = is_array($arguments['event_input'] ?? null) ? $arguments['event_input'] : [];
+            $nowTs = isset($arguments['now_ts']) && is_int($arguments['now_ts']) ? $arguments['now_ts'] : null;
+            return (new SwarmConsultationService())->transition($consultation, $event, $input, $nowTs);
+        }
+        if ($action === 'evaluate_onboarding_drill') {
+            $session = is_array($arguments['drill_session'] ?? null) ? $arguments['drill_session'] : [];
+            $steps = is_array($arguments['completed_steps'] ?? null) ? $arguments['completed_steps'] : [];
+            return (new SwarmOnboardingDrillService())->evaluate($session, $steps);
         }
         return ['error' => 'PLAN_INVALID_ACTION'];
     }
