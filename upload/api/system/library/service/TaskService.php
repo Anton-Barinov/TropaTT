@@ -911,6 +911,16 @@ final class TaskService
                 'changed_by_user_id' => $actorUserId,
                 'created_at' => gmdate('Y-m-d H:i:s'),
             ]);
+            if (strtolower($oldStatus) === 'review'
+                && strtolower((string)$set['status_code']) === 'in_progress'
+                && $this->pdo !== null
+                && $organizationId !== null
+                && $organizationId > 0) {
+                try {
+                    (new AgentAntiLoopService($this->pdo))->recordBounce($organizationId, (int)$task['id']);
+                } catch (\Throwable) {
+                }
+            }
         }
 
         $updatedTask = $this->mutationLockedTasks !== null
