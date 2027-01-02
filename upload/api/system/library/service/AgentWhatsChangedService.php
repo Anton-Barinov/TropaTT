@@ -105,7 +105,7 @@ final class AgentWhatsChangedService
 
         // Human comments (non-empty), scoped strictly to the same org/project/task filters
         try {
-            $cParams = ['org' => $organizationId, 'since' => $since];
+            $cParams = ['corg' => $organizationId, 'torg' => $organizationId, 'since' => $since];
             $cFilter = '';
             if ($projectPublicId !== null && trim($projectPublicId) !== '') {
                 $cFilter .= ' AND p.public_id = :proj';
@@ -127,7 +127,7 @@ final class AgentWhatsChangedService
                  FROM comments c
                  JOIN tasks t ON t.id = c.task_id
                  LEFT JOIN projects p ON p.id = t.project_id
-                 WHERE c.organization_id = :org AND t.organization_id = :org
+                 WHERE c.organization_id = :corg AND t.organization_id = :torg
                    AND c.deleted_at IS NULL AND t.deleted_at IS NULL
                    AND c.created_at > :since{$cFilter}
                  ORDER BY c.created_at DESC

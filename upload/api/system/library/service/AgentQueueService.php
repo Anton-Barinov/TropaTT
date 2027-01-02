@@ -275,20 +275,25 @@ final class AgentQueueService
         if (!empty($filters['tags']) && is_array($filters['tags'])) {
             $tags = array_values(array_filter(array_map(static fn($t): string => is_string($t) ? trim($t) : '', $filters['tags']), static fn(string $t): bool => $t !== ''));
             if ($tags !== []) {
-                $placeholders = [];
+                $codePlaceholders = [];
+                $titlePlaceholders = [];
                 foreach ($tags as $idx => $tag) {
-                    $ph = ':tag_' . $idx;
-                    $placeholders[] = $ph;
-                    $params['tag_' . $idx] = $tag;
+                    $cPh = ':tag_code_' . $idx;
+                    $tPh = ':tag_title_' . $idx;
+                    $codePlaceholders[] = $cPh;
+                    $titlePlaceholders[] = $tPh;
+                    $params['tag_code_' . $idx] = $tag;
+                    $params['tag_title_' . $idx] = $tag;
                 }
-                $inList = implode(',', $placeholders);
+                $codeIn = implode(',', $codePlaceholders);
+                $titleIn = implode(',', $titlePlaceholders);
                 $where[] = "EXISTS (
                     SELECT 1 FROM entity_tags et
                     JOIN tags tg ON tg.id = et.tag_id
                     WHERE et.entity_type = 'task'
                       AND et.entity_public_id = t.public_id
                       AND et.organization_id = t.organization_id
-                      AND (tg.code IN ({$inList}) OR tg.title IN ({$inList}))
+                      AND (tg.code IN ({$codeIn}) OR tg.title IN ({$titleIn}))
                 )";
             }
         }
