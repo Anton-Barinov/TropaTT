@@ -871,20 +871,59 @@ window.CRM.adminApiClients = (function () {
         : new URL('../api/index.php?route=api/v1/mcp', window.location.href).href);
     } catch (e) { mcpUrl = ''; }
     var mcpPre = document.getElementById('apcRevealMcpConfig');
-    if (mcpPre) {
-      mcpPre.textContent = JSON.stringify({
-        mcpServers: {
-          tropatt: {
-            type: 'http',
-            url: mcpUrl,
-            headers: { Authorization: 'Bearer ' + String(plainKey || '') }
-          }
-        }
-      }, null, 2);
-    }
     var cliPre = document.getElementById('apcRevealCliCmd');
-    if (cliPre) {
-      cliPre.textContent = 'claude mcp add --transport http tropatt "' + mcpUrl + '" --header "Authorization: Bearer ' + String(plainKey || '') + '"';
+    function buildToolsetUrl(baseUrl, toolset) {
+      if (!baseUrl || !toolset || toolset === 'core') return baseUrl;
+      return baseUrl + (baseUrl.indexOf('?') === -1 ? '?' : '&') + 'toolset=' + encodeURIComponent(toolset);
+    }
+    function renderRevealSnippets(toolset) {
+      var targetUrl = buildToolsetUrl(mcpUrl, toolset);
+      if (mcpPre) {
+        mcpPre.textContent = JSON.stringify({
+          mcpServers: {
+            tropatt: {
+              type: 'http',
+              url: targetUrl,
+              headers: { Authorization: 'Bearer ' + String(plainKey || '') }
+            }
+          }
+        }, null, 2);
+      }
+      if (cliPre) {
+        cliPre.textContent = 'claude mcp add --transport http tropatt "' + targetUrl + '" --header "Authorization: Bearer ' + String(plainKey || '') + '"';
+      }
+    }
+    renderRevealSnippets('worker');
+    if (mcpPre && mcpPre.parentNode) {
+      var existingSel = document.getElementById('apcRevealToolsetSelect');
+      if (existingSel && existingSel.parentNode) {
+        existingSel.parentNode.removeChild(existingSel);
+      }
+      var selWrap = document.createElement('div');
+      selWrap.id = 'apcRevealToolsetSelect';
+      selWrap.className = 'd-flex align-items-center gap-2 mb-2';
+      var selLabel = document.createElement('span');
+      selLabel.className = 'small text-muted';
+      selLabel.textContent = t('admin_api_clients.toolset_label', 'MCP-профиль:');
+      var sel = document.createElement('select');
+      sel.className = 'form-select form-select-sm w-auto';
+      [
+        ['worker', 'worker (10 tools)'],
+        ['focus', 'focus (12 tools)'],
+        ['core', 'core (default)']
+      ].forEach(function (opt) {
+        var o = document.createElement('option');
+        o.value = opt[0];
+        o.textContent = opt[1];
+        sel.appendChild(o);
+      });
+      sel.value = 'worker';
+      sel.addEventListener('change', function () {
+        renderRevealSnippets(sel.value);
+      });
+      selWrap.appendChild(selLabel);
+      selWrap.appendChild(sel);
+      mcpPre.parentNode.insertBefore(selWrap, mcpPre);
     }
     function wireTextCopy(btnId, getText) {
       var b = document.getElementById(btnId);

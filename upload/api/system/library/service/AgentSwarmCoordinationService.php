@@ -555,6 +555,90 @@ final class AgentSwarmCoordinationService
         return ['events' => $events, 'next_cursor' => $rows ? (int)end($rows)['id'] : $afterId, 'compact' => $compact];
     }
 
+    /**
+     * Compact org-scoped digest of stuck swarm work for coordinators:
+     * expired unswept leases, paused runs, triage-blocked tasks, and recent handoffs.
+     *
+     * @return array<string,mixed>
+     */
+    public function staleSummary(int $organizationId, int $limit = 20): array
+    {
+        if ($organizationId < 1) {
+            throw new RuntimeException('SWARM_ACCESS_DENIED');
+        }
+        $limit = max(1, min(50, $limit));
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $nowExpr = $driver === 'sqlite' ? "CAST(strftime('%s','now') AS INTEGER)" : 'UNIX_TIMESTAMP()';
+
+        $expiredLeases = [];
+        try {
+            $expiredLeases = $this->all(
+                "SELECT resource_key, agent_id, owner_user_id, generation, expires_at
+                 FROM agent_leases
+                 WHERE organization_id = :org AND expires_at > 0 AND expires_at <= {$nowExpr}
+                   AND generation > COALESCE(watchdog_handled_generation, 0)
+                   AND resource_key LIKE 'task:%'
+                 ORDER BY expires_at ASC
+                 LIMIT {$limit}",
+                ['org' => $organizationId]
+            );
+        } catch (Throwable) {
+        }
+
+        $pausedRuns = [];
+        try {
+            $pausedRuns = $this->all(
+                "SELECT swarm_run_id, repo_scope, status, cost_usd, budget_limit_usd, summary, created_at
+                 FROM agent_swarm_runs
+                 WHERE organization_id = :org AND status = 'paused'
+                 ORDER BY id DESC
+                 LIMIT {$limit}",
+                ['org' => $organizationId]
+            );
+        } catch (Throwable) {
+        }
+
+        $triageTasks = [];
+        try {
+            $triageTasks = $this->all(
+                'SELECT public_id, title, status_code, triage_reason, COALESCE(reassignment_count, 0) AS reassignment_count
+                 FROM tasks
+                 WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL
+                 ORDER BY updated_at DESC
+                 LIMIT ' . $limit,
+                ['org' => $organizationId]
+            );
+        } catch (Throwable) {
+        }
+
+        $recentHandoffs = [];
+        try {
+            $recentHandoffs = $this->all(
+                'SELECT public_id, task_public_id, from_agent, target_role, created_at
+                 FROM agent_handoffs
+                 WHERE organization_id = :org
+                 ORDER BY id DESC
+                 LIMIT ' . $limit,
+                ['org' => $organizationId]
+            );
+        } catch (Throwable) {
+        }
+
+        return [
+            'server_now' => gmdate('c'),
+            'counts' => [
+                'expired_leases' => count($expiredLeases),
+                'paused_runs' => count($pausedRuns),
+                'triage_tasks' => count($triageTasks),
+                'recent_handoffs' => count($recentHandoffs),
+            ],
+            'expired_leases' => $expiredLeases,
+            'paused_runs' => $pausedRuns,
+            'triage_tasks' => $triageTasks,
+            'recent_handoffs' => $recentHandoffs,
+        ];
+    }
+
     /** @param list<string> $allowedFrom */
     private function transitionRun(int $org, int $actor, string $runId, string $targetStatus, array $allowedFrom, ?string $summary, bool $releaseClaims): array
     {
