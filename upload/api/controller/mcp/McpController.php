@@ -6355,11 +6355,14 @@ $tools[] = $this->tool(
         $rateLimitCheck = $this->checkMcpToolRateLimit($name);
         if (($rateLimitCheck['blocked'] ?? false) === true) {
             $retryAfter = max(1, (int)($rateLimitCheck['retry_after'] ?? 1));
+            $jitterMax = max(100, (int)round($retryAfter * 150));
+            $retryAfterMs = ($retryAfter * 1000) + random_int(0, $jitterMax);
             return $this->toolResult([
                 'error' => 'RATE_LIMITED',
                 'message' => 'Rate limited. Tool "' . $name . '" exceeded quota.',
                 'scope' => (string)($rateLimitCheck['scope'] ?? 'user_tool'),
                 'retry_after' => $retryAfter,
+                'retry_after_ms' => $retryAfterMs,
                 'tool' => $name,
             ]);
         }
@@ -10467,6 +10470,8 @@ $tools[] = $this->tool(
         $deadlineHeader = $this->request()->header('X-Request-Deadline-Ms');
         $deadlineMs = ($deadlineHeader !== null && ctype_digit(trim($deadlineHeader))) ? (int)trim($deadlineHeader) : null;
         $deadline = new \Api\System\Library\Service\RequestDeadlineGuard($deadlineMs, 5.0);
+        $maxBytes = max(65536, min(4194304, (int)(getenv('CRM_MCP_BATCH_MAX_BYTES') ?: 2097152)));
+        $totalBytes = 0;
         $results = [];
         foreach ($calls as $idx => $call) {
             if (!$deadline->hasBudget(250)) {
@@ -10474,6 +10479,15 @@ $tools[] = $this->tool(
                     'id' => is_array($call) ? (string)($call['id'] ?? (string)$idx) : (string)$idx,
                     'ok' => false,
                     'error' => 'BATCH_TIME_BUDGET_EXCEEDED',
+                ];
+                break;
+            }
+            if ($totalBytes >= $maxBytes) {
+                $results[] = [
+                    'id' => is_array($call) ? (string)($call['id'] ?? (string)$idx) : (string)$idx,
+                    'ok' => false,
+                    'error' => 'BATCH_BYTES_BUDGET_EXCEEDED',
+                    'max_bytes' => $maxBytes,
                 ];
                 break;
             }
@@ -10486,14 +10500,33 @@ $tools[] = $this->tool(
             }
             $subResult = $this->callToolInner(['name' => $name, 'arguments' => $subArgs]);
             $isError = !empty($subResult['isError']);
+            $subPayload = $subResult['structuredContent'] ?? $subResult;
+            $encoded = json_encode($subPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $itemBytes = is_string($encoded) ? strlen($encoded) : 0;
+            $totalBytes += $itemBytes;
+            if ($totalBytes > $maxBytes) {
+                $results[] = [
+                    'id' => $id,
+                    'name' => $name,
+                    'ok' => false,
+                    'error' => 'BATCH_BYTES_BUDGET_EXCEEDED',
+                    'max_bytes' => $maxBytes,
+                ];
+                break;
+            }
             $results[] = [
                 'id' => $id,
                 'name' => $name,
                 'ok' => !$isError,
-                'result' => $subResult['structuredContent'] ?? $subResult,
+                'result' => $subPayload,
             ];
         }
-        return ['results' => $results, 'count' => count($results)];
+        return [
+            'results' => $results,
+            'count' => count($results),
+            'total_bytes' => $totalBytes,
+            'max_bytes' => $maxBytes,
+        ];
     }
 
     private function crmAgentJournal(array $arguments): array
