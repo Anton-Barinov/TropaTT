@@ -316,6 +316,13 @@ final class AgentPipelineCapabilityService
         return 'SWARM_INVALID_ACTION';
     }
 
+    /** @param list<string> $toolNames */
+    public function capabilitiesHash(array $toolNames, string $coreVersion = ''): string
+    {
+        sort($toolNames, SORT_STRING);
+        return substr(hash('sha256', $coreVersion . '|' . implode(',', $toolNames)), 0, 12);
+    }
+
     /** @return array{evidence_sha256:string,protocol?:int}|null */
     private function verify(mixed $entry, string $runtimeSha, bool $needsProtocol = false): ?array
     {

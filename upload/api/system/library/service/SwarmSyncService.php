@@ -98,6 +98,9 @@ final class SwarmSyncService
         $tasks = $tasksStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $nextCursor = $events !== [] ? (int)end($events)['id'] : $afterEventId;
+        $status = (string)($run['status'] ?? 'active');
+        $terminal = in_array($status, ['completed', 'cancelled'], true);
+        $pollAfterMs = $terminal ? null : ($status === 'paused' ? 30000 : ($events !== [] ? 2000 : 10000));
 
         return [
             'not_modified' => false,
@@ -107,6 +110,8 @@ final class SwarmSyncService
                 'run' => $run,
                 'state_version' => $stateVersion,
                 'next_cursor' => $nextCursor,
+                'poll_after_ms' => $pollAfterMs,
+                'stop_polling' => $terminal,
                 'events' => $events,
                 'path_claims' => $claims,
                 'tasks' => $tasks,

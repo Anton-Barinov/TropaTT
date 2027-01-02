@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+namespace Api\Controller\Swarm;
+
+use Api\Controller\Common\BaseController;
+use Api\System\Library\Http\JsonResponse;
+use Api\System\Library\Service\AgentAntiLoopService;
+use Api\System\Library\Service\AgentRosterService;
+use Api\System\Library\Service\AgentSwarmCoordinationService;
+use Api\System\Library\Service\LegacyUnscopedDataAuditService;
+use Api\System\Library\Service\SwarmDecisionService;
+use PDO;
+use Throwable;
+
+/**
+ * REST API backing the Web UI Swarm Monitor (`route=swarm-monitor`).
+ */
+final class SwarmMonitorController extends BaseController
+{
+    public function overview(): JsonResponse
+    {
+        $actor = $this->resolveInternalActor();
+        if ($actor === null) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $orgId = (int)$actor['organization_id'];
+        $pdo = $this->container->get('db.pdo');
+
+        $runs = [];
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT swarm_run_id, repo_scope, status, cost_usd, budget_limit_usd, created_at, finished_at
+                 FROM agent_swarm_runs
+                 WHERE organization_id = :org
+                 ORDER BY id DESC
+                 LIMIT 50'
+            );
+            $stmt->execute(['org' => $orgId]);
+            $runs = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable) {
+        }
+
+        $roster = (new AgentRosterService($pdo))->list($orgId, 50);
+        $decisions = (new SwarmDecisionService($pdo))->list($orgId, null, 'open', 50);
+        $triageCount = 0;
+        try {
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM tasks WHERE organization_id = :org AND needs_human_triage = 1 AND deleted_at IS NULL');
+            $stmt->execute(['org' => $orgId]);
+            $triageCount = (int)$stmt->fetchColumn();
+        } catch (Throwable) {
+        }
+        $legacyAudit = (new LegacyUnscopedDataAuditService($pdo))->countUnscoped();
+
+        return $this->success('SWARM_OVERVIEW', $this->t('swarm/messages.sync_ok'), [
+            'runs' => $runs,
+            'roster' => $roster,
+            'decisions' => $decisions,
+            'triage_blocked_count' => $triageCount,
+            'legacy_unscoped_audit' => $legacyAudit,
+        ]);
+    }
+
+    public function cancelRun(array $params = []): JsonResponse
+    {
+        $actor = $this->resolveInternalActor();
+        if ($actor === null) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $runId = trim((string)($params['run_id'] ?? ''));
+        try {
+            $res = (new AgentSwarmCoordinationService($this->container->get('db.pdo')))->cancelRun(
+                (int)$actor['organization_id'],
+                (int)$actor['id'],
+                $runId,
+                'Cancelled via Swarm Monitor Kill Switch.'
+            );
+            return $this->success('SWARM_RUN_CANCELLED', $this->t('swarm/messages.sync_ok'), $res);
+        } catch (Throwable) {
+            return $this->error('SWARM_RUN_NOT_FOUND', $this->t('swarm/messages.run_not_found'), 404);
+        }
+    }
+
+    public function resolveDecision(array $params = []): JsonResponse
+    {
+        $actor = $this->resolveInternalActor();
+        if ($actor === null) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $publicId = trim((string)($params['public_id'] ?? ''));
+        $input = $this->request()->allInput();
+        $option = trim((string)($input['chosen_option_key'] ?? ''));
+        $note = isset($input['resolution_note']) && is_string($input['resolution_note']) ? $input['resolution_note'] : null;
+
+        $res = (new SwarmDecisionService($this->container->get('db.pdo')))->resolve(
+            (int)$actor['organization_id'],
+            (int)$actor['id'],
+            $publicId,
+            $option,
+            $note
+        );
+        if (isset($res['error'])) {
+            return $this->error((string)$res['error'], $this->t('swarm/messages.invalid_argument'), 422);
+        }
+        return $this->success('SWARM_DECISION_RESOLVED', $this->t('swarm/messages.sync_ok'), $res);
+    }
+
+    public function resetTriage(array $params = []): JsonResponse
+    {
+        $actor = $this->resolveInternalActor();
+        if ($actor === null) {
+            return $this->error('FORBIDDEN', $this->t('common/messages.forbidden'), 403);
+        }
+        $publicId = trim((string)($params['public_id'] ?? ''));
+        $orgId = (int)$actor['organization_id'];
+        $pdo = $this->container->get('db.pdo');
+        $stmt = $pdo->prepare('SELECT id FROM tasks WHERE organization_id = :org AND public_id = :pid AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute(['org' => $orgId, 'pid' => $publicId]);
+        $taskId = $stmt->fetchColumn();
+        if ($taskId === false) {
+            return $this->error('TASK_NOT_FOUND', $this->t('common/messages.not_found'), 404);
+        }
+        $ok = (new AgentAntiLoopService($pdo))->resetTriage($orgId, (int)$taskId);
+        return $this->success('SWARM_TRIAGE_RESET', $this->t('swarm/messages.sync_ok'), ['ok' => $ok, 'task_public_id' => $publicId]);
+    }
+
+    /** @return array<string,mixed>|null */
+    private function resolveInternalActor(): ?array
+    {
+        $auth = $this->user();
+        if (!$auth) {
+            return null;
+        }
+        if ($this->rejectInvalidOrganizationContext() !== null) {
+            return null;
+        }
+        $actor = $this->organizationScopedActor(is_array($auth['user'] ?? null) ? $auth['user'] : []);
+        if (!empty($actor['is_external']) || (int)($actor['id'] ?? 0) < 1 || (int)($actor['organization_id'] ?? 0) < 1) {
+            return null;
+        }
+        return $actor;
+    }
+}

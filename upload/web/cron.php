@@ -316,6 +316,14 @@ try {
     \Api\System\Library\Support\AppLog::error('[Cron] MCP idempotency prune failed: ' . $e->getMessage());
 }
 
+$memoryDecaySummary = ['expired_memory' => 0, 'pruned_events' => 0];
+try {
+    $decay = new \Api\System\Library\Service\AgentMemoryDecayService($pdo);
+    $memoryDecaySummary = $decay->run(100, 90);
+} catch (\Throwable $e) {
+    \Api\System\Library\Support\AppLog::error('[Cron] Memory decay failed: ' . $e->getMessage());
+}
+
 $mcpTasksSummary = ['processed' => 0, 'completed' => 0, 'failed' => 0, 'cancelled' => 0, 'pruned' => 0];
 if (isset($container) && $container instanceof \Api\System\Library\Container
     && $container->has('service.mcp_tasks') && $container->has('service.mcp_task_runner')) {
@@ -471,6 +479,7 @@ $response = [
     'mcp_concurrency_pruned' => $mcpConcurrencyPruned,
     'swarm_watchdog' => $swarmWatchdogSummary,
     'mcp_idempotency_pruned' => $mcpIdempotencyPruned,
+    'memory_decay' => $memoryDecaySummary,
     'mcp_tasks' => $mcpTasksSummary,
     'agent_runs' => $agentRunsSummary,
     'web_workers' => $webWorkersSummary,

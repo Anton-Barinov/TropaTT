@@ -1,6 +1,6 @@
 {
     "generated_from": "upload/web/install/mysql-schema.snapshot.sql",
-    "table_count": 212,
+    "table_count": 213,
     "tables": {
         "activity_feed": {
             "primary_key": [
@@ -3155,6 +3155,18 @@
                 "status",
                 "created_at",
                 "organization_id"
+            ]
+        },
+        "repo_path_policies": {
+            "primary_key": [],
+            "columns": [
+                "id",
+                "organization_id",
+                "repo_scope",
+                "path_prefix",
+                "required_role",
+                "require_human_approval",
+                "created_at"
             ]
         },
         "request_logs": {
