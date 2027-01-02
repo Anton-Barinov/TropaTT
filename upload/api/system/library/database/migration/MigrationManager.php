@@ -180,6 +180,7 @@ final class MigrationManager
             new SwarmPerformanceIndexesMigration(),
             new AuthHotPathIndexesMigration(),
             new CoreHotPathIndexesMigration(),
+            new SwarmBudgetLedgerMigration(),
         ];
     }
 
