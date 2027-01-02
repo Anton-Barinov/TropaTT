@@ -181,7 +181,7 @@ final class McpController extends BaseController
 
     private ?\Api\System\Library\Module\Mcp\ModuleMcpRegistry $moduleMcpRegistry = null;
 
-    public function handle(): RawJsonResponse
+    public function handle(): RawJsonResponse|JsonResponse
     {
         if (AgentProfile::hardened() && $this->isRootActor()) {
             return $this->response($this->errorPayload(null, -32003, 'Use scoped credentials for MCP.'), 403);
@@ -22987,7 +22987,7 @@ $tools[] = $this->tool(
         ];
     }
 
-    private function response(mixed $payload, int $status = 200, ?string $protocolVersion = null): RawJsonResponse
+    private function response(mixed $payload, int $status = 200, ?string $protocolVersion = null): RawJsonResponse|JsonResponse
     {
         if ($protocolVersion === null) {
             $requestedVersion = trim((string)$this->request()->header('MCP-Protocol-Version', ''));
@@ -23009,9 +23009,30 @@ $tools[] = $this->tool(
                 $payload['result']['cacheScope'] ??= 'private';
             }
         }
-        return new RawJsonResponse($payload, $status, [
+        $headers = [
             'MCP-Protocol-Version' => $protocolVersion,
-        ]);
+        ];
+        $reqMethod = (string)$this->request()->header('Mcp-Method', '');
+        $isListResult = in_array($reqMethod, ['tools/list', 'resources/list', 'prompts/list'], true)
+            || ($reqMethod === '' && is_array($payload) && isset($payload['result']) && is_array($payload['result'])
+                && (isset($payload['result']['tools']) || isset($payload['result']['resources']) || isset($payload['result']['prompts'])));
+        if ($status === 200 && is_array($payload) && isset($payload['result']) && is_array($payload['result']) && $isListResult) {
+            $encodedResult = json_encode($payload['result'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($encodedResult)) {
+                $etag = 'W/"' . substr(hash('sha256', $encodedResult), 0, 24) . '"';
+                $headers['ETag'] = $etag;
+                $headers['Cache-Control'] = 'private, max-age=60';
+                $ifNoneMatch = trim((string)$this->request()->header('If-None-Match', ''));
+                if ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === substr($etag, 2))) {
+                    return JsonResponse::notModified([
+                        'ETag' => $etag,
+                        'Cache-Control' => 'private, max-age=60',
+                        'MCP-Protocol-Version' => $protocolVersion,
+                    ]);
+                }
+            }
+        }
+        return new RawJsonResponse($payload, $status, $headers);
     }
 
     private function specService(): SpecService

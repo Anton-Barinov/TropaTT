@@ -86,6 +86,18 @@ final class SwarmMonitorController extends BaseController
         $legacyAudit = $this->isRoot()
             ? (new LegacyUnscopedDataAuditService($pdo))->countUnscoped()
             : null;
+        $lastCronDispatch = null;
+        try {
+            $crStmt = $pdo->query("SELECT value FROM settings WHERE scope = 'system' AND name = 'cron.last_dispatch_summary' LIMIT 1");
+            $rawCron = $crStmt ? $crStmt->fetchColumn() : false;
+            if (is_string($rawCron) && $rawCron !== '') {
+                $decodedCron = json_decode($rawCron, true);
+                if (is_array($decodedCron)) {
+                    $lastCronDispatch = $decodedCron;
+                }
+            }
+        } catch (Throwable) {
+        }
 
         return $this->success('SWARM_OVERVIEW', $this->t('swarm/messages.sync_ok'), [
             'runs' => $runs,
@@ -94,6 +106,7 @@ final class SwarmMonitorController extends BaseController
             'counts' => $counts,
             'triage_blocked_count' => $triageCount,
             'legacy_unscoped_audit' => $legacyAudit,
+            'last_cron_dispatch' => $lastCronDispatch,
         ]);
     }
 
