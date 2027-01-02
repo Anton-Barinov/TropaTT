@@ -214,7 +214,9 @@ final class AgentContextPackService
         }
 
         $result['estimated_tokens'] = $usedTokens;
-        return $result;
+        /** @var array<string,mixed> $redacted */
+        $redacted = SecretOutputRedactor::redactValue($result);
+        return $redacted;
     }
 
     public function estimateTokens(mixed $value): int
